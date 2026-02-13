@@ -19,9 +19,18 @@ constexpr int kWorkDeviceCount = 15;
 constexpr int kCalibrationDeviceCount = 7;
 constexpr int kDedicatedDeviceSessionIndex = kWorkDeviceCount;
 constexpr int kDeviceSessionCount = kDedicatedDeviceSessionIndex + 1;
-constexpr int kPrimaryRowDeviceClass = 8;
-constexpr int kPrimaryRowSensorType = 9;
-constexpr int kPrimaryRowValveMode = 10;
+constexpr int kPrimaryRowVersion = 0;
+constexpr int kPrimaryRowAddress = 1;
+constexpr int kPrimaryRowSerial = 2;
+constexpr int kPrimaryRowThreshold1 = 3;
+constexpr int kPrimaryRowThreshold2 = 4;
+constexpr int kPrimaryRowOverload = 5;
+constexpr int kPrimaryRowDeviceClass = 6;
+constexpr int kPrimaryRowSensorType = 7;
+constexpr int kPrimaryRowValveMode = 8;
+constexpr int kPrimaryRowTempThreshold1 = 9;
+constexpr int kPrimaryRowTempThreshold2 = 10;
+constexpr int kPrimaryRowCount = 11;
 } // namespace
 
 MainWindow::MainWindow(QWidget *parent) :
@@ -619,11 +628,10 @@ void MainWindow::setupPrimarySettingsTabLayout()
 
     primaryGroupLayout->addWidget(topRowWidget, 0);
     buildPrimarySettingsUnifiedTable();
-    primaryGroupLayout->addWidget(primarySettingsUnifiedTable, 0);
+    primaryGroupLayout->addWidget(primarySettingsUnifiedTable, 1);
     primaryGroupLayout->addWidget(ui->layoutWidget_9, 0);
 
-    tabLayout->addWidget(primaryGroup, 0);
-    tabLayout->addStretch(1);
+    tabLayout->addWidget(primaryGroup, 1);
     tabLayout->addWidget(ui->layoutWidget_8, 0);
 
     ui->mainTableWidget->setVisible(false);
@@ -648,7 +656,7 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
     if (primarySettingsUnifiedTable != nullptr)
         return;
 
-    primarySettingsUnifiedTable = new QTableWidget(11, 2, ui->primarySettingsTab);
+    primarySettingsUnifiedTable = new QTableWidget(kPrimaryRowCount, 2, ui->primarySettingsTab);
     primarySettingsUnifiedTable->setObjectName("primarySettingsUnifiedTable");
     primarySettingsUnifiedTable->setStyleSheet(
         "QTableWidget { selection-background-color: transparent; selection-color: palette(text); }"
@@ -662,7 +670,10 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
     primarySettingsUnifiedTable->setEditTriggers(QAbstractItemView::AllEditTriggers);
     primarySettingsUnifiedTable->setSelectionMode(QAbstractItemView::SingleSelection);
     primarySettingsUnifiedTable->setSelectionBehavior(QAbstractItemView::SelectItems);
-    primarySettingsUnifiedTable->setMinimumHeight(350);
+    primarySettingsUnifiedTable->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    primarySettingsUnifiedTable->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    primarySettingsUnifiedTable->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
+    primarySettingsUnifiedTable->verticalHeader()->setDefaultSectionSize(29);
     primarySettingsUnifiedTable->setHorizontalHeaderLabels(QStringList() << "Параметр" << "Значение");
 
     const QStringList labels = {
@@ -672,11 +683,11 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
         "Порог 1",
         "Порог 2",
         "Перегрузка",
-        "Темп. порог 1",
-        "Темп. порог 2",
         "Класс прибора",
         "Тип прибора",
-        "Работа с клапаном"
+        "Работа с клапаном",
+        "Темп. порог 1",
+        "Темп. порог 2"
     };
 
     for (int row = 0; row < labels.size(); ++row)
@@ -691,8 +702,8 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
         primarySettingsUnifiedTable->setItem(row, 1, valueItem);
     }
 
-    auto* versionNameItem = primarySettingsUnifiedTable->item(0, 0);
-    auto* versionValueItem = primarySettingsUnifiedTable->item(0, 1);
+    auto* versionNameItem = primarySettingsUnifiedTable->item(kPrimaryRowVersion, 0);
+    auto* versionValueItem = primarySettingsUnifiedTable->item(kPrimaryRowVersion, 1);
     if (versionNameItem != nullptr)
     {
         versionNameItem->setForeground(QBrush(QColor(130, 130, 130)));
@@ -712,7 +723,7 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
     primaryAddrSpin->setFrame(false);
     primaryAddrSpin->setKeyboardTracking(false);
     primaryAddrSpin->setMinimumWidth(170);
-    primarySettingsUnifiedTable->setCellWidget(1, 1, primaryAddrSpin);
+    primarySettingsUnifiedTable->setCellWidget(kPrimaryRowAddress, 1, primaryAddrSpin);
     primaryAddrSpinLastValue = primaryAddrSpin->value();
     connect(primaryAddrSpin, &QSpinBox::valueChanged, this, [this](int value) {
         if (primarySettingsSyncInProgress || primarySettingsUnifiedTable == nullptr)
@@ -729,10 +740,10 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
             primarySpinPairSyncInProgress = false;
         }
 
-        auto* item = primarySettingsUnifiedTable->item(1, 1);
+        auto* item = primarySettingsUnifiedTable->item(kPrimaryRowAddress, 1);
         if (item != nullptr)
             item->setText(QString::number(value));
-        syncPrimarySettingsLegacyFromUnified(1);
+        syncPrimarySettingsLegacyFromUnified(kPrimaryRowAddress);
         setttingsTabChanged();
     });
 
@@ -743,7 +754,7 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
     primarySerialSpin->setFrame(false);
     primarySerialSpin->setKeyboardTracking(false);
     primarySerialSpin->setMinimumWidth(170);
-    primarySettingsUnifiedTable->setCellWidget(2, 1, primarySerialSpin);
+    primarySettingsUnifiedTable->setCellWidget(kPrimaryRowSerial, 1, primarySerialSpin);
     primarySerialSpinLastValue = primarySerialSpin->value();
     connect(primarySerialSpin, &QSpinBox::valueChanged, this, [this](int value) {
         if (primarySettingsSyncInProgress || primarySettingsUnifiedTable == nullptr)
@@ -760,10 +771,10 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
             primarySpinPairSyncInProgress = false;
         }
 
-        auto* item = primarySettingsUnifiedTable->item(2, 1);
+        auto* item = primarySettingsUnifiedTable->item(kPrimaryRowSerial, 1);
         if (item != nullptr)
             item->setText(QString::number(value));
-        syncPrimarySettingsLegacyFromUnified(2);
+        syncPrimarySettingsLegacyFromUnified(kPrimaryRowSerial);
         setttingsTabChanged();
     });
 
@@ -838,7 +849,9 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
     connect(primarySettingsUnifiedTable, &QTableWidget::itemChanged, this, [this](QTableWidgetItem* item) {
         if (item == nullptr || primarySettingsSyncInProgress || item->column() != 1)
             return;
-        if (item->row() <= 2 || item->row() >= 8)
+        if (item->row() <= kPrimaryRowSerial)
+            return;
+        if (item->row() >= kPrimaryRowDeviceClass && item->row() <= kPrimaryRowValveMode)
             return;
         syncPrimarySettingsLegacyFromUnified(item->row());
         setttingsTabChanged();
@@ -850,6 +863,13 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
     connect(ui->mainTableWidget, &QTableWidget::itemChanged, this, syncFromLegacy);
     connect(ui->thresoldTableWidget, &QTableWidget::itemChanged, this, syncFromLegacy);
     connect(ui->tempthresoldTableWidget, &QTableWidget::itemChanged, this, syncFromLegacy);
+
+    const int contentHeight =
+        primarySettingsUnifiedTable->horizontalHeader()->height()
+        + (primarySettingsUnifiedTable->verticalHeader()->defaultSectionSize() * primarySettingsUnifiedTable->rowCount())
+        + (primarySettingsUnifiedTable->frameWidth() * 2)
+        + 12;
+    primarySettingsUnifiedTable->setMinimumHeight(contentHeight);
 }
 
 void MainWindow::applyPrimarySensorVisuals()
@@ -888,22 +908,22 @@ void MainWindow::syncPrimarySettingsUnifiedFromLegacy()
     };
 
     const QString versionText = ui->versionLabel->text().isEmpty() ? "n/a" : ui->versionLabel->text();
-    primarySettingsUnifiedTable->item(0, 1)->setText(versionText);
-    primarySettingsUnifiedTable->item(1, 1)->setText(getLegacyValue(ui->mainTableWidget, 0, 0));
-    primarySettingsUnifiedTable->item(2, 1)->setText(getLegacyValue(ui->mainTableWidget, 0, 1));
-    primarySettingsUnifiedTable->item(3, 1)->setText(getLegacyValue(ui->thresoldTableWidget, 0, 0));
-    primarySettingsUnifiedTable->item(4, 1)->setText(getLegacyValue(ui->thresoldTableWidget, 0, 1));
-    primarySettingsUnifiedTable->item(5, 1)->setText(getLegacyValue(ui->thresoldTableWidget, 0, 2));
-    primarySettingsUnifiedTable->item(6, 1)->setText(getLegacyValue(ui->tempthresoldTableWidget, 0, 0));
-    primarySettingsUnifiedTable->item(7, 1)->setText(getLegacyValue(ui->tempthresoldTableWidget, 0, 1));
-    primarySettingsUnifiedTable->item(8, 1)->setText(ui->domesticRadioButton->isChecked() ? "Бытовой" : "Промышленный");
-    primarySettingsUnifiedTable->item(9, 1)->setText(ui->methaneRadioButton->isChecked() ? "CH4" : "CO");
-    primarySettingsUnifiedTable->item(10, 1)->setText(ui->valveRadioButton->isChecked() ? "С клапаном" : "Без клапана");
+    primarySettingsUnifiedTable->item(kPrimaryRowVersion, 1)->setText(versionText);
+    primarySettingsUnifiedTable->item(kPrimaryRowAddress, 1)->setText(getLegacyValue(ui->mainTableWidget, 0, 0));
+    primarySettingsUnifiedTable->item(kPrimaryRowSerial, 1)->setText(getLegacyValue(ui->mainTableWidget, 0, 1));
+    primarySettingsUnifiedTable->item(kPrimaryRowThreshold1, 1)->setText(getLegacyValue(ui->thresoldTableWidget, 0, 0));
+    primarySettingsUnifiedTable->item(kPrimaryRowThreshold2, 1)->setText(getLegacyValue(ui->thresoldTableWidget, 0, 1));
+    primarySettingsUnifiedTable->item(kPrimaryRowOverload, 1)->setText(getLegacyValue(ui->thresoldTableWidget, 0, 2));
+    primarySettingsUnifiedTable->item(kPrimaryRowDeviceClass, 1)->setText(ui->domesticRadioButton->isChecked() ? "Бытовой" : "Промышленный");
+    primarySettingsUnifiedTable->item(kPrimaryRowSensorType, 1)->setText(ui->methaneRadioButton->isChecked() ? "CH4" : "CO");
+    primarySettingsUnifiedTable->item(kPrimaryRowValveMode, 1)->setText(ui->valveRadioButton->isChecked() ? "С клапаном" : "Без клапана");
+    primarySettingsUnifiedTable->item(kPrimaryRowTempThreshold1, 1)->setText(getLegacyValue(ui->tempthresoldTableWidget, 0, 0));
+    primarySettingsUnifiedTable->item(kPrimaryRowTempThreshold2, 1)->setText(getLegacyValue(ui->tempthresoldTableWidget, 0, 1));
 
     bool okAddr = false;
-    const int addrValue = primarySettingsUnifiedTable->item(1, 1)->text().toInt(&okAddr);
+    const int addrValue = primarySettingsUnifiedTable->item(kPrimaryRowAddress, 1)->text().toInt(&okAddr);
     bool okSN = false;
-    const int snValue = primarySettingsUnifiedTable->item(2, 1)->text().toInt(&okSN);
+    const int snValue = primarySettingsUnifiedTable->item(kPrimaryRowSerial, 1)->text().toInt(&okSN);
 
     if (primaryAddrSpin != nullptr)
     {
@@ -940,12 +960,12 @@ void MainWindow::syncPrimarySettingsUnifiedFromLegacy()
     const bool hasSensorType = activate.GetKeyInfo("sensortype");
     const bool methaneSensor = ui->methaneRadioButton->isChecked();
 
-    primarySettingsUnifiedTable->setRowHidden(2, !hasSN);
-    primarySettingsUnifiedTable->setRowHidden(3, !hasThresholds);
-    primarySettingsUnifiedTable->setRowHidden(4, !hasThresholds);
-    primarySettingsUnifiedTable->setRowHidden(5, !hasThresholds);
-    primarySettingsUnifiedTable->setRowHidden(6, !hasTempThresholds || !methaneSensor);
-    primarySettingsUnifiedTable->setRowHidden(7, !hasTempThresholds || !methaneSensor);
+    primarySettingsUnifiedTable->setRowHidden(kPrimaryRowSerial, !hasSN);
+    primarySettingsUnifiedTable->setRowHidden(kPrimaryRowThreshold1, !hasThresholds);
+    primarySettingsUnifiedTable->setRowHidden(kPrimaryRowThreshold2, !hasThresholds);
+    primarySettingsUnifiedTable->setRowHidden(kPrimaryRowOverload, !hasThresholds);
+    primarySettingsUnifiedTable->setRowHidden(kPrimaryRowTempThreshold1, !hasTempThresholds || !methaneSensor);
+    primarySettingsUnifiedTable->setRowHidden(kPrimaryRowTempThreshold2, !hasTempThresholds || !methaneSensor);
     primarySettingsUnifiedTable->setRowHidden(kPrimaryRowDeviceClass, !hasDeviceClass);
     primarySettingsUnifiedTable->setRowHidden(kPrimaryRowSensorType, !hasSensorType);
     primarySettingsUnifiedTable->setRowHidden(kPrimaryRowValveMode, false);
@@ -957,7 +977,7 @@ void MainWindow::syncPrimarySettingsUnifiedFromLegacy()
 
 void MainWindow::syncPrimarySettingsLegacyFromUnified(int row)
 {
-    if (primarySettingsUnifiedTable == nullptr || row < 0 || row > 10)
+    if (primarySettingsUnifiedTable == nullptr || row < 0 || row >= kPrimaryRowCount)
         return;
 
     auto* source = primarySettingsUnifiedTable->item(row, 1);
@@ -972,38 +992,38 @@ void MainWindow::syncPrimarySettingsLegacyFromUnified(int row)
     QString value = source->text();
     switch (row)
     {
-    case 0:
+    case kPrimaryRowVersion:
         // Version is read-only in unified table.
         break;
-    case 1:
+    case kPrimaryRowAddress:
         if (primaryAddrSpin != nullptr)
             value = QString::number(primaryAddrSpin->value());
         if (ui->mainTableWidget->item(0, 0) != nullptr)
             ui->mainTableWidget->item(0, 0)->setText(value);
         break;
-    case 2:
+    case kPrimaryRowSerial:
         if (primarySerialSpin != nullptr)
             value = QString::number(primarySerialSpin->value());
         if (ui->mainTableWidget->item(0, 1) != nullptr)
             ui->mainTableWidget->item(0, 1)->setText(value);
         break;
-    case 3:
+    case kPrimaryRowThreshold1:
         if (ui->thresoldTableWidget->item(0, 0) != nullptr)
             ui->thresoldTableWidget->item(0, 0)->setText(value);
         break;
-    case 4:
+    case kPrimaryRowThreshold2:
         if (ui->thresoldTableWidget->item(0, 1) != nullptr)
             ui->thresoldTableWidget->item(0, 1)->setText(value);
         break;
-    case 5:
+    case kPrimaryRowOverload:
         if (ui->thresoldTableWidget->item(0, 2) != nullptr)
             ui->thresoldTableWidget->item(0, 2)->setText(value);
         break;
-    case 6:
+    case kPrimaryRowTempThreshold1:
         if (ui->tempthresoldTableWidget->item(0, 0) != nullptr)
             ui->tempthresoldTableWidget->item(0, 0)->setText(value);
         break;
-    case 7:
+    case kPrimaryRowTempThreshold2:
         if (ui->tempthresoldTableWidget->item(0, 1) != nullptr)
             ui->tempthresoldTableWidget->item(0, 1)->setText(value);
         break;
