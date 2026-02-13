@@ -381,17 +381,54 @@ void MainWindow::initUI()
     currPort->setFixedWidth(50);
     currMode = new QLabel();
     currMode->setFixedWidth(100);
+    currProtocol = new QLabel();
+    currProtocol->setFixedWidth(120);
+    responseLegend = new QLabel("Легенда: ОК | ОБРЫВ | N/A");
+    responseLegend->setStyleSheet("QLabel { color: #666666; }");
     QWidget * widget = new QWidget();
     QHBoxLayout* layout = new QHBoxLayout(widget);
     layout->addWidget(queryStatus, 0, Qt::AlignCenter);
     layout->addWidget(responseStatus, 0, Qt::AlignCenter);
     layout->addWidget(currPort, 0, Qt::AlignCenter);
     layout->addWidget(currMode, 0, Qt::AlignCenter);
+    layout->addWidget(currProtocol, 0, Qt::AlignCenter);
+    layout->addWidget(responseLegend, 0, Qt::AlignCenter);
     ui->statusBar->addWidget(widget, 1);
+    setResponseNA();
+    currProtocol->setText("Протокол: UNKNOWN");
 
     ui->workModeTableWidget->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     ui->workModeTableWidget->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     ui->workModeTableWidget->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
+}
+
+void MainWindow::setResponseOk()
+{
+    responseStatus->setText("ОК");
+    responseStatus->setStyleSheet("QLabel { color: #1a7f37; font-weight: 600; }");
+}
+
+void MainWindow::setResponseNoReply()
+{
+    responseStatus->setText("ОБРЫВ");
+    responseStatus->setStyleSheet("QLabel { color: #b42318; font-weight: 600; }");
+}
+
+void MainWindow::setResponseNA()
+{
+    responseStatus->setText("N/A");
+    responseStatus->setStyleSheet("QLabel { color: #667085; }");
+}
+
+void MainWindow::updateProtocolStatus(int index)
+{
+    const auto protocol = sgitemArr.at(index)->Protocol();
+    QString label = "UNKNOWN";
+    if (protocol == device::ActiveProtocol::Modern)
+        label = "MODERN";
+    else if (protocol == device::ActiveProtocol::Legacy)
+        label = "LEGACY";
+    currProtocol->setText("Протокол: " + label);
 }
 
 void MainWindow::resetAllDevicesButton()
@@ -1765,7 +1802,8 @@ void MainWindow::startButton()
         currPort->clear();
         queryStatus->clear();
         currMode->clear();
-        responseStatus->clear();
+        setResponseNA();
+        currProtocol->setText("Протокол: UNKNOWN");
         deviceBackend->ClosePort();
     }
 }
@@ -1805,7 +1843,7 @@ void MainWindow::handleSettingsTabFlow(int index, int addr)
     {
         sgitemArr.at(index)->Connect(addr);
         queryStatus->setText("Подключение к датчику " + QString::number(addr));
-        responseStatus->clear();
+        setResponseNA();
     }
     else if(workflow.currentMode == app::workflow::Mode::WriteData)
     {
@@ -1827,9 +1865,10 @@ void MainWindow::handleSettingsTabFlow(int index, int addr)
             return;
 
         if(state.NoError)
-            responseStatus->setText("Ответ получен");
+            setResponseOk();
         else
-            responseStatus->setText("Нет ответа");
+            setResponseNoReply();
+        updateProtocolStatus(index);
         queryStatus->clear();
         workflow.currentMode = app::workflow::Mode::SendRequestData;
     }
@@ -1850,7 +1889,7 @@ void MainWindow::handleSettingsTabFlow(int index, int addr)
         sgitemArr.at(index)->GetData();
         workflow.currentMode = app::workflow::Mode::WaitResponse;
         queryStatus->setText("Запрос отправлен к датчику " + QString::number(addr));
-        responseStatus->clear();
+        setResponseNA();
     }
 }
 
@@ -1894,7 +1933,8 @@ void MainWindow::timerOverflow2()
         if(excluded.count() == 6)
         {
             queryStatus->clear();
-            responseStatus->clear();
+            setResponseNA();
+            currProtocol->setText("Протокол: N/A");
         }
         else
         {
@@ -1906,7 +1946,7 @@ void MainWindow::timerOverflow2()
             {
                 sgitemArr.at(workflow.pollIndex)->Connect(addr + workflow.pollIndex);
                 queryStatus->setText("Подключение к датчику " + QString::number(addr + workflow.pollIndex));
-                responseStatus->clear();
+                setResponseNA();
                 workflow.currentMode = app::workflow::Mode::WaitConnect;
             }
             else
@@ -1914,7 +1954,7 @@ void MainWindow::timerOverflow2()
                 sgitemArr.at(workflow.pollIndex)->GetData();
                 workflow.currentMode = app::workflow::Mode::WaitResponse;
                 queryStatus->setText("Запрос отправлен к датчику " + QString::number(addr + workflow.pollIndex));
-                responseStatus->clear();
+                setResponseNA();
             }
         }
     }
@@ -1976,14 +2016,14 @@ void MainWindow::timerOverflow2()
                      }
 
                     table->verticalHeaderItem(workflow.pollIndex)->setText(QString::number(buff->Nnum));
-                    responseStatus->setText("Ответ получен");
+                    setResponseOk();
                  }
                  else
                  {
                      clearRow(table, workflow.pollIndex);
                      table->item(workflow.pollIndex, 0)->setText("ОБРЫВ");
                      table->verticalHeaderItem(workflow.pollIndex)->setText("");
-                     responseStatus->setText("Нет ответа");
+                     setResponseNoReply();
                  }
              }
              else
@@ -1992,9 +2032,10 @@ void MainWindow::timerOverflow2()
                  table->item(workflow.pollIndex, 0)->setText("ОБРЫВ");
                  table->verticalHeaderItem(workflow.pollIndex)->setText("");
 
-                 responseStatus->setText("Нет ответа");
+                 setResponseNoReply();
 
              }
+             updateProtocolStatus(workflow.pollIndex);
              if(tabIndex == Tabs::calibrationTab)
                  gasMixRadionButtons();
              queryStatus->clear();
@@ -2016,7 +2057,7 @@ void MainWindow::timerOverflow2()
     }
     else if(workflow.currentMode == app::workflow::Mode::ResetCalibration)
     {
-        responseStatus->clear();
+        setResponseNA();
         queryStatus->setText("Сброс градуировки датчика " + QString::number(workflow.deviceAddr));
         sgitemArr.at(workflow.deviceAddr)->ResetCalibration();
         workflow.currentMode = app::workflow::Mode::WaitWriteOk;
@@ -2080,7 +2121,7 @@ void MainWindow::timerOverflow3()
         sgitemArr.at(index)->Connect(addr);
         clearSystemInfoTable(table);
         queryStatus->setText("Подключение к датчику " + QString::number(addr));
-        responseStatus->clear();
+        setResponseNA();
     }
     else if(workflow.currentMode == app::workflow::Mode::ResetDevice)
     {
@@ -2101,20 +2142,21 @@ void MainWindow::timerOverflow3()
             if(data == nullptr)
             {
                 clearSystemInfoTable(table);
-                responseStatus->setText("Нет ответа");
+                setResponseNoReply();
             }
             else
             {
                 populateSystemInfoTable(table, *data, sgitemArr.at(index)->Capabilities());
-                responseStatus->setText("Ответ получен");
+                setResponseOk();
             }
         }
         else
         {
-            responseStatus->setText("Нет ответа");
+            setResponseNoReply();
             clearSystemInfoTable(table);
 
         }
+        updateProtocolStatus(index);
         queryStatus->clear();
         workflow.currentMode = app::workflow::Mode::SendRequestData;
     }
@@ -2123,7 +2165,7 @@ void MainWindow::timerOverflow3()
         sgitemArr.at(index)->GetData();
         workflow.currentMode = app::workflow::Mode::WaitResponse;
         queryStatus->setText("Запрос отправлен к датчику " + QString::number(addr));
-        responseStatus->clear();
+        setResponseNA();
     }
     else
     {
@@ -2368,7 +2410,7 @@ void MainWindow::handleTempCompTabFlow(int index, int addr, QTableWidget* table)
         sgitemArr.at(index)->Connect(addr);
         clearSystemInfoTable(table);
         queryStatus->setText("Подключение к датчику " + QString::number(addr));
-        responseStatus->clear();
+        setResponseNA();
     }
     else if(workflow.currentMode == app::workflow::Mode::WriteData)
     {
@@ -2403,9 +2445,10 @@ void MainWindow::handleTempCompTabFlow(int index, int addr, QTableWidget* table)
             return;
 
         if(state.NoError)
-            responseStatus->setText("Ответ получен");
+            setResponseOk();
         else
-            responseStatus->setText("Нет ответа");
+            setResponseNoReply();
+        updateProtocolStatus(index);
         queryStatus->clear();
         workflow.currentMode = app::workflow::Mode::SendRequestData;
     }
@@ -2414,7 +2457,7 @@ void MainWindow::handleTempCompTabFlow(int index, int addr, QTableWidget* table)
         sgitemArr.at(index)->GetData();
         workflow.currentMode = app::workflow::Mode::WaitResponse;
         queryStatus->setText("Запрос отправлен к датчику " + QString::number(addr));
-        responseStatus->clear();
+        setResponseNA();
     }
 }
 
@@ -2445,9 +2488,6 @@ MainWindow::~MainWindow()
     delete ui;
 }
 } // namespace app::ui
-
-
-
 
 
 

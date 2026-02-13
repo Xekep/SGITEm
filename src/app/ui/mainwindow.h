@@ -82,6 +82,8 @@ private:
     QLabel* responseStatus;
     QLabel* currPort;
     QLabel* currMode;
+    QLabel* currProtocol;
+    QLabel* responseLegend;
     QShortcut* keyCtrlTab;
     QTimer* timer1 = nullptr;
     QTimer* timer2 = nullptr;
@@ -149,6 +151,10 @@ private:
     void handleTempCompTabFlow(int index, int addr, QTableWidget* table);
     void openTrendWindowForRow(int row);
     void appendTrendSample(int absoluteAddr, const domain::SgitemData& data);
+    void setResponseOk();
+    void setResponseNoReply();
+    void setResponseNA();
+    void updateProtocolStatus(int index);
 
 signals:
     void verifyData(bool success);
