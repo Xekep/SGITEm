@@ -21,8 +21,6 @@ AboutWindow::AboutWindow(QWidget *parent) :
                            .arg(VERSION_MINOR)
                            .arg(VERSION_MICRO)
                            .arg(VERSION_BUILD));
-
-    connect(ui->okayButton, &QPushButton::clicked, this, &AboutWindow::close);
 }
 
 AboutWindow::~AboutWindow()

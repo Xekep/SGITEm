@@ -30,24 +30,6 @@ MainWindow::MainWindow(QWidget *parent) :
     timer3->start(850);
     timer4->start(850);
 
-    auto warning = new QLabel(this);
-    warning->resize(600, 100);
-    auto x = (geometry().width() - warning->width()) / 2;
-    auto y = (geometry().height() - warning->height()) / 2;
-    auto pos = (QPoint(x, y));
-    auto font = warning->font();
-    font.setPointSize(11);
-    warning->setStyleSheet("QLabel { color: red; }");
-    warning->setFont(font);
-    warning->setText("Данная версия программы предназначена для газосигнализаторов\n"
-                     "«СГИТЭм» (модификаций СГИТЭм-XX-XX-X-XX-XO-XX),\n"
-                     "выпущенных начиная с января 2022г.");
-    warning->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
-    warning->move(pos);
-    warning->lower();
-    warning->show();
-
-
     ui->mainTableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     ui->thresoldTableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     ui->tempthresoldTableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
