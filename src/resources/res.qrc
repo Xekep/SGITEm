@@ -1,0 +1,15 @@
+<RCC>
+    <qresource prefix="/">
+        <file>icons/cogwheel.png</file>
+        <file>icons/logfile.png</file>
+        <file>icons/start.png</file>
+        <file>icons/stop.png</file>
+        <file>icons/key.png</file>
+        <file>icons/rolling.gif</file>
+        <file>icons/error.png</file>
+        <file>icons/CH4_CO.png</file>
+        <file>icons/reset.png</file>
+        <file>icons/ok.png</file>
+        <file>icons/info.png</file>
+    </qresource>
+</RCC>

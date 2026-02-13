@@ -1,0 +1,6 @@
+﻿#ifndef MINIGMP_GLOBAL_H
+#define MINIGMP_GLOBAL_H
+
+#define MINIGMPSHARED_EXPORT
+
+#endif // MINIGMP_GLOBAL_H

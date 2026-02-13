@@ -1,0 +1,39 @@
+﻿#ifndef WORKFLOWTYPES_H
+#define WORKFLOWTYPES_H
+
+#include <cstdint>
+
+namespace app::workflow
+{
+enum Mode
+{
+    SendRequestData,
+    WaitResponse,
+    WaitWriteOk,
+    WriteSettings,
+    WriteSettings2,
+    WriteCalibAll,
+    WriteCalib,
+    WriteData,
+    WriteTempData,
+    VerifyData,
+    ResetDevice,
+    ResetAllDevices,
+    ResetCalibration,
+    WaitConnect,
+    NOP,
+    ResetCounters,
+    ResetTempData
+};
+
+struct WorkflowState
+{
+    int writeTempCount = 0;
+    int writeTempState = 0;
+    uint32_t writeCalibState = 0;
+    int writeCalibAllCount = -1;
+    uint32_t writeCalibAllState = 0;
+};
+} // namespace app::workflow
+
+#endif // WORKFLOWTYPES_H

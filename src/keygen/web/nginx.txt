@@ -1,0 +1,13 @@
+server {
+  listen 8080;
+  server_name api;
+  root /home/sgitem/;
+  index index.php
+  location /api {
+    rewrite ^/api/(.*)$ /api/index.php?p=$1 last;
+  }
+  location ~\.php$ {
+    include snippets/fastcgi-php.conf;
+    fastcgi_pass unix:/run/php/php7.0-fpm.sock;
+  }
+}

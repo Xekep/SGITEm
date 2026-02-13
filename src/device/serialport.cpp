@@ -1,0 +1,54 @@
+#include "device/serialport.h"
+
+namespace device
+{
+bool SerialPort::Open(const QString comPort, uint baudRate)
+{
+    serial.setPortName(comPort);
+    serial.setBaudRate(baudRate);
+    serial.setStopBits(QSerialPort::OneStop);
+    serial.setParity(QSerialPort::EvenParity);
+    if(serial.open(QIODevice::ReadWrite))
+    {
+        connect(&serial, &QSerialPort::readyRead, [this]()
+        {
+            emit readyRead();
+        });
+
+        return true;
+    }
+    return false;
+}
+
+SerialPort::~SerialPort()
+{
+    Close();
+}
+
+void SerialPort::Close()
+{
+    serial.disconnect();
+    serial.close();
+}
+
+bool SerialPort::IsOpen()
+{
+    return serial.isOpen();
+}
+
+void SerialPort::Send(const QByteArray& buffer)
+{
+    serial.write(buffer);
+}
+
+QByteArray SerialPort::ReadAll()
+{
+    return serial.readAll();
+}
+/*
+bool SerialPort::WaitForBytesWritten(int msecs)
+{
+    return serial.waitForReadyRead(msecs);
+}
+*/
+} // namespace device

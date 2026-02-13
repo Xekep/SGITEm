@@ -1,0 +1,66 @@
+#include "app/ui/loadingwindow.h"
+#include "ui_loadingwindow.h"
+
+namespace app::ui
+{
+LoadingWindow::LoadingWindow(QWidget *parent) :
+    QDialog(parent, Qt::Window | Qt::WindowTitleHint | Qt::CustomizeWindowHint),
+    ui(new Ui::LoadingWindow)
+{
+    ui->setupUi(this);
+    setFixedSize(size());
+    connect(parent, SIGNAL(verifyData(bool)), SLOT(verifyData(bool)));
+    connect(ui->pushButton, SIGNAL(clicked()), SLOT(close()));
+    setAttribute(Qt::WA_DeleteOnClose);
+
+    movie = new QMovie(":/icons/rolling.gif");
+    ui->imgLabel->setMovie(movie);
+    movie->start();
+}
+
+void LoadingWindow::reject()
+{
+    if(canClose)
+        QDialog::reject();
+}
+
+void LoadingWindow::timerEvent(QTimerEvent *e)
+{
+    if(--countdown >= 1)
+        ui->pushButton->setText("OK (" + QString::number(countdown) + ")");
+    else
+        close();
+}
+
+
+void LoadingWindow::verifyData(bool success)
+{
+    canClose = true;
+    setWindowFlags(windowFlags() | Qt::WindowCloseButtonHint);
+    show();
+    ui->pushButton->setEnabled(true);
+    startTimer(1000);
+    ui->imgLabel->clear();
+    int w = ui->imgLabel->width();
+    int h = ui->imgLabel->height();
+    if(success)
+    {
+        QPixmap pixmapTarget = QPixmap(":/icons/ok.png").scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        ui->imgLabel->setPixmap(pixmapTarget);
+        ui->textLabel->setText("Подтверждение пришло");
+    }
+    else
+    {
+        QPixmap pixmapTarget = QPixmap(":/icons/error.png").scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        ui->imgLabel->setPixmap(pixmapTarget);
+        ui->textLabel->setText("Ответ так и не пришел!");
+    }
+}
+
+LoadingWindow::~LoadingWindow()
+{
+    delete movie;
+    delete ui;
+}
+} // namespace app::ui
+

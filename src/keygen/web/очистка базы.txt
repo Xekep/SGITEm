@@ -1,0 +1,1 @@
+TRUNCATE TABLE sgitemkeys.organisations; TRUNCATE TABLE sgitemkeys.sgitemkeys; DELETE FROM sgitemkeys.ids; 

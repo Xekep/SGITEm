@@ -1,0 +1,172 @@
+cmake_minimum_required(VERSION 3.21)
+
+project(calibrate-sgitem LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTOUIC ON)
+set(CMAKE_AUTORCC ON)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+
+find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Widgets SerialPort Network Svg)
+
+set(VERSION_FILE "${CMAKE_SOURCE_DIR}/Build/version.cmake")
+set(VERSION_HEADER "${CMAKE_BINARY_DIR}/generated/build_version.h")
+set(INCREMENT_SCRIPT "${CMAKE_SOURCE_DIR}/Build/increment_build.cmake")
+
+execute_process(
+    COMMAND ${CMAKE_COMMAND}
+    -DVERSION_FILE=${VERSION_FILE}
+    -DOUTPUT_HEADER=${VERSION_HEADER}
+    -DINCREMENT=0
+    -P ${INCREMENT_SCRIPT}
+)
+
+add_custom_target(increment_version ALL
+    COMMAND ${CMAKE_COMMAND}
+            -DVERSION_FILE=${VERSION_FILE}
+            -DOUTPUT_HEADER=${VERSION_HEADER}
+            -DINCREMENT=1
+            -P ${INCREMENT_SCRIPT}
+    BYPRODUCTS ${VERSION_HEADER}
+    COMMENT "Increment build version"
+    VERBATIM
+)
+
+function(enable_qt_deploy target_name)
+    if(WIN32)
+        get_target_property(_qmake_executable Qt6::qmake IMPORTED_LOCATION)
+        get_filename_component(_qt_bin_dir "${_qmake_executable}" DIRECTORY)
+        find_program(WINDEPLOYQT_EXECUTABLE windeployqt HINTS "${_qt_bin_dir}")
+        if(WINDEPLOYQT_EXECUTABLE)
+            add_custom_command(TARGET ${target_name} POST_BUILD
+                COMMAND "${WINDEPLOYQT_EXECUTABLE}"
+                        --compiler-runtime
+                        --no-translations
+                        --no-system-d3d-compiler
+                        --no-system-dxc-compiler
+                        --no-opengl-sw
+                        --dir "$<TARGET_FILE_DIR:${target_name}>"
+                        "$<TARGET_FILE:${target_name}>"
+                COMMENT "Deploying Qt runtime for ${target_name}"
+                VERBATIM
+            )
+        endif()
+    endif()
+endfunction()
+
+set(SGITEM_SOURCES
+    crypto/bigint.cpp
+    crypto/mini-gmp.c
+    crypto/qrsaencryption.cpp
+    main.cpp
+    app/ui/mainwindow.cpp
+    app/ui/settingswindow.cpp
+    app/core/settings.cpp
+    app/ui/loadingwindow.cpp
+    app/core/journal.cpp
+    app/ui/progresswindow.cpp
+    app/ui/enteringkeycode.cpp
+    app/ui/activatewindow.cpp
+    app/core/activate.cpp
+    app/core/chart.cpp
+    device/serialport.cpp
+    device/devicesession.cpp
+    device/devicebackend.cpp
+    device/threadeddevicesession.cpp
+    workflow/workflowcontroller.cpp
+    protocol/sgitemprotocol.cpp
+    protocol/modbusencrypt.cpp
+    protocol/modbusprotocol.cpp
+    protocol/legacyprotocol.cpp
+    app/ui/aboutwindow.cpp
+    protocol/protocolcodec.cpp
+)
+
+set(SGITEM_HEADERS
+    domain/sgitem.h
+    crypto/bigint.h
+    crypto/mini-gmp.h
+    crypto/minigmp_global.h
+    crypto/qrsaencryption.h
+    domain/fixed.h
+    app/ui/mainwindow.h
+    app/ui/settingswindow.h
+    app/core/settings.h
+    app/ui/loadingwindow.h
+    app/core/journal.h
+    app/ui/progresswindow.h
+    app/ui/enteringkeycode.h
+    app/ui/activatewindow.h
+    app/core/activate.h
+    app/core/chart.h
+    device/serialport.h
+    device/devicesession.h
+    device/devicebackend.h
+    device/threadeddevicesession.h
+    workflow/workflowcontroller.h
+    workflow/workflowtypes.h
+    device/port.h
+    domain/sgitemdata.h
+    protocol/sgitemprotocol.h
+    protocol/modbusencrypt.h
+    protocol/modbusprotocol.h
+    protocol/legacyprotocol.h
+    app/ui/aboutwindow.h
+    app/ui/theme.h
+    protocol/protocolcodec.h
+)
+
+set(SGITEM_FORMS
+    app/ui/mainwindow.ui
+    app/ui/settingswindow.ui
+    app/ui/loadingwindow.ui
+    app/ui/progresswindow.ui
+    app/ui/enteringkeycode.ui
+    app/ui/activatewindow.ui
+    app/ui/aboutwindow.ui
+)
+
+set(SGITEM_PLATFORM_SOURCES)
+if(WIN32)
+    list(APPEND SGITEM_PLATFORM_SOURCES resources/SGITEM_resource.rc)
+endif()
+
+qt_add_executable(SGITEM WIN32
+    ${SGITEM_SOURCES}
+    ${SGITEM_HEADERS}
+    ${SGITEM_FORMS}
+    resources/res.qrc
+    ${SGITEM_PLATFORM_SOURCES}
+)
+
+set_target_properties(SGITEM PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+    AUTOMOC_COMPILER_PREDEFINES OFF
+)
+
+target_include_directories(SGITEM PRIVATE
+    ${CMAKE_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/crypto
+    ${CMAKE_BINARY_DIR}/generated
+)
+
+if(MINGW)
+    target_compile_options(SGITEM PRIVATE -mno-ms-bitfields)
+endif()
+
+target_link_libraries(SGITEM PRIVATE
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Widgets
+    Qt6::SerialPort
+    Qt6::Network
+    Qt6::Svg
+)
+
+add_dependencies(SGITEM increment_version)
+enable_qt_deploy(SGITEM)
+
+add_subdirectory(keygen)
+

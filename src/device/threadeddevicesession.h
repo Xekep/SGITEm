@@ -1,0 +1,48 @@
+#ifndef THREADEDDEVICESESSION_H
+#define THREADEDDEVICESESSION_H
+
+#include "device/devicesession.h"
+
+namespace device
+{
+class DeviceBackend;
+
+class ThreadedDeviceSession final : public IDeviceSession
+{
+public:
+    ThreadedDeviceSession(DeviceBackend& backend, int index);
+    ~ThreadedDeviceSession() override = default;
+
+    bool OpenProtocol(Port* port, bool autoReconnect = true) override;
+    bool IsOpen() override;
+    void CloseProtocol() override;
+    void GetData() override;
+    void SendData(const domain::SgitemData& data) override;
+    void Connect(uint8_t slaveAddr) override;
+    void Disconnect() override;
+    void SetGasMixSettings1(numeric::fixed gasMix, uint orgID) override;
+    void SetGasMixSettings2(numeric::fixed gasMix, uint orgID) override;
+    void SetGasMixSettings3(numeric::fixed gasMix, uint orgID) override;
+    void SetPrimarySettings(const domain::PrimarySettings& settings) override;
+    void SetTempCorr(int8_t temp) override;
+    void SetTempComp(const domain::TempComp& tempComp) override;
+    int GetGasType() override;
+    void ResetDevice() override;
+    void ResetCalibration() override;
+    domain::DeviceState GetState() override;
+    std::unique_ptr<domain::SgitemData> Result() override;
+    bool IsConnected() override;
+    void ResetCounters() override;
+    void ResetTempCorr() override;
+    ActiveProtocol Protocol() const override;
+    DeviceCapabilities Capabilities() const override;
+
+private:
+    DeviceBackend& backend;
+    int index = 0;
+};
+} // namespace device
+
+#endif // THREADEDDEVICESESSION_H
+
+

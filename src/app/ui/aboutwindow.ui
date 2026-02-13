@@ -1,0 +1,220 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>AboutWindow</class>
+ <widget class="QMainWindow" name="AboutWindow">
+  <property name="windowModality">
+   <enum>Qt::WindowModal</enum>
+  </property>
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>460</width>
+    <height>433</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Информация о программе</string>
+  </property>
+  <property name="toolButtonStyle">
+   <enum>Qt::ToolButtonIconOnly</enum>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <widget class="QGraphicsView" name="graphicsView">
+    <property name="geometry">
+     <rect>
+      <x>0</x>
+      <y>0</y>
+      <width>461</width>
+      <height>121</height>
+     </rect>
+    </property>
+    <property name="sizePolicy">
+     <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
+      <horstretch>0</horstretch>
+      <verstretch>0</verstretch>
+     </sizepolicy>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">background: qlineargradient( x1:0 y1:0, x2:1 y2:0, stop:0 #000000, stop:1 #FFFFFF);</string>
+    </property>
+    <property name="frameShape">
+     <enum>QFrame::NoFrame</enum>
+    </property>
+   </widget>
+   <widget class="QWidget" name="layoutWidget">
+    <property name="geometry">
+     <rect>
+      <x>370</x>
+      <y>20</y>
+      <width>77</width>
+      <height>34</height>
+     </rect>
+    </property>
+    <layout class="QVBoxLayout" name="verticalLayout_3">
+     <item>
+      <widget class="QLabel" name="label_2">
+       <property name="text">
+        <string>&lt;a href=&quot;https://www.ite.spb.ru/&quot;&gt;www.ite.spb.ru&lt;/a&gt;</string>
+       </property>
+       <property name="openExternalLinks">
+        <bool>true</bool>
+       </property>
+       <property name="textInteractionFlags">
+        <set>Qt::TextBrowserInteraction</set>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLabel" name="label_3">
+       <property name="text">
+        <string>pio@ite.spb.ru</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </widget>
+   <widget class="QWidget" name="layoutWidget_2">
+    <property name="geometry">
+     <rect>
+      <x>10</x>
+      <y>130</y>
+      <width>441</width>
+      <height>292</height>
+     </rect>
+    </property>
+    <layout class="QHBoxLayout" name="horizontalLayout">
+     <item>
+      <layout class="QVBoxLayout" name="verticalLayout_2">
+       <item>
+        <widget class="QLabel" name="labelInfo">
+         <property name="text">
+          <string>Программа настройки и градуировки SGITEm
+Версия: %1.%2.%3 сборка %4
+© ООО «СПб Институт Теплоэнергетики».
+Все права защищены.</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label">
+         <property name="text">
+          <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Сторонние компоненты:&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QListWidget" name="listWidget">
+         <item>
+          <property name="text">
+           <string>QtBigInt6.dll		под лицензией MIT</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Qt Charts module		под лицензией GNU LGPL v3</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>mini-gmp/qrsa		под лицензией GNU LGPL v3</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Qt6OpenGL.dll		под лицензией GNU LGPL v3</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Qt6Svg.dll		под лицензией GNU LGPL v3</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Qt6Widgets.dll 	под лицензией GNU LGPL v3</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Qt6Gui.dll 		под лицензией GNU LGPL v3</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Qt6SerialPort.dll	под лицензией GNU LGPL v3</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Qt6Core.dll 		под лицензией GNU LGPL v3</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>qgif.dll 		под лицензией GNU LGPL v3</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>qwindowsvistastyle.dll 	под лицензией GNU LGPL v3</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Пиктограммы 	Freepik</string>
+          </property>
+         </item>
+        </widget>
+       </item>
+      </layout>
+     </item>
+     <item>
+      <layout class="QVBoxLayout" name="verticalLayout">
+       <item>
+        <spacer name="verticalSpacer">
+         <property name="orientation">
+          <enum>Qt::Vertical</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>20</width>
+           <height>40</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+       <item>
+        <widget class="QPushButton" name="okayButton">
+         <property name="text">
+          <string>OK</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </item>
+    </layout>
+   </widget>
+   <widget class="QLabel" name="label_4">
+    <property name="geometry">
+     <rect>
+      <x>0</x>
+      <y>0</y>
+      <width>291</width>
+      <height>120</height>
+     </rect>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">background-image: url(:/icons/CH4_CO.png);
+background-repeat: no-repeat;</string>
+    </property>
+    <property name="text">
+     <string/>
+    </property>
+   </widget>
+  </widget>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
+

@@ -1,0 +1,86 @@
+#ifndef SGITEMPROTOCOL_H
+#define SGITEMPROTOCOL_H
+
+#include <QObject>
+#include <atomic>
+#include <mutex>
+#include <memory>
+#include "protocol/modbusprotocol.h"
+#include "protocol/legacyprotocol.h"
+#include "protocol/protocolcodec.h"
+#include "domain/sgitem.h"
+
+namespace protocol
+{
+class SgitemProtocol : public domain::Sgitem
+{
+    Q_OBJECT
+public:
+    ~SgitemProtocol();
+    bool OpenProtocol(device::Port* port, bool autoReconnect = true);
+    bool IsOpen() { return modbus.IsOpen(); };
+    void CloseProtocol();
+    void GetData();
+    void SendData(const domain::SgitemData& data);
+    void Connect(uint8_t slaveAddr);
+    void Disconnect();
+    void SetGasMixSettings1(numeric::fixed gasMix, uint orgID);
+    void SetGasMixSettings2(numeric::fixed gasMix, uint orgID);
+    void SetGasMixSettings3(numeric::fixed gasMix, uint orgID);
+    void SetPrimarySettings(const domain::PrimarySettings& settings);
+    void SetTempCorr(int8_t temp);
+    void SetTempComp(const domain::TempComp& tempComp);
+    int GetGasType();
+    void ResetDevice();
+    static void ResetDeviceBroadcast(device::Port& port);
+    void ResetCalibration();
+    domain::DeviceState GetState();
+    std::unique_ptr<domain::SgitemData> Result();
+    bool IsConnected() override { return GetState().Connected; };
+    void ResetCounters();
+    void ResetTempCorr();
+    bool IsModern() override;
+
+private:
+    ModbusProtocol modbus;
+    LegacyProtocol legacy;
+    uint8_t slaveAddr;
+    bool autoReconnect;
+    std::atomic_bool busy{false};
+    std::mutex dataMutex;
+    domain::SgitemData data;
+    bool bisy = false;
+    device::Port* port = nullptr;
+    bool _notconnected = false;
+    bool modernRequested = true;
+    bool modernConnected = false;
+    bool legacyConnected = false;
+    bool connectInProgress = false;
+    ModernProtocolCodec modernCodec;
+    LegacyProtocolCodec legacyCodec;
+    const IProtocolCodec* codec = &modernCodec;
+
+    bool BeginOperation();
+    void EndOperation();
+    bool RequiresModernForWrite();
+    QByteArray BuildLegacyPayload() const;
+    void EmitWriteFailure();
+
+private slots:
+    void ModbusReadFinished();
+    void ModbusWriteFinished(bool success = true);
+    void ModbusConnected(bool);
+    void LegacyReadFinished();
+    void LegacyWriteFinished(bool success);
+
+
+signals:
+    void ReadFinished(bool);
+    void WriteFinished(bool);
+    void Connected(bool);
+};
+} // namespace protocol
+
+#endif // SGITEMPROTOCOL_H
+
+
