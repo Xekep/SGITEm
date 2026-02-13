@@ -1,6 +1,8 @@
 ﻿#include "app/ui/mainwindow.h"
 #include "ui_mainwindow.h"
 #include "build_version.h"
+#include <QMouseEvent>
+#include <algorithm>
 
 namespace app::ui
 {
@@ -186,10 +188,12 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->workModeTableWidget->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(ui->workModeTableWidget, SIGNAL(customContextMenuRequested(QPoint)), SLOT(workTableMenu(QPoint)));
     connect(ui->workModeTableWidget->verticalHeader(), SIGNAL(sectionClicked(int)), SLOT(togglePollRow(int)));
+    ui->workModeTableWidget->verticalHeader()->viewport()->installEventFilter(this);
     connect(ui->workModeTableWidget, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
     ui->calibrationTableWidget->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(ui->calibrationTableWidget, SIGNAL(customContextMenuRequested(QPoint)), SLOT(calibrationTableMenu(QPoint)));
     connect(ui->calibrationTableWidget->verticalHeader(), SIGNAL(sectionClicked(int)), SLOT(togglePollRow(int)));
+    ui->calibrationTableWidget->verticalHeader()->viewport()->installEventFilter(this);
     connect(ui->calibrationTableWidget, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
     ui->systemInfoTableWidget->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(ui->systemInfoTableWidget, SIGNAL(customContextMenuRequested(QPoint)), SLOT(systemInfoTableMenu(QPoint)));
@@ -209,6 +213,16 @@ MainWindow::MainWindow(QWidget *parent) :
     initHotkeys();
     ui->layoutWidget_14->setVisible(false);
     ui->layoutWidget_3->setVisible(false);
+    ui->layoutWidget_18->setVisible(false);
+    ui->layoutWidget_19->setVisible(false);
+    ui->layoutWidget_20->setVisible(false);
+    ui->GMALL2->setVisible(false);
+    ui->GMALL3->setVisible(false);
+    ui->GMALL1->setText("Градуировать выбранные");
+    ui->GMALL1->setToolTip("Градуировать выбранные датчики текущим ПГС");
+    ui->calibrationTableWidget->setSelectionBehavior(QAbstractItemView::SelectRows);
+    ui->calibrationTableWidget->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    syncExcludedRowInteractivity();
 
     chart = new app::core::Chart(ui->plot);
 }
@@ -358,8 +372,20 @@ void MainWindow::workTableMenu(QPoint pos)
 void MainWindow::calibrationTableMenu(QPoint pos)
 {
     QTableWidget* table = ui->calibrationTableWidget;
-    uint index = table->itemAt(pos)->row();
+    auto* item = table->itemAt(pos);
+    if (item == nullptr)
+        return;
+    uint index = item->row();
     uint addr = index + ui->addrSpinBox3->value();
+
+    if (excluded.contains(static_cast<int>(index)))
+        return;
+
+    if (!table->selectionModel()->isRowSelected(static_cast<int>(index), QModelIndex()))
+    {
+        table->clearSelection();
+        table->selectRow(static_cast<int>(index));
+    }
 
     if(!sgitemArr.at(index)->GetState().Connected) return;
 
@@ -374,12 +400,15 @@ void MainWindow::calibrationTableMenu(QPoint pos)
         QAction* action1 = new QAction("Показать журналы", this);
         QAction* action2 = new QAction("Обнулить градуировку", this);
         QAction* action3 = new QAction("Сброс", this);
+        QAction* action4 = new QAction("Градуировать выбранным ПГС", this);
         title->setEnabled(false);
         menu->addAction(title);
         menu->addSeparator();
+        menu->addAction(action4);
         menu->addAction(action1);
         menu->addAction(action2);
         menu->addAction(action3);
+        connect(action4, &QAction::triggered, this, &MainWindow::calibrateAll);
         connect(action1, &QAction::triggered, [this, SN] { openJournalMenu(SN); });
         connect(action2, &QAction::triggered, [this, index] { resetCalibrationMenu(index); });
         connect(action3, &QAction::triggered, [this, addr] { resetDeviceMenu(addr); });
@@ -462,6 +491,61 @@ void MainWindow::setupPrimarySettingsTabLayout()
     ui->horizontalLayout_4->setSpacing(8);
     ui->horizontalLayout_9->setContentsMargins(0, 0, 0, 0);
     ui->horizontalLayout_9->setSpacing(8);
+}
+
+void MainWindow::syncExcludedRowInteractivity()
+{
+    auto* sel = ui->calibrationTableWidget->selectionModel();
+    if (sel != nullptr)
+    {
+        for (int row = 0; row < 6; ++row)
+        {
+            if (excluded.contains(row))
+                sel->select(ui->calibrationTableWidget->model()->index(row, 0),
+                            QItemSelectionModel::Deselect | QItemSelectionModel::Rows);
+        }
+    }
+
+    for (int row = 0; row < 6; ++row)
+    {
+        const bool selectable = !excluded.contains(row);
+
+        for (int col = 0; col < ui->calibrationTableWidget->columnCount(); ++col)
+        {
+            auto* item = ui->calibrationTableWidget->item(row, col);
+            if (item == nullptr)
+                continue;
+            Qt::ItemFlags flags = item->flags();
+            if (selectable)
+                flags |= Qt::ItemIsSelectable;
+            else
+                flags &= ~Qt::ItemIsSelectable;
+            item->setFlags(flags);
+        }
+
+    }
+}
+
+void MainWindow::setRowExcluded(int row, bool exclude)
+{
+    if (row < 0 || row >= 6)
+        return;
+
+    if (exclude)
+    {
+        if (!excluded.contains(row))
+            excluded.append(row);
+        clearRow(ui->workModeTableWidget, row);
+        clearRow(ui->calibrationTableWidget, row);
+        setRowColor(ui->workModeTableWidget, row, ::ui::theme::kDisabled);
+        setRowColor(ui->calibrationTableWidget, row, ::ui::theme::kDisabled);
+    }
+    else
+    {
+        excluded.removeAll(row);
+        setRowColor(ui->workModeTableWidget, row, ::ui::theme::kNormal);
+        setRowColor(ui->calibrationTableWidget, row, ::ui::theme::kNormal);
+    }
 }
 
 void MainWindow::setResponseOk()
@@ -612,6 +696,18 @@ void MainWindow::resetWriteCalibState()
 void MainWindow::resetWriteCalibAllState()
 {
     workflow.resetWriteCalibAllState();
+    if (selectionCalibrationInProgress)
+    {
+        excluded = excludedBackupForSelection;
+        excludedBackupForSelection.clear();
+        selectionCalibrationInProgress = false;
+        if (ui->tabWidget->currentIndex() == Tabs::workModeTab)
+            rowsColorRedraw(ui->workModeTableWidget);
+        else if (ui->tabWidget->currentIndex() == Tabs::calibrationTab)
+            rowsColorRedraw(ui->calibrationTableWidget);
+        syncExcludedRowInteractivity();
+        gasMixRadionButtons();
+    }
 }
 
 void MainWindow::resetWorkflowState()
@@ -806,33 +902,96 @@ void MainWindow::handleWriteCalibAllMode(int addr)
 
 void MainWindow::togglePollRow(int row)
 {
+    if (suppressNextHeaderClick)
+    {
+        suppressNextHeaderClick = false;
+        return;
+    }
+
     if (row < 0 || row >= 6)
         return;
 
     const bool nowExcluded = !excluded.contains(row);
-    if (nowExcluded)
-    {
-        excluded.append(row);
-        clearRow(ui->workModeTableWidget, row);
-        clearRow(ui->calibrationTableWidget, row);
-        setRowColor(ui->workModeTableWidget, row, ::ui::theme::kDisabled);
-        setRowColor(ui->calibrationTableWidget, row, ::ui::theme::kDisabled);
-    }
-    else
-    {
-        excluded.removeAll(row);
-        setRowColor(ui->workModeTableWidget, row, ::ui::theme::kNormal);
-        setRowColor(ui->calibrationTableWidget, row, ::ui::theme::kNormal);
-    }
+    setRowExcluded(row, nowExcluded);
 
     const int tabIndex = ui->tabWidget->currentIndex();
     if (tabIndex == Tabs::workModeTab)
         rowsColorRedraw(ui->workModeTableWidget);
     else if (tabIndex == Tabs::calibrationTab)
         rowsColorRedraw(ui->calibrationTableWidget);
+    syncExcludedRowInteractivity();
 
     if (tabIndex == Tabs::calibrationTab)
         gasMixRadionButtons();
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event)
+{
+    QHeaderView* header = nullptr;
+    if (watched == ui->workModeTableWidget->verticalHeader()->viewport())
+        header = ui->workModeTableWidget->verticalHeader();
+    else if (watched == ui->calibrationTableWidget->verticalHeader()->viewport())
+        header = ui->calibrationTableWidget->verticalHeader();
+    if (header == nullptr)
+        return QMainWindow::eventFilter(watched, event);
+
+    if (event->type() == QEvent::MouseButtonPress)
+    {
+        auto* me = static_cast<QMouseEvent*>(event);
+        if (me->button() == Qt::LeftButton)
+        {
+            const int row = header->logicalIndexAt(me->position().toPoint());
+            if (row >= 0 && row < 6)
+            {
+                headerDragSelectionActive = true;
+                headerDragStartRow = row;
+                headerDragEndRow = row;
+                activeHeaderForDrag = header;
+            }
+        }
+    }
+    else if (event->type() == QEvent::MouseMove)
+    {
+        if (headerDragSelectionActive && activeHeaderForDrag == header)
+        {
+            auto* me = static_cast<QMouseEvent*>(event);
+            if (me->buttons() & Qt::LeftButton)
+            {
+                const int row = header->logicalIndexAt(me->position().toPoint());
+                if (row >= 0 && row < 6)
+                    headerDragEndRow = row;
+            }
+        }
+    }
+    else if (event->type() == QEvent::MouseButtonRelease)
+    {
+        auto* me = static_cast<QMouseEvent*>(event);
+        if (headerDragSelectionActive && activeHeaderForDrag == header && me->button() == Qt::LeftButton)
+        {
+            const int start = std::min(headerDragStartRow, headerDragEndRow);
+            const int end = std::max(headerDragStartRow, headerDragEndRow);
+            headerDragSelectionActive = false;
+            activeHeaderForDrag = nullptr;
+
+            if (start >= 0 && end >= 0 && end - start >= 1)
+            {
+                suppressNextHeaderClick = true;
+                for (int row = start; row <= end; ++row)
+                    setRowExcluded(row, true);
+
+                const int tabIndex = ui->tabWidget->currentIndex();
+                if (tabIndex == Tabs::workModeTab)
+                    rowsColorRedraw(ui->workModeTableWidget);
+                else if (tabIndex == Tabs::calibrationTab)
+                    rowsColorRedraw(ui->calibrationTableWidget);
+                syncExcludedRowInteractivity();
+                if (tabIndex == Tabs::calibrationTab)
+                    gasMixRadionButtons();
+            }
+        }
+    }
+
+    return QMainWindow::eventFilter(watched, event);
 }
 
 void MainWindow::tabChanged(int index)
@@ -884,6 +1043,8 @@ void MainWindow::tabChanged(int index)
     workflow.pollIndex = 0;
     if(index != Tabs::systemInfoTab)
         rowsColorRedraw(table);
+    if(index == Tabs::workModeTab || index == Tabs::calibrationTab)
+        syncExcludedRowInteractivity();
     if(index == Tabs::calibrationTab)
         gasMixRadionButtons();
 }
@@ -960,8 +1121,31 @@ void MainWindow::minusButton()
 
 void MainWindow::calibrateAll()
 {
-    if(!calibTableOk || excluded.count() == 6) return;
-    progresswindow* _loading = new progresswindow("Градуировка датчиков", 6 - excluded.count(), this);
+    if(!calibTableOk)
+        return;
+
+    QVector<int> selectedRows;
+    const auto selected = ui->calibrationTableWidget->selectionModel()->selectedRows();
+    for (const QModelIndex& idx : selected)
+    {
+        const int row = idx.row();
+        if (row >= 0 && row < 6 && !selectedRows.contains(row))
+            selectedRows.append(row);
+    }
+    std::sort(selectedRows.begin(), selectedRows.end());
+    if (selectedRows.isEmpty())
+        return;
+
+    excludedBackupForSelection = excluded;
+    selectionCalibrationInProgress = true;
+    excluded.clear();
+    for (int i = 0; i < 6; ++i)
+    {
+        if (!selectedRows.contains(i))
+            excluded.append(i);
+    }
+
+    progresswindow* _loading = new progresswindow("Градуировка датчиков", selectedRows.count(), this);
     _loading->show();
     resetWriteCalibAllState();
     workflow.currentMode = app::workflow::Mode::WriteCalibAll;
@@ -1318,18 +1502,14 @@ void MainWindow::gasMixRadionButtons()
 
 void MainWindow::setEnabledGasMixAllButton(int gasMix, bool enable)
 {
-    switch(gasMix)
-    {
-        case GasMixTable::GasMix1:
-            ui->GMALL1->setEnabled(enable);
-            break;
-        case GasMixTable::GasMix2:
-            ui->GMALL2->setEnabled(enable);
-            break;
-        case GasMixTable::GasMix3:
-            ui->GMALL3->setEnabled(enable);
-            break;
-    }
+    QString pgs = "ПГС 1";
+    if (gasMix == GasMixTable::GasMix2)
+        pgs = "ПГС 2";
+    else if (gasMix == GasMixTable::GasMix3)
+        pgs = "ПГС 3";
+
+    ui->GMALL1->setEnabled(enable);
+    ui->GMALL1->setToolTip("Градуировать выбранные датчики " + pgs);
 }
 
 void MainWindow::typeGasDetector()

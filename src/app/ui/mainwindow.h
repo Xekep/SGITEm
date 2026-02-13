@@ -14,6 +14,7 @@
 #include <QModelIndex>
 #include <QMessageBox>
 #include <QTableWidget>
+#include <QHeaderView>
 #include <QByteArray>
 #include <QMap>
 #include <QHash>
@@ -103,6 +104,8 @@ private:
     domain::TempComp newTCompSettings;
     app::core::Chart* chart;
     QHash<int, QPointer<app::ui::trend::TrendWindow>> trendWindows;
+    QVector<int> excludedBackupForSelection;
+    bool selectionCalibrationInProgress = false;
 
     void readSettingsFile();
     void setTempThresoldTableItem(int indexColumn, int value);
@@ -154,6 +157,8 @@ private:
     void setResponseNA();
     void updateProtocolStatus(int index);
     void setupPrimarySettingsTabLayout();
+    void syncExcludedRowInteractivity();
+    void setRowExcluded(int row, bool exclude);
 
 signals:
     void verifyData(bool success);
@@ -200,6 +205,16 @@ private slots:
     void resetAllDevicesButton();
     void togglePollRow(int row);
     void workOrCalibTableDoubleClicked(int row, int column);
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
+private:
+    bool headerDragSelectionActive = false;
+    bool suppressNextHeaderClick = false;
+    int headerDragStartRow = -1;
+    int headerDragEndRow = -1;
+    QPointer<QHeaderView> activeHeaderForDrag;
 };
 } // namespace app::ui
 
