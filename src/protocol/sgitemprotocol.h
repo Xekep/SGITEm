@@ -56,6 +56,8 @@ private:
     bool modernConnected = false;
     bool legacyConnected = false;
     bool connectInProgress = false;
+    bool legacyProbeInProgress = false;
+    bool readInProgress = false;
     ModernProtocolCodec modernCodec;
     LegacyProtocolCodec legacyCodec;
     const IProtocolCodec* codec = &modernCodec;

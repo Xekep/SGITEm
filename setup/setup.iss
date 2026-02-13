@@ -38,7 +38,6 @@ SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayIcon={app}\{#MyAppExeName}
 DirExistsWarning=no
-WizardResizable=no
 VersionInfoVersion={#MyAppVersion}
 WizardImageFile=WizardImage.bmp
 

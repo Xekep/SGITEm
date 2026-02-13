@@ -1,4 +1,4 @@
-#include "app/ui/mainwindow.h"
+﻿#include "app/ui/mainwindow.h"
 #include "ui_mainwindow.h"
 #include "build_version.h"
 
@@ -38,7 +38,7 @@ MainWindow::MainWindow(QWidget *parent) :
     warning->setStyleSheet("QLabel { color: red; }");
     warning->setFont(font);
     warning->setText("Данная версия программы предназначена для газосигнализаторов\n"
-                     "«СГИТЭм» (Модификаций СГИТЭм-XX-XX-X-XX-XO-XX),\n"
+                     "«СГИТЭм» (модификаций СГИТЭм-XX-XX-X-XX-XO-XX),\n"
                      "выпущенных начиная с января 2022г.");
     warning->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
     warning->move(pos);
@@ -162,8 +162,10 @@ MainWindow::MainWindow(QWidget *parent) :
 
     ui->workModeTableWidget->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(ui->workModeTableWidget, SIGNAL(customContextMenuRequested(QPoint)), SLOT(workTableMenu(QPoint)));
+    connect(ui->workModeTableWidget, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
     ui->calibrationTableWidget->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(ui->calibrationTableWidget, SIGNAL(customContextMenuRequested(QPoint)), SLOT(calibrationTableMenu(QPoint)));
+    connect(ui->calibrationTableWidget, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
     ui->systemInfoTableWidget->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(ui->systemInfoTableWidget, SIGNAL(customContextMenuRequested(QPoint)), SLOT(systemInfoTableMenu(QPoint)));
 
@@ -398,6 +400,49 @@ void MainWindow::resetAllDevicesButton()
     workflow.currentMode = app::workflow::Mode::ResetAllDevices;
     progresswindow* _loading = new progresswindow("Сброс датчиков", 1,this);
     _loading->show();
+}
+
+void MainWindow::openTrendWindowForRow(int row)
+{
+    if (row < 0 || row > 5)
+        return;
+
+    const int baseAddr = ui->addrSpinBox3->value();
+    const int absoluteAddr = baseAddr + row;
+    auto window = trendWindows.value(absoluteAddr);
+    if (window == nullptr)
+    {
+        int sensorType = FLAG_CH4_TYPE;
+        auto current = sgitemArr.at(row)->Result();
+        if (current != nullptr)
+            sensorType = current->Type.SensorType;
+
+        window = new app::ui::trend::TrendWindow(absoluteAddr, sensorType, this);
+        window->setAttribute(Qt::WA_DeleteOnClose);
+        trendWindows.insert(absoluteAddr, window);
+        connect(window, &QObject::destroyed, this, [this, absoluteAddr]() {
+            trendWindows.remove(absoluteAddr);
+        });
+    }
+
+    window->show();
+    window->raise();
+    window->activateWindow();
+}
+
+void MainWindow::appendTrendSample(int absoluteAddr, const domain::SgitemData& data)
+{
+    auto window = trendWindows.value(absoluteAddr);
+    if (window == nullptr)
+        return;
+
+    window->AppendSample(static_cast<double>(data.C), data.Type.SensorType, data.iFlags.raw());
+}
+
+void MainWindow::workOrCalibTableDoubleClicked(int row, int column)
+{
+    Q_UNUSED(column)
+    openTrendWindowForRow(row);
 }
 
 void MainWindow::resetDeviceMenu(uint addr)
@@ -1090,8 +1135,8 @@ void MainWindow::readSettingsButton()
         }
         else
         {
-            ui->tempthresoldTableWidget->item(0, 0)->setText("N/A");
-            ui->tempthresoldTableWidget->item(0, 1)->setText("N/A");
+            setTempThresoldTableItem(ThresoldTable::Thresold1, 40);
+            setTempThresoldTableItem(ThresoldTable::Thresold2, 70);
         }
 
         setttingsTabChanged();
@@ -1818,7 +1863,11 @@ void MainWindow::timerOverflow2()
 
     if(workflow.currentMode == app::workflow::Mode::WaitConnect)
     {
-        if(!sgitemArr.at(workflow.pollIndex)->GetState().Connected)
+        const auto state = sgitemArr.at(workflow.pollIndex)->GetState();
+        if (state.Bisy)
+            return;
+
+        if(!state.Connected)
         {
             if(!excluded.contains(workflow.pollIndex))
             {
@@ -1882,6 +1931,8 @@ void MainWindow::timerOverflow2()
 
                  if(buff != nullptr)
                  {
+                     appendTrendSample(addr + workflow.pollIndex, *buff);
+
                      QString str;
                      if (buff->Type.SensorType == FLAG_CO_TYPE)
                          str = "CO";

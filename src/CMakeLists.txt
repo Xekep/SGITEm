@@ -7,6 +7,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
 set(APP_OUTPUT_DIR "${CMAKE_SOURCE_DIR}/build")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE "${APP_OUTPUT_DIR}")
@@ -99,6 +102,7 @@ set(SGITEM_SOURCES
     protocol/modbusprotocol.cpp
     protocol/legacyprotocol.cpp
     app/ui/aboutwindow.cpp
+    app/ui/trend/trendwindow.cpp
     protocol/protocolcodec.cpp
 )
 
@@ -132,6 +136,7 @@ set(SGITEM_HEADERS
     protocol/modbusprotocol.h
     protocol/legacyprotocol.h
     app/ui/aboutwindow.h
+    app/ui/trend/trendwindow.h
     app/ui/theme.h
     protocol/protocolcodec.h
 )

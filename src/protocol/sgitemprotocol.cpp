@@ -75,6 +75,7 @@ void SgitemProtocol::CloseProtocol()
     modernConnected = false;
     legacyConnected = false;
     connectInProgress = false;
+    legacyProbeInProgress = false;
 }
 
 bool SgitemProtocol::BeginOperation()
@@ -91,6 +92,7 @@ void SgitemProtocol::EndOperation()
 {
     bisy = false;
     busy.store(false);
+    readInProgress = false;
 }
 
 bool SgitemProtocol::RequiresModernForWrite()
@@ -110,7 +112,7 @@ void SgitemProtocol::EmitWriteFailure()
 
 QByteArray SgitemProtocol::BuildLegacyPayload() const
 {
-    QByteArray payload(90, '\0');
+    QByteArray payload(91, '\0');
     setF32LE(payload, 0, static_cast<float>(data.U));
     setF32LE(payload, 4, static_cast<float>(data.C));
     setF32LE(payload, 8, static_cast<float>(data.P1));
@@ -139,12 +141,15 @@ QByteArray SgitemProtocol::BuildLegacyPayload() const
     setU8(payload, 80, data.Nnum);
     setI8(payload, 81, data.T);
     setU8(payload, 82, toLegacyTypeByte(data.Type));
-    setU8(payload, 83, data.Valv ? 1 : 0);
-    setU16LE(payload, 84, 0);
-    setU8(payload, 86, data.iFlags.raw() & 0xFF);
-    setU8(payload, 87, data.eFlags.raw());
-    setU8(payload, 88, data.vMaj);
-    setU8(payload, 89, data.vMin);
+    // Legacy 2.0 wire layout is 91 bytes:
+    // type[82..83], valve[84], reserved2[85..86], flags1[87], flags2[88], version[89..90].
+    setU8(payload, 83, 0);
+    setU8(payload, 84, data.Valv ? 1 : 0);
+    setU16LE(payload, 85, 0);
+    setU8(payload, 87, data.iFlags.raw() & 0xFF);
+    setU8(payload, 88, data.eFlags.raw());
+    setU8(payload, 89, data.vMaj);
+    setU8(payload, 90, data.vMin);
     return payload;
 }
 
@@ -187,6 +192,30 @@ void SgitemProtocol::LegacyReadFinished()
         decoded = legacyCodec.Decode(legacy.Result(), data);
     }
 
+    if (legacyProbeInProgress)
+    {
+        legacyProbeInProgress = false;
+        connectInProgress = false;
+        modernRequested = false;
+
+        if (decoded)
+        {
+            modernConnected = false;
+            legacyConnected = true;
+            codec = &legacyCodec;
+            _notconnected = false;
+        }
+        else
+        {
+            legacyConnected = false;
+            _notconnected = true;
+        }
+
+        EndOperation();
+        emit Connected(decoded);
+        return;
+    }
+
     if (decoded)
     {
         modernConnected = false;
@@ -220,17 +249,26 @@ void SgitemProtocol::ModbusConnected(bool isConnected)
 {
     if (!isConnected)
     {
+        if (!connectInProgress && readInProgress && codec->IsModern())
+        {
+            // Read by modern timed out: immediately try legacy in the same poll cycle.
+            codec = &legacyCodec;
+            modernConnected = false;
+            legacyConnected = false;
+            legacy.ReadAllData(slaveAddr);
+            return;
+        }
+
         if (connectInProgress && modernRequested)
         {
-            // Modern handshake failed, switch to legacy mode.
+            // Modern handshake failed: immediately probe legacy in the same cycle.
             codec = &legacyCodec;
             modernRequested = false;
             modernConnected = false;
-            legacyConnected = true;
-            connectInProgress = false;
+            legacyConnected = false;
             _notconnected = false;
-            EndOperation();
-            emit Connected(true);
+            legacyProbeInProgress = true;
+            legacy.ReadAllData(slaveAddr);
             return;
         }
 
@@ -587,6 +625,7 @@ void SgitemProtocol::Connect(uint8_t slaveAddr)
     _notconnected = false;
     modernRequested = true;
     connectInProgress = true;
+    legacyProbeInProgress = false;
     codec = &modernCodec;
     modbus.Handshake(slaveAddr);
 }
@@ -594,6 +633,7 @@ void SgitemProtocol::Connect(uint8_t slaveAddr)
 void SgitemProtocol::GetData()
 {
     if (!BeginOperation()) return;
+    readInProgress = true;
 
     if (IsModern())
         modbus.Read(1500, SgitemDataSize / 2);

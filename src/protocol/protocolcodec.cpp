@@ -8,8 +8,6 @@ namespace protocol
 {
 namespace
 {
-constexpr int kLegacyPayloadSize = 90;
-
 uint8_t readU8(const QByteArray& payload, int offset)
 {
     return static_cast<uint8_t>(payload.at(offset));
@@ -37,10 +35,12 @@ float readF32LE(const QByteArray& payload, int offset)
 
 void fillFromLegacyBuffer(const QByteArray& payload, domain::SgitemData& out)
 {
-    const int flags1Offset = payload.size() >= 91 ? 87 : 86;
+    const bool isLegacy91 = payload.size() >= 91;
+    const int flags1Offset = isLegacy91 ? 87 : 86;
     const int flags2Offset = flags1Offset + 1;
     const int vMajOffset = flags2Offset + 1;
     const int vMinOffset = vMajOffset + 1;
+    const int valveOffset = isLegacy91 ? 84 : 83;
 
     out.vBuild = 0;
     out.vMaj = payload.size() > vMajOffset ? readU8(payload, vMajOffset) : 0;
@@ -88,8 +88,8 @@ void fillFromLegacyBuffer(const QByteArray& payload, domain::SgitemData& out)
     out.P1 = numeric::fixed(readF32LE(payload, 8));
     out.P2 = numeric::fixed(readF32LE(payload, 12));
     out.Pr = numeric::fixed(readF32LE(payload, 16));
-    out.tP1 = 0;
-    out.tP2 = 0;
+    out.tP1 = 40;
+    out.tP2 = 70;
     out.dT = readI8(payload, 65);
     out.reserved6 = 0;
     out.tcC0 = 0;
@@ -101,7 +101,7 @@ void fillFromLegacyBuffer(const QByteArray& payload, domain::SgitemData& out)
     out.tcT2 = 0;
     out.Type = domain::SgitemData::_Type::fromUINT8(readU8(payload, 82));
     out.Nnum = readU8(payload, 80);
-    out.Valv = readU8(payload, 83) ? 1 : 0;
+    out.Valv = readU8(payload, valveOffset) ? 1 : 0;
     out.Snum = readU16LE(payload, 78);
     out.P1cnt = readU16LE(payload, 70);
     out.P2cnt = readU16LE(payload, 72);
@@ -139,7 +139,7 @@ bool ModernProtocolCodec::Decode(const QByteArray& payload, domain::SgitemData& 
 
 bool LegacyProtocolCodec::Decode(const QByteArray& payload, domain::SgitemData& data) const
 {
-    if (payload.isEmpty() || payload.size() < kLegacyPayloadSize)
+    if (payload.isEmpty() || payload.size() < 90)
         return false;
 
     fillFromLegacyBuffer(payload, data);

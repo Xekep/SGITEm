@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QTimer>
 #include <QByteArray>
+#include <QString>
 #include "device/port.h"
 
 namespace protocol
@@ -47,6 +48,7 @@ private:
     uint8_t requestedAddr = 0;
     bool writeMode = false;
     QByteArray writePayload;
+    QString writeOpName = "none";
 
     bool TryParseFrame();
     bool TryParseWriteAck();

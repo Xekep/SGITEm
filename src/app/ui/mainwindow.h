@@ -16,6 +16,8 @@
 #include <QTableWidget>
 #include <QByteArray>
 #include <QMap>
+#include <QHash>
+#include <QPointer>
 #include <QString>
 #include <QShortcut>
 #include "app/ui/settingswindow.h"
@@ -33,6 +35,7 @@
 #include "app/ui/enteringkeycode.h"
 #include "app/core/chart.h"
 #include "app/ui/theme.h"
+#include "app/ui/trend/trendwindow.h"
 
 enum GasType                    { Methane, CarbonMonoxide };
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
@@ -99,6 +102,7 @@ private:
     domain::PrimarySettings newSettings;
     domain::TempComp newTCompSettings;
     app::core::Chart* chart;
+    QHash<int, QPointer<app::ui::trend::TrendWindow>> trendWindows;
 
     void readSettingsFile();
     void setTempThresoldTableItem(int indexColumn, int value);
@@ -143,6 +147,8 @@ private:
     void clearSystemInfoTable(QTableWidget* table);
     void handleSettingsTabFlow(int index, int addr);
     void handleTempCompTabFlow(int index, int addr, QTableWidget* table);
+    void openTrendWindowForRow(int row);
+    void appendTrendSample(int absoluteAddr, const domain::SgitemData& data);
 
 signals:
     void verifyData(bool success);
@@ -188,6 +194,7 @@ private slots:
     void trialWriteButton();
     void registered();
     void resetAllDevicesButton();
+    void workOrCalibTableDoubleClicked(int row, int column);
 };
 } // namespace app::ui
 

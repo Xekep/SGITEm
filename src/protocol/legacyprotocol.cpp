@@ -1,4 +1,5 @@
 #include "protocol/legacyprotocol.h"
+#include <QDebug>
 
 namespace protocol
 {
@@ -7,7 +8,12 @@ namespace
 constexpr uint8_t kMagicNumber = 0xFF;
 constexpr uint8_t kReadMode = 0xAA;
 constexpr uint8_t kWriteMode = 0x55;
-constexpr uint8_t kLegacyPayloadSize = 90;
+constexpr uint8_t kLegacyPayloadSize = 91;
+
+QString toHex(const QByteArray& data)
+{
+    return QString::fromLatin1(data.toHex(' ').toUpper());
+}
 }
 
 LegacyProtocol::~LegacyProtocol()
@@ -70,6 +76,7 @@ void LegacyProtocol::ReadAllData(uint8_t slaveAddr)
     timerCounter = 0;
     errCode = LegacyNoError;
     writeMode = false;
+    writeOpName = "read";
     responseBuffer.clear();
     resultBuffer.clear();
 
@@ -97,6 +104,7 @@ void LegacyProtocol::WriteAllData(uint8_t slaveAddr, const QByteArray& payload)
     timerCounter = 0;
     errCode = LegacyNoError;
     writeMode = true;
+    writeOpName = "write_all_data";
     writePayload = payload.left(kLegacyPayloadSize);
     if (writePayload.size() < kLegacyPayloadSize)
         writePayload.append(QByteArray(kLegacyPayloadSize - writePayload.size(), '\0'));
@@ -129,6 +137,7 @@ void LegacyProtocol::WriteTempCorr(uint8_t slaveAddr, int8_t temp)
     timerCounter = 0;
     errCode = LegacyNoError;
     writeMode = true;
+    writeOpName = "write_temp_corr";
     responseBuffer.clear();
     resultBuffer.clear();
 
@@ -157,6 +166,7 @@ void LegacyProtocol::ResetCalibration(uint8_t slaveAddr)
     timerCounter = 0;
     errCode = LegacyNoError;
     writeMode = true;
+    writeOpName = "reset_calibration";
     responseBuffer.clear();
     resultBuffer.clear();
 
@@ -182,6 +192,8 @@ void LegacyProtocol::SendRequest()
     responseBuffer.clear();
     resultBuffer.clear();
     port->Send(request);
+    if (writeMode)
+        qInfo().noquote() << "[legacy tx]" << writeOpName << "addr" << requestedAddr << "data" << toHex(request);
     timer.start();
 }
 
@@ -225,6 +237,7 @@ bool LegacyProtocol::TryParseWriteAck()
             static_cast<uint8_t>(responseBuffer.at(i + 1)) == 0xFE)
         {
             errCode = LegacyNoError;
+            qInfo().noquote() << "[legacy ack]" << writeOpName << "addr" << requestedAddr << "rx" << toHex(responseBuffer);
             return true;
         }
     }
@@ -237,7 +250,10 @@ void LegacyProtocol::ReadyRead()
     if (!timer.isActive() || !IsOpen())
         return;
 
-    responseBuffer.append(port->ReadAll());
+    const QByteArray chunk = port->ReadAll();
+    responseBuffer.append(chunk);
+    if (writeMode && !chunk.isEmpty())
+        qInfo().noquote() << "[legacy rx]" << writeOpName << "addr" << requestedAddr << "chunk" << toHex(chunk);
 
     if ((!writeMode && TryParseFrame()) || (writeMode && TryParseWriteAck()))
     {
@@ -275,6 +291,8 @@ void LegacyProtocol::Timeout()
 
     timer.stop();
     errCode = LegacyTimeoutError;
+    if (writeMode)
+        qWarning().noquote() << "[legacy timeout]" << writeOpName << "addr" << requestedAddr << "rx" << toHex(responseBuffer);
     if (writeMode)
         emit WriteFinished(false);
     else
