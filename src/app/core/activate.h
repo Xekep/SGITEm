@@ -17,6 +17,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QDir>
+#include <QCoreApplication>
 #include <qrsaencryption.h>
 #include <QMessageBox>
 
@@ -50,6 +52,7 @@ private:
     void SaveKeyFile(const QString &key);
     bool ParseKey(const QString &activateKey);
     QString Decrypt(const QString &data);
+    QString KeyFilePath() const;
 };
 } // namespace app::core
 

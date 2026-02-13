@@ -6,10 +6,12 @@ int main(int argc, char *argv[])
 {   
     const QString lockDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
     QLockFile lockFile(lockDir + "/cSGITEM.lock");
-    lockFile.setStaleLockTime(0);
+    lockFile.setStaleLockTime(30 * 1000);
     if (!lockFile.tryLock())
     {
-        return EXIT_SUCCESS;
+        const bool recovered = lockFile.removeStaleLockFile() && lockFile.tryLock();
+        if (!recovered)
+            return EXIT_SUCCESS;
     }
 
  //   QStringList paths = QCoreApplication::libraryPaths();

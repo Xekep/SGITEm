@@ -36,7 +36,6 @@
 #include "app/ui/progresswindow.h"
 #include "app/core/activate.h"
 #include "app/ui/enteringkeycode.h"
-#include "app/core/chart.h"
 #include "app/ui/theme.h"
 #include "app/ui/trend/trendwindow.h"
 #include "app/ui/systeminfo/systeminfowindow.h"
@@ -44,7 +43,7 @@
 enum GasType                    { Methane, CarbonMonoxide };
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
 enum ThresoldTable              { Thresold1 = 0, Thresold2, Overload };
-enum Tabs                       { settingsTab = 0, workModeTab, calibrationTab, tempCompTab, systemInfoTab };
+enum Tabs                       { settingsTab = 0, workModeTab, calibrationTab };
 template <class T>
 struct TableItem {
     QTableWidgetItem* item;
@@ -100,25 +99,19 @@ private:
     QShortcut* keyCtrlTab;
     QTimer* timer1 = nullptr;
     QTimer* timer2 = nullptr;
-    QTimer* timer3 = nullptr;
-    QTimer* timer4 = nullptr;
     QVector<int> excluded;
     bool calibTableOk = false;
     bool settingsTableOK = false;
     bool tempCompTableOk = true;
     bool writeTempCompAfterPrimary = false;
-    QWidget* trialSettTab;
     QWidget* settTab;
-    QWidget* sysTab;
     QWidget* workTab;
     QWidget* calibTab;
-    QWidget* tcompTab;
     std::unique_ptr<device::DeviceBackend> deviceBackend;
     std::vector<std::unique_ptr<device::IDeviceSession>> sgitemArr;
     app::workflow::WorkflowController workflow;
     domain::PrimarySettings newSettings;
     domain::TempComp newTCompSettings;
-    app::core::Chart* chart;
     QHash<int, QPointer<app::ui::trend::TrendWindow>> trendWindows;
     QHash<int, QPointer<app::ui::systeminfo::SystemInfoWindow>> systemInfoWindows;
     QVector<int> excludedBackupForSelection;
@@ -139,9 +132,6 @@ private:
     std::unique_ptr<std::vector<TableItem<T>>> getTableItems(QTableWidget* table, int row = 0);
     void initHotkeys();
     void queryRead(int netAddr);
-    bool verifyThresoldTable();
-    bool verifyTempThresoldTable();
-    bool verifyMainTable(bool withoutSN = false);
     bool verifySettingsTab();
     void setRowColor(QTableWidget* table, int row, QColor color);
     void clearRow(QTableWidget* table, int row);
@@ -153,8 +143,6 @@ private:
     void workTableResetVHeader(bool clear = false);
     void calibTableResetVHeader(bool clear = false);
     void setEnabledGasMixAllButton(int gasMix, bool enable);
-    void resetChartTempComp(const std::vector<app::core::points_arr>& pointsArr, bool ch4);
-    void addLineChartTempComp(const app::core::points_arr& points);
     void rowsColorRedraw(QTableWidget* table);
     void resetWorkflowState();
     void resetWriteTempState();
@@ -166,7 +154,6 @@ private:
     void populateSystemInfoTable(QTableWidget* table, const domain::SgitemData& data, const device::DeviceCapabilities& caps);
     void clearSystemInfoTable(QTableWidget* table);
     void handleSettingsTabFlow(int index, int addr);
-    void handleTempCompTabFlow(int index, int addr, QTableWidget* table);
     void openTrendWindowForRow(int row);
     void appendTrendSample(int absoluteAddr, const domain::SgitemData& data);
     void setResponseOk();
@@ -176,13 +163,12 @@ private:
     void setupPrimarySettingsTabLayout();
     void setupWorkModeTabLayout();
     void setupCalibrationTabLayout();
-    void setupTempCompTabLayout();
-    void setupSystemInfoTabLayout();
     void applyTableTypography();
     void buildPrimarySettingsUnifiedTable();
     void applyPrimarySensorVisuals();
     void syncPrimarySettingsUnifiedFromLegacy();
     void syncPrimarySettingsLegacyFromUnified(int row);
+    void syncPrimarySettingsLegacyForVerification();
     void syncExcludedRowInteractivity();
     void setRowExcluded(int row, bool exclude);
     bool hasAnyPolledConnectedDevice();
@@ -220,8 +206,6 @@ private slots:
     void readSettingsButton();
     void timerOverflow1();
     void timerOverflow2();
-    void timerOverflow3();
-    void timerOverflow4();
     void plusButton();
     void minusButton();
     void addrSpinChanged(int value);
@@ -231,15 +215,11 @@ private slots:
     void tempCorrButton();
     void openJournalButton();
     void workTableMenu(QPoint pos);
-    void systemInfoTableMenu(QPoint pos);
     void calibrationTableMenu(QPoint pos);
     void openJournalMenu(uint SN);
     void resetDeviceMenu(uint addr);
     void resetCalibrationMenu(uint addr);
     void resetMenu(int mode);
-    void trialReadButton();
-    void readTCompSettingsButton();
-    void trialWriteButton();
     void registered();
     void resetAllDevicesButton();
     void togglePollRow(int row);

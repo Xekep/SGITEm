@@ -43,25 +43,37 @@ bool Activate::ParseKey(const QString &activateKey)
     }
 
     QString buff = activateKey;
-    buff.replace(QRegularExpression("[-]+ (.*) [-]+"), "");
-    buff = buff.remove("\n");
-    QRegularExpression re("((?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{4}))");
-    QRegularExpressionMatch match = re.match(buff);
-    if (!match.hasMatch()) return false;
-    buff = match.captured(0);
-    if (buff.isEmpty()) return false;
+    buff.remove(QRegularExpression("-+\\s*(BEGIN|END)[^\\r\\n]*-+",
+                                   QRegularExpression::CaseInsensitiveOption));
+    buff.remove(QRegularExpression("\\s+"));
+    if (buff.startsWith(QChar(0xFEFF)))
+        buff.remove(0, 1);
+    if (buff.isEmpty())
+        return false;
+
+    static const QRegularExpression kBase64Re("^[A-Za-z0-9+/=]+$");
+    if (!kBase64Re.match(buff).hasMatch())
+        return false;
+    if ((buff.size() % 4) != 0)
+        return false;
 
     buff = Decrypt(buff);
 
-    auto doc = QJsonDocument::fromJson(buff.toUtf8());
+    QJsonParseError parseError;
+    auto doc = QJsonDocument::fromJson(buff.toUtf8(), &parseError);
     if (doc.isNull())
+        return false;
+    if (!doc.isObject())
         return false;
 
     keyInfo = doc.object().toVariantMap();
 
-    QString hwid = keyInfo["hwid"].toString();
+    QString hwid = keyInfo["hwid"].toString().trimmed();
+    if (hwid.isEmpty())
+        return false;
 
-    registered = (hwid.compare(GetHWID().toHex()) == 0);
+    const QString currentHwid = QString::fromLatin1(GetHWID().toHex());
+    registered = (hwid.compare(currentHwid, Qt::CaseInsensitive) == 0);
     return registered;
 }
 
@@ -78,7 +90,7 @@ int Activate::GetOrgID()
 QString Activate::ReadKeyFile()
 {
     QString result;
-    QFile f(keyFile);
+    QFile f(KeyFilePath());
     if (f.open(QIODevice::ReadOnly | QFile::Text)) {
         result = f.readAll();
     }
@@ -87,7 +99,7 @@ QString Activate::ReadKeyFile()
 
 void Activate::SaveKeyFile(const QString &key)
 {
-    QFile f(keyFile);
+    QFile f(KeyFilePath());
     if (f.open(QIODevice::WriteOnly)) {
         QTextStream stream(&f);
         stream << key;
@@ -97,7 +109,7 @@ void Activate::SaveKeyFile(const QString &key)
 
 void Activate::DeleteKey()
 {
-    QFile(keyFile).remove();
+    QFile(KeyFilePath()).remove();
     registered = false;
 }
 
@@ -158,11 +170,30 @@ QString Activate::Decrypt(const QString &data)
             0x30, 0x4f, 0x44, 0xf3, 0xf9, 0x7e, 0xbb, 0x58, 0x4f, 0x9c, 0x83, 0xea, 0xda, 0xbb, 0xdb, 0xf7
     };
 
+    if (data.isEmpty())
+        return QString();
+
     const QByteArray pub = QByteArray::fromRawData((const char*)_pub, sizeof(_pub));
     QRSAEncryption e(QRSAEncryption::Rsa::RSA_1024);
-    QByteArray _data = QByteArray::fromBase64(data.toUtf8());
-    QByteArray decoded = e.decode(_data, pub);
-    return QString(decoded);
+    const auto b64 = QByteArray::fromBase64Encoding(data.toUtf8(),
+                                                     QByteArray::Base64Option::AbortOnBase64DecodingErrors);
+    if (!b64)
+        return QString();
+
+    const QByteArray encrypted = b64.decoded;
+    if (encrypted.isEmpty())
+        return QString();
+
+    const QByteArray decoded = e.decode(encrypted, pub);
+    if (decoded.isEmpty())
+        return QString();
+
+    return QString::fromUtf8(decoded);
+}
+
+QString Activate::KeyFilePath() const
+{
+    return QDir(QCoreApplication::applicationDirPath()).filePath(keyFile);
 }
 
 QString Activate::GetOrgName()
