@@ -1,4 +1,5 @@
 #include "app/ui/settingswindow.h"
+#include "app/ui/windowchrome.h"
 #include "ui_settingswindow.h"
 
 namespace app::ui
@@ -13,8 +14,8 @@ SettingsWindow::SettingsWindow(QWidget *parent) :
     ui->setupUi(this);
     setAttribute(Qt::WA_DeleteOnClose);
 
+    windowchrome::applyNoMaximizeButtons(this, false);
     setFixedSize(size());
-    setWindowFlag(Qt::WindowMaximizeButtonHint, false);
 
     QPushButton *_okaylButton = ui->buttonBox->button(QDialogButtonBox::Ok);
     QPushButton *_cancelButton = ui->buttonBox->button(QDialogButtonBox::Cancel);

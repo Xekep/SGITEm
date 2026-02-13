@@ -1,5 +1,6 @@
 ﻿#include "app/ui/mainwindow.h"
 #include "ui_mainwindow.h"
+#include "app/ui/windowchrome.h"
 #include "build_version.h"
 #include <QMouseEvent>
 #include <QFontMetrics>
@@ -38,7 +39,7 @@ MainWindow::MainWindow(QWidget *parent) :
     ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
-    setWindowFlag(Qt::WindowMaximizeButtonHint, false);
+    windowchrome::applyNoMaximizeButtons(this, true);
 
     deviceBackend = std::make_unique<device::DeviceBackend>();
     for (int i = 0; i < kDeviceSessionCount; i++)
@@ -503,7 +504,13 @@ void MainWindow::calibrationTableMenu(QPoint pos)
         QAction* action1 = new QAction("Показать журналы", this);
         QAction* action2 = new QAction("Обнулить градуировку", this);
         QAction* action3 = new QAction("Сброс", this);
-        QAction* action4 = new QAction("Градуировать выбранной ПГС", this);
+        int pgsNumber = 1;
+        if (currentGasMix == GasMixTable::GasMix2)
+            pgsNumber = 2;
+        else if (currentGasMix == GasMixTable::GasMix3)
+            pgsNumber = 3;
+
+        QAction* action4 = new QAction(QString("Градуировать ПГС %1").arg(pgsNumber), this);
         title->setEnabled(false);
         menu->addAction(title);
         menu->addSeparator();

@@ -1,4 +1,5 @@
 #include "app/ui/aboutwindow.h"
+#include "app/ui/windowchrome.h"
 #include "ui_aboutwindow.h"
 #include "build_version.h"
 
@@ -15,8 +16,8 @@ AboutWindow::AboutWindow(QWidget *parent) :
 
     const QSize fixedAboutSize(299, 190);
     resize(fixedAboutSize);
+    windowchrome::applyNoMaximizeButtons(this, false);
     setFixedSize(fixedAboutSize);
-    setWindowFlag(Qt::WindowMaximizeButtonHint, false);
     setAttribute(Qt::WA_DeleteOnClose);
     setWindowTitle(QString::fromUtf8(u8"Информация о программе"));
     ui->labelInfo->setText(

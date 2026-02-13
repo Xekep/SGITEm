@@ -1,4 +1,5 @@
 #include "app/ui/activatewindow.h"
+#include "app/ui/windowchrome.h"
 #include "ui_activatewindow.h"
 #include "build_version.h"
 
@@ -13,8 +14,8 @@ LicenseWindow::LicenseWindow(QWidget *parent) :
     ui->setupUi(this);
 
 
+    windowchrome::applyNoMaximizeButtons(this, false);
     setFixedSize(size());
-    setWindowFlag(Qt::WindowMaximizeButtonHint, false);
     setAttribute(Qt::WA_DeleteOnClose);
     ui->labelInfo->setText(ui->labelInfo->text()
                            .arg(VERSION_MAJOR)
