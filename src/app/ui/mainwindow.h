@@ -39,6 +39,7 @@
 #include "app/core/chart.h"
 #include "app/ui/theme.h"
 #include "app/ui/trend/trendwindow.h"
+#include "app/ui/systeminfo/systeminfowindow.h"
 
 enum GasType                    { Methane, CarbonMonoxide };
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
@@ -104,6 +105,8 @@ private:
     QVector<int> excluded;
     bool calibTableOk = false;
     bool settingsTableOK = false;
+    bool tempCompTableOk = true;
+    bool writeTempCompAfterPrimary = false;
     QWidget* trialSettTab;
     QWidget* settTab;
     QWidget* sysTab;
@@ -117,6 +120,7 @@ private:
     domain::TempComp newTCompSettings;
     app::core::Chart* chart;
     QHash<int, QPointer<app::ui::trend::TrendWindow>> trendWindows;
+    QHash<int, QPointer<app::ui::systeminfo::SystemInfoWindow>> systemInfoWindows;
     QVector<int> excludedBackupForSelection;
     bool selectionCalibrationInProgress = false;
 
@@ -188,6 +192,12 @@ private:
     void updateCurrentGasMixLabel(int gasMix);
     void showActionResultToast(const QString& text, bool success);
     void applySystemInfoGroupsStyle();
+    void showTempCompChartFromContext();
+    void openSystemInfoWindowForRow(int row);
+    void updateOpenSystemInfoWindow(int absoluteAddr,
+                                    const domain::SgitemData& data,
+                                    const device::DeviceCapabilities& caps);
+    void clearOpenSystemInfoWindow(int absoluteAddr);
 
 signals:
     void verifyData(bool success);

@@ -15,6 +15,7 @@ inline const QColor kSuccess(26, 127, 55);
 inline const QColor kNoReply(180, 35, 24);
 inline const QColor kMuted(102, 112, 133);
 inline const QColor kLegacyMark(250, 214, 165);
+inline const QColor kTempCompInvalidMark(255, 216, 216);
 
 inline const QColor kSysGroupCalibration(245, 248, 252);
 inline const QColor kSysGroupCounters(251, 252, 245);

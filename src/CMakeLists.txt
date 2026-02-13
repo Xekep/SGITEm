@@ -103,6 +103,7 @@ set(SGITEM_SOURCES
     protocol/legacyprotocol.cpp
     app/ui/aboutwindow.cpp
     app/ui/trend/trendwindow.cpp
+    app/ui/systeminfo/systeminfowindow.cpp
     protocol/protocolcodec.cpp
 )
 
@@ -137,6 +138,7 @@ set(SGITEM_HEADERS
     protocol/legacyprotocol.h
     app/ui/aboutwindow.h
     app/ui/trend/trendwindow.h
+    app/ui/systeminfo/systeminfowindow.h
     app/ui/theme.h
     protocol/protocolcodec.h
 )
