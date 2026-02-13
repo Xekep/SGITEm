@@ -62,6 +62,28 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->carbonMonoxideTableWidget->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     ui->carbonMonoxideTableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
 
+    const std::array<QTableWidget*, 9> tables = {
+        ui->mainTableWidget,
+        ui->thresoldTableWidget,
+        ui->tempthresoldTableWidget,
+        ui->workModeTableWidget,
+        ui->calibrationTableWidget,
+        ui->systemInfoTableWidget,
+        ui->tempcompTableWidget,
+        ui->methaneTableWidget,
+        ui->carbonMonoxideTableWidget
+    };
+    for (auto* table : tables)
+    {
+        table->setAlternatingRowColors(true);
+        table->verticalHeader()->setDefaultSectionSize(24);
+        table->horizontalHeader()->setDefaultAlignment(Qt::AlignCenter);
+    }
+    ui->workModeTableWidget->setStyleSheet(
+        "QTableWidget::item:selected { background: #cfe8ff; color: #111111; }");
+    ui->calibrationTableWidget->setStyleSheet(
+        "QTableWidget::item:selected { background: #cfe8ff; color: #111111; }");
+
     ui->coeffcompTableWidget->horizontalHeaderItem(1)->setToolTip("Коэфф. компенсации при температуре ≥ Темп. 1");
     ui->coeffcompTableWidget->item(0, 1)->setToolTip("Коэфф. компенсации при температуре ≥ Темп. 1");
     ui->coeffcompTableWidget->horizontalHeaderItem(2)->setToolTip("Коэфф. компенсации при температуре ≥ Темп. 2");
@@ -2480,7 +2502,6 @@ MainWindow::~MainWindow()
     delete ui;
 }
 } // namespace app::ui
-
 
 
 
