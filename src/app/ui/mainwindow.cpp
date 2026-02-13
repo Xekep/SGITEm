@@ -1246,7 +1246,7 @@ void MainWindow::applyTableTypography()
 
         QFont font = table->font();
         if (table == ui->workModeTableWidget || table == ui->calibrationTableWidget)
-            font.setPointSize(std::max(font.pointSize(), 11));
+            font.setPointSize(std::max(font.pointSize(), 12));
         else
             font.setPointSize(std::max(font.pointSize(), 10));
         table->setFont(font);
@@ -1255,6 +1255,44 @@ void MainWindow::applyTableTypography()
         table->verticalHeader()->setDefaultSectionSize(rowHeight);
         table->verticalHeader()->setMinimumSectionSize(rowHeight);
     }
+
+    auto normalizeDeviceTableVisuals = [](QTableWidget* table) {
+        if (table == nullptr)
+            return;
+
+        const QFont tableFont = table->font();
+        table->horizontalHeader()->setFont(tableFont);
+        table->verticalHeader()->setFont(tableFont);
+        table->horizontalHeader()->setDefaultAlignment(Qt::AlignCenter);
+        table->verticalHeader()->setDefaultAlignment(Qt::AlignCenter);
+
+        for (int row = 0; row < table->rowCount(); ++row)
+        {
+            auto* vHeaderItem = table->verticalHeaderItem(row);
+            if (vHeaderItem == nullptr)
+            {
+                vHeaderItem = new QTableWidgetItem(QString::number(row + 1));
+                table->setVerticalHeaderItem(row, vHeaderItem);
+            }
+            vHeaderItem->setFont(tableFont);
+            vHeaderItem->setTextAlignment(Qt::AlignCenter);
+
+            for (int col = 0; col < table->columnCount(); ++col)
+            {
+                auto* item = table->item(row, col);
+                if (item == nullptr)
+                {
+                    item = new QTableWidgetItem();
+                    table->setItem(row, col, item);
+                }
+                item->setFont(tableFont);
+                item->setTextAlignment(Qt::AlignCenter);
+            }
+        }
+    };
+
+    normalizeDeviceTableVisuals(ui->workModeTableWidget);
+    normalizeDeviceTableVisuals(ui->calibrationTableWidget);
 
     const int sysRowHeight = std::max(20, QFontMetrics(ui->systemInfoTableWidget->font()).height() + 8);
     ui->systemInfoTableWidget->verticalHeader()->setDefaultSectionSize(sysRowHeight);
