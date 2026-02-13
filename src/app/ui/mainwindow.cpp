@@ -3,6 +3,7 @@
 #include "build_version.h"
 #include <QMouseEvent>
 #include <algorithm>
+#include <QSignalBlocker>
 
 namespace app::ui
 {
@@ -63,6 +64,14 @@ MainWindow::MainWindow(QWidget *parent) :
         table->verticalHeader()->setDefaultSectionSize(24);
         table->horizontalHeader()->setDefaultAlignment(Qt::AlignCenter);
     }
+    {
+        QFont f = ui->workModeTableWidget->font();
+        f.setPointSize(f.pointSize() + 1);
+        ui->workModeTableWidget->setFont(f);
+        ui->calibrationTableWidget->setFont(f);
+    }
+    ui->systemInfoTableWidget->verticalHeader()->setDefaultSectionSize(20);
+    ui->systemInfoTableWidget->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
     auto alignColumnRight = [](QTableWidget* table, int column) {
         for (int row = 0; row < table->rowCount(); ++row)
         {
@@ -171,11 +180,15 @@ MainWindow::MainWindow(QWidget *parent) :
     connect(ui->workModeTableWidget, SIGNAL(customContextMenuRequested(QPoint)), SLOT(workTableMenu(QPoint)));
     connect(ui->workModeTableWidget->verticalHeader(), SIGNAL(sectionClicked(int)), SLOT(togglePollRow(int)));
     ui->workModeTableWidget->verticalHeader()->viewport()->installEventFilter(this);
+    ui->workModeTableWidget->verticalHeader()->setToolTip(
+        "Клик: включить/исключить строку из опроса. Протяжка мышью по номерам: исключить диапазон.");
     connect(ui->workModeTableWidget, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
     ui->calibrationTableWidget->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(ui->calibrationTableWidget, SIGNAL(customContextMenuRequested(QPoint)), SLOT(calibrationTableMenu(QPoint)));
     connect(ui->calibrationTableWidget->verticalHeader(), SIGNAL(sectionClicked(int)), SLOT(togglePollRow(int)));
     ui->calibrationTableWidget->verticalHeader()->viewport()->installEventFilter(this);
+    ui->calibrationTableWidget->verticalHeader()->setToolTip(
+        "Клик: включить/исключить строку из опроса. Протяжка мышью по номерам: исключить диапазон.");
     connect(ui->calibrationTableWidget, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
     ui->systemInfoTableWidget->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(ui->systemInfoTableWidget, SIGNAL(customContextMenuRequested(QPoint)), SLOT(systemInfoTableMenu(QPoint)));
@@ -202,9 +215,14 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->GMALL3->setVisible(false);
     ui->GMALL1->setText("Градуировать выбранные");
     ui->GMALL1->setToolTip("Градуировать выбранные датчики текущим ПГС");
+    ui->GMALL1->setProperty("gas_enabled", false);
     ui->calibrationTableWidget->setSelectionBehavior(QAbstractItemView::SelectRows);
     ui->calibrationTableWidget->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    connect(ui->calibrationTableWidget->selectionModel(), &QItemSelectionModel::selectionChanged,
+            this, [this]() { updateCalibrateSelectedActionState(); });
     syncExcludedRowInteractivity();
+    updateCalibrateSelectedActionState();
+    applySystemInfoGroupsStyle();
 
     chart = new app::core::Chart(ui->plot);
 }
@@ -441,18 +459,18 @@ void MainWindow::setupPrimarySettingsTabLayout()
         return;
 
     auto* tabLayout = new QVBoxLayout(ui->primarySettingsTab);
-    tabLayout->setContentsMargins(10, 10, 10, 10);
-    tabLayout->setSpacing(8);
+    tabLayout->setContentsMargins(4, 4, 4, 4);
+    tabLayout->setSpacing(3);
 
     auto* topRowWidget = new QWidget(ui->primarySettingsTab);
     auto* topRowLayout = new QHBoxLayout(topRowWidget);
     topRowLayout->setContentsMargins(0, 0, 0, 0);
-    topRowLayout->setSpacing(8);
+    topRowLayout->setSpacing(4);
 
     auto* plusMinusWidget = new QWidget(topRowWidget);
     auto* plusMinusLayout = new QVBoxLayout(plusMinusWidget);
     plusMinusLayout->setContentsMargins(0, 0, 0, 0);
-    plusMinusLayout->setSpacing(2);
+    plusMinusLayout->setSpacing(1);
     plusMinusLayout->addWidget(ui->plusButton);
     plusMinusLayout->addWidget(ui->minusButton);
 
@@ -464,15 +482,22 @@ void MainWindow::setupPrimarySettingsTabLayout()
     tabLayout->addWidget(ui->mainTableWidget, 0);
     tabLayout->addWidget(ui->thresoldTableWidget, 0);
     tabLayout->addWidget(ui->tempthresoldTableWidget, 0);
+    ui->layoutWidget_2->setMinimumHeight(98);
+    ui->groupBox->setMinimumHeight(94);
+    ui->groupBox_2->setMinimumHeight(94);
+    ui->groupBox_3->setMinimumHeight(94);
     tabLayout->addWidget(ui->layoutWidget_2, 0);
     tabLayout->addWidget(ui->layoutWidget_9, 0);
     tabLayout->addWidget(ui->layoutWidget_8, 0);
 
-    ui->layoutWidget_8->setMinimumHeight(36);
+    ui->layoutWidget_8->setMinimumHeight(0);
+    ui->readSettingsButton->setMinimumHeight(0);
+    ui->writeSettingsButton->setMinimumHeight(0);
+    ui->defaultLifeButton->setMinimumHeight(0);
     ui->horizontalLayout_4->setContentsMargins(0, 0, 0, 0);
-    ui->horizontalLayout_4->setSpacing(8);
+    ui->horizontalLayout_4->setSpacing(4);
     ui->horizontalLayout_9->setContentsMargins(0, 0, 0, 0);
-    ui->horizontalLayout_9->setSpacing(8);
+    ui->horizontalLayout_9->setSpacing(4);
 }
 
 void MainWindow::syncExcludedRowInteractivity()
@@ -506,6 +531,8 @@ void MainWindow::syncExcludedRowInteractivity()
         }
 
     }
+
+    updateCalibrateSelectedActionState();
 }
 
 void MainWindow::setRowExcluded(int row, bool exclude)
@@ -528,6 +555,51 @@ void MainWindow::setRowExcluded(int row, bool exclude)
         setRowColor(ui->workModeTableWidget, row, ::ui::theme::kNormal);
         setRowColor(ui->calibrationTableWidget, row, ::ui::theme::kNormal);
     }
+}
+
+void MainWindow::updateCalibrateSelectedActionState()
+{
+    int selectableSelectedCount = 0;
+    const auto rows = ui->calibrationTableWidget->selectionModel()->selectedRows();
+    for (const QModelIndex& idx : rows)
+    {
+        if (idx.row() >= 0 && idx.row() < 6 && !excluded.contains(idx.row()))
+            ++selectableSelectedCount;
+    }
+
+    const bool enabledByGas = ui->GMALL1->property("gas_enabled").toBool();
+    const bool enabled = enabledByGas && selectableSelectedCount > 0;
+    ui->GMALL1->setEnabled(enabled);
+    if (selectableSelectedCount == 0)
+        ui->GMALL1->setToolTip("Выберите одну или несколько строк в таблице градуировки.");
+}
+
+void MainWindow::applySystemInfoGroupsStyle()
+{
+    auto* table = ui->systemInfoTableWidget;
+    if (table == nullptr)
+        return;
+
+    const QColor group1(245, 248, 252);
+    const QColor group2(251, 252, 245);
+    const QColor group3(245, 251, 247);
+    const QColor group4(252, 247, 245);
+
+    auto paintRow = [table](int row, const QColor& color) {
+        if (row < 0 || row >= table->rowCount())
+            return;
+        for (int c = 0; c < table->columnCount(); ++c)
+        {
+            auto* item = table->item(row, c);
+            if (item != nullptr)
+                item->setBackground(color);
+        }
+    };
+
+    for (int row = 0; row <= 12; ++row) paintRow(row, group1);   // Градуировка
+    for (int row = 13; row <= 18; ++row) paintRow(row, group2);  // Счетчики
+    for (int row = 19; row <= 21; ++row) paintRow(row, group3);  // Флаги/темп.
+    for (int row = 22; row <= 28; ++row) paintRow(row, group4);  // Темп. компенсация
 }
 
 void MainWindow::setResponseOk()
@@ -1490,8 +1562,9 @@ void MainWindow::setEnabledGasMixAllButton(int gasMix, bool enable)
     else if (gasMix == GasMixTable::GasMix3)
         pgs = "ПГС 3";
 
-    ui->GMALL1->setEnabled(enable);
     ui->GMALL1->setToolTip("Градуировать выбранные датчики " + pgs);
+    ui->GMALL1->setProperty("gas_enabled", enable);
+    updateCalibrateSelectedActionState();
 }
 
 void MainWindow::typeGasDetector()
@@ -2231,6 +2304,9 @@ void MainWindow::timerOverflow2()
                      }
 
                     table->verticalHeaderItem(workflow.pollIndex)->setText(QString::number(buff->Nnum));
+                    const auto protocol = sgitemArr.at(workflow.pollIndex)->Protocol();
+                    if (protocol == device::ActiveProtocol::Legacy)
+                        setRowColor(table, workflow.pollIndex, QColor(255, 244, 163));
                     setResponseOk();
                  }
                  else

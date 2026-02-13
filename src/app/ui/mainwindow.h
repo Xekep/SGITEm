@@ -159,6 +159,8 @@ private:
     void setupPrimarySettingsTabLayout();
     void syncExcludedRowInteractivity();
     void setRowExcluded(int row, bool exclude);
+    void updateCalibrateSelectedActionState();
+    void applySystemInfoGroupsStyle();
 
 signals:
     void verifyData(bool success);
