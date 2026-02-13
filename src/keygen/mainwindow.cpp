@@ -51,6 +51,7 @@ MainWindow::MainWindow(QWidget *parent) :
     db.ReadOrganisations();
 
     this->setFixedSize(this->geometry().width(),this->geometry().height());
+    this->setWindowFlag(Qt::WindowMaximizeButtonHint, false);
     ui->lineOrg->setPlaceholderText(QString("Название организации"));
     ui->lineHWID->setPlaceholderText(QString("ID машины"));
     ui->plainTextEdit->setPlaceholderText(QString("Поле для сгенерированного ключа"));

@@ -13,14 +13,21 @@ AboutWindow::AboutWindow(QWidget *parent) :
     ui->setupUi(this);
 
 
-    setFixedSize(size());
-    setWindowFlags(windowFlags() & ~Qt::WindowMinMaxButtonsHint);
+    const QSize fixedAboutSize(299, 190);
+    resize(fixedAboutSize);
+    setFixedSize(fixedAboutSize);
+    setWindowFlag(Qt::WindowMaximizeButtonHint, false);
     setAttribute(Qt::WA_DeleteOnClose);
-    ui->labelInfo->setText(ui->labelInfo->text()
-                           .arg(VERSION_MAJOR)
-                           .arg(VERSION_MINOR)
-                           .arg(VERSION_MICRO)
-                           .arg(VERSION_BUILD));
+    setWindowTitle(QString::fromUtf8(u8"Информация о программе"));
+    ui->labelInfo->setText(
+        QString::fromUtf8(u8"Программа настройки и градуировки SGITEm\n"
+                           u8"Версия: %1.%2.%3 сборка %4\n"
+                           u8"© ООО «СПб Институт Теплоэнергетики».\n"
+                           u8"Все права защищены.")
+            .arg(VERSION_MAJOR)
+            .arg(VERSION_MINOR)
+            .arg(VERSION_MICRO)
+            .arg(VERSION_BUILD));
 }
 
 AboutWindow::~AboutWindow()
@@ -28,6 +35,7 @@ AboutWindow::~AboutWindow()
     delete ui;
 }
 } // namespace app::ui
+
 
 
 

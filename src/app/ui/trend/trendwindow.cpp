@@ -572,7 +572,9 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
     , deviceAddr(deviceAddr)
     , sensorType(sensorType)
 {
-    setWindowFlags((windowFlags() & ~Qt::WindowContextHelpButtonHint) | Qt::WindowMinMaxButtonsHint);
+    setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
+    setWindowFlag(Qt::WindowMaximizeButtonHint, true);
+    setWindowFlag(Qt::WindowMinimizeButtonHint, true);
     setWindowTitle(QStringLiteral("Тренд датчика #%1").arg(deviceAddr));
     resize(900, 460);
 
@@ -657,3 +659,4 @@ QStringList TrendWindow::DetectEvents(uint16_t currentFlags)
     return events;
 }
 } // namespace app::ui::trend
+

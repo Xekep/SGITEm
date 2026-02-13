@@ -49,6 +49,7 @@ target_include_directories(KeyGen PRIVATE
     ${CMAKE_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/crypto
     ${CMAKE_SOURCE_DIR}/keygen
+    ${APP_OUTPUT_DIR}/generated
 )
 
 target_link_libraries(KeyGen PRIVATE

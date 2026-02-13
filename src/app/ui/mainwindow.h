@@ -20,6 +20,8 @@
 #include <QHash>
 #include <QPointer>
 #include <QString>
+#include <QComboBox>
+#include <QSpinBox>
 #include <QShortcut>
 #include "app/ui/settingswindow.h"
 #include "app/ui/activatewindow.h"
@@ -83,6 +85,17 @@ private:
     QLabel* responseStatus;
     QLabel* currPort;
     QLabel* currProtocol;
+    QLabel* currentGasMixLabel = nullptr;
+    QTableWidget* primarySettingsUnifiedTable = nullptr;
+    QSpinBox* primaryAddrSpin = nullptr;
+    QSpinBox* primarySerialSpin = nullptr;
+    QComboBox* primaryClassCombo = nullptr;
+    QComboBox* primarySensorCombo = nullptr;
+    QComboBox* primaryValveCombo = nullptr;
+    bool primarySettingsSyncInProgress = false;
+    bool primarySpinPairSyncInProgress = false;
+    int primaryAddrSpinLastValue = 0;
+    int primarySerialSpinLastValue = 0;
     QShortcut* keyCtrlTab;
     QTimer* timer1 = nullptr;
     QTimer* timer2 = nullptr;
@@ -157,9 +170,23 @@ private:
     void setResponseNA();
     void updateProtocolStatus(int index);
     void setupPrimarySettingsTabLayout();
+    void setupWorkModeTabLayout();
+    void setupCalibrationTabLayout();
+    void setupTempCompTabLayout();
+    void setupSystemInfoTabLayout();
+    void applyTableTypography();
+    void buildPrimarySettingsUnifiedTable();
+    void applyPrimarySensorVisuals();
+    void syncPrimarySettingsUnifiedFromLegacy();
+    void syncPrimarySettingsLegacyFromUnified(int row);
     void syncExcludedRowInteractivity();
     void setRowExcluded(int row, bool exclude);
+    bool hasAnyPolledConnectedDevice();
+    bool isCalibrationEligibleRow(int row);
+    void refreshActionButtonsState();
     void updateCalibrateSelectedActionState();
+    void updateCurrentGasMixLabel(int gasMix);
+    void showActionResultToast(const QString& text, bool success);
     void applySystemInfoGroupsStyle();
 
 signals:

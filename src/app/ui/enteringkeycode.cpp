@@ -11,6 +11,7 @@ EnteringKeyCode::EnteringKeyCode(QWidget *parent) :
 {
     ui->setupUi(this);
     setFixedSize(size());
+    setWindowFlag(Qt::WindowMaximizeButtonHint, false);
 
     QFont font;
     font.setFamily("Courier");
@@ -52,6 +53,7 @@ void EnteringKeyCode::registerButton()
     }
 }
 } // namespace app::ui
+
 
 
 

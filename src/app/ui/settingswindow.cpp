@@ -14,7 +14,7 @@ SettingsWindow::SettingsWindow(QWidget *parent) :
     setAttribute(Qt::WA_DeleteOnClose);
 
     setFixedSize(size());
-    setWindowFlags(windowFlags() ^ Qt::WindowMinMaxButtonsHint);
+    setWindowFlag(Qt::WindowMaximizeButtonHint, false);
 
     QPushButton *_okaylButton = ui->buttonBox->button(QDialogButtonBox::Ok);
     QPushButton *_cancelButton = ui->buttonBox->button(QDialogButtonBox::Cancel);
@@ -57,6 +57,7 @@ void SettingsWindow::cancelButton()
     close();
 }
 } // namespace app::ui
+
 
 
 

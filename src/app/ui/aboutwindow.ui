@@ -9,16 +9,16 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>311</width>
+    <width>299</width>
     <height>190</height>
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Информация о программе</string>
+   <string>About</string>
   </property>
   <widget class="QWidget" name="centralwidget">
    <layout class="QVBoxLayout" name="mainLayout">
-   <property name="spacing">
+    <property name="spacing">
      <number>4</number>
     </property>
     <property name="leftMargin">
@@ -30,7 +30,7 @@
     <property name="rightMargin">
      <number>0</number>
     </property>
-   <property name="bottomMargin">
+    <property name="bottomMargin">
      <number>4</number>
     </property>
     <item>
@@ -58,7 +58,7 @@
         <number>0</number>
        </property>
        <property name="rightMargin">
-        <number>12</number>
+        <number>0</number>
        </property>
        <property name="bottomMargin">
         <number>0</number>
@@ -87,19 +87,6 @@ background-position: left center;</string>
          </property>
         </widget>
        </item>
-      <item>
-        <spacer name="headerRightSpacer">
-         <property name="orientation">
-          <enum>Qt::Horizontal</enum>
-         </property>
-         <property name="sizeHint" stdset="0">
-          <size>
-           <width>1</width>
-           <height>20</height>
-          </size>
-         </property>
-        </spacer>
-       </item>
       </layout>
      </widget>
     </item>
@@ -120,10 +107,7 @@ background-position: left center;</string>
       <item>
        <widget class="QLabel" name="labelInfo">
         <property name="text">
-         <string>Программа настройки и градуировки SGITEm
-Версия: %1.%2.%3 сборка %4
-© ООО «СПб Институт Теплоэнергетики».
-Все права защищены.</string>
+         <string/>
         </property>
        </widget>
       </item>

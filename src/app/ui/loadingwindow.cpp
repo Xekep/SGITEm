@@ -9,6 +9,7 @@ LoadingWindow::LoadingWindow(QWidget *parent) :
 {
     ui->setupUi(this);
     setFixedSize(size());
+    setWindowFlag(Qt::WindowMaximizeButtonHint, false);
     connect(parent, SIGNAL(verifyData(bool)), SLOT(verifyData(bool)));
     connect(ui->pushButton, SIGNAL(clicked()), SLOT(close()));
     setAttribute(Qt::WA_DeleteOnClose);
@@ -63,4 +64,5 @@ LoadingWindow::~LoadingWindow()
     delete ui;
 }
 } // namespace app::ui
+
 

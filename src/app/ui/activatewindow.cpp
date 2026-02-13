@@ -14,7 +14,7 @@ LicenseWindow::LicenseWindow(QWidget *parent) :
 
 
     setFixedSize(size());
-    setWindowFlags(windowFlags() & ~Qt::WindowMinMaxButtonsHint);
+    setWindowFlag(Qt::WindowMaximizeButtonHint, false);
     setAttribute(Qt::WA_DeleteOnClose);
     ui->labelInfo->setText(ui->labelInfo->text()
                            .arg(VERSION_MAJOR)
@@ -80,6 +80,7 @@ LicenseWindow::~LicenseWindow()
     delete ui;
 }
 } // namespace app::ui
+
 
 
 

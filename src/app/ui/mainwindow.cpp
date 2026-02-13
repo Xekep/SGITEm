@@ -2,6 +2,8 @@
 #include "ui_mainwindow.h"
 #include "build_version.h"
 #include <QMouseEvent>
+#include <QFontMetrics>
+#include <QStatusBar>
 #include <algorithm>
 #include <QSignalBlocker>
 
@@ -11,14 +13,26 @@ app::core::Settings* mySettings;
 app::core::Activate& activate = app::core::Activate::Instance();
 int currentGasMix = GasMixTable::GasMix1;
 
+namespace
+{
+constexpr int kWorkDeviceCount = 15;
+constexpr int kCalibrationDeviceCount = 7;
+constexpr int kDedicatedDeviceSessionIndex = kWorkDeviceCount;
+constexpr int kDeviceSessionCount = kDedicatedDeviceSessionIndex + 1;
+constexpr int kPrimaryRowDeviceClass = 8;
+constexpr int kPrimaryRowSensorType = 9;
+constexpr int kPrimaryRowValveMode = 10;
+} // namespace
+
 MainWindow::MainWindow(QWidget *parent) :
     QMainWindow(parent),
     ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    setWindowFlag(Qt::WindowMaximizeButtonHint, false);
 
     deviceBackend = std::make_unique<device::DeviceBackend>();
-    for (int i = 0; i < 7; i++)
+    for (int i = 0; i < kDeviceSessionCount; i++)
         sgitemArr.push_back(std::make_unique<device::ThreadedDeviceSession>(*deviceBackend, i));
 
     timer1 = new QTimer(this);
@@ -47,6 +61,78 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->carbonMonoxideTableWidget->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     ui->carbonMonoxideTableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
 
+    const QStringList systemInfoRows = {
+        "Версия ПО",
+        "Газовая смесь № 1",
+        "Напряжение при ПГС 1",
+        "Газовая смесь № 2",
+        "Напряжение при ПГС 2",
+        "Газовая смесь № 3",
+        "Напряжение при ПГС 3",
+        "Коэффициент А1",
+        "Коэффициент B1",
+        "Коэффициент A2",
+        "Коэффициент B2",
+        "Инф. о градуировке ПГС 1",
+        "Инф. о градуировке ПГС 2",
+        "Инф. о градуировке ПГС 3",
+        "Счётчик жизни",
+        "Счётчик первых порогов",
+        "Счётчик вторых порогов",
+        "Счётчик перегрузок",
+        "Счётчик 1 темп. порога",
+        "Счётчик 2 темп. порога",
+        "Флаги устройства",
+        "Измеренная температура",
+        "Температурная поправка",
+        "Термокомп. коэфф. 1",
+        "Термокомп. коэфф. 2",
+        "Термокомп. коэфф. 3",
+        "Термокомп. коэфф. 4",
+        "Термокомп. порог 1",
+        "Термокомп. порог 2",
+        "Термокомп. порог 3"
+    };
+    ui->systemInfoTableWidget->setRowCount(systemInfoRows.size());
+    ui->systemInfoTableWidget->setVerticalHeaderLabels(systemInfoRows);
+    for (int row = 0; row < ui->systemInfoTableWidget->rowCount(); ++row)
+    {
+        if (ui->systemInfoTableWidget->item(row, 0) == nullptr)
+            ui->systemInfoTableWidget->setItem(row, 0, new QTableWidgetItem());
+    }
+
+    if (ui->calibrationTableWidget->columnCount() < 6)
+    {
+        ui->calibrationTableWidget->setColumnCount(6);
+        ui->calibrationTableWidget->setHorizontalHeaderLabels(
+            QStringList() << "Тип" << "Заводской N" << "Напряжение" << "Концентрация" << "Темп." << "Пороги");
+    }
+
+    auto ensureDeviceTableShape = [](QTableWidget* table, int rowCount) {
+        if (table == nullptr)
+            return;
+
+        const int columnCount = table->columnCount();
+        table->setRowCount(rowCount);
+        for (int row = 0; row < rowCount; ++row)
+        {
+            if (table->verticalHeaderItem(row) == nullptr)
+                table->setVerticalHeaderItem(row, new QTableWidgetItem(QString::number(row + 1)));
+            for (int col = 0; col < columnCount; ++col)
+            {
+                auto* item = table->item(row, col);
+                if (item == nullptr)
+                {
+                    item = new QTableWidgetItem();
+                    table->setItem(row, col, item);
+                }
+                item->setTextAlignment(Qt::AlignCenter);
+            }
+        }
+    };
+    ensureDeviceTableShape(ui->workModeTableWidget, kWorkDeviceCount);
+    ensureDeviceTableShape(ui->calibrationTableWidget, kCalibrationDeviceCount);
+
     const std::array<QTableWidget*, 9> tables = {
         ui->mainTableWidget,
         ui->thresoldTableWidget,
@@ -61,36 +147,39 @@ MainWindow::MainWindow(QWidget *parent) :
     for (auto* table : tables)
     {
         table->setAlternatingRowColors(true);
-        table->verticalHeader()->setDefaultSectionSize(24);
         table->horizontalHeader()->setDefaultAlignment(Qt::AlignCenter);
     }
-    {
-        QFont f = ui->workModeTableWidget->font();
-        f.setPointSize(f.pointSize() + 1);
-        ui->workModeTableWidget->setFont(f);
-        ui->calibrationTableWidget->setFont(f);
-    }
-    ui->systemInfoTableWidget->verticalHeader()->setDefaultSectionSize(20);
+    applyTableTypography();
     ui->systemInfoTableWidget->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
-    auto alignColumnRight = [](QTableWidget* table, int column) {
+    auto alignColumnCenter = [](QTableWidget* table, int column) {
         for (int row = 0; row < table->rowCount(); ++row)
         {
             auto* item = table->item(row, column);
             if (item != nullptr)
-                item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+                item->setTextAlignment(Qt::AlignCenter);
         }
     };
-    alignColumnRight(ui->workModeTableWidget, 1);
-    alignColumnRight(ui->workModeTableWidget, 2);
-    alignColumnRight(ui->workModeTableWidget, 3);
-    alignColumnRight(ui->workModeTableWidget, 4);
-    alignColumnRight(ui->calibrationTableWidget, 1);
-    alignColumnRight(ui->calibrationTableWidget, 2);
-    alignColumnRight(ui->calibrationTableWidget, 3);
-    ui->workModeTableWidget->setStyleSheet(
-        "QTableWidget::item:selected { background: #cfe8ff; color: #111111; }");
-    ui->calibrationTableWidget->setStyleSheet(
-        "QTableWidget::item:selected { background: #cfe8ff; color: #111111; }");
+    alignColumnCenter(ui->workModeTableWidget, 0);
+    alignColumnCenter(ui->workModeTableWidget, 1);
+    alignColumnCenter(ui->workModeTableWidget, 2);
+    alignColumnCenter(ui->workModeTableWidget, 3);
+    alignColumnCenter(ui->workModeTableWidget, 4);
+    alignColumnCenter(ui->workModeTableWidget, 5);
+    alignColumnCenter(ui->workModeTableWidget, 6);
+    alignColumnCenter(ui->calibrationTableWidget, 0);
+    alignColumnCenter(ui->calibrationTableWidget, 1);
+    alignColumnCenter(ui->calibrationTableWidget, 2);
+    alignColumnCenter(ui->calibrationTableWidget, 3);
+    alignColumnCenter(ui->calibrationTableWidget, 4);
+    alignColumnCenter(ui->calibrationTableWidget, 5);
+
+    const QString noSelectionVisual =
+        "QTableWidget { selection-background-color: transparent; selection-color: palette(text); }"
+        "QTableWidget::item:selected:active { background: transparent; color: palette(text); }"
+        "QTableWidget::item:selected:!active { background: transparent; color: palette(text); }";
+    ui->workModeTableWidget->setStyleSheet(noSelectionVisual);
+    ui->calibrationTableWidget->setStyleSheet(noSelectionVisual);
+    ui->systemInfoTableWidget->setStyleSheet(noSelectionVisual);
 
     ui->coeffcompTableWidget->horizontalHeaderItem(1)->setToolTip("Коэфф. компенсации при температуре ≥ Темп. 1");
     ui->coeffcompTableWidget->item(0, 1)->setToolTip("Коэфф. компенсации при температуре ≥ Темп. 1");
@@ -100,16 +189,6 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->coeffcompTableWidget->item(0, 3)->setToolTip("Коэфф. компенсации при температуре ≥ Темп. 3");
     ui->coeffcompTableWidget->horizontalHeaderItem(0)->setToolTip("Коэфф. компенсации при температуре < Темп. 1");
     ui->coeffcompTableWidget->item(0, 0)->setToolTip("Коэфф. компенсации при температуре < Темп. 1");
-
-    ui->coeffcompTableWidget->horizontalHeaderItem(1)->setBackground(::ui::theme::kTempCompC1);
-    ui->coeffcompTableWidget->horizontalHeaderItem(2)->setBackground(::ui::theme::kTempCompC2);
-    ui->coeffcompTableWidget->horizontalHeaderItem(3)->setBackground(::ui::theme::kTempCompC3);
-    ui->coeffcompTableWidget->horizontalHeaderItem(0)->setBackground(::ui::theme::kTempCompC4);
-
-    ui->tempcompTableWidget->horizontalHeaderItem(0)->setBackground(::ui::theme::kTempCompC1);
-    ui->tempcompTableWidget->horizontalHeaderItem(1)->setBackground(::ui::theme::kTempCompC2);
-    ui->tempcompTableWidget->horizontalHeaderItem(2)->setBackground(::ui::theme::kTempCompC3);
-
 
     connect(timer1, SIGNAL(timeout()), SLOT(timerOverflow1()));
     connect(timer2, SIGNAL(timeout()), SLOT(timerOverflow2()));
@@ -215,6 +294,7 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->GMALL3->setVisible(false);
     ui->GMALL1->setText("Градуировать выбранные");
     ui->GMALL1->setToolTip("Градуировать выбранные датчики текущим ПГС");
+    ui->GMALL1->setStyleSheet(QString());
     ui->GMALL1->setProperty("gas_enabled", false);
     ui->calibrationTableWidget->setSelectionBehavior(QAbstractItemView::SelectRows);
     ui->calibrationTableWidget->setSelectionMode(QAbstractItemView::ExtendedSelection);
@@ -222,7 +302,7 @@ MainWindow::MainWindow(QWidget *parent) :
             this, [this]() { updateCalibrateSelectedActionState(); });
     syncExcludedRowInteractivity();
     updateCalibrateSelectedActionState();
-    applySystemInfoGroupsStyle();
+    connect(this, &MainWindow::dataSent, this, &MainWindow::showActionResultToast);
 
     chart = new app::core::Chart(ui->plot);
 }
@@ -300,8 +380,11 @@ void MainWindow::registered()
 void MainWindow::systemInfoTableMenu(QPoint pos)
 {
     auto table = ui->systemInfoTableWidget;
-    uint index = table->itemAt(pos)->row();
-    uint addr = 6;
+    auto* item = table->itemAt(pos);
+    if (item == nullptr)
+        return;
+    uint index = item->row();
+    uint addr = kDedicatedDeviceSessionIndex;
 
     if(sgitemArr.at(addr)->GetState().Connected)
     {
@@ -310,22 +393,26 @@ void MainWindow::systemInfoTableMenu(QPoint pos)
         QString actionTitle = "Обнулить ";
         if(activate.GetKeyInfo("calibration"))
         {
-            if(index <= 12)
+            bool canResetCategory = false;
+            if(index >= 1 && index <= 13)
             {
                 actionTitle += "градуировку";
                 mode = app::workflow::Mode::ResetCalibration;
+                canResetCategory = true;
             }
-            else if(index <= 18)
+            else if(index >= 14 && index <= 19)
             {
                 actionTitle += "счетчики";
                 mode = app::workflow::Mode::ResetCounters;
+                canResetCategory = true;
             }
-            else if(index == 21)
+            else if(index == 22)
             {
                 actionTitle += "темп. поправку";
                 mode = app::workflow::Mode::ResetTempData;
+                canResetCategory = true;
             }
-            if(index <= 21 && index != 20 && index != 19)
+            if(canResetCategory)
             {
                 QAction* action = new QAction(actionTitle, this);
                 menu->addAction(action);
@@ -343,7 +430,12 @@ void MainWindow::systemInfoTableMenu(QPoint pos)
 void MainWindow::workTableMenu(QPoint pos)
 {
     QTableWidget* table = ui->workModeTableWidget;
-    uint index = table->itemAt(pos)->row();
+    auto* item = table->itemAt(pos);
+    if (item == nullptr)
+        return;
+    uint index = item->row();
+    if (index >= static_cast<uint>(sgitemArr.size()))
+        return;
     uint addr = index + ui->addrSpinBox3->value();
 
     if(!sgitemArr.at(index)->GetState().Connected) return;
@@ -376,6 +468,8 @@ void MainWindow::calibrationTableMenu(QPoint pos)
     if (item == nullptr)
         return;
     uint index = item->row();
+    if (index >= static_cast<uint>(sgitemArr.size()))
+        return;
     uint addr = index + ui->addrSpinBox3->value();
 
     if (excluded.contains(static_cast<int>(index)))
@@ -400,7 +494,7 @@ void MainWindow::calibrationTableMenu(QPoint pos)
         QAction* action1 = new QAction("Показать журналы", this);
         QAction* action2 = new QAction("Обнулить градуировку", this);
         QAction* action3 = new QAction("Сброс", this);
-        QAction* action4 = new QAction("Градуировать выбранным ПГС", this);
+        QAction* action4 = new QAction("Градуировать выбранной ПГС", this);
         title->setEnabled(false);
         menu->addAction(title);
         menu->addSeparator();
@@ -422,7 +516,7 @@ void MainWindow::initUI()
     ui->tabWidget->setVisible(false);
 
     ui->toolBar->toggleViewAction()->setEnabled(false);
-    this->setFixedSize(this->size());
+    ui->statusBar->setSizeGripEnabled(false);
     this->setWindowTitle(QString("Настройка и градуировка СГИТЭм - [Версия %1.%2.%3 Сборка %4]")
                          .arg(VERSION_MAJOR)
                          .arg(VERSION_MINOR)
@@ -430,15 +524,17 @@ void MainWindow::initUI()
                          .arg(VERSION_BUILD));
 
     queryStatus = new QLabel();
-    queryStatus->setFixedWidth(200);
+    queryStatus->setMinimumWidth(220);
     responseStatus = new QLabel();
-    responseStatus->setFixedWidth(100);
+    responseStatus->setMinimumWidth(85);
     currPort = new QLabel();
-    currPort->setFixedWidth(50);
+    currPort->setMinimumWidth(80);
     currProtocol = new QLabel();
-    currProtocol->setFixedWidth(120);
+    currProtocol->setMinimumWidth(130);
     QWidget * widget = new QWidget();
     QHBoxLayout* layout = new QHBoxLayout(widget);
+    layout->setContentsMargins(4, 0, 4, 0);
+    layout->setSpacing(8);
     layout->addWidget(queryStatus, 0, Qt::AlignCenter);
     layout->addWidget(responseStatus, 0, Qt::AlignCenter);
     layout->addWidget(currPort, 0, Qt::AlignCenter);
@@ -450,7 +546,51 @@ void MainWindow::initUI()
     ui->workModeTableWidget->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     ui->workModeTableWidget->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     ui->workModeTableWidget->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
+    if (ui->calibrationTableWidget->columnCount() >= 6)
+    {
+        ui->calibrationTableWidget->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+        ui->calibrationTableWidget->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
+        ui->calibrationTableWidget->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
+        ui->calibrationTableWidget->horizontalHeader()->setSectionResizeMode(4, QHeaderView::Stretch);
+        ui->calibrationTableWidget->horizontalHeader()->setSectionResizeMode(5, QHeaderView::Stretch);
+    }
+    setupWorkModeTabLayout();
     setupPrimarySettingsTabLayout();
+    setupCalibrationTabLayout();
+    setupTempCompTabLayout();
+    setupSystemInfoTabLayout();
+    const QSize fixedMainSize(900, 640);
+    resize(fixedMainSize);
+    setMinimumSize(fixedMainSize);
+    setMaximumSize(fixedMainSize);
+}
+
+void MainWindow::setupWorkModeTabLayout()
+{
+    if (ui->workModeTab == nullptr || ui->workModeTab->layout() != nullptr)
+        return;
+
+    auto* tabLayout = new QVBoxLayout(ui->workModeTab);
+    tabLayout->setContentsMargins(8, 8, 8, 8);
+    tabLayout->setSpacing(6);
+
+    auto* workGroup = new QGroupBox("Рабочий режим", ui->workModeTab);
+    auto* workGroupLayout = new QVBoxLayout(workGroup);
+    workGroupLayout->setContentsMargins(8, 8, 8, 8);
+    workGroupLayout->setSpacing(6);
+
+    auto* topRow = new QWidget(workGroup);
+    auto* topLayout = new QHBoxLayout(topRow);
+    topLayout->setContentsMargins(0, 0, 0, 0);
+    topLayout->setSpacing(8);
+    topLayout->addWidget(ui->layoutWidget_15, 1);
+
+    // Work tab uses context menu operations; extra button is removed from visual flow.
+    ui->layoutWidget_16->setVisible(false);
+
+    workGroupLayout->addWidget(topRow, 0);
+    workGroupLayout->addWidget(ui->workModeTableWidget, 1);
+    tabLayout->addWidget(workGroup, 1);
 }
 
 void MainWindow::setupPrimarySettingsTabLayout()
@@ -459,36 +599,37 @@ void MainWindow::setupPrimarySettingsTabLayout()
         return;
 
     auto* tabLayout = new QVBoxLayout(ui->primarySettingsTab);
-    tabLayout->setContentsMargins(4, 4, 4, 4);
-    tabLayout->setSpacing(3);
+    tabLayout->setContentsMargins(8, 8, 8, 8);
+    tabLayout->setSpacing(6);
 
-    auto* topRowWidget = new QWidget(ui->primarySettingsTab);
+    auto* primaryGroup = new QGroupBox("Первичные настройки", ui->primarySettingsTab);
+    auto* primaryGroupLayout = new QVBoxLayout(primaryGroup);
+    primaryGroupLayout->setContentsMargins(8, 8, 8, 8);
+    primaryGroupLayout->setSpacing(6);
+
+    auto* topRowWidget = new QWidget(primaryGroup);
     auto* topRowLayout = new QHBoxLayout(topRowWidget);
     topRowLayout->setContentsMargins(0, 0, 0, 0);
-    topRowLayout->setSpacing(4);
-
-    auto* plusMinusWidget = new QWidget(topRowWidget);
-    auto* plusMinusLayout = new QVBoxLayout(plusMinusWidget);
-    plusMinusLayout->setContentsMargins(0, 0, 0, 0);
-    plusMinusLayout->setSpacing(1);
-    plusMinusLayout->addWidget(ui->plusButton);
-    plusMinusLayout->addWidget(ui->minusButton);
+    topRowLayout->setSpacing(6);
 
     topRowLayout->addWidget(ui->layoutWidget_7, 1);
-    topRowLayout->addWidget(ui->layoutWidget_6, 0);
-    topRowLayout->addWidget(plusMinusWidget, 0);
+    ui->layoutWidget_6->setVisible(false);
+    ui->plusButton->setVisible(false);
+    ui->minusButton->setVisible(false);
 
-    tabLayout->addWidget(topRowWidget, 0);
-    tabLayout->addWidget(ui->mainTableWidget, 0);
-    tabLayout->addWidget(ui->thresoldTableWidget, 0);
-    tabLayout->addWidget(ui->tempthresoldTableWidget, 0);
-    ui->layoutWidget_2->setMinimumHeight(98);
-    ui->groupBox->setMinimumHeight(94);
-    ui->groupBox_2->setMinimumHeight(94);
-    ui->groupBox_3->setMinimumHeight(94);
-    tabLayout->addWidget(ui->layoutWidget_2, 0);
-    tabLayout->addWidget(ui->layoutWidget_9, 0);
+    primaryGroupLayout->addWidget(topRowWidget, 0);
+    buildPrimarySettingsUnifiedTable();
+    primaryGroupLayout->addWidget(primarySettingsUnifiedTable, 0);
+    primaryGroupLayout->addWidget(ui->layoutWidget_9, 0);
+
+    tabLayout->addWidget(primaryGroup, 0);
+    tabLayout->addStretch(1);
     tabLayout->addWidget(ui->layoutWidget_8, 0);
+
+    ui->mainTableWidget->setVisible(false);
+    ui->thresoldTableWidget->setVisible(false);
+    ui->tempthresoldTableWidget->setVisible(false);
+    ui->layoutWidget_2->setVisible(false);
 
     ui->layoutWidget_8->setMinimumHeight(0);
     ui->readSettingsButton->setMinimumHeight(0);
@@ -498,6 +639,599 @@ void MainWindow::setupPrimarySettingsTabLayout()
     ui->horizontalLayout_4->setSpacing(4);
     ui->horizontalLayout_9->setContentsMargins(0, 0, 0, 0);
     ui->horizontalLayout_9->setSpacing(4);
+
+    syncPrimarySettingsUnifiedFromLegacy();
+}
+
+void MainWindow::buildPrimarySettingsUnifiedTable()
+{
+    if (primarySettingsUnifiedTable != nullptr)
+        return;
+
+    primarySettingsUnifiedTable = new QTableWidget(11, 2, ui->primarySettingsTab);
+    primarySettingsUnifiedTable->setObjectName("primarySettingsUnifiedTable");
+    primarySettingsUnifiedTable->setStyleSheet(
+        "QTableWidget { selection-background-color: transparent; selection-color: palette(text); }"
+        "QTableWidget::item:selected:active { background: transparent; color: palette(text); }"
+        "QTableWidget::item:selected:!active { background: transparent; color: palette(text); }");
+    primarySettingsUnifiedTable->setAlternatingRowColors(true);
+    primarySettingsUnifiedTable->verticalHeader()->setVisible(false);
+    primarySettingsUnifiedTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+    primarySettingsUnifiedTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Fixed);
+    primarySettingsUnifiedTable->setColumnWidth(1, 190);
+    primarySettingsUnifiedTable->setEditTriggers(QAbstractItemView::AllEditTriggers);
+    primarySettingsUnifiedTable->setSelectionMode(QAbstractItemView::SingleSelection);
+    primarySettingsUnifiedTable->setSelectionBehavior(QAbstractItemView::SelectItems);
+    primarySettingsUnifiedTable->setMinimumHeight(350);
+    primarySettingsUnifiedTable->setHorizontalHeaderLabels(QStringList() << "Параметр" << "Значение");
+
+    const QStringList labels = {
+        "Версия ПО",
+        "Сетевой номер",
+        "Заводской номер",
+        "Порог 1",
+        "Порог 2",
+        "Перегрузка",
+        "Темп. порог 1",
+        "Темп. порог 2",
+        "Класс прибора",
+        "Тип прибора",
+        "Работа с клапаном"
+    };
+
+    for (int row = 0; row < labels.size(); ++row)
+    {
+        auto* nameItem = new QTableWidgetItem(labels[row]);
+        nameItem->setFlags((nameItem->flags() | Qt::ItemIsEnabled) & ~Qt::ItemIsEditable);
+        nameItem->setTextAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        primarySettingsUnifiedTable->setItem(row, 0, nameItem);
+
+        auto* valueItem = new QTableWidgetItem();
+        valueItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        primarySettingsUnifiedTable->setItem(row, 1, valueItem);
+    }
+
+    auto* versionNameItem = primarySettingsUnifiedTable->item(0, 0);
+    auto* versionValueItem = primarySettingsUnifiedTable->item(0, 1);
+    if (versionNameItem != nullptr)
+    {
+        versionNameItem->setForeground(QBrush(QColor(130, 130, 130)));
+        versionNameItem->setFlags(versionNameItem->flags() & ~Qt::ItemIsSelectable);
+    }
+    if (versionValueItem != nullptr)
+    {
+        versionValueItem->setForeground(QBrush(QColor(130, 130, 130)));
+        versionValueItem->setBackground(QBrush(QColor(240, 240, 240)));
+        versionValueItem->setFlags(versionValueItem->flags() & ~(Qt::ItemIsEditable | Qt::ItemIsSelectable | Qt::ItemIsEnabled));
+    }
+
+    primaryAddrSpin = new QSpinBox(primarySettingsUnifiedTable);
+    primaryAddrSpin->setRange(0, 247);
+    primaryAddrSpin->setButtonSymbols(QAbstractSpinBox::UpDownArrows);
+    primaryAddrSpin->setAlignment(Qt::AlignRight);
+    primaryAddrSpin->setFrame(false);
+    primaryAddrSpin->setKeyboardTracking(false);
+    primaryAddrSpin->setMinimumWidth(170);
+    primarySettingsUnifiedTable->setCellWidget(1, 1, primaryAddrSpin);
+    primaryAddrSpinLastValue = primaryAddrSpin->value();
+    connect(primaryAddrSpin, &QSpinBox::valueChanged, this, [this](int value) {
+        if (primarySettingsSyncInProgress || primarySettingsUnifiedTable == nullptr)
+            return;
+
+        const int delta = value - primaryAddrSpinLastValue;
+        primaryAddrSpinLastValue = value;
+        if (!primarySpinPairSyncInProgress && (delta == 1 || delta == -1) && primarySerialSpin != nullptr)
+        {
+            primarySpinPairSyncInProgress = true;
+            const int serialValue = primarySerialSpin->value();
+            const int bounded = std::clamp(serialValue + delta, primarySerialSpin->minimum(), primarySerialSpin->maximum());
+            primarySerialSpin->setValue(bounded);
+            primarySpinPairSyncInProgress = false;
+        }
+
+        auto* item = primarySettingsUnifiedTable->item(1, 1);
+        if (item != nullptr)
+            item->setText(QString::number(value));
+        syncPrimarySettingsLegacyFromUnified(1);
+        setttingsTabChanged();
+    });
+
+    primarySerialSpin = new QSpinBox(primarySettingsUnifiedTable);
+    primarySerialSpin->setRange(0, 65535);
+    primarySerialSpin->setButtonSymbols(QAbstractSpinBox::UpDownArrows);
+    primarySerialSpin->setAlignment(Qt::AlignRight);
+    primarySerialSpin->setFrame(false);
+    primarySerialSpin->setKeyboardTracking(false);
+    primarySerialSpin->setMinimumWidth(170);
+    primarySettingsUnifiedTable->setCellWidget(2, 1, primarySerialSpin);
+    primarySerialSpinLastValue = primarySerialSpin->value();
+    connect(primarySerialSpin, &QSpinBox::valueChanged, this, [this](int value) {
+        if (primarySettingsSyncInProgress || primarySettingsUnifiedTable == nullptr)
+            return;
+
+        const int delta = value - primarySerialSpinLastValue;
+        primarySerialSpinLastValue = value;
+        if (!primarySpinPairSyncInProgress && (delta == 1 || delta == -1) && primaryAddrSpin != nullptr)
+        {
+            primarySpinPairSyncInProgress = true;
+            const int addrValue = primaryAddrSpin->value();
+            const int bounded = std::clamp(addrValue + delta, primaryAddrSpin->minimum(), primaryAddrSpin->maximum());
+            primaryAddrSpin->setValue(bounded);
+            primarySpinPairSyncInProgress = false;
+        }
+
+        auto* item = primarySettingsUnifiedTable->item(2, 1);
+        if (item != nullptr)
+            item->setText(QString::number(value));
+        syncPrimarySettingsLegacyFromUnified(2);
+        setttingsTabChanged();
+    });
+
+    primaryClassCombo = new QComboBox(primarySettingsUnifiedTable);
+    primaryClassCombo->addItem("Бытовой");
+    primaryClassCombo->addItem("Промышленный");
+    primaryClassCombo->setMinimumWidth(170);
+    primarySettingsUnifiedTable->setCellWidget(kPrimaryRowDeviceClass, 1, primaryClassCombo);
+    connect(primaryClassCombo, &QComboBox::currentIndexChanged, this, [this](int index) {
+        if (primarySettingsSyncInProgress)
+            return;
+        if (index == 0)
+            ui->domesticRadioButton->setChecked(true);
+        else
+            ui->industrialRadioButton->setChecked(true);
+        setttingsTabChanged();
+    });
+
+    primarySensorCombo = new QComboBox(primarySettingsUnifiedTable);
+    primarySensorCombo->addItem("CH4");
+    primarySensorCombo->addItem("CO");
+    primarySensorCombo->setItemData(0, QBrush(::ui::theme::kSensorTypeCH4), Qt::BackgroundRole);
+    primarySensorCombo->setItemData(1, QBrush(::ui::theme::kSensorTypeCO), Qt::BackgroundRole);
+    primarySensorCombo->setMinimumWidth(170);
+    primarySettingsUnifiedTable->setCellWidget(kPrimaryRowSensorType, 1, primarySensorCombo);
+    connect(primarySensorCombo, &QComboBox::currentIndexChanged, this, [this](int index) {
+        if (primarySettingsSyncInProgress)
+            return;
+        if (index == 0)
+            ui->methaneRadioButton->setChecked(true);
+        else
+            ui->carbonMonoxideRadioButton->setChecked(true);
+        applyPrimarySensorVisuals();
+        typeGasDetector();
+        setttingsTabChanged();
+    });
+
+    primaryValveCombo = new QComboBox(primarySettingsUnifiedTable);
+    primaryValveCombo->addItem("С клапаном");
+    primaryValveCombo->addItem("Без клапана");
+    primaryValveCombo->setMinimumWidth(170);
+    primarySettingsUnifiedTable->setCellWidget(kPrimaryRowValveMode, 1, primaryValveCombo);
+    connect(primaryValveCombo, &QComboBox::currentIndexChanged, this, [this](int index) {
+        if (primarySettingsSyncInProgress)
+            return;
+        if (index == 0)
+            ui->valveRadioButton->setChecked(true);
+        else
+            ui->noValveRadioButton->setChecked(true);
+        setttingsTabChanged();
+    });
+
+    connect(primarySettingsUnifiedTable, &QTableWidget::cellDoubleClicked, this, [this](int row, int column) {
+        Q_UNUSED(column)
+        if (primarySettingsUnifiedTable == nullptr || primarySettingsSyncInProgress || primarySettingsUnifiedTable->isRowHidden(row))
+            return;
+
+        auto cycleCombo = [](QComboBox* combo) {
+            if (combo == nullptr || combo->count() < 2)
+                return;
+            combo->setCurrentIndex((combo->currentIndex() + 1) % combo->count());
+        };
+
+        if (row == kPrimaryRowDeviceClass)
+            cycleCombo(primaryClassCombo);
+        else if (row == kPrimaryRowSensorType)
+            cycleCombo(primarySensorCombo);
+        else if (row == kPrimaryRowValveMode)
+            cycleCombo(primaryValveCombo);
+    });
+
+    connect(primarySettingsUnifiedTable, &QTableWidget::itemChanged, this, [this](QTableWidgetItem* item) {
+        if (item == nullptr || primarySettingsSyncInProgress || item->column() != 1)
+            return;
+        if (item->row() <= 2 || item->row() >= 8)
+            return;
+        syncPrimarySettingsLegacyFromUnified(item->row());
+        setttingsTabChanged();
+    });
+
+    const auto syncFromLegacy = [this](QTableWidgetItem*) {
+        syncPrimarySettingsUnifiedFromLegacy();
+    };
+    connect(ui->mainTableWidget, &QTableWidget::itemChanged, this, syncFromLegacy);
+    connect(ui->thresoldTableWidget, &QTableWidget::itemChanged, this, syncFromLegacy);
+    connect(ui->tempthresoldTableWidget, &QTableWidget::itemChanged, this, syncFromLegacy);
+}
+
+void MainWindow::applyPrimarySensorVisuals()
+{
+    if (primarySettingsUnifiedTable == nullptr || primarySensorCombo == nullptr)
+        return;
+
+    const bool methaneSelected = (primarySensorCombo->currentIndex() == 0);
+    const QColor currentColor = methaneSelected ? ::ui::theme::kSensorTypeCH4 : ::ui::theme::kSensorTypeCO;
+    primarySensorCombo->setStyleSheet(QString("QComboBox { background-color: %1; }").arg(currentColor.name()));
+
+    primarySensorCombo->setItemData(0, QBrush(::ui::theme::kSensorTypeCH4), Qt::BackgroundRole);
+    primarySensorCombo->setItemData(1, QBrush(::ui::theme::kSensorTypeCO), Qt::BackgroundRole);
+
+    auto* sensorValueItem = primarySettingsUnifiedTable->item(kPrimaryRowSensorType, 1);
+    if (sensorValueItem != nullptr)
+        sensorValueItem->setBackground(QBrush(currentColor));
+}
+
+void MainWindow::syncPrimarySettingsUnifiedFromLegacy()
+{
+    if (primarySettingsUnifiedTable == nullptr)
+        return;
+
+    if (primarySettingsSyncInProgress)
+        return;
+
+    primarySettingsSyncInProgress = true;
+    QSignalBlocker blocker(primarySettingsUnifiedTable);
+
+    const auto getLegacyValue = [](QTableWidget* table, int row, int column) -> QString {
+        if (table == nullptr)
+            return {};
+        auto* item = table->item(row, column);
+        return item == nullptr ? QString() : item->text();
+    };
+
+    const QString versionText = ui->versionLabel->text().isEmpty() ? "n/a" : ui->versionLabel->text();
+    primarySettingsUnifiedTable->item(0, 1)->setText(versionText);
+    primarySettingsUnifiedTable->item(1, 1)->setText(getLegacyValue(ui->mainTableWidget, 0, 0));
+    primarySettingsUnifiedTable->item(2, 1)->setText(getLegacyValue(ui->mainTableWidget, 0, 1));
+    primarySettingsUnifiedTable->item(3, 1)->setText(getLegacyValue(ui->thresoldTableWidget, 0, 0));
+    primarySettingsUnifiedTable->item(4, 1)->setText(getLegacyValue(ui->thresoldTableWidget, 0, 1));
+    primarySettingsUnifiedTable->item(5, 1)->setText(getLegacyValue(ui->thresoldTableWidget, 0, 2));
+    primarySettingsUnifiedTable->item(6, 1)->setText(getLegacyValue(ui->tempthresoldTableWidget, 0, 0));
+    primarySettingsUnifiedTable->item(7, 1)->setText(getLegacyValue(ui->tempthresoldTableWidget, 0, 1));
+    primarySettingsUnifiedTable->item(8, 1)->setText(ui->domesticRadioButton->isChecked() ? "Бытовой" : "Промышленный");
+    primarySettingsUnifiedTable->item(9, 1)->setText(ui->methaneRadioButton->isChecked() ? "CH4" : "CO");
+    primarySettingsUnifiedTable->item(10, 1)->setText(ui->valveRadioButton->isChecked() ? "С клапаном" : "Без клапана");
+
+    bool okAddr = false;
+    const int addrValue = primarySettingsUnifiedTable->item(1, 1)->text().toInt(&okAddr);
+    bool okSN = false;
+    const int snValue = primarySettingsUnifiedTable->item(2, 1)->text().toInt(&okSN);
+
+    if (primaryAddrSpin != nullptr)
+    {
+        QSignalBlocker spinBlock(primaryAddrSpin);
+        primaryAddrSpin->setValue(okAddr ? addrValue : 0);
+        primaryAddrSpinLastValue = primaryAddrSpin->value();
+    }
+    if (primarySerialSpin != nullptr)
+    {
+        QSignalBlocker spinBlock(primarySerialSpin);
+        primarySerialSpin->setValue(okSN ? snValue : 0);
+        primarySerialSpinLastValue = primarySerialSpin->value();
+    }
+    if (primaryClassCombo != nullptr)
+    {
+        QSignalBlocker comboBlock(primaryClassCombo);
+        primaryClassCombo->setCurrentIndex(ui->domesticRadioButton->isChecked() ? 0 : 1);
+    }
+    if (primarySensorCombo != nullptr)
+    {
+        QSignalBlocker comboBlock(primarySensorCombo);
+        primarySensorCombo->setCurrentIndex(ui->methaneRadioButton->isChecked() ? 0 : 1);
+    }
+    if (primaryValveCombo != nullptr)
+    {
+        QSignalBlocker comboBlock(primaryValveCombo);
+        primaryValveCombo->setCurrentIndex(ui->valveRadioButton->isChecked() ? 0 : 1);
+    }
+
+    const bool hasSN = activate.GetKeyInfo("sn");
+    const bool hasThresholds = activate.GetKeyInfo("thresolds");
+    const bool hasTempThresholds = activate.GetKeyInfo("tthresolds");
+    const bool hasDeviceClass = activate.GetKeyInfo("deviceclass");
+    const bool hasSensorType = activate.GetKeyInfo("sensortype");
+    const bool methaneSensor = ui->methaneRadioButton->isChecked();
+
+    primarySettingsUnifiedTable->setRowHidden(2, !hasSN);
+    primarySettingsUnifiedTable->setRowHidden(3, !hasThresholds);
+    primarySettingsUnifiedTable->setRowHidden(4, !hasThresholds);
+    primarySettingsUnifiedTable->setRowHidden(5, !hasThresholds);
+    primarySettingsUnifiedTable->setRowHidden(6, !hasTempThresholds || !methaneSensor);
+    primarySettingsUnifiedTable->setRowHidden(7, !hasTempThresholds || !methaneSensor);
+    primarySettingsUnifiedTable->setRowHidden(kPrimaryRowDeviceClass, !hasDeviceClass);
+    primarySettingsUnifiedTable->setRowHidden(kPrimaryRowSensorType, !hasSensorType);
+    primarySettingsUnifiedTable->setRowHidden(kPrimaryRowValveMode, false);
+
+    applyPrimarySensorVisuals();
+
+    primarySettingsSyncInProgress = false;
+}
+
+void MainWindow::syncPrimarySettingsLegacyFromUnified(int row)
+{
+    if (primarySettingsUnifiedTable == nullptr || row < 0 || row > 10)
+        return;
+
+    auto* source = primarySettingsUnifiedTable->item(row, 1);
+    if (source == nullptr)
+        return;
+
+    primarySettingsSyncInProgress = true;
+    QSignalBlocker blockMain(ui->mainTableWidget);
+    QSignalBlocker blockThreshold(ui->thresoldTableWidget);
+    QSignalBlocker blockTemp(ui->tempthresoldTableWidget);
+
+    QString value = source->text();
+    switch (row)
+    {
+    case 0:
+        // Version is read-only in unified table.
+        break;
+    case 1:
+        if (primaryAddrSpin != nullptr)
+            value = QString::number(primaryAddrSpin->value());
+        if (ui->mainTableWidget->item(0, 0) != nullptr)
+            ui->mainTableWidget->item(0, 0)->setText(value);
+        break;
+    case 2:
+        if (primarySerialSpin != nullptr)
+            value = QString::number(primarySerialSpin->value());
+        if (ui->mainTableWidget->item(0, 1) != nullptr)
+            ui->mainTableWidget->item(0, 1)->setText(value);
+        break;
+    case 3:
+        if (ui->thresoldTableWidget->item(0, 0) != nullptr)
+            ui->thresoldTableWidget->item(0, 0)->setText(value);
+        break;
+    case 4:
+        if (ui->thresoldTableWidget->item(0, 1) != nullptr)
+            ui->thresoldTableWidget->item(0, 1)->setText(value);
+        break;
+    case 5:
+        if (ui->thresoldTableWidget->item(0, 2) != nullptr)
+            ui->thresoldTableWidget->item(0, 2)->setText(value);
+        break;
+    case 6:
+        if (ui->tempthresoldTableWidget->item(0, 0) != nullptr)
+            ui->tempthresoldTableWidget->item(0, 0)->setText(value);
+        break;
+    case 7:
+        if (ui->tempthresoldTableWidget->item(0, 1) != nullptr)
+            ui->tempthresoldTableWidget->item(0, 1)->setText(value);
+        break;
+    case kPrimaryRowDeviceClass:
+        if (primaryClassCombo != nullptr)
+        {
+            if (primaryClassCombo->currentIndex() == 0)
+                ui->domesticRadioButton->setChecked(true);
+            else
+                ui->industrialRadioButton->setChecked(true);
+        }
+        break;
+    case kPrimaryRowSensorType:
+        if (primarySensorCombo != nullptr)
+        {
+            if (primarySensorCombo->currentIndex() == 0)
+                ui->methaneRadioButton->setChecked(true);
+            else
+                ui->carbonMonoxideRadioButton->setChecked(true);
+            typeGasDetector();
+        }
+        break;
+    case kPrimaryRowValveMode:
+        if (primaryValveCombo != nullptr)
+        {
+            if (primaryValveCombo->currentIndex() == 0)
+                ui->valveRadioButton->setChecked(true);
+            else
+                ui->noValveRadioButton->setChecked(true);
+        }
+        break;
+    default:
+        break;
+    }
+
+    primarySettingsSyncInProgress = false;
+}
+
+void MainWindow::setupCalibrationTabLayout()
+{
+    if (ui->calibrationTab == nullptr || ui->calibrationTab->layout() != nullptr)
+        return;
+
+    auto* tabLayout = new QVBoxLayout(ui->calibrationTab);
+    tabLayout->setContentsMargins(8, 8, 8, 8);
+    tabLayout->setSpacing(6);
+
+    auto* calibGroup = new QGroupBox("Градуировка", ui->calibrationTab);
+    auto* calibGroupLayout = new QVBoxLayout(calibGroup);
+    calibGroupLayout->setContentsMargins(8, 8, 8, 8);
+    calibGroupLayout->setSpacing(6);
+
+    auto* topRow = new QWidget(calibGroup);
+    auto* topLayout = new QHBoxLayout(topRow);
+    topLayout->setContentsMargins(0, 0, 0, 0);
+    topLayout->setSpacing(8);
+    topLayout->addWidget(ui->layoutWidget_22, 1);
+
+    auto* pgsPanel = new QWidget(topRow);
+    auto* pgsLayout = new QVBoxLayout(pgsPanel);
+    pgsLayout->setContentsMargins(0, 0, 0, 0);
+    pgsLayout->setSpacing(2);
+    pgsLayout->addWidget(ui->label_6, 0, Qt::AlignHCenter);
+    pgsLayout->addWidget(ui->layoutWidget_21);
+
+    currentGasMixLabel = new QLabel("Текущий ПГС: ПГС 1", pgsPanel);
+    currentGasMixLabel->setAlignment(Qt::AlignHCenter);
+    QFont currentGasMixFont = currentGasMixLabel->font();
+    currentGasMixFont.setBold(true);
+    currentGasMixLabel->setFont(currentGasMixFont);
+    pgsLayout->addWidget(currentGasMixLabel);
+    pgsLayout->addWidget(ui->GMALL1);
+    topLayout->addWidget(pgsPanel, 0);
+    calibGroupLayout->addWidget(topRow, 0);
+
+    auto* dataRow = new QWidget(calibGroup);
+    auto* dataLayout = new QHBoxLayout(dataRow);
+    dataLayout->setContentsMargins(0, 0, 0, 0);
+    dataLayout->setSpacing(8);
+    dataLayout->addWidget(ui->calibrationTableWidget, 1);
+    calibGroupLayout->addWidget(dataRow, 1);
+
+    auto* mixRow = new QWidget(calibGroup);
+    auto* mixLayout = new QHBoxLayout(mixRow);
+    mixLayout->setContentsMargins(0, 0, 0, 0);
+    mixLayout->setSpacing(8);
+
+    auto configurePgsTableLayout = [](QGroupBox* group, QTableWidget* table) {
+        if (group == nullptr || table == nullptr)
+            return;
+
+        table->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+        table->verticalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+
+        if (group->layout() == nullptr)
+        {
+            auto* groupLayout = new QVBoxLayout(group);
+            groupLayout->setContentsMargins(8, 8, 8, 8);
+            groupLayout->setSpacing(0);
+            groupLayout->addWidget(table, 1);
+        }
+    };
+    configurePgsTableLayout(ui->groupBox_4, ui->methaneTableWidget);
+    configurePgsTableLayout(ui->groupBox_5, ui->carbonMonoxideTableWidget);
+
+    const int bottomGroupMinHeight = 120;
+    ui->groupBox_4->setMinimumHeight(bottomGroupMinHeight);
+    ui->groupBox_5->setMinimumHeight(bottomGroupMinHeight);
+    ui->groupBox_6->setMinimumHeight(bottomGroupMinHeight);
+    ui->groupBox_4->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    ui->groupBox_5->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    ui->groupBox_6->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    mixLayout->addWidget(ui->groupBox_4, 2);
+    mixLayout->addWidget(ui->groupBox_5, 2);
+    mixLayout->addWidget(ui->groupBox_6, 1);
+
+    calibGroupLayout->addWidget(mixRow, 0);
+    tabLayout->addWidget(calibGroup, 1);
+
+    updateCurrentGasMixLabel(currentGasMix);
+}
+
+void MainWindow::setupSystemInfoTabLayout()
+{
+    if (ui->systemInfoTab == nullptr || ui->systemInfoTab->layout() != nullptr)
+        return;
+
+    auto* tabLayout = new QVBoxLayout(ui->systemInfoTab);
+    tabLayout->setContentsMargins(8, 8, 8, 8);
+    tabLayout->setSpacing(6);
+
+    auto* sysGroup = new QGroupBox("Системная информация", ui->systemInfoTab);
+    auto* sysGroupLayout = new QVBoxLayout(sysGroup);
+    sysGroupLayout->setContentsMargins(8, 8, 8, 8);
+    sysGroupLayout->setSpacing(6);
+    sysGroupLayout->addWidget(ui->layoutWidget_1, 0);
+    sysGroupLayout->addWidget(ui->systemInfoTableWidget, 1);
+    tabLayout->addWidget(sysGroup, 1);
+}
+
+void MainWindow::setupTempCompTabLayout()
+{
+    if (ui->tempCompTab == nullptr || ui->tempCompTab->layout() != nullptr)
+        return;
+
+    auto* tabLayout = new QVBoxLayout(ui->tempCompTab);
+    tabLayout->setContentsMargins(8, 8, 8, 8);
+    tabLayout->setSpacing(6);
+
+    auto* tcompGroup = new QGroupBox("Температурная компенсация", ui->tempCompTab);
+    auto* tcompGroupLayout = new QVBoxLayout(tcompGroup);
+    tcompGroupLayout->setContentsMargins(8, 8, 8, 8);
+    tcompGroupLayout->setSpacing(6);
+
+    tcompGroupLayout->addWidget(ui->layoutWidget_11, 0);
+
+    ui->plot->setMinimumHeight(220);
+    ui->plot->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    tcompGroupLayout->addWidget(ui->plot, 1);
+
+    auto* bottomRow = new QWidget(tcompGroup);
+    auto* bottomLayout = new QVBoxLayout(bottomRow);
+    bottomLayout->setContentsMargins(0, 0, 0, 0);
+    bottomLayout->setSpacing(8);
+
+    auto* thresholdGroup = new QGroupBox("Пороги", bottomRow);
+    thresholdGroup->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    auto* thresholdLayout = new QVBoxLayout(thresholdGroup);
+    thresholdLayout->setContentsMargins(8, 8, 8, 8);
+    thresholdLayout->setSpacing(6);
+    ui->tempcompTableWidget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    ui->tempcompTableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    ui->tempcompTableWidget->verticalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    thresholdLayout->addWidget(ui->tempcompTableWidget);
+
+    auto* coeffGroup = new QGroupBox("Коэффициенты", bottomRow);
+    coeffGroup->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    auto* coeffLayout = new QVBoxLayout(coeffGroup);
+    coeffLayout->setContentsMargins(8, 8, 8, 8);
+    coeffLayout->setSpacing(6);
+    ui->coeffcompTableWidget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    ui->coeffcompTableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    ui->coeffcompTableWidget->verticalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    coeffLayout->addWidget(ui->coeffcompTableWidget);
+
+    bottomLayout->addWidget(thresholdGroup, 1);
+    bottomLayout->addWidget(coeffGroup, 1);
+    tcompGroupLayout->addWidget(bottomRow, 1);
+    tcompGroupLayout->addWidget(ui->layoutWidget_10, 0);
+    tabLayout->addWidget(tcompGroup, 1);
+}
+
+void MainWindow::applyTableTypography()
+{
+    const std::array<QTableWidget*, 10> tables = {
+        ui->mainTableWidget,
+        ui->thresoldTableWidget,
+        ui->tempthresoldTableWidget,
+        ui->workModeTableWidget,
+        ui->calibrationTableWidget,
+        ui->systemInfoTableWidget,
+        ui->tempcompTableWidget,
+        ui->coeffcompTableWidget,
+        ui->methaneTableWidget,
+        ui->carbonMonoxideTableWidget
+    };
+
+    for (auto* table : tables)
+    {
+        if (table == nullptr)
+            continue;
+
+        QFont font = table->font();
+        if (table == ui->workModeTableWidget || table == ui->calibrationTableWidget)
+            font.setPointSize(std::max(font.pointSize(), 11));
+        else
+            font.setPointSize(std::max(font.pointSize(), 10));
+        table->setFont(font);
+
+        const int rowHeight = std::max(22, QFontMetrics(font).height() + 10);
+        table->verticalHeader()->setDefaultSectionSize(rowHeight);
+        table->verticalHeader()->setMinimumSectionSize(rowHeight);
+    }
+
+    const int sysRowHeight = std::max(20, QFontMetrics(ui->systemInfoTableWidget->font()).height() + 8);
+    ui->systemInfoTableWidget->verticalHeader()->setDefaultSectionSize(sysRowHeight);
+    ui->systemInfoTableWidget->verticalHeader()->setMinimumSectionSize(sysRowHeight);
 }
 
 void MainWindow::syncExcludedRowInteractivity()
@@ -505,7 +1239,7 @@ void MainWindow::syncExcludedRowInteractivity()
     auto* sel = ui->calibrationTableWidget->selectionModel();
     if (sel != nullptr)
     {
-        for (int row = 0; row < 6; ++row)
+        for (int row = 0; row < kCalibrationDeviceCount; ++row)
         {
             if (excluded.contains(row))
                 sel->select(ui->calibrationTableWidget->model()->index(row, 0),
@@ -513,7 +1247,7 @@ void MainWindow::syncExcludedRowInteractivity()
         }
     }
 
-    for (int row = 0; row < 6; ++row)
+    for (int row = 0; row < kCalibrationDeviceCount; ++row)
     {
         const bool selectable = !excluded.contains(row);
 
@@ -537,87 +1271,123 @@ void MainWindow::syncExcludedRowInteractivity()
 
 void MainWindow::setRowExcluded(int row, bool exclude)
 {
-    if (row < 0 || row >= 6)
+    if (row < 0 || row >= kWorkDeviceCount)
         return;
 
     if (exclude)
     {
         if (!excluded.contains(row))
             excluded.append(row);
-        clearRow(ui->workModeTableWidget, row);
-        clearRow(ui->calibrationTableWidget, row);
-        setRowColor(ui->workModeTableWidget, row, ::ui::theme::kDisabled);
-        setRowColor(ui->calibrationTableWidget, row, ::ui::theme::kDisabled);
+        if (row < ui->workModeTableWidget->rowCount())
+        {
+            clearRow(ui->workModeTableWidget, row);
+            setRowColor(ui->workModeTableWidget, row, ::ui::theme::kDisabled);
+        }
+        if (row < ui->calibrationTableWidget->rowCount())
+        {
+            clearRow(ui->calibrationTableWidget, row);
+            setRowColor(ui->calibrationTableWidget, row, ::ui::theme::kDisabled);
+        }
     }
     else
     {
         excluded.removeAll(row);
-        setRowColor(ui->workModeTableWidget, row, ::ui::theme::kNormal);
-        setRowColor(ui->calibrationTableWidget, row, ::ui::theme::kNormal);
+        if (row < ui->workModeTableWidget->rowCount())
+            setRowColor(ui->workModeTableWidget, row, ::ui::theme::kNormal);
+        if (row < ui->calibrationTableWidget->rowCount())
+            setRowColor(ui->calibrationTableWidget, row, ::ui::theme::kNormal);
     }
+}
+
+bool MainWindow::hasAnyPolledConnectedDevice()
+{
+    for (int row = 0; row < kCalibrationDeviceCount && row < static_cast<int>(sgitemArr.size()); ++row)
+    {
+        if (excluded.contains(row))
+            continue;
+        if (sgitemArr.at(row)->GetState().Connected)
+            return true;
+    }
+    return false;
+}
+
+bool MainWindow::isCalibrationEligibleRow(int row)
+{
+    if (row < 0 || row >= kCalibrationDeviceCount || row >= static_cast<int>(sgitemArr.size()))
+        return false;
+    if (excluded.contains(row))
+        return false;
+    if (!sgitemArr.at(row)->GetState().Connected)
+        return false;
+    if (currentGasMix == GasMixTable::GasMix3 && sgitemArr.at(row)->GetGasType() == FLAG_CO_TYPE)
+        return false;
+    return true;
+}
+
+void MainWindow::refreshActionButtonsState()
+{
+    const bool hasConnectedPolled = hasAnyPolledConnectedDevice();
+    ui->tempCorrButton->setEnabled(hasConnectedPolled);
+
+    int eligibleSelectedCount = 0;
+    const auto* selectionModel = ui->calibrationTableWidget->selectionModel();
+    if (selectionModel != nullptr)
+    {
+        const auto rows = selectionModel->selectedRows();
+        for (const QModelIndex& idx : rows)
+        {
+            if (isCalibrationEligibleRow(idx.row()))
+                ++eligibleSelectedCount;
+        }
+    }
+
+    const bool enabledByGas = ui->GMALL1->property("gas_enabled").toBool();
+    const bool enabled = calibTableOk && enabledByGas && eligibleSelectedCount > 0;
+    ui->GMALL1->setEnabled(enabled);
+
+    if (!calibTableOk)
+        ui->GMALL1->setToolTip("Проверьте значения ПГС в таблицах: есть ошибки ввода.");
+    else if (!hasConnectedPolled)
+        ui->GMALL1->setToolTip("Нет опрашиваемых датчиков для градуировки.");
+    else if (eligibleSelectedCount == 0)
+        ui->GMALL1->setToolTip("Выберите одну или несколько строк в таблице градуировки.");
 }
 
 void MainWindow::updateCalibrateSelectedActionState()
 {
-    int selectableSelectedCount = 0;
-    const auto rows = ui->calibrationTableWidget->selectionModel()->selectedRows();
-    for (const QModelIndex& idx : rows)
-    {
-        if (idx.row() >= 0 && idx.row() < 6 && !excluded.contains(idx.row()))
-            ++selectableSelectedCount;
-    }
-
-    const bool enabledByGas = ui->GMALL1->property("gas_enabled").toBool();
-    const bool enabled = enabledByGas && selectableSelectedCount > 0;
-    ui->GMALL1->setEnabled(enabled);
-    if (selectableSelectedCount == 0)
-        ui->GMALL1->setToolTip("Выберите одну или несколько строк в таблице градуировки.");
+    refreshActionButtonsState();
 }
 
 void MainWindow::applySystemInfoGroupsStyle()
 {
-    auto* table = ui->systemInfoTableWidget;
-    if (table == nullptr)
-        return;
-
-    const QColor group1(245, 248, 252);
-    const QColor group2(251, 252, 245);
-    const QColor group3(245, 251, 247);
-    const QColor group4(252, 247, 245);
-
-    auto paintRow = [table](int row, const QColor& color) {
-        if (row < 0 || row >= table->rowCount())
-            return;
-        for (int c = 0; c < table->columnCount(); ++c)
-        {
-            auto* item = table->item(row, c);
-            if (item != nullptr)
-                item->setBackground(color);
-        }
-    };
-
-    for (int row = 0; row <= 12; ++row) paintRow(row, group1);   // Градуировка
-    for (int row = 13; row <= 18; ++row) paintRow(row, group2);  // Счетчики
-    for (int row = 19; row <= 21; ++row) paintRow(row, group3);  // Флаги/темп.
-    for (int row = 22; row <= 28; ++row) paintRow(row, group4);  // Темп. компенсация
+    // Strict style: no custom row coloring.
 }
 
 void MainWindow::setResponseOk()
 {
     responseStatus->setText("ОК");
-    responseStatus->setStyleSheet("QLabel { color: #1a7f37; font-weight: 600; }");
+    responseStatus->setStyleSheet(QString());
+    QFont f = responseStatus->font();
+    f.setBold(true);
+    responseStatus->setFont(f);
 }
 
 void MainWindow::setResponseNoReply()
 {
     responseStatus->setText("ОБРЫВ");
-    responseStatus->setStyleSheet("QLabel { color: #b42318; font-weight: 600; }");
+    responseStatus->setStyleSheet(QString());
+    QFont f = responseStatus->font();
+    f.setBold(true);
+    responseStatus->setFont(f);
 }
 
 void MainWindow::setResponseNA()
 {
     responseStatus->setText("N/A");
-    responseStatus->setStyleSheet("QLabel { color: #667085; }");
+    responseStatus->setStyleSheet(QString());
+    QFont f = responseStatus->font();
+    f.setBold(false);
+    responseStatus->setFont(f);
 }
 
 void MainWindow::updateProtocolStatus(int index)
@@ -633,7 +1403,17 @@ void MainWindow::updateProtocolStatus(int index)
 
 void MainWindow::resetAllDevicesButton()
 {
-    if(excluded.count() == 6) return;
+    const int activeDeviceCount = ui->tabWidget->currentIndex() == Tabs::calibrationTab
+        ? kCalibrationDeviceCount
+        : kWorkDeviceCount;
+    int excludedInActiveRange = 0;
+    for (int i = 0; i < activeDeviceCount; ++i)
+    {
+        if (excluded.contains(i))
+            ++excludedInActiveRange;
+    }
+    if (excludedInActiveRange == activeDeviceCount)
+        return;
     workflow.currentMode = app::workflow::Mode::ResetAllDevices;
     progresswindow* _loading = new progresswindow("Сброс датчиков", 1,this);
     _loading->show();
@@ -641,7 +1421,7 @@ void MainWindow::resetAllDevicesButton()
 
 void MainWindow::openTrendWindowForRow(int row)
 {
-    if (row < 0 || row > 5)
+    if (row < 0 || row >= kWorkDeviceCount)
         return;
 
     const int baseAddr = ui->addrSpinBox3->value();
@@ -679,6 +1459,10 @@ void MainWindow::appendTrendSample(int absoluteAddr, const domain::SgitemData& d
 void MainWindow::workOrCalibTableDoubleClicked(int row, int column)
 {
     Q_UNUSED(column)
+
+    if (excluded.contains(row))
+        return;
+
     openTrendWindowForRow(row);
 }
 
@@ -728,11 +1512,20 @@ void MainWindow::openJournalButton()
 
 void MainWindow::tempCorrButton()
 {
-    if(excluded.count() != 6)
+    int excludedInCalibrationRange = 0;
+    for (int i = 0; i < kCalibrationDeviceCount; ++i)
+    {
+        if (excluded.contains(i))
+            ++excludedInCalibrationRange;
+    }
+    if (excludedInCalibrationRange != kCalibrationDeviceCount)
     {
         resetWriteTempState();
         workflow.currentMode = app::workflow::Mode::WriteTempData;
-        progresswindow* _loading = new progresswindow("Корректировка температуры", 6 - excluded.count(), this);
+        progresswindow* _loading = new progresswindow(
+            "Корректировка температуры",
+            kCalibrationDeviceCount - excludedInCalibrationRange,
+            this);
         _loading->show();
     }
 }
@@ -774,8 +1567,14 @@ void MainWindow::handleWriteTempDataMode(int addr)
     int& state = workflow.state.writeTempState;
     int& index = workflow.state.writeTempCount;
     const int temp = ui->TempSpinBox->value();
+    int excludedInCalibrationRange = 0;
+    for (int i = 0; i < kCalibrationDeviceCount; ++i)
+    {
+        if (excluded.contains(i))
+            ++excludedInCalibrationRange;
+    }
 
-    if(excluded.count() == 6)
+    if (excludedInCalibrationRange == kCalibrationDeviceCount)
     {
         resetWriteTempState();
         workflow.currentMode = app::workflow::Mode::SendRequestData;
@@ -785,10 +1584,10 @@ void MainWindow::handleWriteTempDataMode(int addr)
 
     if (state == 0)
     {
-        while(index < 6 && excluded.contains(index))
+        while(index < kCalibrationDeviceCount && excluded.contains(index))
             ++index;
 
-        if(index >= 6)
+        if(index >= kCalibrationDeviceCount)
         {
             resetWriteTempState();
             workflow.currentMode = app::workflow::Mode::SendRequestData;
@@ -797,7 +1596,7 @@ void MainWindow::handleWriteTempDataMode(int addr)
             return;
         }
 
-        while(index <= 5)
+        while(index < kCalibrationDeviceCount)
         {
             if(sgitemArr.at(index)->GetState().Connected)
             {
@@ -872,10 +1671,16 @@ void MainWindow::handleWriteCalibAllMode(int addr)
 {
     uint& state = workflow.state.writeCalibAllState;
     int& index = workflow.state.writeCalibAllCount;
+    int excludedInCalibrationRange = 0;
+    for (int i = 0; i < kCalibrationDeviceCount; ++i)
+    {
+        if (excluded.contains(i))
+            ++excludedInCalibrationRange;
+    }
 
     if(state == 0)
     {
-        if(excluded.count() == 6)
+        if(excludedInCalibrationRange == kCalibrationDeviceCount)
         {
             resetWriteCalibAllState();
             workflow.currentMode = app::workflow::Mode::SendRequestData;
@@ -885,10 +1690,10 @@ void MainWindow::handleWriteCalibAllMode(int addr)
         }
 
         ++index;
-        while(index <= 5 && excluded.contains(index))
+        while(index < kCalibrationDeviceCount && excluded.contains(index))
             ++index;
 
-        if(index >= 6)
+        if(index >= kCalibrationDeviceCount)
         {
             resetWriteCalibAllState();
             workflow.currentMode = app::workflow::Mode::SendRequestData;
@@ -897,7 +1702,7 @@ void MainWindow::handleWriteCalibAllMode(int addr)
             return;
         }
 
-        while(index <= 5)
+        while(index < kCalibrationDeviceCount)
         {
             if(sgitemArr.at(index)->GetState().Connected)
             {
@@ -962,7 +1767,10 @@ void MainWindow::togglePollRow(int row)
         return;
     }
 
-    if (row < 0 || row >= 6)
+    const int maxRowsForTab = (ui->tabWidget->currentIndex() == Tabs::calibrationTab)
+        ? kCalibrationDeviceCount
+        : kWorkDeviceCount;
+    if (row < 0 || row >= maxRowsForTab)
         return;
 
     const bool nowExcluded = !excluded.contains(row);
@@ -995,8 +1803,13 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
         if (me->button() == Qt::LeftButton)
         {
             const int row = header->logicalIndexAt(me->position().toPoint());
-            if (row >= 0 && row < 6)
+            const int maxRowsForHeader = header == ui->calibrationTableWidget->verticalHeader()
+                ? kCalibrationDeviceCount
+                : kWorkDeviceCount;
+            if (row >= 0 && row < maxRowsForHeader)
             {
+                // Drop stale suppression state when a new explicit header click starts.
+                suppressNextHeaderClick = false;
                 headerDragSelectionActive = true;
                 headerDragStartRow = row;
                 headerDragEndRow = row;
@@ -1012,7 +1825,10 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
             if (me->buttons() & Qt::LeftButton)
             {
                 const int row = header->logicalIndexAt(me->position().toPoint());
-                if (row >= 0 && row < 6)
+                const int maxRowsForHeader = header == ui->calibrationTableWidget->verticalHeader()
+                    ? kCalibrationDeviceCount
+                    : kWorkDeviceCount;
+                if (row >= 0 && row < maxRowsForHeader)
                     headerDragEndRow = row;
             }
         }
@@ -1057,7 +1873,7 @@ void MainWindow::tabChanged(int index)
     }
     else
     {
-        sgitemArr.at(6)->Disconnect();
+        sgitemArr.at(kDedicatedDeviceSessionIndex)->Disconnect();
     }
 
     QTableWidget* table;
@@ -1101,6 +1917,7 @@ void MainWindow::tabChanged(int index)
         syncExcludedRowInteractivity();
     if(index == Tabs::calibrationTab)
         gasMixRadionButtons();
+    refreshActionButtonsState();
 }
 
 void MainWindow::workTableResetVHeader(bool clear)
@@ -1128,7 +1945,7 @@ void MainWindow::calibTableResetVHeader(bool clear)
 void MainWindow::addrSpinChanged2(int value)
 {
     Q_UNUSED(value);
-    sgitemArr.at(6)->Disconnect();
+    sgitemArr.at(kDedicatedDeviceSessionIndex)->Disconnect();
 }
 
 void MainWindow::addrSpinChanged(int value)
@@ -1183,7 +2000,7 @@ void MainWindow::calibrateAll()
     for (const QModelIndex& idx : selected)
     {
         const int row = idx.row();
-        if (row >= 0 && row < 6 && !selectedRows.contains(row))
+        if (row >= 0 && row < kCalibrationDeviceCount && !selectedRows.contains(row))
             selectedRows.append(row);
     }
     std::sort(selectedRows.begin(), selectedRows.end());
@@ -1193,7 +2010,7 @@ void MainWindow::calibrateAll()
     excludedBackupForSelection = excluded;
     selectionCalibrationInProgress = true;
     excluded.clear();
-    for (int i = 0; i < 6; ++i)
+    for (int i = 0; i < kCalibrationDeviceCount; ++i)
     {
         if (!selectedRows.contains(i))
             excluded.append(i);
@@ -1207,8 +2024,8 @@ void MainWindow::calibrateAll()
 
 void MainWindow::trialReadButton()
 {
-    if(!sgitemArr.at(6)->GetState().Connected) return;
-    auto buff = sgitemArr.at(6)->Result();
+    if(!sgitemArr.at(kDedicatedDeviceSessionIndex)->GetState().Connected) return;
+    auto buff = sgitemArr.at(kDedicatedDeviceSessionIndex)->Result();
     if (buff != nullptr)
     {
         ui->trialValveCheckBox->setChecked(buff->Valv&1);
@@ -1334,7 +2151,7 @@ void MainWindow::writeButton()
 void MainWindow::readTCompSettingsButton()
 {
     int addr = ui->addrSpinBox5->value();
-    int index = 6;
+    int index = kDedicatedDeviceSessionIndex;
     auto buff = sgitemArr.at(index)->Result();
     std::vector<app::core::points_arr> arr;
     bool connected = sgitemArr.at(index)->GetState().Connected;
@@ -1417,7 +2234,7 @@ void MainWindow::readTCompSettingsButton()
 void MainWindow::readSettingsButton()
 {
     int addr = ui->addrSpinBox1->value();
-    int index = 6;
+    int index = kDedicatedDeviceSessionIndex;
     auto buff = sgitemArr.at(index)->Result();
     const auto caps = sgitemArr.at(index)->Capabilities();
     const bool hasExtendedInfo = caps.supportsExtendedSystemInfo;
@@ -1523,7 +2340,7 @@ void MainWindow::gasMixRadionButtons()
         return;
     }
 
-    int _currentGasMix;
+    int _currentGasMix = currentGasMix;
     if(ui->setGasMix1RadioButton->isChecked())
         _currentGasMix = GasMixTable::GasMix1;
     if(ui->setGasMix2RadioButton->isChecked())
@@ -1539,7 +2356,7 @@ void MainWindow::gasMixRadionButtons()
     currentGasMix = _currentGasMix;
     setEnabledGasMixAllButton(_currentGasMix, true);
 
-    for(int i = 0; i < 6; i++)
+    for(int i = 0; i < kCalibrationDeviceCount; i++)
     {
         if(!sgitemArr.at(i)->GetState().Connected || excluded.contains(i))
             setEnabledGasMixButton(i, currentGasMix, false);
@@ -1564,7 +2381,32 @@ void MainWindow::setEnabledGasMixAllButton(int gasMix, bool enable)
 
     ui->GMALL1->setToolTip("Градуировать выбранные датчики " + pgs);
     ui->GMALL1->setProperty("gas_enabled", enable);
+    updateCurrentGasMixLabel(gasMix);
     updateCalibrateSelectedActionState();
+}
+
+void MainWindow::updateCurrentGasMixLabel(int gasMix)
+{
+    if (currentGasMixLabel == nullptr)
+        return;
+
+    QString pgs = "ПГС 1";
+    if (gasMix == GasMixTable::GasMix2)
+        pgs = "ПГС 2";
+    else if (gasMix == GasMixTable::GasMix3)
+        pgs = "ПГС 3";
+
+    currentGasMixLabel->setText("Текущий ПГС: " + pgs);
+}
+
+void MainWindow::showActionResultToast(const QString& text, bool success)
+{
+    if (responseStatus == nullptr)
+        return;
+
+    Q_UNUSED(success)
+    ui->statusBar->showMessage(text, 2400);
+    QToolTip::showText(mapToGlobal(rect().center()), text, this, rect(), 1400);
 }
 
 void MainWindow::typeGasDetector()
@@ -1585,6 +2427,8 @@ void MainWindow::typeGasDetector()
         setTempThresoldTableItem(ThresoldTable::Thresold1, 40);
         setTempThresoldTableItem(ThresoldTable::Thresold2, 70);
     }
+
+    syncPrimarySettingsUnifiedFromLegacy();
 }
 
 void MainWindow::defaultButton()
@@ -1595,11 +2439,13 @@ void MainWindow::defaultButton()
 void MainWindow::setThresoldTableItem(int indexColumn, const QString& value)
 {
     ui->thresoldTableWidget->item(0, indexColumn)->setText(value);
+    syncPrimarySettingsUnifiedFromLegacy();
 }
 
 void MainWindow::setTempThresoldTableItem(int indexColumn, int value)
 {
     ui->tempthresoldTableWidget->item(0, indexColumn)->setText(QString::number(value));
+    syncPrimarySettingsUnifiedFromLegacy();
 }
 
 void MainWindow::setGasMixTableItem(int type, int indexColumn, const QString& value)
@@ -1970,18 +2816,21 @@ void MainWindow::setEnabledLayout(QLayout* layout, bool enable)
 void MainWindow::setEnabledGasMixButton(int index, int gasMix, bool enable)
 {
     QWidget* w = nullptr;
+    QLayoutItem* layoutItem = nullptr;
     switch(gasMix)
     {
         case GasMixTable::GasMix1:
-            w = ui->GasMix1ButtonsLayout->itemAt(index)->widget();
+            layoutItem = ui->GasMix1ButtonsLayout->itemAt(index);
             break;
         case GasMixTable::GasMix2:
-            w = ui->GasMix2ButtonsLayout->itemAt(index)->widget();
+            layoutItem = ui->GasMix2ButtonsLayout->itemAt(index);
             break;
         case GasMixTable::GasMix3:
-            w = ui->GasMix3ButtonsLayout->itemAt(index)->widget();
+            layoutItem = ui->GasMix3ButtonsLayout->itemAt(index);
             break;
     }
+    if (layoutItem != nullptr)
+        w = layoutItem->widget();
     if(w != nullptr)
         w->setEnabled(enable);
 }
@@ -2062,6 +2911,11 @@ void MainWindow::startButton()
             ui->addrSpinBox4->setValue(0);
             ui->addrSpinBox4->setMaximum(247);
             ui->addrSpinBox4->setMinimum(0);
+            const int maxPollBaseAddr = 247 - (kWorkDeviceCount - 1);
+            ui->addrSpinBox2->setMaximum(maxPollBaseAddr);
+            ui->addrSpinBox2->setMinimum(1);
+            ui->addrSpinBox3->setMaximum(maxPollBaseAddr);
+            ui->addrSpinBox3->setMinimum(1);
             ui->addrSpinBox2->setValue(1);
             ui->addrSpinBox3->setValue(1);
             ui->addrSpinBox5->setValue(0);
@@ -2070,6 +2924,7 @@ void MainWindow::startButton()
             ui->tabWidget->setVisible(true);
             setVisibleLayout(ui->workSpinBoxLayout, true);
             setVisibleLayout(ui->calibSpinBoxLayout, true);
+            refreshActionButtonsState();
         }
         else
         {
@@ -2093,6 +2948,7 @@ void MainWindow::startButton()
         setResponseNA();
         currProtocol->setText("Протокол: UNKNOWN");
         deviceBackend->ClosePort();
+        refreshActionButtonsState();
     }
 }
 
@@ -2103,7 +2959,7 @@ void MainWindow::timerOverflow1()
     if(ui->tabWidget->currentIndex() != Tabs::settingsTab) return;
 
     int addr = activate.IsRegistered() ? ui->addrSpinBox1->value() : 0;
-    int index = 6;
+    int index = kDedicatedDeviceSessionIndex;
     handleSettingsTabFlow(index, addr);
 }
 
@@ -2183,9 +3039,30 @@ void MainWindow::handleSettingsTabFlow(int index, int addr)
 
 void MainWindow::timerOverflow2()
 {
-    if(!deviceBackend->IsPortOpen()) return;
+    if(!deviceBackend->IsPortOpen())
+    {
+        refreshActionButtonsState();
+        return;
+    }
     int tabIndex = ui->tabWidget->currentIndex();
-    if(tabIndex != Tabs::workModeTab && tabIndex != Tabs::calibrationTab) return;
+    if(tabIndex != Tabs::workModeTab && tabIndex != Tabs::calibrationTab)
+    {
+        refreshActionButtonsState();
+        return;
+    }
+    const int activeDeviceCount = tabIndex == Tabs::workModeTab
+        ? kWorkDeviceCount
+        : kCalibrationDeviceCount;
+    const int activeMaxIndex = activeDeviceCount - 1;
+    if (workflow.pollIndex < 0 || workflow.pollIndex > activeMaxIndex)
+        workflow.pollIndex = 0;
+
+    int excludedInActiveRange = 0;
+    for (int i = 0; i < activeDeviceCount; ++i)
+    {
+        if (excluded.contains(i))
+            ++excludedInActiveRange;
+    }
     int addr = ui->addrSpinBox3->value();
     auto* table = tabIndex == Tabs::workModeTab ? ui->workModeTableWidget : ui->calibrationTableWidget;
 
@@ -2193,7 +3070,10 @@ void MainWindow::timerOverflow2()
     {
         const auto state = sgitemArr.at(workflow.pollIndex)->GetState();
         if (state.Bisy)
+        {
+            refreshActionButtonsState();
             return;
+        }
 
         if(!state.Connected)
         {
@@ -2202,7 +3082,7 @@ void MainWindow::timerOverflow2()
                 clearRow(table, workflow.pollIndex);
                 table->item(workflow.pollIndex, 0)->setText("ОБРЫВ");
             }
-            workflow.advancePollIndex(excluded);
+            workflow.advancePollIndex(excluded, activeMaxIndex);
 
             workflow.currentMode = app::workflow::Mode::NOP;
         }
@@ -2218,7 +3098,7 @@ void MainWindow::timerOverflow2()
     }
     else if(workflow.currentMode == app::workflow::Mode::SendRequestData)
     {
-        if(excluded.count() == 6)
+        if(excludedInActiveRange == activeDeviceCount)
         {
             queryStatus->clear();
             setResponseNA();
@@ -2227,7 +3107,7 @@ void MainWindow::timerOverflow2()
         else
         {
             if(excluded.contains(workflow.pollIndex))
-                workflow.advancePollIndex(excluded);
+                workflow.advancePollIndex(excluded, activeMaxIndex);
 
             rowsColorRedraw(table);
             if(!sgitemArr.at(workflow.pollIndex)->GetState().Connected)
@@ -2252,7 +3132,10 @@ void MainWindow::timerOverflow2()
          {
              const auto state = sgitemArr.at(workflow.pollIndex)->GetState();
              if (state.Bisy)
+             {
+                 refreshActionButtonsState();
                  return;
+             }
 
              if(state.NoError)
              {
@@ -2278,28 +3161,31 @@ void MainWindow::timerOverflow2()
                      table->item(workflow.pollIndex,2)->setText(QString::fromStdString(buff->U));
                      table->item(workflow.pollIndex,3)->setText(QString::fromStdString(buff->C));
 
+                     if(tabIndex == Tabs::workModeTab || tabIndex == Tabs::calibrationTab)
+                     {
+                          int8_t realtemp = buff->T;
+                          if (buff->Type.SensorType == FLAG_CH4_TYPE)
+                             table->item(workflow.pollIndex,4)->setText(QString::number(realtemp));
+                          else
+                             table->item(workflow.pollIndex,4)->setText("-");
+
+                          if(buff->iFlags.Overlaod)
+                             table->item(workflow.pollIndex,5)->setText("Пр.");
+                          else if(buff->iFlags.Thresold2)
+                             table->item(workflow.pollIndex,5)->setText("П II");
+                          else if(buff->iFlags.Thresold1)
+                             table->item(workflow.pollIndex,5)->setText("П I");
+                          else
+                             table->item(workflow.pollIndex,5)->setText("");
+                     }
+
                      if(tabIndex == Tabs::workModeTab)
                      {
-                         int8_t realtemp = buff->T;
-                         if (buff->Type.SensorType == FLAG_CH4_TYPE)
-                            table->item(workflow.pollIndex,4)->setText(QString::number(realtemp));
-                         else
-                            table->item(workflow.pollIndex,4)->setText("-");
-
-                         if(buff->iFlags.Overlaod)
-                            table->item(workflow.pollIndex,5)->setText("Пр.");
-                         else if(buff->iFlags.Thresold2)
-                            table->item(workflow.pollIndex,5)->setText("П II");
-                         else if(buff->iFlags.Thresold1)
-                            table->item(workflow.pollIndex,5)->setText("П I");
-                         else
-                            table->item(workflow.pollIndex,5)->setText("");
-
-                         if(buff->iFlags.TempThresold1)
-                            table->item(workflow.pollIndex,6)->setText("ТП I");
-                         else if(buff->iFlags.TempThresold2)
-                            table->item(workflow.pollIndex,6)->setText("ТП II");
-                         else
+                          if(buff->iFlags.TempThresold1)
+                             table->item(workflow.pollIndex,6)->setText("ТП I");
+                          else if(buff->iFlags.TempThresold2)
+                             table->item(workflow.pollIndex,6)->setText("ТП II");
+                          else
                             table->item(workflow.pollIndex,6)->setText("");
                      }
 
@@ -2332,7 +3218,7 @@ void MainWindow::timerOverflow2()
              queryStatus->clear();
           }
           workflow.currentMode = app::workflow::Mode::SendRequestData;
-          workflow.advancePollIndex(excluded);
+          workflow.advancePollIndex(excluded, activeMaxIndex);
     }
     else if(workflow.currentMode == app::workflow::Mode::ResetDevice)
     {
@@ -2357,7 +3243,10 @@ void MainWindow::timerOverflow2()
     {
         const auto state = sgitemArr.at(workflow.deviceAddr)->GetState();
         if (state.Bisy)
+        {
+            refreshActionButtonsState();
             return;
+        }
 
         if(state.NoError)
             verifyData(true);
@@ -2384,6 +3273,8 @@ void MainWindow::timerOverflow2()
         dataSent("Сброс всех датчиков", true);
         emit endDataSending();
      }
+
+    refreshActionButtonsState();
 }
 
 void MainWindow::timerOverflow3()
@@ -2392,7 +3283,7 @@ void MainWindow::timerOverflow3()
     if(ui->tabWidget->currentIndex() != Tabs::systemInfoTab) return;
     int addr = ui->addrSpinBox4->value();
     auto table = ui->systemInfoTableWidget;
-    int index = 6;
+    int index = kDedicatedDeviceSessionIndex;
 
 
     if (workflow.currentMode == app::workflow::Mode::WaitWriteOk)
@@ -2504,16 +3395,21 @@ void MainWindow::populateSystemInfoTable(QTableWidget* table, const domain::Sgit
     const bool hasTempThresholds = caps.supportsTempThresholds;
     QString str;
 
-    table->item(0,0)->setText(QString::fromStdString(data.PGS0.toString(4)));
-    table->item(1,0)->setText(QString::fromStdString(data.uPGS0.toString(4)));
-    table->item(2,0)->setText(QString::fromStdString(data.PGS1.toString(4)));
-    table->item(3,0)->setText(QString::fromStdString(data.uPGS1.toString(4)));
-    table->item(4,0)->setText(QString::fromStdString(data.PGS2.toString(4)));
-    table->item(5,0)->setText(QString::fromStdString(data.uPGS2.toString(4)));
-    table->item(6,0)->setText(QString::fromStdString(data.A1.toString(4)));
-    table->item(7,0)->setText(QString::fromStdString(data.B1.toString(4)));
-    table->item(8,0)->setText(QString::fromStdString(data.A2.toString(4)));
-    table->item(9,0)->setText(QString::fromStdString(data.B2.toString(4)));
+    if (hasExtendedInfo)
+        table->item(0, 0)->setText(QString("%1.%2.%3").arg(data.vMaj).arg(data.vMin).arg(data.vBuild));
+    else
+        table->item(0, 0)->setText(QString("%1.%2 (limited)").arg(data.vMaj).arg(data.vMin));
+
+    table->item(1,0)->setText(QString::fromStdString(data.PGS0.toString(4)));
+    table->item(2,0)->setText(QString::fromStdString(data.uPGS0.toString(4)));
+    table->item(3,0)->setText(QString::fromStdString(data.PGS1.toString(4)));
+    table->item(4,0)->setText(QString::fromStdString(data.uPGS1.toString(4)));
+    table->item(5,0)->setText(QString::fromStdString(data.PGS2.toString(4)));
+    table->item(6,0)->setText(QString::fromStdString(data.uPGS2.toString(4)));
+    table->item(7,0)->setText(QString::fromStdString(data.A1.toString(4)));
+    table->item(8,0)->setText(QString::fromStdString(data.B1.toString(4)));
+    table->item(9,0)->setText(QString::fromStdString(data.A2.toString(4)));
+    table->item(10,0)->setText(QString::fromStdString(data.B2.toString(4)));
 
     QString f = "орг.: %1, тип: %2";
     QString inf1, inf2, inf3;
@@ -2575,9 +3471,9 @@ void MainWindow::populateSystemInfoTable(QTableWidget* table, const domain::Sgit
         }
     }
 
-    table->item(10,0)->setText(inf1);
-    table->item(11,0)->setText(inf2);
-    table->item(12,0)->setText(inf3);
+    table->item(11,0)->setText(inf1);
+    table->item(12,0)->setText(inf2);
+    table->item(13,0)->setText(inf3);
 
     str = QString::number(data.Livecnt) + " (";
     unsigned int d = data.Livecnt/24;
@@ -2601,13 +3497,13 @@ void MainWindow::populateSystemInfoTable(QTableWidget* table, const domain::Sgit
         }
     }
     str += ")";
-    table->item(13,0)->setText(str);
+    table->item(14,0)->setText(str);
 
-    table->item(14,0)->setText(QString::number(data.P1cnt));
-    table->item(15,0)->setText(QString::number(data.P2cnt));
-    table->item(16,0)->setText(QString::number(data.Prcnt));
-    table->item(17,0)->setText(QString::number(data.tP1cnt));
-    table->item(18,0)->setText(hasTempThresholds ? QString::number(data.tP2cnt) : "N/A");
+    table->item(15,0)->setText(QString::number(data.P1cnt));
+    table->item(16,0)->setText(QString::number(data.P2cnt));
+    table->item(17,0)->setText(QString::number(data.Prcnt));
+    table->item(18,0)->setText(QString::number(data.tP1cnt));
+    table->item(19,0)->setText(hasTempThresholds ? QString::number(data.tP2cnt) : "N/A");
 
     str = QString::number(data.iFlags.raw());
 
@@ -2654,16 +3550,16 @@ void MainWindow::populateSystemInfoTable(QTableWidget* table, const domain::Sgit
         str.append(" (" + list.join(", ") + ")");
     }
 
-    table->item(19,0)->setText(str);
-    table->item(20,0)->setText(QString::number(data.rT));
-    table->item(21,0)->setText(QString::number(data.dT));
-    table->item(22,0)->setText(hasTempComp ? QString::fromStdString(data.tcC0.toString(4)) : "N/A");
-    table->item(23,0)->setText(hasTempComp ? QString::fromStdString(data.tcC1.toString(4)) : "N/A");
-    table->item(24,0)->setText(hasTempComp ? QString::fromStdString(data.tcC2.toString(4)) : "N/A");
-    table->item(25,0)->setText(hasTempComp ? QString::fromStdString(data.tcC3.toString(4)) : "N/A");
-    table->item(26,0)->setText(hasTempComp ? QString::number(data.tcT0) : "N/A");
-    table->item(27,0)->setText(hasTempComp ? QString::number(data.tcT1) : "N/A");
-    table->item(28,0)->setText(hasTempComp ? QString::number(data.tcT2) : "N/A");
+    table->item(20,0)->setText(str);
+    table->item(21,0)->setText(QString::number(data.rT));
+    table->item(22,0)->setText(QString::number(data.dT));
+    table->item(23,0)->setText(hasTempComp ? QString::fromStdString(data.tcC0.toString(4)) : "N/A");
+    table->item(24,0)->setText(hasTempComp ? QString::fromStdString(data.tcC1.toString(4)) : "N/A");
+    table->item(25,0)->setText(hasTempComp ? QString::fromStdString(data.tcC2.toString(4)) : "N/A");
+    table->item(26,0)->setText(hasTempComp ? QString::fromStdString(data.tcC3.toString(4)) : "N/A");
+    table->item(27,0)->setText(hasTempComp ? QString::number(data.tcT0) : "N/A");
+    table->item(28,0)->setText(hasTempComp ? QString::number(data.tcT1) : "N/A");
+    table->item(29,0)->setText(hasTempComp ? QString::number(data.tcT2) : "N/A");
 }
 
 void MainWindow::timerOverflow4()
@@ -2672,7 +3568,7 @@ void MainWindow::timerOverflow4()
     if(ui->tabWidget->currentIndex() != Tabs::tempCompTab) return;
     int addr = ui->addrSpinBox5->value();
     auto table = ui->systemInfoTableWidget;
-    int index = 6;
+    int index = kDedicatedDeviceSessionIndex;
     handleTempCompTabFlow(index, addr, table);
 }
 

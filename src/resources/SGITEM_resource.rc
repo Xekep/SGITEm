@@ -1,39 +1,46 @@
+#pragma code_page(65001)
 #include <windows.h>
+#include "build_version.h"
 
-IDI_ICON1	ICON	"MAINICON.ico"
+#define RC_STRINGIZE2(x) #x
+#define RC_STRINGIZE(x) RC_STRINGIZE2(x)
+#define SGITEM_VERSION_STR \
+    RC_STRINGIZE(VERSION_MAJOR) "." RC_STRINGIZE(VERSION_MINOR) "." RC_STRINGIZE(VERSION_MICRO) "." RC_STRINGIZE(VERSION_BUILD)
+
+IDI_ICON1 ICON "MAINICON.ico"
 
 VS_VERSION_INFO VERSIONINFO
-	FILEVERSION 3,0,0,5386
-	PRODUCTVERSION 3,0,0,5386
-	FILEFLAGSMASK 0x3fL
+    FILEVERSION VERSION_MAJOR,VERSION_MINOR,VERSION_MICRO,VERSION_BUILD
+    PRODUCTVERSION VERSION_MAJOR,VERSION_MINOR,VERSION_MICRO,VERSION_BUILD
+    FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
-	FILEFLAGS VS_FF_DEBUG
+    FILEFLAGS VS_FF_DEBUG
 #else
-	FILEFLAGS 0x0L
+    FILEFLAGS 0x0L
 #endif
-	FILEOS VOS_NT_WINDOWS32
-	FILETYPE VFT_DLL
-	FILESUBTYPE VFT2_UNKNOWN
-	BEGIN
-		BLOCK "StringFileInfo"
-		BEGIN
-			BLOCK "041904e3"
-			BEGIN
-				VALUE "CompanyName", "Р В РЎвЂєР В РЎвЂєР В РЎвЂє Р вЂ™Р’В«Р В Р Р‹Р В РЎСџР В Р’В± Р В Р’ВР В Р вЂ¦Р РЋР С“Р РЋРІР‚С™Р В РЎвЂР РЋРІР‚С™Р РЋРЎвЂњР РЋРІР‚С™ Р В РЎС›Р В Р’ВµР В РЎвЂ”Р В Р’В»Р В РЎвЂўР РЋР РЉР В Р вЂ¦Р В Р’ВµР РЋР вЂљР В РЎвЂ“Р В Р’ВµР РЋРІР‚С™Р В РЎвЂР В РЎвЂќР В РЎвЂР вЂ™Р’В»\0"
-				VALUE "FileDescription", "Р В РЎСџР РЋР вЂљР В РЎвЂўР В РЎвЂ“Р РЋР вЂљР В Р’В°Р В РЎВР В РЎВР В Р’В° Р В Р вЂ¦Р В Р’В°Р РЋР С“Р РЋРІР‚С™Р РЋР вЂљР В РЎвЂўР В РІвЂћвЂ“Р В РЎвЂќР В РЎвЂ Р В РЎвЂ Р В РЎвЂ“Р РЋР вЂљР В Р’В°Р В РўвЂР РЋРЎвЂњР В РЎвЂР РЋР вЂљР В РЎвЂўР В Р вЂ Р В РЎвЂќР В РЎвЂ Р В Р Р‹Р В РІР‚СљР В Р’ВР В РЎС›Р В Р’В­Р В РЎВ\0"
-				VALUE "FileVersion", "3.0.0.5386\0"
-				VALUE "LegalCopyright", "\251 Р В РЎвЂєР В РЎвЂєР В РЎвЂє Р вЂ™Р’В«Р В Р Р‹Р В РЎСџР В Р’В± Р В Р’ВР В Р вЂ¦Р РЋР С“Р РЋРІР‚С™Р В РЎвЂР РЋРІР‚С™Р РЋРЎвЂњР РЋРІР‚С™ Р В РЎС›Р В Р’ВµР В РЎвЂ”Р В Р’В»Р В РЎвЂўР РЋР РЉР В Р вЂ¦Р В Р’ВµР РЋР вЂљР В РЎвЂ“Р В Р’ВµР РЋРІР‚С™Р В РЎвЂР В РЎвЂќР В РЎвЂР вЂ™Р’В»\0"
-				VALUE "OriginalFilename", "SGITEM.exe\0"
-				VALUE "ProductName", "SGITEM\0"
-				VALUE "ProductVersion", "3.0.0.5386\0"
-				VALUE "InternalName", "\0"
-				VALUE "Comments", "\0"
-				VALUE "LegalTrademarks", "\0"
-			END
-		END
-		BLOCK "VarFileInfo"
-		BEGIN
-			VALUE "Translation", 0x0419, 1251
-		END
-	END
+    FILEOS VOS_NT_WINDOWS32
+    FILETYPE VFT_DLL
+    FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "041904e3"
+        BEGIN
+            VALUE "CompanyName", "ООО «СПб Институт Теплоэнергетики»\0"
+            VALUE "FileDescription", "Программа настройки и градуировки SGITEm\0"
+            VALUE "FileVersion", SGITEM_VERSION_STR "\0"
+            VALUE "LegalCopyright", "© ООО «СПб Институт Теплоэнергетики»\0"
+            VALUE "OriginalFilename", "SGITEM.exe\0"
+            VALUE "ProductName", "SGITEm\0"
+            VALUE "ProductVersion", SGITEM_VERSION_STR "\0"
+            VALUE "InternalName", "\0"
+            VALUE "Comments", "\0"
+            VALUE "LegalTrademarks", "\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0419, 1251
+    END
+END
 /* End of Version info */

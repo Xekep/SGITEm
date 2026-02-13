@@ -11,6 +11,7 @@ progresswindow::progresswindow(QString title, int q, QWidget *parent) :
 {
     ui->setupUi(this);
     setFixedSize(size());
+    setWindowFlag(Qt::WindowMaximizeButtonHint, false);
     ui->progressBar->setMaximum(q);
     setWindowTitle(title);
     connect(parent, SIGNAL(endDataSending()), SLOT(endDataSending()));
@@ -63,4 +64,5 @@ void progresswindow::timerEvent(QTimerEvent *e)
         close();
 }
 } // namespace app::ui
+
 

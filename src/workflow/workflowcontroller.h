@@ -19,7 +19,7 @@ public:
     void resetWriteCalibState();
     void resetWriteCalibAllState();
     void resetWorkflowState();
-    void advancePollIndex(const QVector<int>& excluded, int maxIndex = 5);
+    void advancePollIndex(const QVector<int>& excluded, int maxIndex);
 };
 } // namespace app::workflow
 
