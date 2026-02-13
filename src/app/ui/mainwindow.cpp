@@ -379,20 +379,14 @@ void MainWindow::initUI()
     responseStatus->setFixedWidth(100);
     currPort = new QLabel();
     currPort->setFixedWidth(50);
-    currMode = new QLabel();
-    currMode->setFixedWidth(100);
     currProtocol = new QLabel();
     currProtocol->setFixedWidth(120);
-    responseLegend = new QLabel("Легенда: ОК | ОБРЫВ | N/A");
-    responseLegend->setStyleSheet("QLabel { color: #666666; }");
     QWidget * widget = new QWidget();
     QHBoxLayout* layout = new QHBoxLayout(widget);
     layout->addWidget(queryStatus, 0, Qt::AlignCenter);
     layout->addWidget(responseStatus, 0, Qt::AlignCenter);
     layout->addWidget(currPort, 0, Qt::AlignCenter);
-    layout->addWidget(currMode, 0, Qt::AlignCenter);
     layout->addWidget(currProtocol, 0, Qt::AlignCenter);
-    layout->addWidget(responseLegend, 0, Qt::AlignCenter);
     ui->statusBar->addWidget(widget, 1);
     setResponseNA();
     currProtocol->setText("Протокол: UNKNOWN");
@@ -1766,7 +1760,6 @@ void MainWindow::startButton()
 
             ui->settAddrLabel->setText("Сетевой адрес прибора, который в данный момент настраивается:");
             ui->sysAddrLabel->setText("Сетевой адрес прибора, который в данный момент настраивается:");
-            currMode->setText("Опрос по адресам");
             ui->addrSpinBox1->setValue(0);
             ui->addrSpinBox1->setMaximum(247);
             ui->addrSpinBox1->setMinimum(0);
@@ -1801,7 +1794,6 @@ void MainWindow::startButton()
         ui->actionLicenseKey->setEnabled(true);
         currPort->clear();
         queryStatus->clear();
-        currMode->clear();
         setResponseNA();
         currProtocol->setText("Протокол: UNKNOWN");
         deviceBackend->ClosePort();
@@ -2488,8 +2480,6 @@ MainWindow::~MainWindow()
     delete ui;
 }
 } // namespace app::ui
-
-
 
 
 

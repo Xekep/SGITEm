@@ -81,9 +81,7 @@ private:
     QLabel* queryStatus;
     QLabel* responseStatus;
     QLabel* currPort;
-    QLabel* currMode;
     QLabel* currProtocol;
-    QLabel* responseLegend;
     QShortcut* keyCtrlTab;
     QTimer* timer1 = nullptr;
     QTimer* timer2 = nullptr;
