@@ -112,6 +112,11 @@ void DeviceSession::ResetTempCorr()
     impl->ResetTempCorr();
 }
 
+void DeviceSession::SetLegacyFallbackEnabled(bool enabled)
+{
+    impl->SetLegacyFallbackEnabled(enabled);
+}
+
 ActiveProtocol DeviceSession::Protocol() const
 {
     if (impl->GetState().Connected)

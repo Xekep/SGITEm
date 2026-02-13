@@ -162,7 +162,7 @@ void SgitemProtocol::ModbusReadFinished()
     }
     const bool noerr = (modbus.Error() == NoError) && decoded;
 
-    if (!noerr && codec->IsModern())
+    if (!noerr && codec->IsModern() && legacyFallbackEnabled)
     {
         codec = &legacyCodec;
         modernConnected = false;
@@ -249,7 +249,7 @@ void SgitemProtocol::ModbusConnected(bool isConnected)
 {
     if (!isConnected)
     {
-        if (!connectInProgress && readInProgress && codec->IsModern())
+        if (!connectInProgress && readInProgress && codec->IsModern() && legacyFallbackEnabled)
         {
             // Read by modern timed out: immediately try legacy in the same poll cycle.
             codec = &legacyCodec;
@@ -259,7 +259,7 @@ void SgitemProtocol::ModbusConnected(bool isConnected)
             return;
         }
 
-        if (connectInProgress && modernRequested)
+        if (connectInProgress && modernRequested && legacyFallbackEnabled)
         {
             // Modern handshake failed: immediately probe legacy in the same cycle.
             codec = &legacyCodec;
@@ -273,6 +273,8 @@ void SgitemProtocol::ModbusConnected(bool isConnected)
         }
 
         modernConnected = false;
+        connectInProgress = false;
+        _notconnected = true;
         if (!legacyConnected && autoReconnect && modernRequested)
         {
             modbus.Handshake(slaveAddr);
@@ -628,6 +630,11 @@ void SgitemProtocol::Connect(uint8_t slaveAddr)
     legacyProbeInProgress = false;
     codec = &modernCodec;
     modbus.Handshake(slaveAddr);
+}
+
+void SgitemProtocol::SetLegacyFallbackEnabled(bool enabled)
+{
+    legacyFallbackEnabled = enabled;
 }
 
 void SgitemProtocol::GetData()

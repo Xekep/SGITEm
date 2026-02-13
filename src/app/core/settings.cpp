@@ -41,6 +41,7 @@ bool Settings::loadSettings()
     _settings->endGroup();
     _settings->beginGroup("MAIN");
     PortName = _settings->value("PortName").toString();
+    LegacyProtocolEnabled = _settings->value("LegacyProtocolEnabled", true).toBool();
     _settings->endGroup();
 
     bool result = (_settings->allKeys().count() == 0);
@@ -67,6 +68,7 @@ void Settings::saveSettings()
     _settings->endGroup();
     _settings->beginGroup("MAIN");
     _settings->setValue("PortName", PortName);
+    _settings->setValue("LegacyProtocolEnabled", LegacyProtocolEnabled);
     _settings->endGroup();
     _settings->sync();
     delete _settings;

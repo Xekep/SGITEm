@@ -185,6 +185,12 @@ public:
             session->ResetTempCorr();
     }
 
+    void SetLegacyFallbackEnabled(int index, bool enabled)
+    {
+        if (auto* session = SessionAt(index))
+            session->SetLegacyFallbackEnabled(enabled);
+    }
+
     ActiveProtocol Protocol(int index)
     {
         if (auto* session = SessionAt(index))
@@ -396,6 +402,11 @@ void DeviceBackend::ResetCounters(int index)
 void DeviceBackend::ResetTempCorr(int index)
 {
     Invoke([this, index]() { Impl(worker)->ResetTempCorr(index); });
+}
+
+void DeviceBackend::SetLegacyFallbackEnabled(int index, bool enabled)
+{
+    Invoke([this, index, enabled]() { Impl(worker)->SetLegacyFallbackEnabled(index, enabled); });
 }
 
 ActiveProtocol DeviceBackend::Protocol(int index)

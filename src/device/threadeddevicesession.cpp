@@ -113,6 +113,11 @@ void ThreadedDeviceSession::ResetTempCorr()
     backend.ResetTempCorr(index);
 }
 
+void ThreadedDeviceSession::SetLegacyFallbackEnabled(bool enabled)
+{
+    backend.SetLegacyFallbackEnabled(index, enabled);
+}
+
 ActiveProtocol ThreadedDeviceSession::Protocol() const
 {
     return backend.Protocol(index);

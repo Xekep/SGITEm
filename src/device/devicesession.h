@@ -46,6 +46,7 @@ public:
     virtual bool IsConnected() = 0;
     virtual void ResetCounters() = 0;
     virtual void ResetTempCorr() = 0;
+    virtual void SetLegacyFallbackEnabled(bool enabled) = 0;
     virtual ActiveProtocol Protocol() const = 0;
     virtual DeviceCapabilities Capabilities() const = 0;
 };
@@ -77,6 +78,7 @@ public:
     bool IsConnected() override;
     void ResetCounters() override;
     void ResetTempCorr() override;
+    void SetLegacyFallbackEnabled(bool enabled) override;
     ActiveProtocol Protocol() const override;
     DeviceCapabilities Capabilities() const override;
     static void ResetDeviceBroadcast(Port& port);

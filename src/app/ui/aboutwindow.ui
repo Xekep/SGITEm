@@ -10,7 +10,7 @@
     <x>0</x>
     <y>0</y>
     <width>460</width>
-    <height>433</height>
+    <height>230</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -80,91 +80,20 @@
       <x>10</x>
       <y>130</y>
       <width>441</width>
-      <height>292</height>
+      <height>90</height>
      </rect>
     </property>
     <layout class="QHBoxLayout" name="horizontalLayout">
      <item>
       <layout class="QVBoxLayout" name="verticalLayout_2">
        <item>
-        <widget class="QLabel" name="labelInfo">
+       <widget class="QLabel" name="labelInfo">
          <property name="text">
           <string>Программа настройки и градуировки SGITEm
 Версия: %1.%2.%3 сборка %4
 © ООО «СПб Институт Теплоэнергетики».
 Все права защищены.</string>
          </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QLabel" name="label">
-         <property name="text">
-          <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Сторонние компоненты:&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QListWidget" name="listWidget">
-         <item>
-          <property name="text">
-           <string>QtBigInt6.dll		под лицензией MIT</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>Qt Charts module		под лицензией GNU LGPL v3</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>mini-gmp/qrsa		под лицензией GNU LGPL v3</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>Qt6OpenGL.dll		под лицензией GNU LGPL v3</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>Qt6Svg.dll		под лицензией GNU LGPL v3</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>Qt6Widgets.dll 	под лицензией GNU LGPL v3</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>Qt6Gui.dll 		под лицензией GNU LGPL v3</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>Qt6SerialPort.dll	под лицензией GNU LGPL v3</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>Qt6Core.dll 		под лицензией GNU LGPL v3</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>qgif.dll 		под лицензией GNU LGPL v3</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>qwindowsvistastyle.dll 	под лицензией GNU LGPL v3</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>Пиктограммы 	Freepik</string>
-          </property>
-         </item>
         </widget>
        </item>
       </layout>

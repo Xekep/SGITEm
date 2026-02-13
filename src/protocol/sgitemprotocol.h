@@ -40,6 +40,7 @@ public:
     void ResetCounters();
     void ResetTempCorr();
     bool IsModern() override;
+    void SetLegacyFallbackEnabled(bool enabled);
 
 private:
     ModbusProtocol modbus;
@@ -58,6 +59,7 @@ private:
     bool connectInProgress = false;
     bool legacyProbeInProgress = false;
     bool readInProgress = false;
+    bool legacyFallbackEnabled = true;
     ModernProtocolCodec modernCodec;
     LegacyProtocolCodec legacyCodec;
     const IProtocolCodec* codec = &modernCodec;

@@ -34,6 +34,7 @@ public:
     bool IsConnected() override;
     void ResetCounters() override;
     void ResetTempCorr() override;
+    void SetLegacyFallbackEnabled(bool enabled) override;
     ActiveProtocol Protocol() const override;
     DeviceCapabilities Capabilities() const override;
 

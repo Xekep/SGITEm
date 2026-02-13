@@ -43,6 +43,7 @@ public:
     bool IsConnected(int index);
     void ResetCounters(int index);
     void ResetTempCorr(int index);
+    void SetLegacyFallbackEnabled(int index, bool enabled);
     ActiveProtocol Protocol(int index);
     DeviceCapabilities Capabilities(int index);
 

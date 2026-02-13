@@ -12,8 +12,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>180</width>
-    <height>186</height>
+    <width>210</width>
+    <height>230</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -23,10 +23,10 @@
    <widget class="QWidget" name="layoutWidget">
     <property name="geometry">
      <rect>
-      <x>10</x>
-      <y>10</y>
-      <width>158</width>
-      <height>171</height>
+     <x>10</x>
+     <y>10</y>
+      <width>188</width>
+      <height>211</height>
      </rect>
     </property>
     <layout class="QVBoxLayout" name="verticalLayout">
@@ -48,6 +48,16 @@
       </widget>
      </item>
      <item>
+      <widget class="QCheckBox" name="legacyProtocolCheckBox">
+       <property name="text">
+        <string>Поддержка legacy протокола</string>
+       </property>
+       <property name="checked">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
       <widget class="QDialogButtonBox" name="buttonBox">
        <property name="standardButtons">
         <set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set>
@@ -60,6 +70,7 @@
  </widget>
  <tabstops>
   <tabstop>PortsComboBox</tabstop>
+  <tabstop>legacyProtocolCheckBox</tabstop>
  </tabstops>
  <resources/>
  <connections/>

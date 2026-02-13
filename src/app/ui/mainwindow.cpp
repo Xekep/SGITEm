@@ -1719,6 +1719,7 @@ void MainWindow::startButton()
             for (auto& sgitem : sgitemArr)
             {
                 sgitem->OpenProtocol(nullptr, false);
+                sgitem->SetLegacyFallbackEnabled(mySettings->LegacyProtocolEnabled);
             }
 
             workflow.currentMode = app::workflow::Mode::SendRequestData;
@@ -2444,7 +2445,6 @@ MainWindow::~MainWindow()
     delete ui;
 }
 } // namespace app::ui
-
 
 
 
