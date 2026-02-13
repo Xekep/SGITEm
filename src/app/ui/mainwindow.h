@@ -153,6 +153,7 @@ private:
     void setResponseNoReply();
     void setResponseNA();
     void updateProtocolStatus(int index);
+    void setupPrimarySettingsTabLayout();
 
 signals:
     void verifyData(bool success);
@@ -183,7 +184,6 @@ private slots:
     void addrSpinChanged2(int value);
     void writeButton();
     void tabChanged(int index);
-    void checkboxes(bool checked);
     void tempCorrButton();
     void openJournalButton();
     void workTableMenu(QPoint pos);
@@ -198,6 +198,7 @@ private slots:
     void trialWriteButton();
     void registered();
     void resetAllDevicesButton();
+    void togglePollRow(int row);
     void workOrCalibTableDoubleClicked(int row, int column);
 };
 } // namespace app::ui

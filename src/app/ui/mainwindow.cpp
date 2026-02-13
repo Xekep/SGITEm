@@ -79,6 +79,21 @@ MainWindow::MainWindow(QWidget *parent) :
         table->verticalHeader()->setDefaultSectionSize(24);
         table->horizontalHeader()->setDefaultAlignment(Qt::AlignCenter);
     }
+    auto alignColumnRight = [](QTableWidget* table, int column) {
+        for (int row = 0; row < table->rowCount(); ++row)
+        {
+            auto* item = table->item(row, column);
+            if (item != nullptr)
+                item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        }
+    };
+    alignColumnRight(ui->workModeTableWidget, 1);
+    alignColumnRight(ui->workModeTableWidget, 2);
+    alignColumnRight(ui->workModeTableWidget, 3);
+    alignColumnRight(ui->workModeTableWidget, 4);
+    alignColumnRight(ui->calibrationTableWidget, 1);
+    alignColumnRight(ui->calibrationTableWidget, 2);
+    alignColumnRight(ui->calibrationTableWidget, 3);
     ui->workModeTableWidget->setStyleSheet(
         "QTableWidget::item:selected { background: #cfe8ff; color: #111111; }");
     ui->calibrationTableWidget->setStyleSheet(
@@ -152,20 +167,6 @@ MainWindow::MainWindow(QWidget *parent) :
     connect(ui->trialReadSettingsButton, SIGNAL(clicked()), SLOT(trialReadButton()));
     connect(ui->trialWriteSettingsButton, SIGNAL(clicked()), SLOT(trialWriteButton()));
 
-    connect(ui->workTabCheckBox1,  SIGNAL(toggled(bool)), SLOT(checkboxes(bool)));
-    connect(ui->workTabCheckBox2,  SIGNAL(toggled(bool)), SLOT(checkboxes(bool)));
-    connect(ui->workTabCheckBox3,  SIGNAL(toggled(bool)), SLOT(checkboxes(bool)));
-    connect(ui->workTabCheckBox4,  SIGNAL(toggled(bool)), SLOT(checkboxes(bool)));
-    connect(ui->workTabCheckBox5,  SIGNAL(toggled(bool)), SLOT(checkboxes(bool)));
-    connect(ui->workTabCheckBox6,  SIGNAL(toggled(bool)), SLOT(checkboxes(bool)));
-
-    connect(ui->calibTabCheckBox1,  SIGNAL(toggled(bool)), SLOT(checkboxes(bool)));
-    connect(ui->calibTabCheckBox2,  SIGNAL(toggled(bool)), SLOT(checkboxes(bool)));
-    connect(ui->calibTabCheckBox3,  SIGNAL(toggled(bool)), SLOT(checkboxes(bool)));
-    connect(ui->calibTabCheckBox4,  SIGNAL(toggled(bool)), SLOT(checkboxes(bool)));
-    connect(ui->calibTabCheckBox5,  SIGNAL(toggled(bool)), SLOT(checkboxes(bool)));
-    connect(ui->calibTabCheckBox6,  SIGNAL(toggled(bool)), SLOT(checkboxes(bool)));
-
     auto layout = ui->GasMix1ButtonsLayout;
     for (int i = 0; i < layout->count(); i++)
     {
@@ -184,9 +185,11 @@ MainWindow::MainWindow(QWidget *parent) :
 
     ui->workModeTableWidget->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(ui->workModeTableWidget, SIGNAL(customContextMenuRequested(QPoint)), SLOT(workTableMenu(QPoint)));
+    connect(ui->workModeTableWidget->verticalHeader(), SIGNAL(sectionClicked(int)), SLOT(togglePollRow(int)));
     connect(ui->workModeTableWidget, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
     ui->calibrationTableWidget->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(ui->calibrationTableWidget, SIGNAL(customContextMenuRequested(QPoint)), SLOT(calibrationTableMenu(QPoint)));
+    connect(ui->calibrationTableWidget->verticalHeader(), SIGNAL(sectionClicked(int)), SLOT(togglePollRow(int)));
     connect(ui->calibrationTableWidget, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
     ui->systemInfoTableWidget->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(ui->systemInfoTableWidget, SIGNAL(customContextMenuRequested(QPoint)), SLOT(systemInfoTableMenu(QPoint)));
@@ -204,6 +207,8 @@ MainWindow::MainWindow(QWidget *parent) :
     initUI();
     readSettingsFile();
     initHotkeys();
+    ui->layoutWidget_14->setVisible(false);
+    ui->layoutWidget_3->setVisible(false);
 
     chart = new app::core::Chart(ui->plot);
 }
@@ -416,6 +421,47 @@ void MainWindow::initUI()
     ui->workModeTableWidget->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     ui->workModeTableWidget->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     ui->workModeTableWidget->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
+    setupPrimarySettingsTabLayout();
+}
+
+void MainWindow::setupPrimarySettingsTabLayout()
+{
+    if (ui->primarySettingsTab == nullptr || ui->primarySettingsTab->layout() != nullptr)
+        return;
+
+    auto* tabLayout = new QVBoxLayout(ui->primarySettingsTab);
+    tabLayout->setContentsMargins(10, 10, 10, 10);
+    tabLayout->setSpacing(8);
+
+    auto* topRowWidget = new QWidget(ui->primarySettingsTab);
+    auto* topRowLayout = new QHBoxLayout(topRowWidget);
+    topRowLayout->setContentsMargins(0, 0, 0, 0);
+    topRowLayout->setSpacing(8);
+
+    auto* plusMinusWidget = new QWidget(topRowWidget);
+    auto* plusMinusLayout = new QVBoxLayout(plusMinusWidget);
+    plusMinusLayout->setContentsMargins(0, 0, 0, 0);
+    plusMinusLayout->setSpacing(2);
+    plusMinusLayout->addWidget(ui->plusButton);
+    plusMinusLayout->addWidget(ui->minusButton);
+
+    topRowLayout->addWidget(ui->layoutWidget_7, 1);
+    topRowLayout->addWidget(ui->layoutWidget_6, 0);
+    topRowLayout->addWidget(plusMinusWidget, 0);
+
+    tabLayout->addWidget(topRowWidget, 0);
+    tabLayout->addWidget(ui->mainTableWidget, 0);
+    tabLayout->addWidget(ui->thresoldTableWidget, 0);
+    tabLayout->addWidget(ui->tempthresoldTableWidget, 0);
+    tabLayout->addWidget(ui->layoutWidget_2, 0);
+    tabLayout->addWidget(ui->layoutWidget_9, 0);
+    tabLayout->addWidget(ui->layoutWidget_8, 0);
+
+    ui->layoutWidget_8->setMinimumHeight(36);
+    ui->horizontalLayout_4->setContentsMargins(0, 0, 0, 0);
+    ui->horizontalLayout_4->setSpacing(8);
+    ui->horizontalLayout_9->setContentsMargins(0, 0, 0, 0);
+    ui->horizontalLayout_9->setSpacing(8);
 }
 
 void MainWindow::setResponseOk()
@@ -758,41 +804,34 @@ void MainWindow::handleWriteCalibAllMode(int addr)
     state = 0;
 }
 
-void MainWindow::checkboxes(bool checked)
+void MainWindow::togglePollRow(int row)
 {
-    uint row = sender()->property("row").toUInt();
-    uint tabIndex = ui->tabWidget->currentIndex();
-    QTableWidget* table;
-    if(tabIndex == Tabs::workModeTab)
-    {
-        table = ui->workModeTableWidget;
-        QCheckBox* widget = qobject_cast<QCheckBox*>(ui->calibCheckboxesLayout->itemAt(row)->widget());
-        widget->blockSignals(true);
-        widget->setChecked(checked);
-        widget->blockSignals(false);
-    }
-    else
-    {
-        table = ui->calibrationTableWidget;
-        QCheckBox* widget = qobject_cast<QCheckBox*>(ui->workCheckboxesLayout->itemAt(row)->widget());
-        widget->blockSignals(true);
-        widget->setChecked(checked);
-        widget->blockSignals(false);
-    }
+    if (row < 0 || row >= 6)
+        return;
 
-    if(checked)
+    const bool nowExcluded = !excluded.contains(row);
+    if (nowExcluded)
     {
         excluded.append(row);
-        clearRow(table, row);
-        setRowColor(table, row, ::ui::theme::kDisabled);
+        clearRow(ui->workModeTableWidget, row);
+        clearRow(ui->calibrationTableWidget, row);
+        setRowColor(ui->workModeTableWidget, row, ::ui::theme::kDisabled);
+        setRowColor(ui->calibrationTableWidget, row, ::ui::theme::kDisabled);
     }
     else
     {
         excluded.removeAll(row);
-        setRowColor(table, row, ::ui::theme::kNormal);
+        setRowColor(ui->workModeTableWidget, row, ::ui::theme::kNormal);
+        setRowColor(ui->calibrationTableWidget, row, ::ui::theme::kNormal);
     }
 
-    if(tabIndex == Tabs::calibrationTab)
+    const int tabIndex = ui->tabWidget->currentIndex();
+    if (tabIndex == Tabs::workModeTab)
+        rowsColorRedraw(ui->workModeTableWidget);
+    else if (tabIndex == Tabs::calibrationTab)
+        rowsColorRedraw(ui->calibrationTableWidget);
+
+    if (tabIndex == Tabs::calibrationTab)
         gasMixRadionButtons();
 }
 
@@ -2502,6 +2541,3 @@ MainWindow::~MainWindow()
     delete ui;
 }
 } // namespace app::ui
-
-
-
