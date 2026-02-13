@@ -1,0 +1,8 @@
+bin/
+obj/
+.qt/
+.vs/
+build*/
+src/.state/
+*.exe
+*.dll

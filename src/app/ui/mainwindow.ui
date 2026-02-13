@@ -80,7 +80,7 @@
       <bool>true</bool>
      </property>
      <attribute name="title">
-      <string>РџРµСЂРІРёС‡РЅС‹Рµ РЅР°СЃС‚СЂРѕР№РєРё</string>
+      <string>Первичные настройки</string>
      </attribute>
      <widget class="QLabel" name="label_3">
       <property name="geometry">
@@ -100,7 +100,7 @@
        <string notr="true">color: red;</string>
       </property>
       <property name="text">
-       <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-size:11pt;&quot;&gt;Р’РЅРёРјРЅРёРµ! РЈР±РµРґРёС‚РµСЃСЊ, С‡С‚Рѕ РїРѕРґРєР»СЋС‡РµРЅ С‚РѕР»СЊРєРѕ РѕРґРёРЅ РїСЂРёР±РѕСЂ!&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+       <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-size:11pt;&quot;&gt;Внимние! Убедитесь, что подключен только один прибор!&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
       </property>
       <property name="textFormat">
        <enum>Qt::AutoText</enum>
@@ -122,7 +122,7 @@
        <item>
         <widget class="QLabel" name="label_2">
          <property name="text">
-          <string>РЎРµС‚РµРІРѕР№ Р°РґСЂРµСЃ РїСЂРёР±РѕСЂР°:</string>
+          <string>Сетевой адрес прибора:</string>
          </property>
         </widget>
        </item>
@@ -142,7 +142,7 @@
        <item>
         <widget class="QCheckBox" name="trialValveCheckBox">
          <property name="text">
-          <string>РџСЂРёР±РѕСЂ СЂР°Р±РѕС‚Р°РµС‚ СЃ РєР»Р°РїР°РЅРѕРј</string>
+          <string>Прибор работает с клапаном</string>
          </property>
         </widget>
        </item>
@@ -151,14 +151,14 @@
          <item>
           <widget class="QPushButton" name="trialReadSettingsButton">
            <property name="text">
-            <string>РџСЂРѕС‡РёС‚Р°С‚СЊ</string>
+            <string>Прочитать</string>
            </property>
           </widget>
          </item>
          <item>
           <widget class="QPushButton" name="trialWriteSettingsButton">
            <property name="text">
-            <string>Р—Р°РїРёСЃР°С‚СЊ</string>
+            <string>Записать</string>
            </property>
           </widget>
          </item>
@@ -169,7 +169,7 @@
     </widget>
     <widget class="QWidget" name="primarySettingsTab">
      <attribute name="title">
-      <string>РџРµСЂРІРёС‡РЅС‹Рµ РЅР°СЃС‚СЂРѕР№РєРё</string>
+      <string>Первичные настройки</string>
      </attribute>
      <widget class="QPushButton" name="plusButton">
       <property name="geometry">
@@ -225,7 +225,7 @@
        <item>
         <widget class="QGroupBox" name="groupBox">
          <property name="title">
-          <string>РљР»Р°СЃСЃ РїСЂРёР±РѕСЂР°</string>
+          <string>Класс прибора</string>
          </property>
          <widget class="QWidget" name="layoutWidget_12">
           <property name="geometry">
@@ -240,14 +240,14 @@
            <item>
             <widget class="QRadioButton" name="domesticRadioButton">
              <property name="text">
-              <string>Р‘С‹С‚РѕРІРѕР№</string>
+              <string>Бытовой</string>
              </property>
             </widget>
            </item>
            <item>
             <widget class="QRadioButton" name="industrialRadioButton">
              <property name="text">
-              <string>РџСЂРѕРјС‹С€Р»РµРЅРЅС‹Р№</string>
+              <string>Промышленный</string>
              </property>
              <property name="checkable">
               <bool>true</bool>
@@ -264,7 +264,7 @@
        <item>
         <widget class="QGroupBox" name="groupBox_2">
          <property name="title">
-          <string>РўРёРї РїСЂРёР±РѕСЂР°</string>
+          <string>Тип прибора</string>
          </property>
          <widget class="QWidget" name="layoutWidget_4">
           <property name="geometry">
@@ -303,7 +303,7 @@
        <item>
         <widget class="QGroupBox" name="groupBox_3">
          <property name="title">
-          <string>Р Р°Р±РѕС‚Р° СЃ РєР»Р°РїР°РЅРѕРј</string>
+          <string>Работа с клапаном</string>
          </property>
          <widget class="QWidget" name="layoutWidget_5">
           <property name="geometry">
@@ -318,7 +318,7 @@
            <item>
             <widget class="QRadioButton" name="valveRadioButton">
              <property name="text">
-              <string>РЎ РєР»Р°РїР°РЅРѕРј</string>
+              <string>С клапаном</string>
              </property>
              <property name="checkable">
               <bool>true</bool>
@@ -331,7 +331,7 @@
            <item>
             <widget class="QRadioButton" name="noValveRadioButton">
              <property name="text">
-              <string>Р‘РµР· РєР»Р°РїР°РЅР°</string>
+              <string>Без клапана</string>
              </property>
              <property name="checkable">
               <bool>true</bool>
@@ -360,7 +360,7 @@
        <item>
         <widget class="QLabel" name="label">
          <property name="text">
-          <string>Р’РµСЂСЃРёСЏ РџРћ:</string>
+          <string>Версия ПО:</string>
          </property>
         </widget>
        </item>
@@ -386,7 +386,7 @@
        <item>
         <widget class="QLabel" name="settAddrLabel">
          <property name="text">
-          <string>РЎРµС‚РµРІРѕР№ Р°РґСЂРµСЃ РїСЂРёР±РѕСЂР°, РєРѕС‚РѕСЂС‹Р№ РІ РґР°РЅРЅС‹Р№ РјРѕРјРµРЅС‚ РЅР°СЃС‚СЂР°РёРІР°РµС‚СЃСЏ:</string>
+          <string>Сетевой адрес прибора, который в данный момент настраивается:</string>
          </property>
         </widget>
        </item>
@@ -421,7 +421,7 @@
        <item>
         <widget class="QPushButton" name="readSettingsButton">
          <property name="text">
-          <string>РџСЂРѕС‡РёС‚Р°С‚СЊ РЅР°СЃС‚СЂРѕР№РєРё</string>
+          <string>Прочитать настройки</string>
          </property>
          <property name="flat">
           <bool>false</bool>
@@ -434,7 +434,7 @@
           <bool>false</bool>
          </property>
          <property name="text">
-          <string>Р—Р°РїРёСЃР°С‚СЊ РЅР°СЃС‚СЂРѕР№РєРё</string>
+          <string>Записать настройки</string>
          </property>
         </widget>
        </item>
@@ -456,7 +456,7 @@
        <item>
         <widget class="QCheckBox" name="resetCheckBox">
          <property name="text">
-          <string>РћР±РЅСѓР»РёС‚СЊ РїСЂРёР±РѕСЂ</string>
+          <string>Обнулить прибор</string>
          </property>
         </widget>
        </item>
@@ -476,7 +476,7 @@
        <item>
         <widget class="QLabel" name="label_4">
          <property name="text">
-          <string>РљРѕРЅРµС† Р¶РёР·РЅРё С‡РµСЂРµР·:</string>
+          <string>Конец жизни через:</string>
          </property>
         </widget>
        </item>
@@ -508,7 +508,7 @@
        <item>
         <widget class="QPushButton" name="defaultLifeButton">
          <property name="text">
-          <string>РџРѕ СѓРјРѕР»С‡Р°РЅРёСЋ</string>
+          <string>По умолчанию</string>
          </property>
         </widget>
        </item>
@@ -562,12 +562,12 @@
       </row>
       <column>
        <property name="text">
-        <string>РЎРµС‚РµРІРѕР№ РЅРѕРјРµСЂ</string>
+        <string>Сетевой номер</string>
        </property>
       </column>
       <column>
        <property name="text">
-        <string>Р—Р°РІРѕРґСЃРєРѕР№ РЅРѕРјРµСЂ</string>
+        <string>Заводской номер</string>
        </property>
       </column>
       <item row="0" column="0">
@@ -635,17 +635,17 @@
       </row>
       <column>
        <property name="text">
-        <string>РџРµСЂРІС‹Р№ РїРѕСЂРѕРі</string>
+        <string>Первый порог</string>
        </property>
       </column>
       <column>
        <property name="text">
-        <string>Р’С‚РѕСЂРѕР№ РїРѕСЂРѕРі</string>
+        <string>Второй порог</string>
        </property>
       </column>
       <column>
        <property name="text">
-        <string>РџРµСЂРµРіСЂСѓР·РєР°</string>
+        <string>Перегрузка</string>
        </property>
       </column>
       <item row="0" column="0">
@@ -721,12 +721,12 @@
       </row>
       <column>
        <property name="text">
-        <string>РўРµРјРї. РїРѕСЂРѕРі 1</string>
+        <string>Темп. порог 1</string>
        </property>
       </column>
       <column>
        <property name="text">
-        <string>РўРµРјРї. РїРѕСЂРѕРі 2</string>
+        <string>Темп. порог 2</string>
        </property>
       </column>
       <item row="0" column="0">
@@ -749,7 +749,7 @@
     </widget>
     <widget class="QWidget" name="workModeTab">
      <attribute name="title">
-      <string>Р Р°Р±РѕС‡РёР№ СЂРµР¶РёРј</string>
+      <string>Рабочий режим</string>
      </attribute>
      <widget class="QTableWidget" name="workModeTableWidget">
       <property name="geometry">
@@ -898,7 +898,7 @@
       </row>
       <column>
        <property name="text">
-        <string>РўРёРї</string>
+        <string>Тип</string>
        </property>
        <property name="font">
         <font>
@@ -911,7 +911,7 @@
       </column>
       <column>
        <property name="text">
-        <string>Р—Р°РІРѕРґСЃРєРѕР№ N</string>
+        <string>Заводской N</string>
        </property>
        <property name="font">
         <font>
@@ -924,7 +924,7 @@
       </column>
       <column>
        <property name="text">
-        <string>РќР°РїСЂСЏР¶РµРЅРёРµ</string>
+        <string>Напряжение</string>
        </property>
        <property name="font">
         <font>
@@ -937,7 +937,7 @@
       </column>
       <column>
        <property name="text">
-        <string>РљРѕРЅС†РµРЅС‚СЂР°С†РёСЏ</string>
+        <string>Концентрация</string>
        </property>
        <property name="font">
         <font>
@@ -950,7 +950,7 @@
       </column>
       <column>
        <property name="text">
-        <string>РўРµРјРї.</string>
+        <string>Темп.</string>
        </property>
        <property name="font">
         <font>
@@ -963,7 +963,7 @@
       </column>
       <column>
        <property name="text">
-        <string>РџРѕСЂРѕРіРё</string>
+        <string>Пороги</string>
        </property>
        <property name="font">
         <font>
@@ -976,7 +976,7 @@
       </column>
       <column>
        <property name="text">
-        <string>Рў. РїРѕСЂ.</string>
+        <string>Т. пор.</string>
        </property>
        <property name="font">
         <font>
@@ -1029,7 +1029,7 @@
       </item>
       <item row="0" column="5">
        <property name="text">
-        <string>РџСЂ</string>
+        <string>Пр</string>
        </property>
        <property name="textAlignment">
         <set>AlignCenter</set>
@@ -1085,7 +1085,7 @@
       </item>
       <item row="1" column="5">
        <property name="text">
-        <string>Рџ1</string>
+        <string>П1</string>
        </property>
        <property name="textAlignment">
         <set>AlignCenter</set>
@@ -1418,7 +1418,7 @@
        <item>
         <widget class="QLabel" name="label_5">
          <property name="text">
-          <string>РЎРµС‚РµРІРѕР№ Р°РґСЂРµСЃ РїСЂРёР±РѕСЂР°, РЅР°С‡РёРЅР°СЏ СЃ РєРѕС‚РѕСЂРѕРіРѕ РїСЂРѕРёСЃС…РѕРґРёС‚ РѕРїСЂРѕСЃ:</string>
+          <string>Сетевой адрес прибора, начиная с которого происходит опрос:</string>
          </property>
         </widget>
        </item>
@@ -1450,7 +1450,7 @@
        <item>
         <widget class="QPushButton" name="openJournalButton">
          <property name="text">
-          <string>Р–СѓСЂРЅР°Р»С‹</string>
+          <string>Журналы</string>
          </property>
         </widget>
        </item>
@@ -1459,7 +1459,7 @@
     </widget>
     <widget class="QWidget" name="calibrationTab">
      <attribute name="title">
-      <string>Р“СЂР°РґСѓРёСЂРѕРІРєР°</string>
+      <string>Градуировка</string>
      </attribute>
      <widget class="QGroupBox" name="groupBox_4">
       <property name="geometry">
@@ -1471,7 +1471,7 @@
        </rect>
       </property>
       <property name="title">
-       <string>РџР“РЎ РњРµС‚Р°РЅ (РѕР±.РґРѕР»Рё)</string>
+       <string>ПГС Метан (об.доли)</string>
       </property>
       <widget class="QTableWidget" name="methaneTableWidget">
        <property name="geometry">
@@ -1521,7 +1521,7 @@
        </row>
        <column>
         <property name="text">
-         <string>РџР“РЎ 1</string>
+         <string>ПГС 1</string>
         </property>
         <property name="font">
          <font>
@@ -1535,7 +1535,7 @@
        </column>
        <column>
         <property name="text">
-         <string>РџР“РЎ 2</string>
+         <string>ПГС 2</string>
         </property>
         <property name="textAlignment">
          <set>AlignCenter</set>
@@ -1543,7 +1543,7 @@
        </column>
        <column>
         <property name="text">
-         <string>РџР“РЎ 3</string>
+         <string>ПГС 3</string>
         </property>
         <property name="textAlignment">
          <set>AlignCenter</set>
@@ -1585,7 +1585,7 @@
        </rect>
       </property>
       <property name="title">
-       <string>РўРµРјРїРµСЂР°С‚СѓСЂР° (РіСЂР°Рґ.)</string>
+       <string>Температура (град.)</string>
       </property>
       <widget class="QWidget" name="layoutWidget_17">
        <property name="geometry">
@@ -1605,7 +1605,7 @@
           <item>
            <widget class="QLabel" name="label_8">
             <property name="text">
-             <string>РўРµРєСѓС‰Р°СЏ:</string>
+             <string>Текущая:</string>
             </property>
            </widget>
           </item>
@@ -1627,10 +1627,10 @@
         <item>
          <widget class="QPushButton" name="tempCorrButton">
           <property name="toolTip">
-           <string>Р’РЅРµСЃС‚Рё С‚РµРјРїРµСЂР°С‚СѓСЂРЅСѓСЋ РїСЂР°РІРєСѓ РІРѕ РІСЃРµ РґР°С‚С‡РёРєРё</string>
+           <string>Внести температурную правку во все датчики</string>
           </property>
           <property name="text">
-           <string>Р’РЅРµСЃС‚Рё РїСЂР°РІРєСѓ</string>
+           <string>Внести правку</string>
           </property>
          </widget>
         </item>
@@ -1647,7 +1647,7 @@
        </rect>
       </property>
       <property name="title">
-       <string>РџР“РЎ РћРєСЃРёРґ СѓРіР»РµСЂРѕРґР° (ppm)</string>
+       <string>ПГС Оксид углерода (ppm)</string>
       </property>
       <widget class="QTableWidget" name="carbonMonoxideTableWidget">
        <property name="geometry">
@@ -1700,7 +1700,7 @@
        </row>
        <column>
         <property name="text">
-         <string>РџР“РЎ 1</string>
+         <string>ПГС 1</string>
         </property>
         <property name="textAlignment">
          <set>AlignCenter</set>
@@ -1708,7 +1708,7 @@
        </column>
        <column>
         <property name="text">
-         <string>РџР“РЎ 2</string>
+         <string>ПГС 2</string>
         </property>
         <property name="textAlignment">
          <set>AlignCenter</set>
@@ -1925,7 +1925,7 @@
       </row>
       <column>
        <property name="text">
-        <string>РўРёРї</string>
+        <string>Тип</string>
        </property>
        <property name="font">
         <font>
@@ -1938,7 +1938,7 @@
       </column>
       <column>
        <property name="text">
-        <string>Р—Р°РІРѕРґСЃРєРѕР№ N</string>
+        <string>Заводской N</string>
        </property>
        <property name="font">
         <font>
@@ -1951,7 +1951,7 @@
       </column>
       <column>
        <property name="text">
-        <string>РќР°РїСЂСЏР¶РµРЅРёРµ</string>
+        <string>Напряжение</string>
        </property>
        <property name="font">
         <font>
@@ -1964,7 +1964,7 @@
       </column>
       <column>
        <property name="text">
-        <string>РљРѕРЅС†РµРЅС‚СЂР°С†РёСЏ</string>
+        <string>Концентрация</string>
        </property>
        <property name="font">
         <font>
@@ -2193,7 +2193,7 @@
           </size>
          </property>
          <property name="text">
-          <string>РџР“РЎ 1</string>
+          <string>ПГС 1</string>
          </property>
          <property name="row" stdset="0">
           <UInt>0</UInt>
@@ -2212,7 +2212,7 @@
           </size>
          </property>
          <property name="text">
-          <string>РџР“РЎ 1</string>
+          <string>ПГС 1</string>
          </property>
          <property name="row" stdset="0">
           <UInt>1</UInt>
@@ -2231,7 +2231,7 @@
           </size>
          </property>
          <property name="text">
-          <string>РџР“РЎ 1</string>
+          <string>ПГС 1</string>
          </property>
          <property name="row" stdset="0">
           <UInt>2</UInt>
@@ -2250,7 +2250,7 @@
           </size>
          </property>
          <property name="text">
-          <string>РџР“РЎ 1</string>
+          <string>ПГС 1</string>
          </property>
          <property name="row" stdset="0">
           <UInt>3</UInt>
@@ -2269,7 +2269,7 @@
           </size>
          </property>
          <property name="text">
-          <string>РџР“РЎ 1</string>
+          <string>ПГС 1</string>
          </property>
          <property name="row" stdset="0">
           <UInt>4</UInt>
@@ -2288,7 +2288,7 @@
           </size>
          </property>
          <property name="text">
-          <string>РџР“РЎ 1</string>
+          <string>ПГС 1</string>
          </property>
          <property name="row" stdset="0">
           <UInt>5</UInt>
@@ -2319,7 +2319,7 @@
           </size>
          </property>
          <property name="text">
-          <string>РџР“РЎ 2</string>
+          <string>ПГС 2</string>
          </property>
          <property name="row" stdset="0">
           <UInt>0</UInt>
@@ -2338,7 +2338,7 @@
           </size>
          </property>
          <property name="text">
-          <string>РџР“РЎ 2</string>
+          <string>ПГС 2</string>
          </property>
          <property name="row" stdset="0">
           <UInt>1</UInt>
@@ -2357,7 +2357,7 @@
           </size>
          </property>
          <property name="text">
-          <string>РџР“РЎ 2</string>
+          <string>ПГС 2</string>
          </property>
          <property name="row" stdset="0">
           <UInt>2</UInt>
@@ -2376,7 +2376,7 @@
           </size>
          </property>
          <property name="text">
-          <string>РџР“РЎ 2</string>
+          <string>ПГС 2</string>
          </property>
          <property name="row" stdset="0">
           <UInt>3</UInt>
@@ -2395,7 +2395,7 @@
           </size>
          </property>
          <property name="text">
-          <string>РџР“РЎ 2</string>
+          <string>ПГС 2</string>
          </property>
          <property name="row" stdset="0">
           <UInt>4</UInt>
@@ -2414,7 +2414,7 @@
           </size>
          </property>
          <property name="text">
-          <string>РџР“РЎ 2</string>
+          <string>ПГС 2</string>
          </property>
          <property name="row" stdset="0">
           <UInt>5</UInt>
@@ -2445,7 +2445,7 @@
           </size>
          </property>
          <property name="text">
-          <string>РџР“РЎ 3</string>
+          <string>ПГС 3</string>
          </property>
          <property name="row" stdset="0">
           <UInt>0</UInt>
@@ -2464,7 +2464,7 @@
           </size>
          </property>
          <property name="text">
-          <string>РџР“РЎ 3</string>
+          <string>ПГС 3</string>
          </property>
          <property name="row" stdset="0">
           <UInt>1</UInt>
@@ -2483,7 +2483,7 @@
           </size>
          </property>
          <property name="text">
-          <string>РџР“РЎ 3</string>
+          <string>ПГС 3</string>
          </property>
          <property name="row" stdset="0">
           <UInt>2</UInt>
@@ -2502,7 +2502,7 @@
           </size>
          </property>
          <property name="text">
-          <string>РџР“РЎ 3</string>
+          <string>ПГС 3</string>
          </property>
          <property name="row" stdset="0">
           <UInt>3</UInt>
@@ -2521,7 +2521,7 @@
           </size>
          </property>
          <property name="text">
-          <string>РџР“РЎ 3</string>
+          <string>ПГС 3</string>
          </property>
          <property name="row" stdset="0">
           <UInt>4</UInt>
@@ -2540,7 +2540,7 @@
           </size>
          </property>
          <property name="text">
-          <string>РџР“РЎ 3</string>
+          <string>ПГС 3</string>
          </property>
          <property name="row" stdset="0">
           <UInt>5</UInt>
@@ -2578,7 +2578,7 @@
        <item>
         <widget class="QRadioButton" name="setGasMix1RadioButton">
          <property name="toolTip">
-          <string>РџР“РЎ 1</string>
+          <string>ПГС 1</string>
          </property>
          <property name="text">
           <string/>
@@ -2604,7 +2604,7 @@
        <item>
         <widget class="QRadioButton" name="setGasMix2RadioButton">
          <property name="toolTip">
-          <string>РџР“РЎ 2</string>
+          <string>ПГС 2</string>
          </property>
          <property name="text">
           <string/>
@@ -2627,7 +2627,7 @@
        <item>
         <widget class="QRadioButton" name="setGasMix3RadioButton">
          <property name="toolTip">
-          <string>РџР“РЎ 3</string>
+          <string>ПГС 3</string>
          </property>
          <property name="text">
           <string/>
@@ -2662,7 +2662,7 @@
        <item>
         <widget class="QLabel" name="label_7">
          <property name="text">
-          <string>РЎРµС‚РµРІРѕР№ Р°РґСЂРµСЃ РїСЂРёР±РѕСЂР°, РЅР°С‡РёРЅР°СЏ СЃ РєРѕС‚РѕСЂРѕРіРѕ РїСЂРѕРёСЃС…РѕРґРёС‚ РѕРїСЂРѕСЃ:</string>
+          <string>Сетевой адрес прибора, начиная с которого происходит опрос:</string>
          </property>
         </widget>
        </item>
@@ -2694,7 +2694,7 @@
        </rect>
       </property>
       <property name="toolTip">
-       <string>Р“СЂР°РґСѓРёСЂРѕРІР°С‚СЊ РІСЃРµ РґР°С‚С‡РёРєРё РџР“РЎ 1</string>
+       <string>Градуировать все датчики ПГС 1</string>
       </property>
       <property name="styleSheet">
        <string notr="true">QPushButton
@@ -2719,7 +2719,7 @@ color: black;
 }</string>
       </property>
       <property name="text">
-       <string>Р’СЃРµ</string>
+       <string>Все</string>
       </property>
      </widget>
      <widget class="QPushButton" name="GMALL2">
@@ -2735,7 +2735,7 @@ color: black;
        </rect>
       </property>
       <property name="toolTip">
-       <string>Р“СЂР°РґСѓРёСЂРѕРІР°С‚СЊ РІСЃРµ РґР°С‚С‡РёРєРё РџР“РЎ 2</string>
+       <string>Градуировать все датчики ПГС 2</string>
       </property>
       <property name="styleSheet">
        <string notr="true">QPushButton
@@ -2760,7 +2760,7 @@ color: black;
 }</string>
       </property>
       <property name="text">
-       <string>Р’СЃРµ</string>
+       <string>Все</string>
       </property>
      </widget>
      <widget class="QPushButton" name="GMALL3">
@@ -2776,7 +2776,7 @@ color: black;
        </rect>
       </property>
       <property name="toolTip">
-       <string>Р“СЂР°РґСѓРёСЂРѕРІР°С‚СЊ РІСЃРµ РґР°С‚С‡РёРєРё РџР“РЎ 3</string>
+       <string>Градуировать все датчики ПГС 3</string>
       </property>
       <property name="styleSheet">
        <string notr="true">QPushButton
@@ -2801,7 +2801,7 @@ color: black;
 }</string>
       </property>
       <property name="text">
-       <string>Р’СЃРµ</string>
+       <string>Все</string>
       </property>
      </widget>
      <widget class="QLabel" name="label_6">
@@ -2821,7 +2821,7 @@ color: black;
        </font>
       </property>
       <property name="text">
-       <string>Р’С‹Р±РѕСЂ РџР“РЎ</string>
+       <string>Выбор ПГС</string>
       </property>
      </widget>
      <zorder>layoutWidget_17</zorder>
@@ -2842,7 +2842,7 @@ color: black;
     </widget>
     <widget class="QWidget" name="tempCompTab">
      <attribute name="title">
-      <string>РўРµРјРї. РєРѕРјРїРµРЅСЃР°С†РёСЏ РњРµС‚Р°РЅ</string>
+      <string>Темп. компенсация Метан</string>
      </attribute>
      <widget class="QTableWidget" name="tempcompTableWidget">
       <property name="geometry">
@@ -2892,17 +2892,17 @@ color: black;
       </row>
       <column>
        <property name="text">
-        <string>РўРµРјРїРµСЂР°С‚СѓСЂР° 1</string>
+        <string>Температура 1</string>
        </property>
       </column>
       <column>
        <property name="text">
-        <string>РўРµРјРїРµСЂР°С‚СѓСЂР° 2</string>
+        <string>Температура 2</string>
        </property>
       </column>
       <column>
        <property name="text">
-        <string>РўРµРјРїРµСЂР°С‚СѓСЂР° 3</string>
+        <string>Температура 3</string>
        </property>
       </column>
       <item row="0" column="0">
@@ -2986,22 +2986,22 @@ color: black;
       </row>
       <column>
        <property name="text">
-        <string>РљРѕСЌС„С„РёС†РёРµРЅС‚ 4</string>
+        <string>Коэффициент 4</string>
        </property>
       </column>
       <column>
        <property name="text">
-        <string>РљРѕСЌС„С„РёС†РёРµРЅС‚ 1</string>
+        <string>Коэффициент 1</string>
        </property>
       </column>
       <column>
        <property name="text">
-        <string>РљРѕСЌС„С„РёС†РёРµРЅС‚ 2</string>
+        <string>Коэффициент 2</string>
        </property>
       </column>
       <column>
        <property name="text">
-        <string>РљРѕСЌС„С„РёС†РёРµРЅС‚ 3</string>
+        <string>Коэффициент 3</string>
        </property>
       </column>
       <item row="0" column="0">
@@ -3053,7 +3053,7 @@ color: black;
        <item>
         <widget class="QPushButton" name="readTCompSettingsButton">
          <property name="text">
-          <string>РџСЂРѕС‡РёС‚Р°С‚СЊ РЅР°СЃС‚СЂРѕР№РєРё</string>
+          <string>Прочитать настройки</string>
          </property>
          <property name="flat">
           <bool>false</bool>
@@ -3066,7 +3066,7 @@ color: black;
           <bool>false</bool>
          </property>
          <property name="text">
-          <string>Р—Р°РїРёСЃР°С‚СЊ РЅР°СЃС‚СЂРѕР№РєРё</string>
+          <string>Записать настройки</string>
          </property>
         </widget>
        </item>
@@ -3085,7 +3085,7 @@ color: black;
        <item>
         <widget class="QLabel" name="settAddrLabel_2">
          <property name="text">
-          <string>РЎРµС‚РµРІРѕР№ Р°РґСЂРµСЃ РїСЂРёР±РѕСЂР°, РєРѕС‚РѕСЂС‹Р№ РІ РґР°РЅРЅС‹Р№ РјРѕРјРµРЅС‚ РЅР°СЃС‚СЂР°РёРІР°РµС‚СЃСЏ:</string>
+          <string>Сетевой адрес прибора, который в данный момент настраивается:</string>
          </property>
         </widget>
        </item>
@@ -3117,7 +3117,7 @@ color: black;
     </widget>
     <widget class="QWidget" name="systemInfoTab">
      <attribute name="title">
-      <string>РЎРёСЃС‚РµРјРЅР°СЏ РёРЅС„РѕСЂРјР°С†РёСЏ</string>
+      <string>Системная информация</string>
      </attribute>
      <widget class="QWidget" name="layoutWidget_1">
       <property name="geometry">
@@ -3132,7 +3132,7 @@ color: black;
        <item>
         <widget class="QLabel" name="sysAddrLabel">
          <property name="text">
-          <string>РЎРµС‚РµРІРѕР№ Р°РґСЂРµСЃ РїСЂРёР±РѕСЂР°, РєРѕС‚РѕСЂС‹Р№ РІ РґР°РЅРЅС‹Р№ РјРѕРјРµРЅС‚ РЅР°СЃС‚СЂР°РёРІР°РµС‚СЃСЏ:</string>
+          <string>Сетевой адрес прибора, который в данный момент настраивается:</string>
          </property>
         </widget>
        </item>
@@ -3185,52 +3185,52 @@ color: black;
       </attribute>
       <row>
        <property name="text">
-        <string>Р“Р°Р·РѕРІР°СЏ СЃРјРµСЃСЊ в„– 1</string>
+        <string>Газовая смесь № 1</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РќР°РїСЂСЏР¶РµРЅРёРµ РїСЂРё РџР“РЎ 1</string>
+        <string>Напряжение при ПГС 1</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>Р“Р°Р·РѕРІР°СЏ СЃРјРµСЃСЊ в„– 2</string>
+        <string>Газовая смесь № 2</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РќР°РїСЂСЏР¶РµРЅРёРµ РїСЂРё РџР“РЎ 2</string>
+        <string>Напряжение при ПГС 2</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>Р“Р°Р·РѕРІР°СЏ СЃРјРµСЃСЊ в„– 3</string>
+        <string>Газовая смесь № 3</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РќР°РїСЂСЏР¶РµРЅРёРµ РїСЂРё РџР“РЎ 3</string>
+        <string>Напряжение при ПГС 3</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РљРѕСЌС„С„РёС†РёРµРЅС‚ Рђ1</string>
+        <string>Коэффициент А1</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РљРѕСЌС„С„РёС†РёРµРЅС‚ B1</string>
+        <string>Коэффициент B1</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РљРѕСЌС„С„РёС†РёРµРЅС‚ A2</string>
+        <string>Коэффициент A2</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РљРѕСЌС„С„РёС†РёРµРЅС‚ B2</string>
+        <string>Коэффициент B2</string>
        </property>
       </row>
       <row>
@@ -3250,37 +3250,37 @@ color: black;
       </row>
       <row>
        <property name="text">
-        <string>РЎС‡С‘С‚С‡РёРє Р¶РёР·РЅРё</string>
+        <string>Счётчик жизни</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РЎС‡С‘С‚С‡РёРє РїРµСЂРІС‹С… РїРѕСЂРѕРіРѕРІ</string>
+        <string>Счётчик первых порогов</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РЎС‡С‘С‚С‡РёРє РІС‚РѕСЂС‹С… РїРѕСЂРѕРіРѕРІ</string>
+        <string>Счётчик вторых порогов</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РЎС‡С‘С‚С‡РёРє РїРµСЂРµРіСЂСѓР·РѕРє</string>
+        <string>Счётчик перегрузок</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РЎС‡С‘С‚С‡РёРє 1 С‚РµРјРї. РїРѕСЂРѕРіР°</string>
+        <string>Счётчик 1 темп. порога</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РЎС‡С‘С‚С‡РёРє 2 С‚РµРјРї. РїРѕСЂРѕРіР°</string>
+        <string>Счётчик 2 темп. порога</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>Р¤Р»Р°РіРё СѓСЃС‚СЂРѕР№СЃС‚РІР°</string>
+        <string>Флаги устройства</string>
        </property>
       </row>
       <row>
@@ -3290,42 +3290,42 @@ color: black;
       </row>
       <row>
        <property name="text">
-        <string>РўРµРјРїРµСЂР°С‚СѓСЂРЅР°СЏ РїРѕРїСЂР°РІРєР°</string>
+        <string>Температурная поправка</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РўРµСЂРјРѕРєРѕРјРї. РєРѕСЌС„С„. 1</string>
+        <string>Термокомп. коэфф. 1</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РўРµСЂРјРѕРєРѕРјРї. РєРѕСЌС„С„. 2</string>
+        <string>Термокомп. коэфф. 2</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РўРµСЂРјРѕРєРѕРјРї. РєРѕСЌС„С„. 3</string>
+        <string>Термокомп. коэфф. 3</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РўРµСЂРјРѕРєРѕРјРї. РєРѕСЌС„С„. 4</string>
+        <string>Термокомп. коэфф. 4</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РўРµСЂРјРѕРєРѕРјРї. РїРѕСЂРѕРі 1</string>
+        <string>Термокомп. порог 1</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РўРµСЂРјРѕРєРѕРјРї. РїРѕСЂРѕРі 2</string>
+        <string>Термокомп. порог 2</string>
        </property>
       </row>
       <row>
        <property name="text">
-        <string>РўРµСЂРјРѕРєРѕРјРї. РїРѕСЂРѕРі 3</string>
+        <string>Термокомп. порог 3</string>
        </property>
       </row>
       <column>
@@ -3575,7 +3575,7 @@ color: black;
     <string>Settings</string>
    </property>
    <property name="toolTip">
-    <string>РќР°СЃС‚СЂРѕР№РєРё</string>
+    <string>Настройки</string>
    </property>
    <property name="font">
     <font>
@@ -3601,7 +3601,7 @@ color: black;
     <string>Start</string>
    </property>
    <property name="toolTip">
-    <string>Р—Р°РїСѓСЃС‚РёС‚СЊ</string>
+    <string>Запустить</string>
    </property>
    <property name="visible">
     <bool>true</bool>
@@ -3619,7 +3619,7 @@ color: black;
     <string>LicenseKey</string>
    </property>
    <property name="toolTip">
-    <string>РђРєС‚РёРІР°С†РёСЏ РїСЂРѕРґСѓРєС‚Р°</string>
+    <string>Активация продукта</string>
    </property>
    <property name="visible">
     <bool>true</bool>
@@ -3634,7 +3634,7 @@ color: black;
     <string>ResetDevices</string>
    </property>
    <property name="toolTip">
-    <string>РЎР±СЂРѕСЃ РІСЃРµС… РґР°С‚С‡РёРєРѕРІ</string>
+    <string>Сброс всех датчиков</string>
    </property>
    <property name="visible">
     <bool>false</bool>
@@ -3649,7 +3649,7 @@ color: black;
     <string>About</string>
    </property>
    <property name="toolTip">
-    <string>Рћ РїСЂРѕРіСЂР°РјРјРµ</string>
+    <string>О программе</string>
    </property>
   </action>
  </widget>

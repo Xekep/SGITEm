@@ -110,7 +110,7 @@ void SgitemProtocol::EmitWriteFailure()
 
 QByteArray SgitemProtocol::BuildLegacyPayload() const
 {
-    QByteArray payload(91, '\0');
+    QByteArray payload(90, '\0');
     setF32LE(payload, 0, static_cast<float>(data.U));
     setF32LE(payload, 4, static_cast<float>(data.C));
     setF32LE(payload, 8, static_cast<float>(data.P1));
@@ -141,10 +141,10 @@ QByteArray SgitemProtocol::BuildLegacyPayload() const
     setU8(payload, 82, toLegacyTypeByte(data.Type));
     setU8(payload, 83, data.Valv ? 1 : 0);
     setU16LE(payload, 84, 0);
-    setU8(payload, 87, data.iFlags.raw() & 0xFF);
-    setU8(payload, 88, data.eFlags.raw());
-    setU8(payload, 89, data.vMaj);
-    setU8(payload, 90, data.vMin);
+    setU8(payload, 86, data.iFlags.raw() & 0xFF);
+    setU8(payload, 87, data.eFlags.raw());
+    setU8(payload, 88, data.vMaj);
+    setU8(payload, 89, data.vMin);
     return payload;
 }
 

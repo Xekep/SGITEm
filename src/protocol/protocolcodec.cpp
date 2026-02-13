@@ -8,7 +8,7 @@ namespace protocol
 {
 namespace
 {
-constexpr int kLegacyPayloadSize = 91;
+constexpr int kLegacyPayloadSize = 90;
 
 uint8_t readU8(const QByteArray& payload, int offset)
 {
@@ -37,13 +37,18 @@ float readF32LE(const QByteArray& payload, int offset)
 
 void fillFromLegacyBuffer(const QByteArray& payload, domain::SgitemData& out)
 {
+    const int flags1Offset = payload.size() >= 91 ? 87 : 86;
+    const int flags2Offset = flags1Offset + 1;
+    const int vMajOffset = flags2Offset + 1;
+    const int vMinOffset = vMajOffset + 1;
+
     out.vBuild = 0;
-    out.vMaj = readU8(payload, 89);
-    out.vMin = readU8(payload, 90);
+    out.vMaj = payload.size() > vMajOffset ? readU8(payload, vMajOffset) : 0;
+    out.vMin = payload.size() > vMinOffset ? readU8(payload, vMinOffset) : 0;
     out.reserved1 = 0;
 
-    const uint8_t flags1 = readU8(payload, 87);
-    const uint8_t flags2 = readU8(payload, 88);
+    const uint8_t flags1 = payload.size() > flags1Offset ? readU8(payload, flags1Offset) : 0;
+    const uint8_t flags2 = payload.size() > flags2Offset ? readU8(payload, flags2Offset) : 0;
 
     domain::SgitemData::_eFlags eflags;
     eflags.Thresold1 = (flags2 >> 0) & 0x1;

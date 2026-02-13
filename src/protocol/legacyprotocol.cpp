@@ -7,7 +7,7 @@ namespace
 constexpr uint8_t kMagicNumber = 0xFF;
 constexpr uint8_t kReadMode = 0xAA;
 constexpr uint8_t kWriteMode = 0x55;
-constexpr uint8_t kLegacyPayloadSize = 91;
+constexpr uint8_t kLegacyPayloadSize = 90;
 }
 
 LegacyProtocol::~LegacyProtocol()
@@ -196,18 +196,10 @@ bool LegacyProtocol::TryParseFrame()
     if (responseBuffer.size() < 4)
         return false;
 
-    const uint8_t mode = static_cast<uint8_t>(responseBuffer.at(1));
-    const uint8_t addr = static_cast<uint8_t>(responseBuffer.at(2));
     const uint8_t len = static_cast<uint8_t>(responseBuffer.at(3));
     const int frameSize = 4 + len;
 
-    if (mode != kReadMode || len == 0)
-    {
-        errCode = LegacyFormatError;
-        return false;
-    }
-
-    if (addr != requestedAddr)
+    if (len == 0)
     {
         errCode = LegacyFormatError;
         return false;
