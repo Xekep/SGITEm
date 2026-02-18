@@ -40,12 +40,14 @@ public:
     void ResetCounters();
     void ResetTempCorr();
     bool IsModern() override;
+    QString ProtocolName() const;
+    bool IsDeprecatedProtocol() const;
     void SetLegacyFallbackEnabled(bool enabled);
 
 private:
     ModbusProtocol modbus;
     LegacyProtocol legacy;
-    uint8_t slaveAddr;
+    uint8_t slaveAddr = 0;
     bool autoReconnect;
     std::atomic_bool busy{false};
     std::mutex dataMutex;

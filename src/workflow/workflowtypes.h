@@ -33,6 +33,8 @@ struct WorkflowState
     uint32_t writeCalibState = 0;
     int writeCalibAllCount = -1;
     uint32_t writeCalibAllState = 0;
+    int resetDeviceState = 0;
+    int resetDeviceWaitTicks = 0;
 };
 } // namespace app::workflow
 

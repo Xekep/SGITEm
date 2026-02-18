@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <optional>
+#include <functional>
 #include <QString>
 #include <QObject>
 #include <QThread>
@@ -45,6 +46,8 @@ public:
     void ResetTempCorr(int index);
     void SetLegacyFallbackEnabled(int index, bool enabled);
     ActiveProtocol Protocol(int index);
+    QString ProtocolName(int index);
+    bool IsDeprecatedProtocol(int index);
     DeviceCapabilities Capabilities(int index);
 
     void ResetDeviceBroadcast();
@@ -52,6 +55,7 @@ public:
 private:
     template <typename F>
     auto Invoke(F&& fn) -> decltype(fn());
+    void InvokeAsync(std::function<void()> fn);
 
     QThread workerThread;
     QObject* worker = nullptr;

@@ -21,7 +21,7 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}")
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_RELEASE "${APP_OUTPUT_DIR}")
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_DEBUG "${APP_OUTPUT_DIR}")
 
-find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Widgets SerialPort Network Svg)
+find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Widgets OpenGLWidgets SerialPort Network Svg)
 
 set(VERSION_MAJOR 4)
 set(VERSION_MINOR 0)
@@ -104,6 +104,8 @@ set(SGITEM_SOURCES
     app/ui/aboutwindow.cpp
     app/ui/trend/trendwindow.cpp
     app/ui/systeminfo/systeminfowindow.cpp
+    app/ui/controllers/devicepollingcontroller.cpp
+    app/ui/presenters/settingspresenter.cpp
     protocol/protocolcodec.cpp
 )
 
@@ -139,6 +141,8 @@ set(SGITEM_HEADERS
     app/ui/aboutwindow.h
     app/ui/trend/trendwindow.h
     app/ui/systeminfo/systeminfowindow.h
+    app/ui/controllers/devicepollingcontroller.h
+    app/ui/presenters/settingspresenter.h
     app/ui/theme.h
     protocol/protocolcodec.h
 )
@@ -187,6 +191,7 @@ target_link_libraries(SGITEM PRIVATE
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
+    Qt6::OpenGLWidgets
     Qt6::SerialPort
     Qt6::Network
     Qt6::Svg

@@ -678,6 +678,16 @@ bool SgitemProtocol::IsModern()
     return codec->IsModern();
 }
 
+QString SgitemProtocol::ProtocolName() const
+{
+    return codec->Name();
+}
+
+bool SgitemProtocol::IsDeprecatedProtocol() const
+{
+    return codec->IsDeprecated();
+}
+
 void SgitemProtocol::Disconnect()
 {
     if (modbus.IsOpen())
@@ -686,6 +696,7 @@ void SgitemProtocol::Disconnect()
         modernConnected = false;
         legacyConnected = false;
         connectInProgress = false;
+        slaveAddr = 0;
     }
 }
 } // namespace protocol

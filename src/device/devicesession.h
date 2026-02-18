@@ -2,6 +2,7 @@
 #define DEVICESESSION_H
 
 #include <memory>
+#include <QString>
 #include "domain/sgitem.h"
 #include "protocol/sgitemprotocol.h"
 
@@ -48,6 +49,8 @@ public:
     virtual void ResetTempCorr() = 0;
     virtual void SetLegacyFallbackEnabled(bool enabled) = 0;
     virtual ActiveProtocol Protocol() const = 0;
+    virtual QString ProtocolName() const = 0;
+    virtual bool IsDeprecatedProtocol() const = 0;
     virtual DeviceCapabilities Capabilities() const = 0;
 };
 
@@ -80,6 +83,8 @@ public:
     void ResetTempCorr() override;
     void SetLegacyFallbackEnabled(bool enabled) override;
     ActiveProtocol Protocol() const override;
+    QString ProtocolName() const override;
+    bool IsDeprecatedProtocol() const override;
     DeviceCapabilities Capabilities() const override;
     static void ResetDeviceBroadcast(Port& port);
 

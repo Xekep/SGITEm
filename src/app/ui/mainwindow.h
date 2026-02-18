@@ -39,6 +39,8 @@
 #include "app/ui/theme.h"
 #include "app/ui/trend/trendwindow.h"
 #include "app/ui/systeminfo/systeminfowindow.h"
+#include "app/ui/controllers/devicepollingcontroller.h"
+#include "app/ui/presenters/settingspresenter.h"
 
 enum GasType                    { Methane, CarbonMonoxide };
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
@@ -99,6 +101,8 @@ private:
     QShortcut* keyCtrlTab;
     QTimer* timer1 = nullptr;
     QTimer* timer2 = nullptr;
+    app::ui::controllers::DevicePollingController pollingController;
+    app::ui::presenters::SettingsPresenter settingsPresenter;
     QVector<int> excluded;
     bool calibTableOk = false;
     bool settingsTableOK = false;

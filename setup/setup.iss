@@ -53,8 +53,21 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 ;Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}";
 
 [Files]
-Source: "{#root}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\manual.pdf"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#root}\styles\*"; DestDir: "{app}\styles\"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#root}\platforms\*"; DestDir: "{app}\platforms\"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#root}\libgcc_s_seh-1.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#root}\libstdc++-6.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#root}\libwinpthread-1.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#root}\SGITEM.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#root}\Qt6Core.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#root}\Qt6Gui.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#root}\Qt6Network.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#root}\Qt6SerialPort.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#root}\Qt6Svg.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#root}\Qt6Widgets.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#root}\Qt6OpenGL.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#root}\Qt6OpenGLWidgets.dll"; DestDir: "{app}"; Flags: ignoreversion
+;Source: "manual.pdf"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "schematic.bmp"; DestDir: "{tmp}"; Flags: dontcopy;
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 

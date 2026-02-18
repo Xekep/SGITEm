@@ -12,20 +12,21 @@ namespace device
 {
 namespace
 {
-constexpr int kSessionCount = 7;
-
 class DeviceBackendWorker final : public QObject
 {
 public:
-    void EnsureInitialized()
+    void EnsureInitialized(int minSessionCount = 1)
     {
         if (!serial)
             serial = std::make_unique<SerialPort>();
 
-        if (sessions.empty())
+        if (minSessionCount < 1)
+            minSessionCount = 1;
+
+        if (static_cast<int>(sessions.size()) < minSessionCount)
         {
-            sessions.reserve(kSessionCount);
-            for (int i = 0; i < kSessionCount; ++i)
+            sessions.reserve(static_cast<size_t>(minSessionCount));
+            while (static_cast<int>(sessions.size()) < minSessionCount)
                 sessions.push_back(std::make_unique<DeviceSession>());
         }
     }
@@ -198,6 +199,20 @@ public:
         return ActiveProtocol::Unknown;
     }
 
+    QString ProtocolName(int index)
+    {
+        if (auto* session = SessionAt(index))
+            return session->ProtocolName();
+        return "UNKNOWN";
+    }
+
+    bool IsDeprecatedProtocol(int index)
+    {
+        if (auto* session = SessionAt(index))
+            return session->IsDeprecatedProtocol();
+        return false;
+    }
+
     DeviceCapabilities Capabilities(int index)
     {
         if (auto* session = SessionAt(index))
@@ -228,7 +243,7 @@ public:
 private:
     DeviceSession* SessionAt(int index)
     {
-        EnsureInitialized();
+        EnsureInitialized(index + 1);
         if (index < 0 || index >= static_cast<int>(sessions.size()))
             return nullptr;
         return sessions[static_cast<size_t>(index)].get();
@@ -284,6 +299,19 @@ auto DeviceBackend::Invoke(F&& fn) -> decltype(fn())
     }
 }
 
+void DeviceBackend::InvokeAsync(std::function<void()> fn)
+{
+    if (QThread::currentThread() == worker->thread())
+    {
+        fn();
+        return;
+    }
+
+    QMetaObject::invokeMethod(worker, [call = std::move(fn)]() mutable {
+        call();
+    }, Qt::QueuedConnection);
+}
+
 bool DeviceBackend::OpenPort(const QString& portName, uint baudRate)
 {
     return Invoke([this, &portName, baudRate]() { return Impl(worker)->OpenPort(portName, baudRate); });
@@ -296,7 +324,7 @@ bool DeviceBackend::IsPortOpen()
 
 void DeviceBackend::ClosePort()
 {
-    Invoke([this]() { Impl(worker)->ClosePort(); });
+    InvokeAsync([this]() { Impl(worker)->ClosePort(); });
 }
 
 bool DeviceBackend::OpenProtocol(int index, bool autoReconnect)
@@ -311,57 +339,57 @@ bool DeviceBackend::IsProtocolOpen(int index)
 
 void DeviceBackend::CloseProtocol(int index)
 {
-    Invoke([this, index]() { Impl(worker)->CloseProtocol(index); });
+    InvokeAsync([this, index]() { Impl(worker)->CloseProtocol(index); });
 }
 
 void DeviceBackend::GetData(int index)
 {
-    Invoke([this, index]() { Impl(worker)->GetData(index); });
+    InvokeAsync([this, index]() { Impl(worker)->GetData(index); });
 }
 
 void DeviceBackend::SendData(int index, const domain::SgitemData& data)
 {
-    Invoke([this, index, &data]() { Impl(worker)->SendData(index, data); });
+    InvokeAsync([this, index, data]() { Impl(worker)->SendData(index, data); });
 }
 
 void DeviceBackend::ConnectDevice(int index, uint8_t slaveAddr)
 {
-    Invoke([this, index, slaveAddr]() { Impl(worker)->ConnectDevice(index, slaveAddr); });
+    InvokeAsync([this, index, slaveAddr]() { Impl(worker)->ConnectDevice(index, slaveAddr); });
 }
 
 void DeviceBackend::DisconnectDevice(int index)
 {
-    Invoke([this, index]() { Impl(worker)->DisconnectDevice(index); });
+    InvokeAsync([this, index]() { Impl(worker)->DisconnectDevice(index); });
 }
 
 void DeviceBackend::SetGasMixSettings1(int index, numeric::fixed gasMix, uint orgID)
 {
-    Invoke([this, index, gasMix, orgID]() { Impl(worker)->SetGasMixSettings1(index, gasMix, orgID); });
+    InvokeAsync([this, index, gasMix, orgID]() { Impl(worker)->SetGasMixSettings1(index, gasMix, orgID); });
 }
 
 void DeviceBackend::SetGasMixSettings2(int index, numeric::fixed gasMix, uint orgID)
 {
-    Invoke([this, index, gasMix, orgID]() { Impl(worker)->SetGasMixSettings2(index, gasMix, orgID); });
+    InvokeAsync([this, index, gasMix, orgID]() { Impl(worker)->SetGasMixSettings2(index, gasMix, orgID); });
 }
 
 void DeviceBackend::SetGasMixSettings3(int index, numeric::fixed gasMix, uint orgID)
 {
-    Invoke([this, index, gasMix, orgID]() { Impl(worker)->SetGasMixSettings3(index, gasMix, orgID); });
+    InvokeAsync([this, index, gasMix, orgID]() { Impl(worker)->SetGasMixSettings3(index, gasMix, orgID); });
 }
 
 void DeviceBackend::SetPrimarySettings(int index, const domain::PrimarySettings& settings)
 {
-    Invoke([this, index, &settings]() { Impl(worker)->SetPrimarySettings(index, settings); });
+    InvokeAsync([this, index, settings]() { Impl(worker)->SetPrimarySettings(index, settings); });
 }
 
 void DeviceBackend::SetTempCorr(int index, int8_t temp)
 {
-    Invoke([this, index, temp]() { Impl(worker)->SetTempCorr(index, temp); });
+    InvokeAsync([this, index, temp]() { Impl(worker)->SetTempCorr(index, temp); });
 }
 
 void DeviceBackend::SetTempComp(int index, const domain::TempComp& tempComp)
 {
-    Invoke([this, index, &tempComp]() { Impl(worker)->SetTempComp(index, tempComp); });
+    InvokeAsync([this, index, tempComp]() { Impl(worker)->SetTempComp(index, tempComp); });
 }
 
 int DeviceBackend::GetGasType(int index)
@@ -371,12 +399,12 @@ int DeviceBackend::GetGasType(int index)
 
 void DeviceBackend::ResetDevice(int index)
 {
-    Invoke([this, index]() { Impl(worker)->ResetDevice(index); });
+    InvokeAsync([this, index]() { Impl(worker)->ResetDevice(index); });
 }
 
 void DeviceBackend::ResetCalibration(int index)
 {
-    Invoke([this, index]() { Impl(worker)->ResetCalibration(index); });
+    InvokeAsync([this, index]() { Impl(worker)->ResetCalibration(index); });
 }
 
 domain::DeviceState DeviceBackend::GetState(int index)
@@ -396,22 +424,32 @@ bool DeviceBackend::IsConnected(int index)
 
 void DeviceBackend::ResetCounters(int index)
 {
-    Invoke([this, index]() { Impl(worker)->ResetCounters(index); });
+    InvokeAsync([this, index]() { Impl(worker)->ResetCounters(index); });
 }
 
 void DeviceBackend::ResetTempCorr(int index)
 {
-    Invoke([this, index]() { Impl(worker)->ResetTempCorr(index); });
+    InvokeAsync([this, index]() { Impl(worker)->ResetTempCorr(index); });
 }
 
 void DeviceBackend::SetLegacyFallbackEnabled(int index, bool enabled)
 {
-    Invoke([this, index, enabled]() { Impl(worker)->SetLegacyFallbackEnabled(index, enabled); });
+    InvokeAsync([this, index, enabled]() { Impl(worker)->SetLegacyFallbackEnabled(index, enabled); });
 }
 
 ActiveProtocol DeviceBackend::Protocol(int index)
 {
     return Invoke([this, index]() { return Impl(worker)->Protocol(index); });
+}
+
+QString DeviceBackend::ProtocolName(int index)
+{
+    return Invoke([this, index]() { return Impl(worker)->ProtocolName(index); });
+}
+
+bool DeviceBackend::IsDeprecatedProtocol(int index)
+{
+    return Invoke([this, index]() { return Impl(worker)->IsDeprecatedProtocol(index); });
 }
 
 DeviceCapabilities DeviceBackend::Capabilities(int index)
@@ -421,7 +459,7 @@ DeviceCapabilities DeviceBackend::Capabilities(int index)
 
 void DeviceBackend::ResetDeviceBroadcast()
 {
-    Invoke([this]() { Impl(worker)->ResetDeviceBroadcast(); });
+    InvokeAsync([this]() { Impl(worker)->ResetDeviceBroadcast(); });
 }
 } // namespace device
 

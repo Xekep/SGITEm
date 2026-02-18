@@ -36,6 +36,8 @@ public:
     void ResetTempCorr() override;
     void SetLegacyFallbackEnabled(bool enabled) override;
     ActiveProtocol Protocol() const override;
+    QString ProtocolName() const override;
+    bool IsDeprecatedProtocol() const override;
     DeviceCapabilities Capabilities() const override;
 
 private:

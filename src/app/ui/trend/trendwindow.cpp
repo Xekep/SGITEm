@@ -2,15 +2,19 @@
 
 #include <QColor>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QMouseEvent>
+#include <QOpenGLWidget>
 #include <QPainter>
 #include <QPainterPath>
+#include <QTimer>
 #include <QToolTip>
 #include <QVBoxLayout>
 #include <QWheelEvent>
 
 #include <algorithm>
 #include <cmath>
+#include <deque>
 #include <functional>
 #include <limits>
 
@@ -18,20 +22,73 @@
 
 namespace app::ui::trend
 {
-class TrendWindow::PlotWidget : public QWidget
+
+namespace {
+
+QColor EventColor(const TrendEventPoint& eventPoint)
+{
+    switch(eventPoint.category)
+    {
+    case TrendEventCategory::GasThreshold:
+        if(eventPoint.thresholdLevel == 2)
+            return QColor(220, 40, 40);
+        if(eventPoint.thresholdLevel == 1)
+            return QColor(210, 130, 40);
+        return QColor(180, 80, 80);
+    case TrendEventCategory::TemperatureThreshold:
+        return QColor(155, 95, 220);
+    case TrendEventCategory::ValveState:
+        return QColor(24, 140, 76);
+    case TrendEventCategory::Sensor:
+        return QColor(185, 60, 150);
+    default:
+        return QColor(180, 80, 80);
+    }
+}
+
+bool IsGasThresholdRemovalEvent(const TrendEventPoint& eventPoint)
+{
+    if(eventPoint.category != TrendEventCategory::GasThreshold)
+        return false;
+    return eventPoint.text.contains("removed", Qt::CaseInsensitive);
+}
+
+bool IsOverloadEvent(const TrendEventPoint& eventPoint)
+{
+    if(eventPoint.category != TrendEventCategory::GasThreshold)
+        return false;
+    return eventPoint.text.contains("overload", Qt::CaseInsensitive);
+}
+
+bool ShouldSnapEventToThreshold(const TrendEventPoint& eventPoint)
+{
+    if(eventPoint.category != TrendEventCategory::GasThreshold)
+        return false;
+    if(IsGasThresholdRemovalEvent(eventPoint))
+        return false;
+    if(IsOverloadEvent(eventPoint))
+        return false;
+    return (eventPoint.thresholdLevel == 1 || eventPoint.thresholdLevel == 2);
+}
+
+} // namespace
+
+class TrendPlotWidget : public QOpenGLWidget
 {
 public:
-    explicit PlotWidget(QWidget* parent = nullptr)
-        : QWidget(parent)
+    explicit TrendPlotWidget(QWidget* parent = nullptr)
+        : QOpenGLWidget(parent)
     {
         setMouseTracking(true);
         setMinimumSize(640, 320);
+        setAutoFillBackground(false);
+        setUpdateBehavior(QOpenGLWidget::PartialUpdate);
     }
 
     void SetData(const QVector<TrendSample>& newSamples, const QVector<TrendEventPoint>& newEventPoints, const QString& units)
     {
-        samples = newSamples;
-        eventPoints = newEventPoints;
+        samplesPtr = &newSamples;
+        eventPointsPtr = &newEventPoints;
         yUnits = units;
         update();
     }
@@ -41,13 +98,30 @@ public:
         statsCallback = std::move(callback);
     }
 
-protected:
-    void paintEvent(QPaintEvent* event) override
+private:
+    struct DataRefs
     {
-        QWidget::paintEvent(event);
+        const QVector<TrendSample>& samples;
+        const QVector<TrendEventPoint>& eventPoints;
+    };
 
+    struct VisibleSampleRange
+    {
+        int firstIdx = -1;
+        int lastIdx = -1;
+        int visibleCount = 0;
+        qint64 visibleSpanMs = 1;
+        bool useMovingAverage = false;
+        bool showConcentrationMarkers = false;
+        int averageWindow = 3;
+    };
+
+protected:
+    void paintGL() override
+    {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::TextAntialiasing, true);
         p.fillRect(rect(), QColor(Qt::white));
 
         const QRectF plot = rect().adjusted(56, 20, -20, -40);
@@ -57,145 +131,21 @@ protected:
         markerTooltipAnchors.clear();
         sampleTooltipAnchors.clear();
 
-        if (samples.isEmpty())
+        const DataRefs data = ResolveDataRefs();
+        const QVector<TrendSample>& samples = data.samples;
+        const QVector<TrendEventPoint>& eventPoints = data.eventPoints;
+
+        if(samples.isEmpty())
         {
             p.setPen(QPen(QColor(Qt::darkGray)));
-            p.drawText(plot, Qt::AlignCenter, QStringLiteral("Нет данных для тренда"));
+            p.drawText(plot, Qt::AlignCenter, "Нет данных для тренда");
             return;
         }
 
-        qint64 minTime = samples.front().time.toMSecsSinceEpoch();
-        qint64 maxTime = samples.back().time.toMSecsSinceEpoch();
-        for (const auto& sample : samples)
-        {
-            const qint64 t = sample.time.toMSecsSinceEpoch();
-            minTime = std::min(minTime, t);
-            maxTime = std::max(maxTime, t);
-        }
-        if (maxTime == minTime)
-            maxTime = minTime + 1000;
-
-        dataMinTime = minTime;
-        dataMaxTime = maxTime;
-
-        if (!viewInitialized)
-        {
-            viewMaxTime = dataMaxTime;
-            viewMinTime = viewMaxTime - kMinWindowMs;
-            viewInitialized = true;
-            followLatest = true;
-        }
-        else if (followLatest)
-        {
-            qint64 window = viewMaxTime - viewMinTime;
-            if (window < kMinWindowMs)
-                window = kMinWindowMs;
-            if (window > kMaxWindowMs)
-                window = kMaxWindowMs;
-            viewMaxTime = dataMaxTime;
-            viewMinTime = viewMaxTime - window;
-        }
-        if (viewMaxTime > dataMaxTime)
-        {
-            const qint64 span = viewMaxTime - viewMinTime;
-            viewMaxTime = dataMaxTime;
-            viewMinTime = viewMaxTime - std::max<qint64>(kMinWindowMs, span);
-        }
-        if (viewMaxTime <= viewMinTime)
-            viewMaxTime = viewMinTime + kMinWindowMs;
-
-        double minY = 0.0;
-        double maxY = 0.0;
-        bool haveVisibleY = false;
-        bool haveVisibleSamples = false;
-        for (const auto& sample : samples)
-        {
-            const qint64 t = sample.time.toMSecsSinceEpoch();
-            if (t < viewMinTime || t > viewMaxTime)
-                continue;
-            haveVisibleSamples = true;
-            if (!haveVisibleY)
-            {
-                minY = maxY = sample.concentration;
-                haveVisibleY = true;
-            }
-            else
-            {
-                minY = std::min(minY, sample.concentration);
-                maxY = std::max(maxY, sample.concentration);
-            }
-        }
-        if (!haveVisibleSamples)
-        {
-            const qint64 window = std::max<qint64>(kMinWindowMs, viewMaxTime - viewMinTime);
-            viewMaxTime = dataMaxTime;
-            viewMinTime = viewMaxTime - std::min(window, kMaxWindowMs);
-            followLatest = true;
-            for (const auto& sample : samples)
-            {
-                const qint64 t = sample.time.toMSecsSinceEpoch();
-                if (t < viewMinTime || t > viewMaxTime)
-                    continue;
-                if (!haveVisibleY)
-                {
-                    minY = maxY = sample.concentration;
-                    haveVisibleY = true;
-                }
-                else
-                {
-                    minY = std::min(minY, sample.concentration);
-                    maxY = std::max(maxY, sample.concentration);
-                }
-            }
-        }
-        if (!haveVisibleY)
-        {
-            minY = maxY = samples.back().concentration;
-        }
-        const double dataCenter = (minY + maxY) * 0.5;
-        double targetSpan = std::max(0.02, (maxY - minY) * 1.15);
-        if (std::abs(maxY - minY) < 1e-9)
-            targetSpan = std::max(0.02, std::abs(dataCenter) * 0.03);
-
-        if (!hasDisplayedYRange)
-        {
-            displayedMinY = dataCenter - targetSpan * 0.5;
-            displayedMaxY = dataCenter + targetSpan * 0.5;
-            hasDisplayedYRange = true;
-        }
-        else
-        {
-            double currentSpan = std::max(0.02, displayedMaxY - displayedMinY);
-            double currentCenter = (displayedMinY + displayedMaxY) * 0.5;
-
-            const double innerMargin = currentSpan * 0.12;
-            const double innerMin = displayedMinY + innerMargin;
-            const double innerMax = displayedMaxY - innerMargin;
-            const bool needExpand = (minY < innerMin) || (maxY > innerMax);
-
-            if (needExpand)
-            {
-                const double requiredMin = minY - currentSpan * 0.10;
-                const double requiredMax = maxY + currentSpan * 0.10;
-                displayedMinY = std::min(displayedMinY, requiredMin);
-                displayedMaxY = std::max(displayedMaxY, requiredMax);
-                currentSpan = std::max(0.02, displayedMaxY - displayedMinY);
-                currentCenter = (displayedMinY + displayedMaxY) * 0.5;
-            }
-            else
-            {
-                currentSpan += (targetSpan - currentSpan) * 0.02;
-                const double centerDeadband = currentSpan * 0.05;
-                const double deltaCenter = dataCenter - currentCenter;
-                if (std::abs(deltaCenter) > centerDeadband)
-                    currentCenter += deltaCenter * 0.05;
-            }
-
-            displayedMinY = currentCenter - currentSpan * 0.5;
-            displayedMaxY = currentCenter + currentSpan * 0.5;
-        }
-        minY = displayedMinY;
-        maxY = displayedMaxY;
+        UpdateTimeBounds(samples);
+        const QPair<double, double> yRange = ComputeDisplayedYRange(samples);
+        const double minY = yRange.first;
+        const double maxY = yRange.second;
 
         auto toPoint = [&](qint64 tMs, double yValue) -> QPointF {
             const double x = plot.left() + (static_cast<double>(tMs - viewMinTime) / static_cast<double>(viewMaxTime - viewMinTime)) * plot.width();
@@ -204,54 +154,32 @@ protected:
         };
         auto formatTimeInfo = [&](const QDateTime& ts) -> QString {
             const double fromStartSec = static_cast<double>(ts.toMSecsSinceEpoch() - dataMinTime) / 1000.0;
-            return QStringLiteral("Время: %1\nОт старта: %2 с")
-                .arg(ts.toString(QStringLiteral("dd.MM.yyyy HH:mm:ss")))
+            return QString("Время: %1\nОт старта: %2 с")
+                .arg(ts.toString("dd.MM.yyyy HH:mm:ss"))
                 .arg(fromStartSec, 0, 'f', 1);
         };
 
         p.setPen(QPen(QColor(80, 80, 80), 1));
-        p.drawText(QRectF(4, plot.top() - 4, 48, 20), Qt::AlignRight | Qt::AlignVCenter, QString::number(maxY, 'f', 2));
-        p.drawText(QRectF(4, plot.bottom() - 8, 48, 20), Qt::AlignRight | Qt::AlignVCenter, QString::number(minY, 'f', 2));
-        p.drawText(QRectF(plot.left(), rect().bottom() - 20, plot.width(), 16), Qt::AlignCenter, QStringLiteral("Время"));
+        p.drawText(QRectF(4, plot.top() - 4, 48, 20), Qt::AlignRight | Qt::AlignVCenter, QString::number(maxY, 'f', 3));
+        p.drawText(QRectF(4, plot.bottom() - 8, 48, 20), Qt::AlignRight | Qt::AlignVCenter, QString::number(minY, 'f', 3));
+        p.drawText(QRectF(plot.left(), rect().bottom() - 20, plot.width(), 16), Qt::AlignCenter, "Время");
         p.drawText(QRectF(6, 2, 60, 16), Qt::AlignLeft, yUnits);
 
-        const int sampleCount = static_cast<int>(samples.size());
-        int firstIdx = -1;
-        int lastIdx = -1;
-        for (int i = 0; i < sampleCount; ++i)
-        {
-            const qint64 t = samples.at(i).time.toMSecsSinceEpoch();
-            if (t >= viewMinTime && firstIdx == -1)
-                firstIdx = i;
-            if (t <= viewMaxTime)
-                lastIdx = i;
-        }
-        if (firstIdx == -1)
-        {
-            if (sampleCount > 0 && samples.front().time.toMSecsSinceEpoch() > viewMaxTime)
-            {
-                firstIdx = 0;
-                lastIdx = std::min(1, sampleCount - 1);
-            }
-            else if (sampleCount > 0)
-            {
-                firstIdx = std::max(0, sampleCount - 2);
-                lastIdx = sampleCount - 1;
-            }
-        }
-        else
-        {
-            firstIdx = std::max(0, firstIdx - 1);
-            lastIdx = std::min(sampleCount - 1, lastIdx + 1);
-        }
-
+        const VisibleSampleRange visibleRange = ComputeVisibleSampleRange(samples, plot);
+        const bool useMovingAverage = visibleRange.useMovingAverage;
+        const bool showConcentrationMarkers = visibleRange.showConcentrationMarkers;
+        const int averageWindow = visibleRange.averageWindow;
+        const int firstIdx = visibleRange.firstIdx;
+        const int lastIdx = visibleRange.lastIdx;
+        const QVector<QPair<qint64, double>> plottedSeries = BuildPlottedSeries(samples, visibleRange);
+        const QVector<QPair<qint64, double>> pathSeries =
+            DecimateSeriesForPath(plottedSeries, plot, visibleRange.visibleSpanMs);
         QPainterPath path;
         bool hasFirst = false;
-        for (int i = firstIdx; i >= 0 && i <= lastIdx; ++i)
+        for(const auto& point : pathSeries)
         {
-            const auto& sample = samples.at(i);
-            const QPointF pt = toPoint(sample.time.toMSecsSinceEpoch(), sample.concentration);
-            if (!hasFirst)
+            const QPointF pt = toPoint(point.first, point.second);
+            if(!hasFirst)
             {
                 path.moveTo(pt);
                 hasFirst = true;
@@ -261,149 +189,209 @@ protected:
                 path.lineTo(pt);
             }
         }
+        const auto [threshold1, threshold2] = ExtractThresholds(eventPoints);
         p.save();
         p.setClipRect(plot.adjusted(1, 1, -1, -1));
-
-        p.setPen(QPen(QColor(40, 120, 220), 2));
+        auto drawThreshold = [&](double value, const QColor& color, const QString& name) {
+            const QPointF left = toPoint(viewMinTime, value);
+            const QPointF right = toPoint(viewMaxTime, value);
+            p.setPen(QPen(color, 1, Qt::DashLine));
+            p.drawLine(left, right);
+            p.drawText(QRectF(plot.left() + 4, left.y() - 12, 140, 12), Qt::AlignLeft | Qt::AlignVCenter,
+                       QString("%1: %2").arg(name).arg(value, 0, 'f', 3));
+        };
+        if(threshold1.has_value())
+            drawThreshold(*threshold1, QColor(200, 120, 20), "Порог 1");
+        if(threshold2.has_value())
+            drawThreshold(*threshold2, QColor(200, 40, 40), "Порог 2");
+        p.setPen(QPen(QColor(40, 120, 220), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.drawPath(path);
 
-        p.setPen(QPen(QColor(255, 255, 255), 1));
-        p.setBrush(QColor(40, 120, 220));
-        for (int i = firstIdx; i >= 0 && i <= lastIdx; ++i)
+        // Concentration points are hidden while smoothing is enabled or when point density is too high.
+        if(showConcentrationMarkers)
         {
-            const auto& sample = samples.at(i);
-            const qint64 t = sample.time.toMSecsSinceEpoch();
-            if (t < viewMinTime || t > viewMaxTime)
-                continue;
-            const QPointF pt = toPoint(t, sample.concentration);
-            p.drawEllipse(pt, 2.5, 2.5);
-            if (plot.contains(pt))
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(40, 120, 220, 190));
+            for(int i = firstIdx; i >= 0 && i <= lastIdx; ++i)
             {
-                sampleTooltipAnchors.push_back(
-                    {pt, QStringLiteral("Концентрация: %1 %2\n%3")
-                             .arg(sample.concentration, 0, 'f', 2)
-                             .arg(yUnits)
-                             .arg(formatTimeInfo(sample.time))});
+                const auto& sample = samples.at(i);
+                const qint64 t = sample.time.toMSecsSinceEpoch();
+                if(t < viewMinTime || t > viewMaxTime)
+                    continue;
+                const QPointF pt = toPoint(t, sample.concentration);
+                p.drawEllipse(pt, 2.0, 2.0);
+                if(plot.contains(pt))
+                {
+                    sampleTooltipAnchors.push_back(
+                        {pt, QString("Концентрация: %1 %2\n%3")
+                                 .arg(sample.concentration, 0, 'f', 3)
+                                 .arg(yUnits)
+                                 .arg(formatTimeInfo(sample.time))});
+                }
             }
         }
 
-        p.setPen(QPen(QColor(255, 255, 255), 1));
-        p.setBrush(QColor(220, 40, 40));
-        for (const auto& eventPoint : eventPoints)
-        {
-            const qint64 t = eventPoint.time.toMSecsSinceEpoch();
-            if (t < viewMinTime || t > viewMaxTime)
-                continue;
-            const QPointF pt = toPoint(t, eventPoint.concentration);
-            QPolygonF diamond;
-            diamond << QPointF(pt.x(), pt.y() - 5.0)
-                    << QPointF(pt.x() + 5.0, pt.y())
-                    << QPointF(pt.x(), pt.y() + 5.0)
-                    << QPointF(pt.x() - 5.0, pt.y());
-            p.drawPolygon(diamond);
-            if (plot.contains(pt))
+        // Event markers:
+        // - normal mode: colored diamonds
+        // - smoothing mode: thin vertical lines (exact event time on X axis)
+        auto smoothedYAt = [&](qint64 tMs, double fallbackY) {
+            if(plottedSeries.isEmpty())
+                return fallbackY;
+            const auto cmp = [](const QPair<qint64, double>& p, qint64 value) { return p.first < value; };
+            auto it = std::lower_bound(plottedSeries.begin(), plottedSeries.end(), tMs, cmp);
+            if(it == plottedSeries.begin())
+                return it->second;
+            if(it == plottedSeries.end())
+                return plottedSeries.back().second;
+            const auto& right = *it;
+            const auto& left = *(it - 1);
+            const qint64 dt = std::max<qint64>(1, right.first - left.first);
+            const double alpha = static_cast<double>(tMs - left.first) / static_cast<double>(dt);
+            return left.second + (right.second - left.second) * std::clamp(alpha, 0.0, 1.0);
+        };
+        auto nearestThresholdCrossingTime = [&](qint64 eventMs, double thresholdValue) {
+            if(plottedSeries.size() < 2)
+                return eventMs;
+
+            const auto cmp = [](const QPair<qint64, double>& p, qint64 value) { return p.first < value; };
+            auto it = std::lower_bound(plottedSeries.begin(), plottedSeries.end(), eventMs, cmp);
+            int centerIndex = static_cast<int>(std::distance(plottedSeries.begin(), it));
+            const int maxIndex = static_cast<int>(plottedSeries.size()) - 1;
+            centerIndex = std::clamp(centerIndex, 1, maxIndex);
+
+            const int searchRadius = std::max(8, averageWindow * 3);
+            const int beginIndex = std::max(1, centerIndex - searchRadius);
+            const int endIndex = std::min(static_cast<int>(plottedSeries.size()) - 1, centerIndex + searchRadius);
+
+            qint64 bestTime = eventMs;
+            qint64 bestDistance = std::numeric_limits<qint64>::max();
+            for(int i = beginIndex; i <= endIndex; ++i)
             {
+                const auto& left = plottedSeries.at(i - 1);
+                const auto& right = plottedSeries.at(i);
+                const double y0 = left.second - thresholdValue;
+                const double y1 = right.second - thresholdValue;
+                if(std::abs(y0) < 1e-12)
+                {
+                    const qint64 distance = std::llabs(left.first - eventMs);
+                    if(distance < bestDistance)
+                    {
+                        bestDistance = distance;
+                        bestTime = left.first;
+                    }
+                    continue;
+                }
+                if(y0 * y1 > 0.0 || std::abs(y1 - y0) < 1e-12)
+                    continue;
+
+                const double alpha = std::clamp((-y0) / (y1 - y0), 0.0, 1.0);
+                const qint64 crossingTime = left.first + static_cast<qint64>(std::llround(alpha * static_cast<double>(right.first - left.first)));
+                const qint64 distance = std::llabs(crossingTime - eventMs);
+                if(distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    bestTime = crossingTime;
+                }
+            }
+            return bestTime;
+        };
+        for(const auto& eventPoint : eventPoints)
+        {
+            qint64 t = eventPoint.time.toMSecsSinceEpoch();
+            if(t < viewMinTime || t > viewMaxTime)
+                continue;
+            double eventY = useMovingAverage ? smoothedYAt(t, eventPoint.concentration) : eventPoint.concentration;
+            const bool snapToThreshold = ShouldSnapEventToThreshold(eventPoint);
+            if(snapToThreshold && eventPoint.thresholdLevel == 1)
+            {
+                if(threshold1.has_value())
+                {
+                    eventY = *threshold1;
+                    if(useMovingAverage)
+                        t = nearestThresholdCrossingTime(t, *threshold1);
+                }
+            }
+            else if(snapToThreshold && eventPoint.thresholdLevel == 2)
+            {
+                if(threshold2.has_value())
+                {
+                    eventY = *threshold2;
+                    if(useMovingAverage)
+                        t = nearestThresholdCrossingTime(t, *threshold2);
+                }
+            }
+            const QPointF pt = toPoint(t, eventY);
+            const QColor eventColor = EventColor(eventPoint);
+            if(useMovingAverage)
+            {
+                const double snappedX = std::floor(pt.x()) + 0.5;
+                p.setPen(QPen(eventColor, 1));
+                p.drawLine(QPointF(snappedX, plot.top()), QPointF(snappedX, plot.bottom()));
+                p.setPen(QPen(QColor(255, 255, 255), 1));
+                const QPointF anchor(snappedX, plot.top() + 8.0);
+                if(plot.contains(anchor))
+                {
+                    markerTooltipAnchors.push_back(
+                        {anchor, QString("Событие: %1\n%2")
+                                     .arg(eventPoint.text)
+                                     .arg(formatTimeInfo(eventPoint.time))});
+                }
+            }
+            else if(plot.contains(pt))
+            {
+                p.setPen(QPen(eventColor.darker(140), 1));
+                p.setBrush(eventColor);
+                QPolygonF diamond;
+                diamond << QPointF(pt.x(), pt.y() - 5.0)
+                        << QPointF(pt.x() + 5.0, pt.y())
+                        << QPointF(pt.x(), pt.y() + 5.0)
+                        << QPointF(pt.x() - 5.0, pt.y());
+                p.drawPolygon(diamond);
                 markerTooltipAnchors.push_back(
-                    {pt, QStringLiteral("Событие: %1\n%2")
+                    {pt, QString("Событие: %1\n%2")
                              .arg(eventPoint.text)
                              .arg(formatTimeInfo(eventPoint.time))});
             }
         }
         p.restore();
 
+        QString renderHintText;
+        if(useMovingAverage)
+            renderHintText = QString("Сглаживание: ON; синие точки скрыты; события: вертикальные линии");
+        else if(showConcentrationMarkers)
+            renderHintText = QString("Синие точки: концентрация; ромбы событий: цвет по типу");
+        else
+            renderHintText = QString("Плотный поток: показана только линия (точки скрыты)");
         p.setPen(QPen(QColor(80, 80, 80), 1));
-        p.drawText(QRectF(plot.right() - 230, 2, 230, 16), Qt::AlignRight,
-                   QStringLiteral("Синие точки: концентрация; красные ромбы: события"));
+        p.drawText(QRectF(plot.right() - 360, 2, 360, 16), Qt::AlignRight, renderHintText);
 
         const double leftSec = static_cast<double>(viewMinTime - dataMinTime) / 1000.0;
         const double rightSec = static_cast<double>(viewMaxTime - dataMinTime) / 1000.0;
-        const QString modeText = followLatest ? QStringLiteral("LIVE") : QStringLiteral("HISTORY");
+        const QString modeText = followLatest ? "LIVE" : "HISTORY";
         p.drawText(QRectF(plot.left(), 2, plot.width() - 240, 16), Qt::AlignLeft,
-                   QStringLiteral("%1  [%2 s .. %3 s]").arg(modeText)
+                   QString("%1  [%2 s .. %3 s]").arg(modeText)
                        .arg(leftSec, 0, 'f', 1)
                        .arg(rightSec, 0, 'f', 1));
 
-        if (statsCallback)
-        {
-            double statsMin = std::numeric_limits<double>::max();
-            double statsMax = std::numeric_limits<double>::lowest();
-            double sum = 0.0;
-            int count = 0;
-            bool haveFirst = false;
-            double firstValue = 0.0;
-            double lastValue = 0.0;
-            qint64 firstTime = 0;
-            qint64 lastTime = 0;
-
-            for (const auto& sample : samples)
-            {
-                const qint64 t = sample.time.toMSecsSinceEpoch();
-                if (t < viewMinTime || t > viewMaxTime)
-                    continue;
-
-                const double v = sample.concentration;
-                statsMin = std::min(statsMin, v);
-                statsMax = std::max(statsMax, v);
-                sum += v;
-                ++count;
-
-                if (!haveFirst)
-                {
-                    haveFirst = true;
-                    firstValue = v;
-                    firstTime = t;
-                }
-                lastValue = v;
-                lastTime = t;
-            }
-
-            if (count == 0)
-            {
-                statsCallback(QStringLiteral("Min: - | Max: - | Avg: - | dC: - | d/dt: -"));
-            }
-            else
-            {
-                const double avg = sum / static_cast<double>(count);
-                QString deltaText = QStringLiteral("-");
-                QString rateText = QStringLiteral("-");
-                if (haveFirst && lastTime > firstTime)
-                {
-                    const double delta = lastValue - firstValue;
-                    const double minutes = static_cast<double>(lastTime - firstTime) / 60000.0;
-                    deltaText = QStringLiteral("%1 %2").arg(delta, 0, 'f', 3).arg(yUnits);
-                    if (minutes > 1e-9)
-                    {
-                        const double slope = delta / minutes;
-                        rateText = QStringLiteral("%1 %2/min").arg(slope, 0, 'f', 3).arg(yUnits);
-                    }
-                }
-
-                statsCallback(
-                    QStringLiteral("Min: %1 %2 | Max: %3 %4 | Avg: %5 %6 | dC: %7 | d/dt: %8")
-                        .arg(statsMin, 0, 'f', 3).arg(yUnits)
-                        .arg(statsMax, 0, 'f', 3).arg(yUnits)
-                        .arg(avg, 0, 'f', 3).arg(yUnits)
-                        .arg(deltaText)
-                        .arg(rateText));
-            }
-        }
+        UpdateStatsLabel(samples);
     }
-
     void mousePressEvent(QMouseEvent* event) override
     {
-        if (event->button() == Qt::MiddleButton)
+        if(event->button() == Qt::MiddleButton)
         {
+            // Quick jump to latest window.
             followLatest = true;
             update();
             event->accept();
             return;
         }
 
-        if (event->button() == Qt::LeftButton && plotArea.contains(event->position()))
+        if(event->button() == Qt::LeftButton && plotArea.contains(event->position()))
         {
             dragging = true;
             lastDragPos = event->position();
             panRemainderMs = 0.0;
+            // While user holds mouse to pan, stop auto-following latest values.
             followLatest = false;
             setCursor(Qt::ClosedHandCursor);
             event->accept();
@@ -414,12 +402,13 @@ protected:
 
     void mouseReleaseEvent(QMouseEvent* event) override
     {
-        if (event->button() == Qt::LeftButton && dragging)
+        if(event->button() == Qt::LeftButton && dragging)
         {
             dragging = false;
+            // Restore auto-follow only when viewport is already at the newest edge.
             const qint64 span = std::max<qint64>(1, viewMaxTime - viewMinTime);
             const qint64 eps = std::max<qint64>(1000, span / 50);
-            if ((dataMaxTime - viewMaxTime) <= eps)
+            if((dataMaxTime - viewMaxTime) <= eps)
                 followLatest = true;
             unsetCursor();
             event->accept();
@@ -430,27 +419,27 @@ protected:
 
     void mouseMoveEvent(QMouseEvent* event) override
     {
-        if (dragging && plotArea.width() > 1.0)
+        if(dragging && plotArea.width() > 1.0)
         {
             const double dx = event->position().x() - lastDragPos.x();
             const qint64 span = viewMaxTime - viewMinTime;
-            if (span > 0)
+            if(span > 0)
             {
                 const double msPerPixel = static_cast<double>(span) / plotArea.width();
                 panRemainderMs += -dx * msPerPixel;
                 const qint64 shift = static_cast<qint64>(std::llround(panRemainderMs));
-                if (shift != 0)
+                if(shift != 0)
                 {
                     panRemainderMs -= static_cast<double>(shift);
                     viewMinTime += shift;
                     viewMaxTime += shift;
-                    if (viewMinTime < dataMinTime)
+                    if(viewMinTime < dataMinTime)
                     {
                         const qint64 corr = dataMinTime - viewMinTime;
                         viewMinTime += corr;
                         viewMaxTime += corr;
                     }
-                    if (viewMaxTime > dataMaxTime)
+                    if(viewMaxTime > dataMaxTime)
                     {
                         const qint64 corr = viewMaxTime - dataMaxTime;
                         viewMinTime -= corr;
@@ -465,20 +454,23 @@ protected:
         }
 
         constexpr double radius = 8.0;
+        constexpr double radiusSquared = radius * radius;
         const QPointF cursor = event->position();
-        for (const auto& marker : markerTooltipAnchors)
+        for(const auto& marker : markerTooltipAnchors)
         {
             const QPointF delta = marker.first - cursor;
-            if (std::sqrt(delta.x() * delta.x() + delta.y() * delta.y()) <= radius)
+            const double distSquared = delta.x() * delta.x() + delta.y() * delta.y();
+            if(distSquared <= radiusSquared)
             {
                 QToolTip::showText(event->globalPosition().toPoint(), marker.second, this);
                 return;
             }
         }
-        for (const auto& sample : sampleTooltipAnchors)
+        for(const auto& sample : sampleTooltipAnchors)
         {
             const QPointF delta = sample.first - cursor;
-            if (std::sqrt(delta.x() * delta.x() + delta.y() * delta.y()) <= radius)
+            const double distSquared = delta.x() * delta.x() + delta.y() * delta.y();
+            if(distSquared <= radiusSquared)
             {
                 QToolTip::showText(event->globalPosition().toPoint(), sample.second, this);
                 return;
@@ -490,21 +482,21 @@ protected:
 
     void wheelEvent(QWheelEvent* event) override
     {
-        if (!plotArea.contains(event->position()) || !viewInitialized)
+        if(!plotArea.contains(event->position()) || !viewInitialized)
         {
             QWidget::wheelEvent(event);
             return;
         }
 
         const qint64 span = viewMaxTime - viewMinTime;
-        if (span <= 0)
+        if(span <= 0)
         {
             QWidget::wheelEvent(event);
             return;
         }
 
         const double steps = static_cast<double>(event->angleDelta().y()) / 120.0;
-        if (std::abs(steps) < 1e-9)
+        if(std::abs(steps) < 1e-9)
         {
             QWidget::wheelEvent(event);
             return;
@@ -512,15 +504,15 @@ protected:
 
         qint64 secondsPerStep = 1;
         const auto mods = event->modifiers();
-        if ((mods & Qt::ControlModifier) && (mods & Qt::ShiftModifier))
+        if((mods & Qt::ControlModifier) && (mods & Qt::ShiftModifier))
             secondsPerStep = 30;
-        else if (mods & Qt::ShiftModifier)
+        else if(mods & Qt::ShiftModifier)
             secondsPerStep = 10;
-        else if (mods & Qt::ControlModifier)
+        else if(mods & Qt::ControlModifier)
             secondsPerStep = 5;
 
         const qint64 deltaSpan = static_cast<qint64>(std::llround(steps * 1000.0 * static_cast<double>(secondsPerStep)));
-        qint64 newSpan = span - deltaSpan;
+        qint64 newSpan = span - deltaSpan; // up -> smaller window (zoom in)
         newSpan = std::clamp(newSpan, kMinWindowMs, kMaxWindowMs);
 
         const double ratioRaw = (event->position().x() - plotArea.left()) / plotArea.width();
@@ -529,7 +521,7 @@ protected:
 
         qint64 newMin = anchor - static_cast<qint64>(std::llround(static_cast<double>(newSpan) * ratio));
         qint64 newMax = newMin + newSpan;
-        if (newMax > dataMaxTime)
+        if(newMax > dataMaxTime)
         {
             newMax = dataMaxTime;
             newMin = newMax - newSpan;
@@ -543,8 +535,416 @@ protected:
     }
 
 private:
-    QVector<TrendSample> samples;
-    QVector<TrendEventPoint> eventPoints;
+    DataRefs ResolveDataRefs() const
+    {
+        static const QVector<TrendSample> kEmptySamples;
+        static const QVector<TrendEventPoint> kEmptyEventPoints;
+        return {(samplesPtr != nullptr) ? *samplesPtr : kEmptySamples,
+                (eventPointsPtr != nullptr) ? *eventPointsPtr : kEmptyEventPoints};
+    }
+
+    void UpdateTimeBounds(const QVector<TrendSample>& samples)
+    {
+        qint64 minTime = samples.front().time.toMSecsSinceEpoch();
+        qint64 maxTime = samples.back().time.toMSecsSinceEpoch();
+        for(const auto& sample : samples)
+        {
+            const qint64 t = sample.time.toMSecsSinceEpoch();
+            minTime = std::min(minTime, t);
+            maxTime = std::max(maxTime, t);
+        }
+        if(maxTime == minTime)
+            maxTime = minTime + 1000;
+
+        dataMinTime = minTime;
+        dataMaxTime = maxTime;
+
+        if(!viewInitialized)
+        {
+            viewMaxTime = dataMaxTime;
+            viewMinTime = viewMaxTime - kMinWindowMs;
+            viewInitialized = true;
+            followLatest = true;
+        }
+        else if(followLatest)
+        {
+            qint64 window = viewMaxTime - viewMinTime;
+            if(window < kMinWindowMs)
+                window = kMinWindowMs;
+            if(window > kMaxWindowMs)
+                window = kMaxWindowMs;
+            viewMaxTime = dataMaxTime;
+            viewMinTime = viewMaxTime - window;
+        }
+        if(viewMaxTime > dataMaxTime)
+        {
+            const qint64 span = viewMaxTime - viewMinTime;
+            viewMaxTime = dataMaxTime;
+            viewMinTime = viewMaxTime - std::max<qint64>(kMinWindowMs, span);
+        }
+        if(viewMaxTime <= viewMinTime)
+            viewMaxTime = viewMinTime + kMinWindowMs;
+    }
+
+    QPair<double, double> ComputeDisplayedYRange(const QVector<TrendSample>& samples)
+    {
+        double minY = 0.0;
+        double maxY = 0.0;
+        bool haveVisibleY = false;
+        bool haveVisibleSamples = false;
+        for(const auto& sample : samples)
+        {
+            const qint64 t = sample.time.toMSecsSinceEpoch();
+            if(t < viewMinTime || t > viewMaxTime)
+                continue;
+            haveVisibleSamples = true;
+            if(!haveVisibleY)
+            {
+                minY = maxY = sample.concentration;
+                haveVisibleY = true;
+            }
+            else
+            {
+                minY = std::min(minY, sample.concentration);
+                maxY = std::max(maxY, sample.concentration);
+            }
+        }
+        if(!haveVisibleSamples)
+        {
+            // If viewport went out of available history (for example after trimming),
+            // snap back to the latest data window.
+            const qint64 window = std::max<qint64>(kMinWindowMs, viewMaxTime - viewMinTime);
+            viewMaxTime = dataMaxTime;
+            viewMinTime = viewMaxTime - std::min(window, kMaxWindowMs);
+            followLatest = true;
+            for(const auto& sample : samples)
+            {
+                const qint64 t = sample.time.toMSecsSinceEpoch();
+                if(t < viewMinTime || t > viewMaxTime)
+                    continue;
+                if(!haveVisibleY)
+                {
+                    minY = maxY = sample.concentration;
+                    haveVisibleY = true;
+                }
+                else
+                {
+                    minY = std::min(minY, sample.concentration);
+                    maxY = std::max(maxY, sample.concentration);
+                }
+            }
+        }
+        if(!haveVisibleY)
+        {
+            minY = maxY = samples.back().concentration;
+        }
+        const double dataCenter = (minY + maxY) * 0.5;
+        double targetSpan = std::max(0.02, (maxY - minY) * 1.15);
+        if(std::abs(maxY - minY) < 1e-9)
+            targetSpan = std::max(0.02, std::abs(dataCenter) * 0.03);
+
+        if(!hasDisplayedYRange)
+        {
+            displayedMinY = dataCenter - targetSpan * 0.5;
+            displayedMaxY = dataCenter + targetSpan * 0.5;
+            hasDisplayedYRange = true;
+        }
+        else
+        {
+            double currentSpan = std::max(0.02, displayedMaxY - displayedMinY);
+            double currentCenter = (displayedMinY + displayedMaxY) * 0.5;
+
+            // Expand fast if we are close to clipping, shrink very slowly.
+            const double innerMargin = currentSpan * 0.12;
+            const double innerMin = displayedMinY + innerMargin;
+            const double innerMax = displayedMaxY - innerMargin;
+            const bool needExpand = (minY < innerMin) || (maxY > innerMax);
+
+            if(needExpand)
+            {
+                const double requiredMin = minY - currentSpan * 0.10;
+                const double requiredMax = maxY + currentSpan * 0.10;
+                displayedMinY = std::min(displayedMinY, requiredMin);
+                displayedMaxY = std::max(displayedMaxY, requiredMax);
+                currentSpan = std::max(0.02, displayedMaxY - displayedMinY);
+                currentCenter = (displayedMinY + displayedMaxY) * 0.5;
+            }
+            else
+            {
+                // Gentle stabilization in normal mode to avoid vertical bouncing.
+                currentSpan += (targetSpan - currentSpan) * 0.02;
+                const double centerDeadband = currentSpan * 0.05;
+                const double deltaCenter = dataCenter - currentCenter;
+                if(std::abs(deltaCenter) > centerDeadband)
+                    currentCenter += deltaCenter * 0.05;
+            }
+
+            displayedMinY = currentCenter - currentSpan * 0.5;
+            displayedMaxY = currentCenter + currentSpan * 0.5;
+        }
+        return {displayedMinY, displayedMaxY};
+    }
+
+    VisibleSampleRange ComputeVisibleSampleRange(const QVector<TrendSample>& samples, const QRectF& plot) const
+    {
+        VisibleSampleRange range;
+        const int sampleCount = static_cast<int>(samples.size());
+        for(int i = 0; i < sampleCount; ++i)
+        {
+            const qint64 t = samples.at(i).time.toMSecsSinceEpoch();
+            if(t >= viewMinTime && range.firstIdx == -1)
+                range.firstIdx = i;
+            if(t <= viewMaxTime)
+                range.lastIdx = i;
+        }
+
+        if(range.firstIdx == -1)
+        {
+            if(sampleCount > 0 && samples.front().time.toMSecsSinceEpoch() > viewMaxTime)
+            {
+                range.firstIdx = 0;
+                range.lastIdx = std::min(1, sampleCount - 1);
+            }
+            else if(sampleCount > 0)
+            {
+                range.firstIdx = std::max(0, sampleCount - 2);
+                range.lastIdx = sampleCount - 1;
+            }
+        }
+        else
+        {
+            range.firstIdx = std::max(0, range.firstIdx - 1);
+            range.lastIdx = std::min(sampleCount - 1, range.lastIdx + 1);
+        }
+
+        for(int i = range.firstIdx; i >= 0 && i <= range.lastIdx; ++i)
+        {
+            const qint64 t = samples.at(i).time.toMSecsSinceEpoch();
+            if(t >= viewMinTime && t <= viewMaxTime)
+                ++range.visibleCount;
+        }
+
+        range.visibleSpanMs = std::max<qint64>(1, viewMaxTime - viewMinTime);
+        const double zoomFactorX = static_cast<double>(range.visibleSpanMs) / static_cast<double>(kMinWindowMs);
+        range.useMovingAverage = (zoomFactorX > 1.0) && (range.visibleCount > 8);
+        const int maxConcentrationMarkers = std::max(80, static_cast<int>(std::floor(plot.width() * 0.75)));
+        range.showConcentrationMarkers = !range.useMovingAverage && (range.visibleCount <= maxConcentrationMarkers);
+        range.averageWindow = std::clamp(static_cast<int>(std::lround(zoomFactorX * 2.0)), 3, 60);
+        return range;
+    }
+
+    QVector<QPair<qint64, double>> BuildPlottedSeries(const QVector<TrendSample>& samples,
+                                                      const VisibleSampleRange& range) const
+    {
+        std::deque<double> averageBuf;
+        double averageSum = 0.0;
+        QVector<QPair<qint64, double>> plottedSeries;
+        plottedSeries.reserve(std::max(0, range.lastIdx - range.firstIdx + 1));
+        for(int i = range.firstIdx; i >= 0 && i <= range.lastIdx; ++i)
+        {
+            const auto& sample = samples.at(i);
+            double yValue = sample.concentration;
+            if(range.useMovingAverage)
+            {
+                averageBuf.push_back(sample.concentration);
+                averageSum += sample.concentration;
+                if(static_cast<int>(averageBuf.size()) > range.averageWindow)
+                {
+                    averageSum -= averageBuf.front();
+                    averageBuf.pop_front();
+                }
+                yValue = averageSum / static_cast<double>(averageBuf.size());
+            }
+            const qint64 sampleMs = sample.time.toMSecsSinceEpoch();
+            plottedSeries.push_back({sampleMs, yValue});
+        }
+        return plottedSeries;
+    }
+
+    QVector<QPair<qint64, double>> DecimateSeriesForPath(const QVector<QPair<qint64, double>>& source,
+                                                         const QRectF& plot,
+                                                         qint64 visibleSpanMs) const
+    {
+        const int widthBuckets = std::max(1, static_cast<int>(std::floor(plot.width())));
+        if(source.size() <= widthBuckets * 6)
+            return source;
+
+        struct BucketState
+        {
+            bool hasValue = false;
+            QPair<qint64, double> first;
+            QPair<qint64, double> last;
+            QPair<qint64, double> minY;
+            QPair<qint64, double> maxY;
+        };
+
+        BucketState bucket;
+        int currentBucket = -1;
+        QVector<QPair<qint64, double>> result;
+        result.reserve(widthBuckets * 4);
+
+        auto flushBucket = [&]() {
+            if(!bucket.hasValue)
+                return;
+
+            QVector<QPair<qint64, double>> points;
+            points.reserve(4);
+            points.push_back(bucket.first);
+            points.push_back(bucket.minY);
+            points.push_back(bucket.maxY);
+            points.push_back(bucket.last);
+
+            std::sort(points.begin(), points.end(), [](const auto& lhs, const auto& rhs) {
+                if(lhs.first != rhs.first)
+                    return lhs.first < rhs.first;
+                return lhs.second < rhs.second;
+            });
+
+            for(const auto& point : points)
+            {
+                if(!result.isEmpty() && result.back().first == point.first
+                   && std::abs(result.back().second - point.second) < 1e-12)
+                {
+                    continue;
+                }
+                result.push_back(point);
+            }
+
+            bucket = BucketState{};
+        };
+
+        for(const auto& point : source)
+        {
+            const double normalizedX = static_cast<double>(point.first - viewMinTime) / static_cast<double>(visibleSpanMs);
+            int bucketIndex = static_cast<int>(normalizedX * static_cast<double>(widthBuckets));
+            bucketIndex = std::clamp(bucketIndex, 0, widthBuckets - 1);
+
+            if(currentBucket != bucketIndex)
+            {
+                flushBucket();
+                currentBucket = bucketIndex;
+                bucket.hasValue = true;
+                bucket.first = point;
+                bucket.last = point;
+                bucket.minY = point;
+                bucket.maxY = point;
+                continue;
+            }
+
+            if(!bucket.hasValue)
+            {
+                bucket.hasValue = true;
+                bucket.first = point;
+                bucket.last = point;
+                bucket.minY = point;
+                bucket.maxY = point;
+                continue;
+            }
+
+            bucket.last = point;
+            if(point.second < bucket.minY.second)
+                bucket.minY = point;
+            if(point.second > bucket.maxY.second)
+                bucket.maxY = point;
+        }
+        flushBucket();
+
+        if(result.size() < 2 && source.size() >= 2)
+        {
+            result.clear();
+            result.push_back(source.front());
+            result.push_back(source.back());
+        }
+        return result;
+    }
+
+    std::pair<std::optional<double>, std::optional<double>> ExtractThresholds(const QVector<TrendEventPoint>& eventPoints) const
+    {
+        std::optional<double> threshold1;
+        std::optional<double> threshold2;
+        for(const auto& eventPoint : eventPoints)
+        {
+            if(!ShouldSnapEventToThreshold(eventPoint))
+                continue;
+            if(!threshold1.has_value() && eventPoint.thresholdLevel == 1)
+                threshold1 = eventPoint.concentration;
+            if(!threshold2.has_value() && eventPoint.thresholdLevel == 2)
+                threshold2 = eventPoint.concentration;
+            if(threshold1.has_value() && threshold2.has_value())
+                break;
+        }
+        return {threshold1, threshold2};
+    }
+
+    void UpdateStatsLabel(const QVector<TrendSample>& samples) const
+    {
+        if(!statsCallback)
+            return;
+
+        double statsMin = std::numeric_limits<double>::max();
+        double statsMax = std::numeric_limits<double>::lowest();
+        double sum = 0.0;
+        int count = 0;
+        bool haveFirst = false;
+        double firstValue = 0.0;
+        double lastValue = 0.0;
+        qint64 firstTime = 0;
+        qint64 lastTime = 0;
+
+        for(const auto& sample : samples)
+        {
+            const qint64 t = sample.time.toMSecsSinceEpoch();
+            if(t < viewMinTime || t > viewMaxTime)
+                continue;
+
+            const double v = sample.concentration;
+            statsMin = std::min(statsMin, v);
+            statsMax = std::max(statsMax, v);
+            sum += v;
+            ++count;
+
+            if(!haveFirst)
+            {
+                haveFirst = true;
+                firstValue = v;
+                firstTime = t;
+            }
+            lastValue = v;
+            lastTime = t;
+        }
+
+        if(count == 0)
+        {
+            statsCallback("Min: - | Max: - | Avg: - | dC: - | d/dt: -");
+            return;
+        }
+
+        const double avg = sum / static_cast<double>(count);
+        QString deltaText = "-";
+        QString rateText = "-";
+        if(haveFirst && lastTime > firstTime)
+        {
+            const double delta = lastValue - firstValue;
+            const double minutes = static_cast<double>(lastTime - firstTime) / 60000.0;
+            deltaText = QString("%1 %2").arg(delta, 0, 'f', 3).arg(yUnits);
+            if(minutes > 1e-9)
+            {
+                const double slope = delta / minutes;
+                rateText = QString("%1 %2/min").arg(slope, 0, 'f', 3).arg(yUnits);
+            }
+        }
+
+        statsCallback(
+            QString("Min: %1 %2 | Max: %3 %4 | Avg: %5 %6 | dC: %7 | d/dt: %8")
+                .arg(statsMin, 0, 'f', 3).arg(yUnits)
+                .arg(statsMax, 0, 'f', 3).arg(yUnits)
+                .arg(avg, 0, 'f', 3).arg(yUnits)
+                .arg(deltaText)
+                .arg(rateText));
+    }
+
+    const QVector<TrendSample>* samplesPtr = nullptr;
+    const QVector<TrendEventPoint>* eventPointsPtr = nullptr;
     QString yUnits;
     QVector<QPair<QPointF, QString>> markerTooltipAnchors;
     QVector<QPair<QPointF, QString>> sampleTooltipAnchors;
@@ -572,24 +972,21 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
     , deviceAddr(deviceAddr)
     , sensorType(sensorType)
 {
-    setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
-    setWindowFlag(Qt::WindowMaximizeButtonHint, true);
-    setWindowFlag(Qt::WindowMinimizeButtonHint, true);
-    setWindowTitle(QStringLiteral("Тренд датчика #%1").arg(deviceAddr));
+    setWindowFlags((windowFlags() & ~Qt::WindowContextHelpButtonHint) | Qt::WindowMinMaxButtonsHint);
+    setWindowTitle(QString("Sensor trend #%1").arg(deviceAddr));
     resize(900, 460);
 
     auto* rootLayout = new QVBoxLayout(this);
     rootLayout->setContentsMargins(10, 10, 10, 10);
 
-    auto* hint = new QLabel(QStringLiteral("Данные хранятся только в памяти до закрытия этого окна."), this);
-    hint->setStyleSheet(QStringLiteral("color: #5a5a5a;"));
+    auto* hint = new QLabel("Data is kept in memory until this window is closed.", this);
+    hint->setStyleSheet("color: #5a5a5a;");
     rootLayout->addWidget(hint);
-
-    statsLabel = new QLabel(QStringLiteral("Min: - | Max: - | Avg: - | dC: - | d/dt: -"), this);
-    statsLabel->setStyleSheet(QStringLiteral("color: #404040;"));
+    statsLabel = new QLabel("Min: - | Max: - | Avg: - | dC: - | d/dt: -", this);
+    statsLabel->setStyleSheet("color: #404040;");
     rootLayout->addWidget(statsLabel);
 
-    plotWidget = new PlotWidget(this);
+    plotWidget = new TrendPlotWidget(this);
     plotWidget->SetStatsCallback([this](const QString& text) {
         if (statsLabel != nullptr)
             statsLabel->setText(text);
@@ -603,9 +1000,9 @@ void TrendWindow::AppendSample(double concentration, int newSensorType, uint16_t
     const auto now = QDateTime::currentDateTime();
     samples.push_back({now, concentration});
 
-    const QStringList events = DetectEvents(iFlags);
-    for (const auto& eventText : events)
-        eventPoints.push_back({now, concentration, eventText});
+    const auto events = DetectEvents(iFlags, now, concentration);
+    for (const auto& eventPoint : events)
+        eventPoints.push_back(eventPoint);
 
     constexpr int maxSamples = 10000;
     constexpr int maxEvents = 3000;
@@ -614,49 +1011,116 @@ void TrendWindow::AppendSample(double concentration, int newSensorType, uint16_t
     if (eventPoints.size() > maxEvents)
         eventPoints.remove(0, eventPoints.size() - maxEvents);
 
+    if (samples.size() <= 1)
+    {
+        FlushPlotRefresh();
+        return;
+    }
+
+    SchedulePlotRefresh();
+}
+
+void TrendWindow::SchedulePlotRefresh()
+{
+    if(refreshScheduled || plotWidget == nullptr)
+        return;
+
+    refreshScheduled = true;
+    QTimer::singleShot(kPlotRefreshIntervalMs, this, [this]() {
+        refreshScheduled = false;
+        FlushPlotRefresh();
+    });
+}
+
+void TrendWindow::FlushPlotRefresh()
+{
+    if(plotWidget == nullptr)
+        return;
     plotWidget->SetData(samples, eventPoints, SensorUnits());
 }
 
 QString TrendWindow::SensorUnits() const
 {
     if (sensorType == FLAG_CO_TYPE)
-        return QStringLiteral("ppm");
-    return QStringLiteral("об.%");
+        return "ppm";
+    return "vol.%";
 }
 
-QStringList TrendWindow::DetectEvents(uint16_t currentFlags)
+QVector<TrendEventPoint> TrendWindow::DetectEvents(uint16_t currentFlags, const QDateTime& now, double concentration)
 {
-    QStringList events;
+    QVector<TrendEventPoint> events;
     if (!previousFlags.has_value())
     {
         previousFlags = currentFlags;
         return events;
     }
+    auto addEvent = [&](const QString& text,
+                        int thresholdLevel = 0,
+                        TrendEventCategory category = TrendEventCategory::General) {
+        events.push_back({now, concentration, text, thresholdLevel, category});
+    };
+    const auto prev = domain::SgitemData::_iFlags::fromUINT16(previousFlags.value());
+    const auto curr = domain::SgitemData::_iFlags::fromUINT16(currentFlags);
 
-    const uint16_t prev = previousFlags.value();
-    if (prev == currentFlags)
-        return events;
+    const auto hasThreshold1 = [](const domain::SgitemData::_iFlags& f) {
+        return f.Thresold1 || f.Thresold2 || f.Overlaod;
+    };
+    const auto hasThreshold2 = [](const domain::SgitemData::_iFlags& f) {
+        return f.Thresold2 || f.Overlaod;
+    };
 
-    const domain::SgitemData::_iFlags prevFlags = domain::SgitemData::_iFlags::fromUINT16(prev);
-    const domain::SgitemData::_iFlags flags = domain::SgitemData::_iFlags::fromUINT16(currentFlags);
+    if (prev.Overlaod && !curr.Overlaod)
+        addEvent("Overload removed", 2, TrendEventCategory::GasThreshold);
+    if (hasThreshold2(prev) && !hasThreshold2(curr))
+        addEvent("Threshold 2 removed", 2, TrendEventCategory::GasThreshold);
+    if (hasThreshold1(prev) && !hasThreshold1(curr))
+        addEvent("Threshold 1 removed", 1, TrendEventCategory::GasThreshold);
 
-    if (!prevFlags.Overlaod && flags.Overlaod)
-        events << QStringLiteral("Перегрузка");
-    if (!prevFlags.Thresold2 && flags.Thresold2)
-        events << QStringLiteral("Порог II");
-    if (!prevFlags.Thresold1 && flags.Thresold1)
-        events << QStringLiteral("Порог I");
-    if (!prevFlags.TempThresold2 && flags.TempThresold2)
-        events << QStringLiteral("Темп. порог II");
-    if (!prevFlags.TempThresold1 && flags.TempThresold1)
-        events << QStringLiteral("Темп. порог I");
-    if (!prevFlags.SensorBroken && flags.SensorBroken)
-        events << QStringLiteral("Обрыв сенсора");
-    if (!prevFlags.EndOfLife && flags.EndOfLife)
-        events << QStringLiteral("Конец срока службы");
+    if (curr.Thresold1 && !hasThreshold1(prev))
+        addEvent("Threshold 1", 1, TrendEventCategory::GasThreshold);
+    else if (curr.Thresold2 && !hasThreshold2(prev))
+        addEvent("Threshold 2", 2, TrendEventCategory::GasThreshold);
+    else if (curr.Overlaod && !prev.Overlaod)
+        addEvent("Overload", 2, TrendEventCategory::GasThreshold);
+
+    const auto hasTempThreshold1 = [](const domain::SgitemData::_iFlags& f) {
+        return f.TempThresold1 || f.TempThresold2;
+    };
+    const auto hasTempThreshold2 = [](const domain::SgitemData::_iFlags& f) {
+        return f.TempThresold2;
+    };
+
+    if (hasTempThreshold2(prev) && !hasTempThreshold2(curr))
+        addEvent("Temp threshold 2 removed", 0, TrendEventCategory::TemperatureThreshold);
+    if (hasTempThreshold1(prev) && !hasTempThreshold1(curr))
+        addEvent("Temp threshold 1 removed", 0, TrendEventCategory::TemperatureThreshold);
+
+    if (curr.TempThresold1 && !hasTempThreshold1(prev))
+        addEvent("Temp threshold 1", 0, TrendEventCategory::TemperatureThreshold);
+    else if (curr.TempThresold2 && !hasTempThreshold2(prev))
+        addEvent("Temp threshold 2", 0, TrendEventCategory::TemperatureThreshold);
+
+    if (prev.ValveOpen != curr.ValveOpen)
+        addEvent(curr.ValveOpen ? "Valve opened" : "Valve open off", 0, TrendEventCategory::ValveState);
+    if (prev.VavlveClosed != curr.VavlveClosed)
+        addEvent(curr.VavlveClosed ? "Valve closed" : "Valve close off", 0, TrendEventCategory::ValveState);
+    if (!prev.ValveBroken && curr.ValveBroken)
+        addEvent("Valve defective", 0, TrendEventCategory::ValveState);
+    if (!prev.SensorBroken && curr.SensorBroken)
+        addEvent("Sensor break", 0, TrendEventCategory::Sensor);
+    if (!prev.EndOfLife && curr.EndOfLife)
+        addEvent("End of life", 0, TrendEventCategory::Sensor);
 
     previousFlags = currentFlags;
     return events;
 }
+
 } // namespace app::ui::trend
+
+
+
+
+
+
+
 

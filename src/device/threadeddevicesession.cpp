@@ -123,6 +123,16 @@ ActiveProtocol ThreadedDeviceSession::Protocol() const
     return backend.Protocol(index);
 }
 
+QString ThreadedDeviceSession::ProtocolName() const
+{
+    return backend.ProtocolName(index);
+}
+
+bool ThreadedDeviceSession::IsDeprecatedProtocol() const
+{
+    return backend.IsDeprecatedProtocol(index);
+}
+
 DeviceCapabilities ThreadedDeviceSession::Capabilities() const
 {
     return backend.Capabilities(index);

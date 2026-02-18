@@ -124,6 +124,16 @@ ActiveProtocol DeviceSession::Protocol() const
     return ActiveProtocol::Unknown;
 }
 
+QString DeviceSession::ProtocolName() const
+{
+    return impl->ProtocolName();
+}
+
+bool DeviceSession::IsDeprecatedProtocol() const
+{
+    return impl->IsDeprecatedProtocol();
+}
+
 DeviceCapabilities DeviceSession::Capabilities() const
 {
     DeviceCapabilities caps;
