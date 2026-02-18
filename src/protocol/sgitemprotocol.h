@@ -5,6 +5,8 @@
 #include <atomic>
 #include <mutex>
 #include <memory>
+#include <array>
+#include <functional>
 #include "protocol/modbusprotocol.h"
 #include "protocol/legacyprotocol.h"
 #include "protocol/protocolcodec.h"
@@ -45,6 +47,13 @@ public:
     void SetLegacyFallbackEnabled(bool enabled);
 
 private:
+    struct ReadProbe
+    {
+        const IProtocolCodec* codec = nullptr;
+        bool deprecated = false;
+        void (SgitemProtocol::*startRead)() = nullptr;
+    };
+
     ModbusProtocol modbus;
     LegacyProtocol legacy;
     uint8_t slaveAddr = 0;
@@ -62,12 +71,22 @@ private:
     bool legacyProbeInProgress = false;
     bool readInProgress = false;
     bool legacyFallbackEnabled = true;
+    std::array<ReadProbe, 4> readProbeOrder{};
+    int readProbeCount = 0;
+    int readProbeIndex = -1;
     ModernProtocolCodec modernCodec;
     LegacyProtocolCodec legacyCodec;
     const IProtocolCodec* codec = &modernCodec;
 
     bool BeginOperation();
     void EndOperation();
+    void StartReadModern();
+    void StartReadLegacy();
+    void BuildReadProbeOrder();
+    bool StartReadProbeAt(int index);
+    bool StartNextReadProbe();
+    bool IsActiveReadProbeModern() const;
+    bool IsActiveReadProbeLegacy() const;
     bool RequiresModernForWrite();
     QByteArray BuildLegacyPayload() const;
     void EmitWriteFailure();

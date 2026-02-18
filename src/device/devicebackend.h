@@ -4,6 +4,8 @@
 #include <memory>
 #include <optional>
 #include <functional>
+#include <mutex>
+#include <vector>
 #include <QString>
 #include <QObject>
 #include <QThread>
@@ -56,6 +58,17 @@ private:
     template <typename F>
     auto Invoke(F&& fn) -> decltype(fn());
     void InvokeAsync(std::function<void()> fn);
+    void EnsureSnapshotIndex(int index);
+    void MarkBusy(int index);
+    void ScheduleSnapshotRefresh(int index, int remainingAttempts = 8);
+
+    mutable std::mutex snapshotMutex;
+    std::vector<domain::DeviceState> stateSnapshot;
+    std::vector<std::shared_ptr<const domain::SgitemData>> dataSnapshot;
+    std::vector<ActiveProtocol> protocolSnapshot;
+    std::vector<QString> protocolNameSnapshot;
+    std::vector<bool> deprecatedProtocolSnapshot;
+    std::vector<DeviceCapabilities> capabilitiesSnapshot;
 
     QThread workerThread;
     QObject* worker = nullptr;

@@ -105,7 +105,11 @@ set(SGITEM_SOURCES
     app/ui/trend/trendwindow.cpp
     app/ui/systeminfo/systeminfowindow.cpp
     app/ui/controllers/devicepollingcontroller.cpp
+    app/ui/controllers/operationqueuecontroller.cpp
     app/ui/presenters/settingspresenter.cpp
+    app/ui/presenters/pollingpresenter.cpp
+    app/ui/presenters/writeoperationspresenter.cpp
+    app/ui/presenters/operationqueuepresenter.cpp
     protocol/protocolcodec.cpp
 )
 
@@ -142,7 +146,11 @@ set(SGITEM_HEADERS
     app/ui/trend/trendwindow.h
     app/ui/systeminfo/systeminfowindow.h
     app/ui/controllers/devicepollingcontroller.h
+    app/ui/controllers/operationqueuecontroller.h
     app/ui/presenters/settingspresenter.h
+    app/ui/presenters/pollingpresenter.h
+    app/ui/presenters/writeoperationspresenter.h
+    app/ui/presenters/operationqueuepresenter.h
     app/ui/theme.h
     protocol/protocolcodec.h
 )

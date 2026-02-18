@@ -3,6 +3,7 @@
 #include "app/ui/windowchrome.h"
 #include "app/core/chart.h"
 #include "build_version.h"
+#include <QCloseEvent>
 #include <QMouseEvent>
 #include <QFontMetrics>
 #include <QStatusBar>
@@ -256,6 +257,11 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->GMALL1->setProperty("gas_enabled", false);
     ui->calibrationTableWidget->setSelectionBehavior(QAbstractItemView::SelectRows);
     ui->calibrationTableWidget->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    if (excluded.isEmpty())
+    {
+        for (int row = 6; row < kWorkDeviceCount; ++row)
+            excluded.append(row);
+    }
     connect(ui->calibrationTableWidget->selectionModel(), &QItemSelectionModel::selectionChanged,
             this, [this]() { updateCalibrateSelectedActionState(); });
     syncExcludedRowInteractivity();
@@ -293,7 +299,7 @@ void MainWindow::registered()
     {
         syncPrimarySettingsUnifiedFromLegacy();
         verifyTempCompTab();
-        setttingsTabChanged();
+        settingsTabChanged();
     }
 }
 
@@ -379,11 +385,16 @@ void MainWindow::calibrationTableMenu(QPoint pos)
         else if (currentGasMix == GasMixTable::GasMix3)
             pgsNumber = 3;
 
-        QAction* action5 = new QAction(QString("Градуировать ПГС %1").arg(pgsNumber), this);
+        const bool hideCalibrateByPgs =
+            (buff->Type.SensorType == FLAG_CO_TYPE && currentGasMix == GasMixTable::GasMix3);
+        QAction* action5 = hideCalibrateByPgs
+            ? nullptr
+            : new QAction(QString("Градуировать ПГС %1").arg(pgsNumber), this);
         title->setEnabled(false);
         menu->addAction(title);
         menu->addSeparator();
-        menu->addAction(action5);
+        if (action5 != nullptr)
+            menu->addAction(action5);
         menu->addAction(action1);
         menu->addAction(action2);
         if (activate.GetKeyInfo("sysinfo"))
@@ -392,7 +403,8 @@ void MainWindow::calibrationTableMenu(QPoint pos)
             menu->addAction(action3);
         }
         menu->addAction(action4);
-        connect(action5, &QAction::triggered, this, &MainWindow::calibrateAll);
+        if (action5 != nullptr)
+            connect(action5, &QAction::triggered, this, &MainWindow::calibrateAll);
         connect(action1, &QAction::triggered, [this, SN] { openJournalMenu(SN); });
         connect(action2, &QAction::triggered, [this, index] { resetCalibrationMenu(index); });
         if (action3 != nullptr)
@@ -421,8 +433,6 @@ void MainWindow::initUI()
     responseStatus->setMinimumWidth(85);
     currPort = new QLabel();
     currPort->setMinimumWidth(80);
-    currProtocol = new QLabel();
-    currProtocol->setMinimumWidth(130);
     QWidget * widget = new QWidget();
     QHBoxLayout* layout = new QHBoxLayout(widget);
     layout->setContentsMargins(4, 0, 4, 0);
@@ -430,10 +440,8 @@ void MainWindow::initUI()
     layout->addWidget(queryStatus, 0, Qt::AlignCenter);
     layout->addWidget(responseStatus, 0, Qt::AlignCenter);
     layout->addWidget(currPort, 0, Qt::AlignCenter);
-    layout->addWidget(currProtocol, 0, Qt::AlignCenter);
     ui->statusBar->addWidget(widget, 1);
     setResponseNA();
-    currProtocol->setText("Протокол: UNKNOWN");
 
     ui->workModeTableWidget->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     ui->workModeTableWidget->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
@@ -625,7 +633,7 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
         if (item != nullptr)
             item->setText(QString::number(value));
         syncPrimarySettingsLegacyFromUnified(kPrimaryRowAddress);
-        setttingsTabChanged();
+        settingsTabChanged();
     });
 
     primarySerialSpin = new QSpinBox(primarySettingsUnifiedTable);
@@ -656,7 +664,7 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
         if (item != nullptr)
             item->setText(QString::number(value));
         syncPrimarySettingsLegacyFromUnified(kPrimaryRowSerial);
-        setttingsTabChanged();
+        settingsTabChanged();
     });
 
     primaryClassCombo = new QComboBox(primarySettingsUnifiedTable);
@@ -668,7 +676,7 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
         if (primarySettingsSyncInProgress)
             return;
         Q_UNUSED(index)
-        setttingsTabChanged();
+        settingsTabChanged();
     });
 
     primarySensorCombo = new QComboBox(primarySettingsUnifiedTable);
@@ -684,7 +692,7 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
         Q_UNUSED(index)
         applyPrimarySensorVisuals();
         typeGasDetector();
-        setttingsTabChanged();
+        settingsTabChanged();
     });
 
     primaryValveCombo = new QComboBox(primarySettingsUnifiedTable);
@@ -696,7 +704,7 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
         if (primarySettingsSyncInProgress)
             return;
         Q_UNUSED(index)
-        setttingsTabChanged();
+        settingsTabChanged();
     });
 
     connect(primarySettingsUnifiedTable, &QTableWidget::cellDoubleClicked, this, [this](int row, int column) {
@@ -726,7 +734,7 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
         if (item->row() >= kPrimaryRowDeviceClass && item->row() <= kPrimaryRowValveMode)
             return;
         syncPrimarySettingsLegacyFromUnified(item->row());
-        setttingsTabChanged();
+        settingsTabChanged();
     });
 
     primarySettingsUnifiedTable->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -966,7 +974,7 @@ void MainWindow::syncPrimarySettingsLegacyFromUnified(int row)
     if (tempCompChanged)
     {
         verifyTempCompTab();
-        setttingsTabChanged();
+        settingsTabChanged();
     }
 }
 
@@ -1328,7 +1336,7 @@ void MainWindow::setResponseNA()
 
 void MainWindow::updateProtocolStatus(int index)
 {
-    currProtocol->setText("Протокол: " + sgitemArr.at(index)->ProtocolName());
+    Q_UNUSED(index);
 }
 
 void MainWindow::resetAllDevicesButton()
@@ -1344,7 +1352,7 @@ void MainWindow::resetAllDevicesButton()
     }
     if (excludedInActiveRange == activeDeviceCount)
         return;
-    workflow.currentMode = app::workflow::Mode::ResetAllDevices;
+    enqueueOperation(app::workflow::Mode::ResetAllDevices);
     progresswindow* _loading = new progresswindow("Сброс датчиков", 1,this);
     _loading->show();
 }
@@ -1392,11 +1400,20 @@ void MainWindow::openSystemInfoWindowForRow(int row)
     {
         window = new app::ui::systeminfo::SystemInfoWindow(absoluteAddr, this);
         window->setAttribute(Qt::WA_DeleteOnClose);
+        connect(window, &app::ui::systeminfo::SystemInfoWindow::contextActionRequested,
+                this,
+                [this](int requestedAbsoluteAddr, app::ui::systeminfo::SystemInfoWindow::ContextAction action) {
+                    handleSystemInfoContextAction(requestedAbsoluteAddr, action);
+                });
         systemInfoWindows.insert(absoluteAddr, window);
         connect(window, &QObject::destroyed, this, [this, absoluteAddr]() {
             systemInfoWindows.remove(absoluteAddr);
         });
     }
+    window->setActionPermissions(
+        activate.GetKeyInfo("calibration"),
+        activate.GetKeyInfo("lifecounter"),
+        activate.GetKeyInfo("lifecounter"));
 
     auto data = sgitemArr.at(row)->Result();
     if (data != nullptr)
@@ -1425,7 +1442,15 @@ void MainWindow::updateOpenSystemInfoWindow(int absoluteAddr,
     if (table == nullptr)
         return;
 
-    populateSystemInfoTable(table, data, caps);
+    const int baseAddr = ui->addrSpinBox3->value();
+    const int index = absoluteAddr - baseAddr;
+    QString protocolName = "UNKNOWN";
+    if (index >= 0 && index < static_cast<int>(sgitemArr.size()))
+    {
+        protocolName = sgitemArr.at(index)->ProtocolName();
+    }
+
+    populateSystemInfoTable(table, data, caps, protocolName);
     window->setDeviceSerial(data.Snum);
 }
 
@@ -1440,6 +1465,61 @@ void MainWindow::clearOpenSystemInfoWindow(int absoluteAddr)
         return;
 
     clearSystemInfoTable(table);
+}
+
+void MainWindow::handleSystemInfoContextAction(
+    int requestedAbsoluteAddr,
+    app::ui::systeminfo::SystemInfoWindow::ContextAction action)
+{
+    const int baseAddr = ui->addrSpinBox3->value();
+    const int index = requestedAbsoluteAddr - baseAddr;
+    if (index < 0 || index >= kWorkDeviceCount)
+    {
+        dataSent("Адрес датчика вне диапазона текущего опроса", false);
+        return;
+    }
+
+    const auto askConfirm = [this](const QString& text) {
+        return QMessageBox::question(this, nullptr, text, QMessageBox::Ok, QMessageBox::Cancel) == QMessageBox::Ok;
+    };
+
+    auto currentData = sgitemArr.at(index)->Result();
+    const uint serial = currentData != nullptr ? currentData->Snum : 0;
+    const QString deviceLabel = serial != 0
+        ? QString("прибора № %1 (SN %2)").arg(requestedAbsoluteAddr).arg(serial)
+        : QString("прибора № %1").arg(requestedAbsoluteAddr);
+
+    if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetCalibration)
+    {
+        if (!activate.GetKeyInfo("calibration"))
+            return;
+        if (!askConfirm("Сбросить градуировку " + deviceLabel + "?"))
+            return;
+        enqueueOperation(app::workflow::Mode::ResetCalibration, static_cast<uint32_t>(index));
+    }
+    else if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetCounters)
+    {
+        if (!activate.GetKeyInfo("lifecounter"))
+            return;
+        if (!askConfirm("Сбросить счетчики " + deviceLabel + "?"))
+            return;
+        enqueueOperation(app::workflow::Mode::ResetCounters, static_cast<uint32_t>(index));
+    }
+    else if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetLifetime)
+    {
+        if (!activate.GetKeyInfo("lifecounter"))
+            return;
+        if (!askConfirm("Сбросить время жизни " + deviceLabel + "?"))
+            return;
+        enqueueOperation(app::workflow::Mode::ResetTempData, static_cast<uint32_t>(index));
+    }
+    else
+    {
+        return;
+    }
+
+    auto* loading = new LoadingWindow(this);
+    loading->show();
 }
 
 void MainWindow::appendTrendSample(int absoluteAddr, const domain::SgitemData& data)
@@ -1463,17 +1543,14 @@ void MainWindow::workOrCalibTableDoubleClicked(int row, int column)
 
 void MainWindow::resetDeviceMenu(uint addr)
 {
-    workflow.currentMode = app::workflow::Mode::ResetDevice;
-    workflow.deviceAddr = addr;
-    workflow.state.resetDeviceState = 0;
-    workflow.state.resetDeviceWaitTicks = 0;
+    enqueueOperation(app::workflow::Mode::ResetDevice, addr);
     progresswindow* _loading = new progresswindow("Сброс датчиков", 1,this);
     _loading->show();
 }
 
 void MainWindow::resetMenu(int mode)
 {
-    workflow.currentMode = static_cast<app::workflow::Mode>(mode);
+    enqueueOperation(static_cast<app::workflow::Mode>(mode));
     LoadingWindow* _loading = new LoadingWindow(this);
     _loading->show();
 }
@@ -1495,8 +1572,7 @@ void MainWindow::resetCalibrationMenu(uint addr)
                                   QMessageBox::Ok, QMessageBox::Cancel);
     if(r == QMessageBox::Ok)
     {
-        workflow.currentMode = app::workflow::Mode::ResetCalibration;
-        workflow.deviceAddr = addr;
+        enqueueOperation(app::workflow::Mode::ResetCalibration, addr);
         LoadingWindow* _loading = new LoadingWindow(this);
         _loading->show();
     }
@@ -1517,24 +1593,13 @@ void MainWindow::tempCorrButton()
     }
     if (excludedInCalibrationRange != kCalibrationDeviceCount)
     {
-        resetWriteTempState();
-        workflow.currentMode = app::workflow::Mode::WriteTempData;
+        enqueueOperation(app::workflow::Mode::WriteTempData);
         progresswindow* _loading = new progresswindow(
             "Корректировка температуры",
             kCalibrationDeviceCount - excludedInCalibrationRange,
             this);
         _loading->show();
     }
-}
-
-void MainWindow::resetWriteTempState()
-{
-    workflow.resetWriteTempState();
-}
-
-void MainWindow::resetWriteCalibState()
-{
-    workflow.resetWriteCalibState();
 }
 
 void MainWindow::resetWriteCalibAllState()
@@ -1554,206 +1619,301 @@ void MainWindow::resetWriteCalibAllState()
     }
 }
 
-void MainWindow::resetWorkflowState()
+void MainWindow::handleResetDeviceMode(int baseAddr)
 {
-    workflow.resetWorkflowState();
+    const int index = static_cast<int>(workflow.deviceAddr) - baseAddr;
+    if (index < 0 || index >= static_cast<int>(sgitemArr.size()))
+    {
+        dataSent("Ошибка сброса датчика " + QString::number(workflow.deviceAddr), false);
+        emit endDataSending();
+        workflow.state.resetDeviceState = 0;
+        workflow.state.resetDeviceWaitTicks = 0;
+        workflow.currentMode = app::workflow::Mode::SendRequestData;
+        workflow.pollIndex = 0;
+        return;
+    }
+
+    auto& resetState = workflow.state.resetDeviceState;
+    auto& waitTicks = workflow.state.resetDeviceWaitTicks;
+    const auto state = sgitemArr.at(index)->GetState();
+
+    if (resetState == 0)
+    {
+        if (state.Bisy)
+        {
+            if (++waitTicks > kResetDeviceTimeoutTicks)
+            {
+                dataSent("Ошибка сброса датчика " + QString::number(workflow.deviceAddr), false);
+                emit endDataSending();
+                resetState = 0;
+                waitTicks = 0;
+                workflow.currentMode = app::workflow::Mode::SendRequestData;
+                workflow.pollIndex = 0;
+            }
+            return;
+        }
+
+        sgitemArr.at(index)->ResetDevice();
+        resetState = 1;
+        waitTicks = 0;
+        setResponseNA();
+        queryStatus->setText("Адресный сброс датчика " + QString::number(workflow.deviceAddr));
+        return;
+    }
+
+    if (state.Bisy)
+    {
+        if (++waitTicks > kResetDeviceTimeoutTicks)
+        {
+            dataSent("Ошибка сброса датчика " + QString::number(workflow.deviceAddr), false);
+            emit endDataSending();
+            resetState = 0;
+            waitTicks = 0;
+            workflow.currentMode = app::workflow::Mode::SendRequestData;
+            workflow.pollIndex = 0;
+        }
+        return;
+    }
+
+    dataSent("Сброс датчика " + QString::number(workflow.deviceAddr), true);
+    emit endDataSending();
+    resetState = 0;
+    waitTicks = 0;
+    workflow.currentMode = app::workflow::Mode::SendRequestData;
+    workflow.pollIndex = 0;
+}
+
+void MainWindow::handlePollingDataSuccess(int tabIndex,
+                                          int baseAddr,
+                                          QTableWidget* table,
+                                          int index,
+                                          const domain::SgitemData& data,
+                                          const device::DeviceCapabilities& caps,
+                                          bool deprecatedProtocol)
+{
+    const int absoluteAddr = baseAddr + index;
+    appendTrendSample(absoluteAddr, data);
+    updateOpenSystemInfoWindow(absoluteAddr, data, caps);
+
+    QString sensorLabel = "N/A";
+    if (data.Type.SensorType == FLAG_CO_TYPE)
+        sensorLabel = "CO";
+    else if (data.Type.SensorType == FLAG_CH4_TYPE)
+        sensorLabel = "CH4";
+
+    app::core::Journal& journal = app::core::Journal::Instance();
+    journal.U(data.Snum, data.U, data.C);
+
+    table->item(index, 0)->setText(sensorLabel);
+    table->item(index, 1)->setText(QString::number(data.Snum));
+    table->item(index, 2)->setText(QString::fromStdString(data.U));
+    table->item(index, 3)->setText(QString::fromStdString(data.C));
+
+    if (data.Type.SensorType == FLAG_CH4_TYPE)
+        table->item(index, 4)->setText(QString::number(data.T));
+    else
+        table->item(index, 4)->setText("-");
+
+    if (data.iFlags.Overlaod)
+        table->item(index, 5)->setText("Пр.");
+    else if (data.iFlags.Thresold2)
+        table->item(index, 5)->setText("П II");
+    else if (data.iFlags.Thresold1)
+        table->item(index, 5)->setText("П I");
+    else
+        table->item(index, 5)->setText("");
+
+    if (tabIndex == Tabs::workModeTab)
+    {
+        if (data.iFlags.TempThresold1)
+            table->item(index, 6)->setText("ТП I");
+        else if (data.iFlags.TempThresold2)
+            table->item(index, 6)->setText("ТП II");
+        else
+            table->item(index, 6)->setText("");
+    }
+
+    table->verticalHeaderItem(index)->setText(QString::number(data.Nnum));
+    if (tabIndex == Tabs::calibrationTab &&
+        !deprecatedProtocol &&
+        data.Type.SensorType == FLAG_CH4_TYPE &&
+        activate.GetKeyInfo("tcomp") &&
+        !tempCompTableOk)
+    {
+        setRowColor(table, index, ::ui::theme::kTempCompInvalidMark);
+    }
+    else if (deprecatedProtocol)
+    {
+        setRowColor(table, index, ::ui::theme::kLegacyMark);
+    }
+    setResponseOk();
+}
+
+void MainWindow::handleResetCalibrationMode()
+{
+    const auto state = sgitemArr.at(workflow.deviceAddr)->GetState();
+    if (state.Bisy)
+    {
+        refreshActionButtonsState();
+        return;
+    }
+
+    setResponseNA();
+    queryStatus->setText("Сброс градуировки датчика " + QString::number(workflow.deviceAddr));
+    sgitemArr.at(workflow.deviceAddr)->ResetCalibration();
+    workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+}
+
+void MainWindow::handleResetCountersMode()
+{
+    const auto state = sgitemArr.at(workflow.deviceAddr)->GetState();
+    if (state.Bisy)
+    {
+        refreshActionButtonsState();
+        return;
+    }
+
+    setResponseNA();
+    queryStatus->setText("Сброс счетчиков датчика " + QString::number(workflow.deviceAddr));
+    sgitemArr.at(workflow.deviceAddr)->ResetCounters();
+    workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+}
+
+void MainWindow::handleResetLifetimeMode()
+{
+    const auto state = sgitemArr.at(workflow.deviceAddr)->GetState();
+    if (state.Bisy)
+    {
+        refreshActionButtonsState();
+        return;
+    }
+
+    setResponseNA();
+    queryStatus->setText("Сброс времени жизни датчика " + QString::number(workflow.deviceAddr));
+    domain::PrimarySettings settings{};
+    settings.Livecnt = ::ui::theme::kDefaultLife;
+    settings.flags.LiveCounter = true;
+    sgitemArr.at(workflow.deviceAddr)->SetPrimarySettings(settings);
+    workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+}
+
+void MainWindow::handleWaitWriteOkMode()
+{
+    const auto state = sgitemArr.at(workflow.deviceAddr)->GetState();
+    if (state.Bisy)
+    {
+        refreshActionButtonsState();
+        return;
+    }
+
+    if (state.NoError)
+        verifyData(true);
+    else
+        verifyData(false);
+    workflow.currentMode = app::workflow::Mode::SendRequestData;
+    workflow.pollIndex = 0;
+}
+
+void MainWindow::handleResetAllDevicesMode()
+{
+    workflow.currentMode = app::workflow::Mode::SendRequestData;
+    queryStatus->setText("Широковещательный сброс датчиков");
+    deviceBackend->ResetDeviceBroadcast();
+    for (auto& sgitem : sgitemArr)
+        sgitem->Disconnect();
+    dataSent("Широковещательный сброс всех датчиков", true);
+    emit endDataSending();
+}
+
+void MainWindow::handlePollingNoReply(int baseAddr, QTableWidget* table, int index)
+{
+    clearOpenSystemInfoWindow(baseAddr + index);
+    clearRow(table, index);
+    table->item(index, 0)->setText("ОБРЫВ");
+    table->verticalHeaderItem(index)->setText(QString::number(baseAddr + index));
+    setRowColor(table, index, ::ui::theme::kNoReply);
+    setResponseNoReply();
+}
+
+void MainWindow::handlePollingAfterResponse(int tabIndex, int index)
+{
+    updateProtocolStatus(index);
+    if (tabIndex == Tabs::calibrationTab)
+        gasMixRadionButtons();
+    queryStatus->clear();
 }
 
 void MainWindow::handleWriteTempDataMode(int addr)
 {
-    int& state = workflow.state.writeTempState;
-    int& index = workflow.state.writeTempCount;
-    const int temp = ui->TempSpinBox->value();
-    int excludedInCalibrationRange = 0;
-    for (int i = 0; i < kCalibrationDeviceCount; ++i)
-    {
-        if (excluded.contains(i))
-            ++excludedInCalibrationRange;
-    }
-
-    if (excludedInCalibrationRange == kCalibrationDeviceCount)
-    {
-        resetWriteTempState();
-        workflow.currentMode = app::workflow::Mode::SendRequestData;
-        emit endDataSending();
-        return;
-    }
-
-    if (state == 0)
-    {
-        while(index < kCalibrationDeviceCount && excluded.contains(index))
-            ++index;
-
-        if(index >= kCalibrationDeviceCount)
-        {
-            resetWriteTempState();
-            workflow.currentMode = app::workflow::Mode::SendRequestData;
-            workflow.pollIndex = 0;
-            emit endDataSending();
-            return;
-        }
-
-        while(index < kCalibrationDeviceCount)
-        {
-            if(sgitemArr.at(index)->GetState().Connected)
-            {
-                sgitemArr.at(index)->GetData();
-                ++state;
-                return;
-            }
-
-            if(!excluded.contains(index))
-                dataSent(QString("Датчик %1 не найден").arg(addr + index), false);
-            ++index;
-        }
-
-        return;
-    }
-
-    sgitemArr.at(index)->SetTempCorr(temp);
-    dataSent("Данные отправлены датчику " + QString::number(addr + index), true);
-    state = 0;
-    ++index;
+    app::ui::presenters::WriteOperationsPresenter::TempWriteContext context{
+        workflow,
+        excluded,
+        kCalibrationDeviceCount,
+        addr,
+        ui->TempSpinBox->value(),
+        [this](int index) { return sgitemArr.at(index)->GetState().Connected; },
+        [this](int index) { sgitemArr.at(index)->GetData(); },
+        [this](int index, int8_t temp) { sgitemArr.at(index)->SetTempCorr(temp); },
+        [this](const QString& text, bool success) { dataSent(text, success); },
+        [this]() { emit endDataSending(); }
+    };
+    writeOperationsPresenter.TickTempWrite(context);
 }
 
 void MainWindow::handleWriteCalibMode()
 {
-    uint& state = workflow.state.writeCalibState;
-    const auto currentState = sgitemArr.at(workflow.deviceAddr)->GetState();
-
-    if (!currentState.Connected)
-    {
-        verifyData(false);
-        resetWriteCalibState();
-        workflow.currentMode = app::workflow::Mode::SendRequestData;
-        workflow.pollIndex = 0;
-        return;
-    }
-
-    if (state == 0)
-    {
-        sgitemArr.at(workflow.deviceAddr)->GetData();
-        ++state;
-        return;
-    }
-
-    if (currentState.Bisy)
-        return;
-
-    resetWriteCalibState();
-    const bool noerr = currentState.NoError;
-    auto buff = noerr ? sgitemArr.at(workflow.deviceAddr)->Result() : nullptr;
-    if(buff != nullptr)
-    {
-        auto items = getTableItems<numeric::fixed>(
-                    buff->Type.SensorType == FLAG_CO_TYPE ? ui->carbonMonoxideTableWidget : ui->methaneTableWidget);
-
-        if(currentGasMix == GasMix1)
-            sgitemArr.at(workflow.deviceAddr)->SetGasMixSettings1(items->at(0).value , activate.GetOrgID());
-        else if(currentGasMix == GasMix2)
-            sgitemArr.at(workflow.deviceAddr)->SetGasMixSettings2(items->at(1).value , activate.GetOrgID());
-        else if(buff->Type.SensorType == FLAG_CH4_TYPE && currentGasMix == GasMix3)
-            sgitemArr.at(workflow.deviceAddr)->SetGasMixSettings3(items->at(2).value , activate.GetOrgID());
-        workflow.currentMode = app::workflow::Mode::WaitWriteOk;
-    }
-    else
-    {
-        verifyData(false);
-        workflow.currentMode = app::workflow::Mode::SendRequestData;
-        workflow.pollIndex = 0;
-    }
+    app::ui::presenters::WriteOperationsPresenter::CalibWriteContext context{
+        workflow,
+        currentGasMix,
+        static_cast<uint>(activate.GetOrgID()),
+        [this](int index) { return sgitemArr.at(index)->GetState(); },
+        [this](int index) { sgitemArr.at(index)->GetData(); },
+        [this](int index) { return sgitemArr.at(index)->Result(); },
+        [this](int sensorType) {
+            auto items = getTableItems<numeric::fixed>(
+                sensorType == FLAG_CO_TYPE ? ui->carbonMonoxideTableWidget : ui->methaneTableWidget);
+            std::vector<numeric::fixed> values;
+            values.reserve(items->size());
+            for (const auto& it : *items)
+                values.push_back(it.value);
+            return values;
+        },
+        [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings1(value, orgId); },
+        [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings2(value, orgId); },
+        [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings3(value, orgId); },
+        [this](bool success) { verifyData(success); }
+    };
+    writeOperationsPresenter.TickCalibWrite(context);
 }
 
 void MainWindow::handleWriteCalibAllMode(int addr)
 {
-    uint& state = workflow.state.writeCalibAllState;
-    int& index = workflow.state.writeCalibAllCount;
-    int excludedInCalibrationRange = 0;
-    for (int i = 0; i < kCalibrationDeviceCount; ++i)
-    {
-        if (excluded.contains(i))
-            ++excludedInCalibrationRange;
-    }
-
-    if(state == 0)
-    {
-        if(excludedInCalibrationRange == kCalibrationDeviceCount)
-        {
-            resetWriteCalibAllState();
-            workflow.currentMode = app::workflow::Mode::SendRequestData;
-            workflow.pollIndex = 0;
-            emit endDataSending();
-            return;
-        }
-
-        ++index;
-        while(index < kCalibrationDeviceCount && excluded.contains(index))
-            ++index;
-
-        if(index >= kCalibrationDeviceCount)
-        {
-            resetWriteCalibAllState();
-            workflow.currentMode = app::workflow::Mode::SendRequestData;
-            workflow.pollIndex = 0;
-            emit endDataSending();
-            return;
-        }
-
-        while(index < kCalibrationDeviceCount)
-        {
-            if(sgitemArr.at(index)->GetState().Connected)
-            {
-                sgitemArr.at(index)->GetData();
-                ++state;
-                return;
-             }
-
-            if(!excluded.contains(index))
-                dataSent(QString("Датчик %1 не найден").arg(addr + index), false);
-            ++index;
-        }
-        return;
-    }
-
-    if (state == 1)
-    {
-        if (sgitemArr.at(index)->GetState().Bisy)
-            return;
-
-        ++state;
-        if(sgitemArr.at(index)->GetState().NoError)
-        {
-            auto buff = sgitemArr.at(index)->Result();
-            if(buff == nullptr)
-            {
-                dataSent(QString("Датчик %1 не найден ").arg(addr + index), false);
-            }
-            else
-            {
-                auto items = getTableItems<numeric::fixed>(
-                            buff->Type.SensorType == FLAG_CO_TYPE ? ui->carbonMonoxideTableWidget : ui->methaneTableWidget);
-
-                if(currentGasMix == GasMix1)
-                    sgitemArr.at(index)->SetGasMixSettings1(items->at(GasMix1).value, activate.GetOrgID());
-                else if(currentGasMix == GasMix2)
-                    sgitemArr.at(index)->SetGasMixSettings2(items->at(GasMix2).value, activate.GetOrgID());
-                else if(buff->Type.SensorType == FLAG_CH4_TYPE && currentGasMix == GasMix3)
-                    sgitemArr.at(index)->SetGasMixSettings3(items->at(GasMix3).value, activate.GetOrgID());
-            }
-        }
-        else
-        {
-            dataSent(QString("Датчик %1 не найден ").arg(addr + index), false);
-            state = 0;
-        }
-        return;
-    }
-
-    if(sgitemArr.at(index)->GetState().NoError)
-        dataSent("Отградуирован датчик " + QString::number(addr + index), true);
-    else
-        dataSent("Ошибка подтверждения от датчика " + QString::number(addr + index), false);
-    state = 0;
+    app::ui::presenters::WriteOperationsPresenter::CalibAllWriteContext context{
+        workflow,
+        excluded,
+        kCalibrationDeviceCount,
+        addr,
+        currentGasMix,
+        static_cast<uint>(activate.GetOrgID()),
+        [this](int index) { return sgitemArr.at(index)->GetState(); },
+        [this](int index) { sgitemArr.at(index)->GetData(); },
+        [this](int index) { return sgitemArr.at(index)->Result(); },
+        [this](int sensorType) {
+            auto items = getTableItems<numeric::fixed>(
+                sensorType == FLAG_CO_TYPE ? ui->carbonMonoxideTableWidget : ui->methaneTableWidget);
+            std::vector<numeric::fixed> values;
+            values.reserve(items->size());
+            for (const auto& it : *items)
+                values.push_back(it.value);
+            return values;
+        },
+        [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings1(value, orgId); },
+        [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings2(value, orgId); },
+        [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings3(value, orgId); },
+        [this](const QString& text, bool success) { dataSent(text, success); },
+        [this]() { emit endDataSending(); }
+    };
+    writeOperationsPresenter.TickCalibAllWrite(context);
 }
 
 void MainWindow::togglePollRow(int row)
@@ -2002,7 +2162,7 @@ void MainWindow::calibrateAll()
     progresswindow* _loading = new progresswindow("Градуировка датчиков", selectedRows.count(), this);
     _loading->show();
     resetWriteCalibAllState();
-    workflow.currentMode = app::workflow::Mode::WriteCalibAll;
+    enqueueOperation(app::workflow::Mode::WriteCalibAll);
 }
 
 void MainWindow::writeButton()
@@ -2011,8 +2171,8 @@ void MainWindow::writeButton()
     _loading->show();
     if(ui->tabWidget->currentIndex() == Tabs::settingsTab)
     {
-        settingsTableOK = verifySettingsTab();
-        if (!settingsTableOK)
+        settingsTableOk = verifySettingsTab();
+        if (!settingsTableOk)
         {
             verifyData(false);
             return;
@@ -2049,7 +2209,7 @@ void MainWindow::writeButton()
             newSettings.Nnum = okAddr ? parsedAddr : 0;
             newSettings.Valv = (primaryValveCombo == nullptr) ? 1 : (primaryValveCombo->currentIndex() == 0);
             newSettings.flags.Valve = true;
-            workflow.currentMode = app::workflow::Mode::WriteSettings;
+            enqueueOperation(app::workflow::Mode::WriteSettings);
             return;
         }
 
@@ -2127,15 +2287,17 @@ void MainWindow::writeButton()
             writeTempCompAfterPrimary = true;
         }
 
-        workflow.currentMode = app::workflow::Mode::WriteSettings;
+        enqueueOperation(app::workflow::Mode::WriteSettings);
     }
     else
     {
-            workflow.deviceAddr = sender()->property("row").toUInt();
-
-        resetWriteCalibState();
-        workflow.currentMode = app::workflow::Mode::WriteCalib;
+        enqueueOperation(app::workflow::Mode::WriteCalib, sender()->property("row").toUInt());
     }
+}
+
+void MainWindow::enqueueOperation(app::workflow::Mode mode, std::optional<uint32_t> deviceAddr)
+{
+    operationQueue.Enqueue({mode, deviceAddr});
 }
 
 void MainWindow::showTempCompChartFromContext()
@@ -2290,7 +2452,7 @@ void MainWindow::readSettingsButton()
 
         syncPrimarySettingsUnifiedFromLegacy();
         verifyTempCompTab();
-        setttingsTabChanged();
+        settingsTabChanged();
     }
     else
     {
@@ -2312,7 +2474,7 @@ void MainWindow::readSettingsButton()
         setPrimary(kPrimaryRowTCompCoeff4, QString::number(kDefaultTCompCoeff4, 'f', 3));
         syncPrimarySettingsUnifiedFromLegacy();
         verifyTempCompTab();
-        setttingsTabChanged();
+        settingsTabChanged();
     }
 }
 
@@ -2460,7 +2622,7 @@ void MainWindow::typeGasDetector()
 
     syncPrimarySettingsUnifiedFromLegacy();
     verifyTempCompTab();
-    setttingsTabChanged();
+    settingsTabChanged();
 }
 
 void MainWindow::defaultButton()
@@ -2505,7 +2667,7 @@ void MainWindow::setItemColor(QTableWidgetItem* item, QColor color)
         item->setBackground(color);
 }
 
-void MainWindow::setttingsTabChanged()
+void MainWindow::settingsTabChanged()
 {
     ui->writeSettingsButton->setEnabled(verifySettingsTab());
 }
@@ -2514,7 +2676,7 @@ bool MainWindow::verifySettingsTab()
 {
     if (primarySettingsUnifiedTable == nullptr)
     {
-        settingsTableOK = false;
+        settingsTableOk = false;
         return false;
     }
 
@@ -2570,9 +2732,9 @@ bool MainWindow::verifySettingsTab()
         const bool valveOk = (primaryValveCombo == nullptr
                               || primaryValveCombo->currentIndex() == 0
                               || primaryValveCombo->currentIndex() == 1);
-        settingsTableOK = okAddrOnly && valveOk;
+        settingsTableOk = okAddrOnly && valveOk;
         tempCompTableOk = true;
-        return settingsTableOK;
+        return settingsTableOk;
     }
 
     bool ok = true;
@@ -2693,7 +2855,7 @@ bool MainWindow::verifySettingsTab()
         setRowColor(kPrimaryRowTCompCoeff4, ::ui::theme::kNormal);
     }
 
-    settingsTableOK = ok;
+    settingsTableOk = ok;
     return ok;
 }
 
@@ -2791,6 +2953,11 @@ std::unique_ptr<std::vector<TableItem<T>>> MainWindow::getTableItems(QTableWidge
     for(int i = 0; i < columnCount; i++ )
     {
         QTableWidgetItem* tableItem = table->item(row, i);
+        if (tableItem == nullptr)
+        {
+            tableItem = new QTableWidgetItem();
+            table->setItem(row, i, tableItem);
+        }
 
         TableItem<T> item;
         if (typeid(T) == typeid(int))
@@ -2993,21 +3160,27 @@ void MainWindow::rowsColorRedraw(QTableWidget* table)
     table->blockSignals(true);
     for(int j = 0; j < table->rowCount(); j++)
     {
-        if(j == workflow.pollIndex && !excluded.contains(workflow.pollIndex))
-        {
-            setRowColor(table, workflow.pollIndex, ::ui::theme::kRequest);
-        }
-        else
-        {
-            auto color = excluded.contains(j) ? ::ui::theme::kDisabled : ::ui::theme::kNormal;
-            auto* stateItem = table->item(j, 0);
-            const bool noReply = (stateItem != nullptr && stateItem->text() == "ОБРЫВ");
-            if (!excluded.contains(j) && noReply)
-                color = ::ui::theme::kNoReply;
-            else if (!excluded.contains(j) && j < static_cast<int>(sgitemArr.size()) && sgitemArr.at(j)->IsDeprecatedProtocol())
-                color = ::ui::theme::kLegacyMark;
-            setRowColor(table, j, color);
-        }
+        auto color = excluded.contains(j) ? ::ui::theme::kDisabled : ::ui::theme::kNormal;
+        auto* stateItem = table->item(j, 0);
+        const bool noReply = (stateItem != nullptr && stateItem->text() == "ОБРЫВ");
+        if (!excluded.contains(j) && noReply)
+            color = ::ui::theme::kNoReply;
+        else if (!excluded.contains(j) && j < static_cast<int>(sgitemArr.size()) && sgitemArr.at(j)->IsDeprecatedProtocol())
+            color = ::ui::theme::kLegacyMark;
+        setRowColor(table, j, color);
+
+        auto* headerItem = table->verticalHeaderItem(j);
+        if (headerItem != nullptr)
+            headerItem->setBackground(QBrush());
+    }
+
+    if (workflow.pollIndex >= 0 &&
+        workflow.pollIndex < table->rowCount() &&
+        !excluded.contains(workflow.pollIndex))
+    {
+        auto* headerItem = table->verticalHeaderItem(workflow.pollIndex);
+        if (headerItem != nullptr)
+            headerItem->setBackground(::ui::theme::kRequest);
     }
     table->blockSignals(false);
 }
@@ -3023,6 +3196,7 @@ void MainWindow::startButton()
 {    
     if (ui->actionStart->isChecked())
     {
+        operationQueue.Clear();
         if (deviceBackend->OpenPort(mySettings->PortName))
         {
             ui->actionStart->setToolTip("Остановить");
@@ -3064,6 +3238,7 @@ void MainWindow::startButton()
     }
     else
     {  
+        operationQueue.Clear();
         ui->actionStart->setToolTip("Запустить");
         for (auto& sgitem : sgitemArr)
             sgitem->CloseProtocol();
@@ -3075,7 +3250,6 @@ void MainWindow::startButton()
         currPort->clear();
         queryStatus->clear();
         setResponseNA();
-        currProtocol->setText("Протокол: UNKNOWN");
         pollingController.Reset();
         deviceBackend->ClosePort();
         refreshActionButtonsState();
@@ -3087,6 +3261,13 @@ void MainWindow::timerOverflow1()
 {    
     if(!deviceBackend->IsPortOpen()) return;
     if(ui->tabWidget->currentIndex() != Tabs::settingsTab) return;
+
+    app::ui::presenters::OperationQueuePresenter::Context queueContext{
+        workflow,
+        operationQueue,
+        true
+    };
+    operationQueuePresenter.TryStart(queueContext);
 
     int addr = ui->addrSpinBox1->value();
     int index = kDedicatedDeviceSessionIndex;
@@ -3142,252 +3323,66 @@ void MainWindow::timerOverflow2()
     int addr = ui->addrSpinBox3->value();
     auto* table = tabIndex == Tabs::workModeTab ? ui->workModeTableWidget : ui->calibrationTableWidget;
 
+    app::ui::presenters::OperationQueuePresenter::Context queueContext{
+        workflow,
+        operationQueue,
+        false
+    };
+    operationQueuePresenter.TryStart(queueContext);
+
     if (workflow.currentMode == app::workflow::Mode::SendRequestData && !pollingController.IsDue())
     {
         refreshActionButtonsState();
         return;
     }
 
-    if(workflow.currentMode == app::workflow::Mode::WaitConnect)
+    const bool pollingFlowMode =
+        workflow.currentMode == app::workflow::Mode::WaitConnect ||
+        workflow.currentMode == app::workflow::Mode::NOP ||
+        workflow.currentMode == app::workflow::Mode::SendRequestData ||
+        workflow.currentMode == app::workflow::Mode::WaitResponse;
+
+    if (pollingFlowMode)
     {
-        const auto state = sgitemArr.at(workflow.pollIndex)->GetState();
-        if (state.Bisy)
-        {
-            refreshActionButtonsState();
-            return;
-        }
-
-        if(!state.Connected)
-        {
-            if(!excluded.contains(workflow.pollIndex))
-            {
-                clearOpenSystemInfoWindow(addr + workflow.pollIndex);
-                clearRow(table, workflow.pollIndex);
-                table->item(workflow.pollIndex, 0)->setText("ОБРЫВ");
-                setRowColor(table, workflow.pollIndex, ::ui::theme::kNoReply);
-            }
-            pollingController.CompleteCycle(false);
-            workflow.advancePollIndex(excluded, activeMaxIndex);
-
-            workflow.currentMode = app::workflow::Mode::NOP;
-        }
-        else
-        {
-            workflow.currentMode = app::workflow::Mode::SendRequestData;
-        }
-    }
-
-    if(workflow.currentMode == app::workflow::Mode::NOP)
-    {
-        workflow.currentMode = app::workflow::Mode::SendRequestData;
-    }
-    else if(workflow.currentMode == app::workflow::Mode::SendRequestData)
-    {
-        if(excludedInActiveRange == activeDeviceCount)
-        {
-            queryStatus->clear();
-            setResponseNA();
-            currProtocol->setText("Протокол: N/A");
-            pollingController.CompleteCycle(false);
-        }
-        else
-        {
-            if(excluded.contains(workflow.pollIndex))
-                workflow.advancePollIndex(excluded, activeMaxIndex);
-
-            rowsColorRedraw(table);
-            pollingController.BeginCycle();
-            if(!sgitemArr.at(workflow.pollIndex)->GetState().Connected)
-            {
-                sgitemArr.at(workflow.pollIndex)->Connect(addr + workflow.pollIndex);
-                queryStatus->setText("Подключение к датчику " + QString::number(addr + workflow.pollIndex));
+        app::ui::presenters::PollingPresenter::Context context{
+            workflow,
+            pollingController,
+            excluded,
+            activeDeviceCount,
+            activeMaxIndex,
+            addr,
+            [this](int index) { return sgitemArr.at(index)->GetState(); },
+            [this, addr](int index) { sgitemArr.at(index)->Connect(addr + index); },
+            [this](int index) { sgitemArr.at(index)->GetData(); },
+            [this](int index) { return sgitemArr.at(index)->Result(); },
+            [this](int index) { return sgitemArr.at(index)->Capabilities(); },
+            [this](int index) { return sgitemArr.at(index)->IsDeprecatedProtocol(); },
+            [this]() { refreshActionButtonsState(); },
+            [this]() {
+                queryStatus->clear();
                 setResponseNA();
-                workflow.currentMode = app::workflow::Mode::WaitConnect;
-            }
-            else
-            {
-                sgitemArr.at(workflow.pollIndex)->GetData();
-                workflow.currentMode = app::workflow::Mode::WaitResponse;
-                queryStatus->setText("Запрос отправлен к датчику " + QString::number(addr + workflow.pollIndex));
+            },
+            [this, table](int) { rowsColorRedraw(table); },
+            [this](int absoluteAddr) {
+                queryStatus->setText("Подключение к датчику " + QString::number(absoluteAddr));
                 setResponseNA();
-            }
-        }
-    }
-    else if(workflow.currentMode == app::workflow::Mode::WaitResponse)
-    {
-        bool cycleSuccess = false;
-        if(!excluded.contains(workflow.pollIndex))
-         {
-             const auto state = sgitemArr.at(workflow.pollIndex)->GetState();
-             if (state.Bisy)
-             {
-                 refreshActionButtonsState();
-                 return;
-             }
+            },
+            [this](int absoluteAddr) {
+                queryStatus->setText("Запрос отправлен к датчику " + QString::number(absoluteAddr));
+                setResponseNA();
+            },
+            [this, tabIndex, addr, table](int index, const domain::SgitemData& data, const device::DeviceCapabilities& caps, bool deprecated) {
+                handlePollingDataSuccess(tabIndex, addr, table, index, data, caps, deprecated);
+            },
+            [this, addr, table](int index) { handlePollingNoReply(addr, table, index); },
+            [this, tabIndex](int index) { handlePollingAfterResponse(tabIndex, index); }
+        };
 
-             if(state.NoError)
-             {
-                 auto buff = sgitemArr.at(workflow.pollIndex)->Result();
-
-                 if(buff != nullptr)
-                 {
-                     cycleSuccess = true;
-                     const int absoluteAddr = addr + workflow.pollIndex;
-                     appendTrendSample(absoluteAddr, *buff);
-                     updateOpenSystemInfoWindow(absoluteAddr, *buff, sgitemArr.at(workflow.pollIndex)->Capabilities());
-
-                     QString str;
-                     if (buff->Type.SensorType == FLAG_CO_TYPE)
-                         str = "CO";
-                     else if(buff->Type.SensorType == FLAG_CH4_TYPE)
-                         str = "CH4";
-                     else
-                         str = "N/A";
-
-                     app::core::Journal& j = app::core::Journal::Instance();
-                     j.U(buff->Snum, buff->U, buff->C);
-
-                     table->item(workflow.pollIndex,0)->setText(str);
-                     table->item(workflow.pollIndex,1)->setText(QString::number(buff->Snum));
-                     table->item(workflow.pollIndex,2)->setText(QString::fromStdString(buff->U));
-                     table->item(workflow.pollIndex,3)->setText(QString::fromStdString(buff->C));
-
-                     if(tabIndex == Tabs::workModeTab || tabIndex == Tabs::calibrationTab)
-                     {
-                          int8_t realtemp = buff->T;
-                          if (buff->Type.SensorType == FLAG_CH4_TYPE)
-                             table->item(workflow.pollIndex,4)->setText(QString::number(realtemp));
-                          else
-                             table->item(workflow.pollIndex,4)->setText("-");
-
-                          if(buff->iFlags.Overlaod)
-                             table->item(workflow.pollIndex,5)->setText("Пр.");
-                          else if(buff->iFlags.Thresold2)
-                             table->item(workflow.pollIndex,5)->setText("П II");
-                          else if(buff->iFlags.Thresold1)
-                             table->item(workflow.pollIndex,5)->setText("П I");
-                          else
-                             table->item(workflow.pollIndex,5)->setText("");
-                     }
-
-                     if(tabIndex == Tabs::workModeTab)
-                     {
-                          if(buff->iFlags.TempThresold1)
-                             table->item(workflow.pollIndex,6)->setText("ТП I");
-                          else if(buff->iFlags.TempThresold2)
-                             table->item(workflow.pollIndex,6)->setText("ТП II");
-                          else
-                            table->item(workflow.pollIndex,6)->setText("");
-                     }
-
-                    table->verticalHeaderItem(workflow.pollIndex)->setText(QString::number(buff->Nnum));
-                    if (tabIndex == Tabs::calibrationTab &&
-                        !sgitemArr.at(workflow.pollIndex)->IsDeprecatedProtocol() &&
-                        buff->Type.SensorType == FLAG_CH4_TYPE &&
-                        activate.GetKeyInfo("tcomp") &&
-                        !tempCompTableOk)
-                    {
-                        setRowColor(table, workflow.pollIndex, ::ui::theme::kTempCompInvalidMark);
-                    }
-                    else if (sgitemArr.at(workflow.pollIndex)->IsDeprecatedProtocol())
-                    {
-                        setRowColor(table, workflow.pollIndex, ::ui::theme::kLegacyMark);
-                    }
-                    setResponseOk();
-                 }
-                 else
-                 {
-                     clearOpenSystemInfoWindow(addr + workflow.pollIndex);
-                     clearRow(table, workflow.pollIndex);
-                     table->item(workflow.pollIndex, 0)->setText("ОБРЫВ");
-                     table->verticalHeaderItem(workflow.pollIndex)->setText(QString::number(addr + workflow.pollIndex));
-                     setRowColor(table, workflow.pollIndex, ::ui::theme::kNoReply);
-                     setResponseNoReply();
-                 }
-             }
-             else
-             {
-                 clearOpenSystemInfoWindow(addr + workflow.pollIndex);
-                 clearRow(table, workflow.pollIndex);
-                 table->item(workflow.pollIndex, 0)->setText("ОБРЫВ");
-                 table->verticalHeaderItem(workflow.pollIndex)->setText(QString::number(addr + workflow.pollIndex));
-                 setRowColor(table, workflow.pollIndex, ::ui::theme::kNoReply);
-
-                 setResponseNoReply();
-
-             }
-              updateProtocolStatus(workflow.pollIndex);
-              if(tabIndex == Tabs::calibrationTab)
-                  gasMixRadionButtons();
-              queryStatus->clear();
-           }
-          pollingController.CompleteCycle(cycleSuccess);
-          workflow.currentMode = app::workflow::Mode::SendRequestData;
-          workflow.advancePollIndex(excluded, activeMaxIndex);
+        pollingPresenter.Tick(context);
     }
     else if(workflow.currentMode == app::workflow::Mode::ResetDevice)
     {
-        const int index = static_cast<int>(workflow.deviceAddr) - addr;
-        if (index < 0 || index >= static_cast<int>(sgitemArr.size()))
-        {
-            dataSent("Ошибка сброса датчика " + QString::number(workflow.deviceAddr), false);
-            emit endDataSending();
-            workflow.state.resetDeviceState = 0;
-            workflow.state.resetDeviceWaitTicks = 0;
-            workflow.currentMode = app::workflow::Mode::SendRequestData;
-            workflow.pollIndex = 0;
-        }
-        else
-        {
-            auto& resetState = workflow.state.resetDeviceState;
-            auto& waitTicks = workflow.state.resetDeviceWaitTicks;
-            const auto state = sgitemArr.at(index)->GetState();
-
-            if (resetState == 0)
-            {
-                if (state.Bisy)
-                {
-                    if (++waitTicks > kResetDeviceTimeoutTicks)
-                    {
-                        dataSent("Ошибка сброса датчика " + QString::number(workflow.deviceAddr), false);
-                        emit endDataSending();
-                        resetState = 0;
-                        waitTicks = 0;
-                        workflow.currentMode = app::workflow::Mode::SendRequestData;
-                        workflow.pollIndex = 0;
-                    }
-                    return;
-                }
-
-                sgitemArr.at(index)->ResetDevice();
-                resetState = 1;
-                waitTicks = 0;
-                setResponseNA();
-                queryStatus->setText("Сброс датчика " + QString::number(workflow.deviceAddr));
-                return;
-            }
-
-            if (state.Bisy)
-            {
-                if (++waitTicks > kResetDeviceTimeoutTicks)
-                {
-                    dataSent("Ошибка сброса датчика " + QString::number(workflow.deviceAddr), false);
-                    emit endDataSending();
-                    resetState = 0;
-                    waitTicks = 0;
-                    workflow.currentMode = app::workflow::Mode::SendRequestData;
-                    workflow.pollIndex = 0;
-                }
-                return;
-            }
-
-            dataSent("Сброс датчика " + QString::number(workflow.deviceAddr), true);
-            emit endDataSending();
-            resetState = 0;
-            waitTicks = 0;
-            workflow.currentMode = app::workflow::Mode::SendRequestData;
-            workflow.pollIndex = 0;
-        }
+        handleResetDeviceMode(addr);
     }
     else if(workflow.currentMode == app::workflow::Mode::WriteTempData)
     {
@@ -3395,26 +3390,19 @@ void MainWindow::timerOverflow2()
     }
     else if(workflow.currentMode == app::workflow::Mode::ResetCalibration)
     {
-        setResponseNA();
-        queryStatus->setText("Сброс градуировки датчика " + QString::number(workflow.deviceAddr));
-        sgitemArr.at(workflow.deviceAddr)->ResetCalibration();
-        workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+        handleResetCalibrationMode();
+    }
+    else if(workflow.currentMode == app::workflow::Mode::ResetCounters)
+    {
+        handleResetCountersMode();
+    }
+    else if(workflow.currentMode == app::workflow::Mode::ResetTempData)
+    {
+        handleResetLifetimeMode();
     }
     else if(workflow.currentMode == app::workflow::Mode::WaitWriteOk)
     {
-        const auto state = sgitemArr.at(workflow.deviceAddr)->GetState();
-        if (state.Bisy)
-        {
-            refreshActionButtonsState();
-            return;
-        }
-
-        if(state.NoError)
-            verifyData(true);
-        else
-            verifyData(false);
-        workflow.currentMode = app::workflow::Mode::SendRequestData;
-        workflow.pollIndex = 0;
+        handleWaitWriteOkMode();
     }
     else if(workflow.currentMode == app::workflow::Mode::WriteCalib)
     {
@@ -3426,14 +3414,8 @@ void MainWindow::timerOverflow2()
     }
     else if(workflow.currentMode == app::workflow::Mode::ResetAllDevices)
     {
-        workflow.currentMode = app::workflow::Mode::SendRequestData;
-
-        deviceBackend->ResetDeviceBroadcast();
-        for (auto& sgitem : sgitemArr)
-            sgitem->Disconnect();
-        dataSent("Сброс всех датчиков", true);
-        emit endDataSending();
-     }
+        handleResetAllDevicesMode();
+    }
 
     refreshActionButtonsState();
 }
@@ -3444,17 +3426,25 @@ void MainWindow::clearSystemInfoTable(QTableWidget* table)
         table->item(i, 0)->setText("");
 }
 
-void MainWindow::populateSystemInfoTable(QTableWidget* table, const domain::SgitemData& data, const device::DeviceCapabilities& caps)
+void MainWindow::populateSystemInfoTable(QTableWidget* table,
+                                         const domain::SgitemData& data,
+                                         const device::DeviceCapabilities& caps,
+                                         const QString& protocolName)
 {
     const bool hasExtendedInfo = caps.supportsExtendedSystemInfo;
     const bool hasTempComp = caps.supportsTempCompWrite;
     const bool hasTempThresholds = caps.supportsTempThresholds;
     QString str;
 
+    QString versionText;
     if (hasExtendedInfo)
-        table->item(0, 0)->setText(QString("%1.%2.%3").arg(data.vMaj).arg(data.vMin).arg(data.vBuild));
+        versionText = QString("%1.%2.%3").arg(data.vMaj).arg(data.vMin).arg(data.vBuild);
     else
-        table->item(0, 0)->setText(QString("%1.%2 (limited)").arg(data.vMaj).arg(data.vMin));
+        versionText = QString("%1.%2 (limited)").arg(data.vMaj).arg(data.vMin);
+    const QString protocolText = QString("Протокол: %1").arg(protocolName);
+    table->item(0, 0)->setText(versionText + "\n" + protocolText);
+    table->item(0, 0)->setTextAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    table->verticalHeader()->resizeSection(0, 44);
 
     table->item(1,0)->setText(QString::fromStdString(data.PGS0.toString(4)));
     table->item(2,0)->setText(QString::fromStdString(data.uPGS0.toString(4)));
@@ -3643,5 +3633,38 @@ MainWindow::~MainWindow()
     delete mySettings;
     mySettings = nullptr;
     delete ui;
+}
+
+void MainWindow::closeEvent(QCloseEvent* event)
+{
+    if (timer1 != nullptr)
+        timer1->stop();
+    if (timer2 != nullptr)
+        timer2->stop();
+
+    operationQueue.Clear();
+
+    const auto trendList = trendWindows.values();
+    for (const auto& window : trendList)
+    {
+        if (window != nullptr)
+            window->close();
+    }
+    trendWindows.clear();
+
+    const auto sysInfoList = systemInfoWindows.values();
+    for (const auto& window : sysInfoList)
+    {
+        if (window != nullptr)
+            window->close();
+    }
+    systemInfoWindows.clear();
+
+    for (auto& sgitem : sgitemArr)
+        sgitem->CloseProtocol();
+    if (deviceBackend != nullptr && deviceBackend->IsPortOpen())
+        deviceBackend->ClosePort();
+
+    QMainWindow::closeEvent(event);
 }
 } // namespace app::ui

@@ -1,4 +1,4 @@
-#include "app/ui/presenters/settingspresenter.h"
+﻿#include "app/ui/presenters/settingspresenter.h"
 
 #include "domain/sgitemdata.h"
 

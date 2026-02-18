@@ -45,6 +45,7 @@ public:
     uint State() { return state; };
     QByteArray Result() { return resultBuffer; };
     void Handshake(uint8_t slaveAddr);
+    void SetSlaveAddr(uint8_t slaveAddr) { this->slaveAddr = slaveAddr; }
 
 private:
     device::Port *port = nullptr;
@@ -63,7 +64,7 @@ private:
     uint currentRetry;
     ModbusEncrypt encrypt;
     uint state = NotConnected;
-    uint8_t slaveAddr;
+    uint8_t slaveAddr = 0;
 
     uint16_t crc16(const QByteArray& buffer);
     void SendRequest(int flags = 0);

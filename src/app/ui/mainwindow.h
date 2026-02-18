@@ -3,6 +3,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <typeinfo>
 #include <QMenu>
 #include <QApplication>
@@ -40,7 +41,11 @@
 #include "app/ui/trend/trendwindow.h"
 #include "app/ui/systeminfo/systeminfowindow.h"
 #include "app/ui/controllers/devicepollingcontroller.h"
+#include "app/ui/controllers/operationqueuecontroller.h"
 #include "app/ui/presenters/settingspresenter.h"
+#include "app/ui/presenters/pollingpresenter.h"
+#include "app/ui/presenters/writeoperationspresenter.h"
+#include "app/ui/presenters/operationqueuepresenter.h"
 
 enum GasType                    { Methane, CarbonMonoxide };
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
@@ -70,6 +75,7 @@ public:
 namespace Ui {
 class MainWindow;
 }
+class QCloseEvent;
 
 namespace app::ui
 {
@@ -86,7 +92,6 @@ private:
     QLabel* queryStatus;
     QLabel* responseStatus;
     QLabel* currPort;
-    QLabel* currProtocol;
     QLabel* currentGasMixLabel = nullptr;
     QTableWidget* primarySettingsUnifiedTable = nullptr;
     QSpinBox* primaryAddrSpin = nullptr;
@@ -102,10 +107,14 @@ private:
     QTimer* timer1 = nullptr;
     QTimer* timer2 = nullptr;
     app::ui::controllers::DevicePollingController pollingController;
+    app::ui::controllers::OperationQueueController operationQueue;
     app::ui::presenters::SettingsPresenter settingsPresenter;
+    app::ui::presenters::PollingPresenter pollingPresenter;
+    app::ui::presenters::WriteOperationsPresenter writeOperationsPresenter;
+    app::ui::presenters::OperationQueuePresenter operationQueuePresenter;
     QVector<int> excluded;
     bool calibTableOk = false;
-    bool settingsTableOK = false;
+    bool settingsTableOk = false;
     bool tempCompTableOk = true;
     bool writeTempCompAfterPrimary = false;
     QWidget* settTab;
@@ -148,14 +157,29 @@ private:
     void calibTableResetVHeader(bool clear = false);
     void setEnabledGasMixAllButton(int gasMix, bool enable);
     void rowsColorRedraw(QTableWidget* table);
-    void resetWorkflowState();
-    void resetWriteTempState();
-    void resetWriteCalibState();
     void resetWriteCalibAllState();
     void handleWriteTempDataMode(int addr);
     void handleWriteCalibMode();
     void handleWriteCalibAllMode(int addr);
-    void populateSystemInfoTable(QTableWidget* table, const domain::SgitemData& data, const device::DeviceCapabilities& caps);
+    void handleResetDeviceMode(int baseAddr);
+    void handlePollingDataSuccess(int tabIndex,
+                                  int baseAddr,
+                                  QTableWidget* table,
+                                  int index,
+                                  const domain::SgitemData& data,
+                                  const device::DeviceCapabilities& caps,
+                                  bool deprecatedProtocol);
+    void handlePollingNoReply(int baseAddr, QTableWidget* table, int index);
+    void handlePollingAfterResponse(int tabIndex, int index);
+    void handleResetCalibrationMode();
+    void handleResetCountersMode();
+    void handleResetLifetimeMode();
+    void handleWaitWriteOkMode();
+    void handleResetAllDevicesMode();
+    void populateSystemInfoTable(QTableWidget* table,
+                                 const domain::SgitemData& data,
+                                 const device::DeviceCapabilities& caps,
+                                 const QString& protocolName);
     void clearSystemInfoTable(QTableWidget* table);
     void handleSettingsTabFlow(int index, int addr);
     void openTrendWindowForRow(int row);
@@ -188,6 +212,9 @@ private:
                                     const domain::SgitemData& data,
                                     const device::DeviceCapabilities& caps);
     void clearOpenSystemInfoWindow(int absoluteAddr);
+    void handleSystemInfoContextAction(int requestedAbsoluteAddr,
+                                       app::ui::systeminfo::SystemInfoWindow::ContextAction action);
+    void enqueueOperation(app::workflow::Mode mode, std::optional<uint32_t> deviceAddr = std::nullopt);
 
 signals:
     void verifyData(bool success);
@@ -206,7 +233,7 @@ private slots:
     void gasMixRadionButtons();
     void verifyCalibrationTab();
     void nextTab();
-    void setttingsTabChanged();
+    void settingsTabChanged();
     void readSettingsButton();
     void timerOverflow1();
     void timerOverflow2();
@@ -231,6 +258,7 @@ private slots:
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
+    void closeEvent(QCloseEvent* event) override;
 
 private:
     bool headerDragSelectionActive = false;

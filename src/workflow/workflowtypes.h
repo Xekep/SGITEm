@@ -35,6 +35,7 @@ struct WorkflowState
     uint32_t writeCalibAllState = 0;
     int resetDeviceState = 0;
     int resetDeviceWaitTicks = 0;
+    int waitConnectTicks = 0;
 };
 } // namespace app::workflow
 

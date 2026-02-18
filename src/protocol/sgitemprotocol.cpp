@@ -93,6 +93,70 @@ void SgitemProtocol::EndOperation()
     bisy = false;
     busy.store(false);
     readInProgress = false;
+    readProbeIndex = -1;
+    readProbeCount = 0;
+}
+
+void SgitemProtocol::StartReadModern()
+{
+    codec = &modernCodec;
+    modbus.SetSlaveAddr(slaveAddr);
+    modbus.Read(1500, SgitemDataSize / 2);
+}
+
+void SgitemProtocol::StartReadLegacy()
+{
+    codec = &legacyCodec;
+    legacy.ReadAllData(slaveAddr);
+}
+
+void SgitemProtocol::BuildReadProbeOrder()
+{
+    readProbeCount = 0;
+    const std::array<ReadProbe, 2> available = {{
+        ReadProbe{&modernCodec, false, &SgitemProtocol::StartReadModern},
+        ReadProbe{&legacyCodec, true, &SgitemProtocol::StartReadLegacy}
+    }};
+    for (const auto& probe : available)
+    {
+        if (probe.deprecated && !legacyFallbackEnabled)
+            continue;
+        readProbeOrder[readProbeCount++] = probe;
+    }
+}
+
+bool SgitemProtocol::StartReadProbeAt(int index)
+{
+    if (index < 0 || index >= readProbeCount)
+        return false;
+
+    readProbeIndex = index;
+    const auto& probe = readProbeOrder[readProbeIndex];
+    if (probe.startRead == nullptr)
+        return false;
+    (this->*probe.startRead)();
+    return true;
+}
+
+bool SgitemProtocol::StartNextReadProbe()
+{
+    return StartReadProbeAt(readProbeIndex + 1);
+}
+
+bool SgitemProtocol::IsActiveReadProbeModern() const
+{
+    if (!readInProgress || readProbeIndex < 0 || readProbeIndex >= readProbeCount)
+        return false;
+    const auto& probe = readProbeOrder[readProbeIndex];
+    return probe.codec != nullptr && probe.codec->IsModern();
+}
+
+bool SgitemProtocol::IsActiveReadProbeLegacy() const
+{
+    if (!readInProgress || readProbeIndex < 0 || readProbeIndex >= readProbeCount)
+        return false;
+    const auto& probe = readProbeOrder[readProbeIndex];
+    return probe.startRead == &SgitemProtocol::StartReadLegacy;
 }
 
 bool SgitemProtocol::RequiresModernForWrite()
@@ -155,6 +219,9 @@ QByteArray SgitemProtocol::BuildLegacyPayload() const
 
 void SgitemProtocol::ModbusReadFinished()
 {
+    if (readInProgress && !IsActiveReadProbeModern())
+        return;
+
     bool decoded = false;
     {
         std::lock_guard<std::mutex> lock(dataMutex);
@@ -162,13 +229,12 @@ void SgitemProtocol::ModbusReadFinished()
     }
     const bool noerr = (modbus.Error() == NoError) && decoded;
 
-    if (!noerr && codec->IsModern() && legacyFallbackEnabled)
+    if (!noerr && readInProgress && IsActiveReadProbeModern())
     {
-        codec = &legacyCodec;
         modernConnected = false;
-        legacyConnected = true;
-        legacy.ReadAllData(slaveAddr);
-        return;
+        legacyConnected = false;
+        if (StartNextReadProbe())
+            return;
     }
 
     if (noerr)
@@ -185,6 +251,9 @@ void SgitemProtocol::ModbusReadFinished()
 
 void SgitemProtocol::LegacyReadFinished()
 {
+    if (readInProgress && !IsActiveReadProbeLegacy() && !legacyProbeInProgress)
+        return;
+
     bool decoded = false;
     if (legacy.Error() == LegacyNoError)
     {
@@ -223,6 +292,11 @@ void SgitemProtocol::LegacyReadFinished()
         codec = &legacyCodec;
         _notconnected = false;
     }
+    else if (readInProgress && IsActiveReadProbeLegacy())
+    {
+        if (StartNextReadProbe())
+            return;
+    }
     else if (!modernConnected)
     {
         legacyConnected = false;
@@ -249,14 +323,13 @@ void SgitemProtocol::ModbusConnected(bool isConnected)
 {
     if (!isConnected)
     {
-        if (!connectInProgress && readInProgress && codec->IsModern() && legacyFallbackEnabled)
+        if (!connectInProgress && readInProgress && IsActiveReadProbeModern())
         {
-            // Read by modern timed out: immediately try legacy in the same poll cycle.
-            codec = &legacyCodec;
+            // Read by modern timed out: immediately try next protocol in the same poll cycle.
             modernConnected = false;
             legacyConnected = false;
-            legacy.ReadAllData(slaveAddr);
-            return;
+            if (StartNextReadProbe())
+                return;
         }
 
         if (connectInProgress && modernRequested && legacyFallbackEnabled)
@@ -323,12 +396,14 @@ void SgitemProtocol::ResetCalibration()
    if (!BeginOperation()) return;
 
    std::vector<uint16_t> buff(26);
-   if (IsModern())
+   const bool useLegacy = legacyConnected && !modernConnected;
+   if (!useLegacy && IsModern())
    {
        modbus.WriteMultiple(1540, buff);
    }
    else
    {
+       codec = &legacyCodec;
        legacy.ResetCalibration(slaveAddr);
    }
 }
@@ -641,11 +716,12 @@ void SgitemProtocol::GetData()
 {
     if (!BeginOperation()) return;
     readInProgress = true;
-
-    if (IsModern())
-        modbus.Read(1500, SgitemDataSize / 2);
-    else
-        legacy.ReadAllData(slaveAddr);
+    BuildReadProbeOrder();
+    if (!StartReadProbeAt(0))
+    {
+        EndOperation();
+        emit ReadFinished(false);
+    }
 }
 
 void SgitemProtocol::SendData(const domain::SgitemData& data)

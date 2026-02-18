@@ -6,6 +6,7 @@
 #include <QMetaObject>
 #include <QObject>
 #include <QThread>
+#include <QTimer>
 #include "device/serialport.h"
 
 namespace device
@@ -275,6 +276,71 @@ DeviceBackend::~DeviceBackend()
     workerThread.wait();
 }
 
+void DeviceBackend::EnsureSnapshotIndex(int index)
+{
+    if (index < 0)
+        return;
+
+    const size_t requiredSize = static_cast<size_t>(index + 1);
+    if (stateSnapshot.size() < requiredSize)
+    {
+        stateSnapshot.resize(requiredSize);
+        dataSnapshot.resize(requiredSize);
+        protocolSnapshot.resize(requiredSize, ActiveProtocol::Unknown);
+        protocolNameSnapshot.resize(requiredSize, "UNKNOWN");
+        deprecatedProtocolSnapshot.resize(requiredSize, false);
+        capabilitiesSnapshot.resize(requiredSize);
+    }
+}
+
+void DeviceBackend::MarkBusy(int index)
+{
+    if (index < 0)
+        return;
+
+    std::lock_guard<std::mutex> lock(snapshotMutex);
+    EnsureSnapshotIndex(index);
+    stateSnapshot[static_cast<size_t>(index)].Bisy = true;
+}
+
+void DeviceBackend::ScheduleSnapshotRefresh(int index, int remainingAttempts)
+{
+    if (index < 0)
+        return;
+
+    InvokeAsync([this, index, remainingAttempts]() {
+        const auto state = Impl(worker)->GetState(index);
+        auto data = Impl(worker)->Result(index);
+        const auto protocol = Impl(worker)->Protocol(index);
+        const auto protocolName = Impl(worker)->ProtocolName(index);
+        const auto isDeprecated = Impl(worker)->IsDeprecatedProtocol(index);
+        const auto capabilities = Impl(worker)->Capabilities(index);
+
+        std::shared_ptr<const domain::SgitemData> dataPtr;
+        if (data != nullptr)
+            dataPtr = std::make_shared<domain::SgitemData>(*data);
+
+        {
+            std::lock_guard<std::mutex> lock(snapshotMutex);
+            EnsureSnapshotIndex(index);
+            const auto i = static_cast<size_t>(index);
+            stateSnapshot[i] = state;
+            dataSnapshot[i] = std::move(dataPtr);
+            protocolSnapshot[i] = protocol;
+            protocolNameSnapshot[i] = protocolName;
+            deprecatedProtocolSnapshot[i] = isDeprecated;
+            capabilitiesSnapshot[i] = capabilities;
+        }
+
+        if (state.Bisy && remainingAttempts > 0)
+        {
+            QTimer::singleShot(10, worker, [this, index, remainingAttempts]() {
+                ScheduleSnapshotRefresh(index, remainingAttempts - 1);
+            });
+        }
+    });
+}
+
 template <typename F>
 auto DeviceBackend::Invoke(F&& fn) -> decltype(fn())
 {
@@ -344,17 +410,23 @@ void DeviceBackend::CloseProtocol(int index)
 
 void DeviceBackend::GetData(int index)
 {
+    MarkBusy(index);
     InvokeAsync([this, index]() { Impl(worker)->GetData(index); });
+    ScheduleSnapshotRefresh(index);
 }
 
 void DeviceBackend::SendData(int index, const domain::SgitemData& data)
 {
+    MarkBusy(index);
     InvokeAsync([this, index, data]() { Impl(worker)->SendData(index, data); });
+    ScheduleSnapshotRefresh(index);
 }
 
 void DeviceBackend::ConnectDevice(int index, uint8_t slaveAddr)
 {
+    MarkBusy(index);
     InvokeAsync([this, index, slaveAddr]() { Impl(worker)->ConnectDevice(index, slaveAddr); });
+    ScheduleSnapshotRefresh(index);
 }
 
 void DeviceBackend::DisconnectDevice(int index)
@@ -364,32 +436,44 @@ void DeviceBackend::DisconnectDevice(int index)
 
 void DeviceBackend::SetGasMixSettings1(int index, numeric::fixed gasMix, uint orgID)
 {
+    MarkBusy(index);
     InvokeAsync([this, index, gasMix, orgID]() { Impl(worker)->SetGasMixSettings1(index, gasMix, orgID); });
+    ScheduleSnapshotRefresh(index);
 }
 
 void DeviceBackend::SetGasMixSettings2(int index, numeric::fixed gasMix, uint orgID)
 {
+    MarkBusy(index);
     InvokeAsync([this, index, gasMix, orgID]() { Impl(worker)->SetGasMixSettings2(index, gasMix, orgID); });
+    ScheduleSnapshotRefresh(index);
 }
 
 void DeviceBackend::SetGasMixSettings3(int index, numeric::fixed gasMix, uint orgID)
 {
+    MarkBusy(index);
     InvokeAsync([this, index, gasMix, orgID]() { Impl(worker)->SetGasMixSettings3(index, gasMix, orgID); });
+    ScheduleSnapshotRefresh(index);
 }
 
 void DeviceBackend::SetPrimarySettings(int index, const domain::PrimarySettings& settings)
 {
+    MarkBusy(index);
     InvokeAsync([this, index, settings]() { Impl(worker)->SetPrimarySettings(index, settings); });
+    ScheduleSnapshotRefresh(index);
 }
 
 void DeviceBackend::SetTempCorr(int index, int8_t temp)
 {
+    MarkBusy(index);
     InvokeAsync([this, index, temp]() { Impl(worker)->SetTempCorr(index, temp); });
+    ScheduleSnapshotRefresh(index);
 }
 
 void DeviceBackend::SetTempComp(int index, const domain::TempComp& tempComp)
 {
+    MarkBusy(index);
     InvokeAsync([this, index, tempComp]() { Impl(worker)->SetTempComp(index, tempComp); });
+    ScheduleSnapshotRefresh(index);
 }
 
 int DeviceBackend::GetGasType(int index)
@@ -399,37 +483,54 @@ int DeviceBackend::GetGasType(int index)
 
 void DeviceBackend::ResetDevice(int index)
 {
+    MarkBusy(index);
     InvokeAsync([this, index]() { Impl(worker)->ResetDevice(index); });
+    ScheduleSnapshotRefresh(index);
 }
 
 void DeviceBackend::ResetCalibration(int index)
 {
+    MarkBusy(index);
     InvokeAsync([this, index]() { Impl(worker)->ResetCalibration(index); });
+    ScheduleSnapshotRefresh(index);
 }
 
 domain::DeviceState DeviceBackend::GetState(int index)
 {
-    return Invoke([this, index]() { return Impl(worker)->GetState(index); });
+    ScheduleSnapshotRefresh(index, 1);
+    std::lock_guard<std::mutex> lock(snapshotMutex);
+    EnsureSnapshotIndex(index);
+    return stateSnapshot[static_cast<size_t>(index)];
 }
 
 std::unique_ptr<domain::SgitemData> DeviceBackend::Result(int index)
 {
-    return Invoke([this, index]() { return Impl(worker)->Result(index); });
+    ScheduleSnapshotRefresh(index, 1);
+    std::lock_guard<std::mutex> lock(snapshotMutex);
+    EnsureSnapshotIndex(index);
+    const auto& ptr = dataSnapshot[static_cast<size_t>(index)];
+    if (ptr == nullptr)
+        return nullptr;
+    return std::make_unique<domain::SgitemData>(*ptr);
 }
 
 bool DeviceBackend::IsConnected(int index)
 {
-    return Invoke([this, index]() { return Impl(worker)->IsConnected(index); });
+    return GetState(index).Connected;
 }
 
 void DeviceBackend::ResetCounters(int index)
 {
+    MarkBusy(index);
     InvokeAsync([this, index]() { Impl(worker)->ResetCounters(index); });
+    ScheduleSnapshotRefresh(index);
 }
 
 void DeviceBackend::ResetTempCorr(int index)
 {
+    MarkBusy(index);
     InvokeAsync([this, index]() { Impl(worker)->ResetTempCorr(index); });
+    ScheduleSnapshotRefresh(index);
 }
 
 void DeviceBackend::SetLegacyFallbackEnabled(int index, bool enabled)
@@ -439,22 +540,34 @@ void DeviceBackend::SetLegacyFallbackEnabled(int index, bool enabled)
 
 ActiveProtocol DeviceBackend::Protocol(int index)
 {
-    return Invoke([this, index]() { return Impl(worker)->Protocol(index); });
+    ScheduleSnapshotRefresh(index, 1);
+    std::lock_guard<std::mutex> lock(snapshotMutex);
+    EnsureSnapshotIndex(index);
+    return protocolSnapshot[static_cast<size_t>(index)];
 }
 
 QString DeviceBackend::ProtocolName(int index)
 {
-    return Invoke([this, index]() { return Impl(worker)->ProtocolName(index); });
+    ScheduleSnapshotRefresh(index, 1);
+    std::lock_guard<std::mutex> lock(snapshotMutex);
+    EnsureSnapshotIndex(index);
+    return protocolNameSnapshot[static_cast<size_t>(index)];
 }
 
 bool DeviceBackend::IsDeprecatedProtocol(int index)
 {
-    return Invoke([this, index]() { return Impl(worker)->IsDeprecatedProtocol(index); });
+    ScheduleSnapshotRefresh(index, 1);
+    std::lock_guard<std::mutex> lock(snapshotMutex);
+    EnsureSnapshotIndex(index);
+    return deprecatedProtocolSnapshot[static_cast<size_t>(index)];
 }
 
 DeviceCapabilities DeviceBackend::Capabilities(int index)
 {
-    return Invoke([this, index]() { return Impl(worker)->Capabilities(index); });
+    ScheduleSnapshotRefresh(index, 1);
+    std::lock_guard<std::mutex> lock(snapshotMutex);
+    EnsureSnapshotIndex(index);
+    return capabilitiesSnapshot[static_cast<size_t>(index)];
 }
 
 void DeviceBackend::ResetDeviceBroadcast()
