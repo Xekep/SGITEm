@@ -136,7 +136,10 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         if (deviceState.Busy)
             return;
 
-        if (deviceState.NoError)
+        const bool legacyWriteAccepted =
+            context.isDeprecated(index) && deviceState.Connected;
+
+        if (deviceState.NoError || legacyWriteAccepted)
             context.onDataSent("Температурная правка внесена датчику " + QString::number(context.baseAddr + index), true);
         else
             context.onDataSent("Ошибка внесения температурной правки датчику " + QString::number(context.baseAddr + index), false);

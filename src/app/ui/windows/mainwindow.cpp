@@ -2178,6 +2178,7 @@ void MainWindow::handleWriteTempDataMode(int addr)
         addr,
         ui->TempSpinBox->value(),
         [this](int index) { return sgitemArr.at(index)->GetState().Connected; },
+        [this](int index) { return sgitemArr.at(index)->IsDeprecatedProtocol(); },
         [this](int index) { return sgitemArr.at(index)->GetState(); },
         [this](int index) { sgitemArr.at(index)->GetData(); },
         [this](int index) { return sgitemArr.at(index)->Result(); },

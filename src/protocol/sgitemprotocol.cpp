@@ -425,16 +425,29 @@ void SgitemProtocol::ResetCalibration()
 void SgitemProtocol::ResetCounters()
 {
     if (!BeginOperation()) return;
-    if (!RequiresModernForWrite()) return;
 
     if (!GetState().NoError || !GetState().Connected)
     {
         ModbusWriteFinished(false);
         return;
     }
-    std::vector<uint16_t> buff(5);
-    buff.push_back(43800);
-    modbus.WriteMultiple(1534, buff);
+
+    data.P1cnt = 0;
+    data.P2cnt = 0;
+    data.Prcnt = 0;
+    data.tP1cnt = 0;
+    data.tP2cnt = 0;
+
+    if (IsModern())
+    {
+        std::vector<uint16_t> buff(5);
+        buff.push_back(43800);
+        modbus.WriteMultiple(1534, buff);
+    }
+    else
+    {
+        legacy.WriteAllData(slaveAddr, BuildLegacyPayload());
+    }
 }
 
 void SgitemProtocol::ResetTempCorr()
@@ -467,9 +480,10 @@ void SgitemProtocol::SetTempCorr(int8_t temp)
         return;
     }
 
-    data.dT = temp - data.rT;
+    // UI provides correction value directly; legacy 2.0 wrote this value as-is.
+    data.dT = temp;
     std::vector<uint16_t> buff;
-    buff.push_back(data.dT);
+    buff.push_back(static_cast<uint16_t>(static_cast<int16_t>(data.dT)));
     if (IsModern())
         modbus.WriteMultiple(1521, buff);
     else

@@ -25,6 +25,7 @@ public:
         int tempValue = 0;
 
         std::function<bool(int)> isConnected;
+        std::function<bool(int)> isDeprecated;
         std::function<domain::DeviceState(int)> getState;
         std::function<void(int)> requestData;
         std::function<std::unique_ptr<domain::SgitemData>(int)> getResult;
