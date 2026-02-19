@@ -27,7 +27,7 @@ void PlotWidget::paintEvent(QPaintEvent* event)
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
 
-    const QRectF area = rect().adjusted(30, 10, -10, -30);
+    const QRectF area = rect().adjusted(42, 10, -12, -34);
     p.setPen(QPen(Qt::gray, 1));
     p.drawRect(area);
 
@@ -59,17 +59,47 @@ void PlotWidget::paintEvent(QPaintEvent* event)
         return QPointF(area.left() + nx * area.width(), area.bottom() - ny * area.height());
     };
 
+    // Light grid for readability.
+    p.setPen(QPen(QColor(225, 225, 225), 1, Qt::DashLine));
+    for (int i = 1; i < 5; ++i)
+    {
+        const qreal x = area.left() + (area.width() * i) / 5.0;
+        const qreal y = area.top() + (area.height() * i) / 5.0;
+        p.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()));
+        p.drawLine(QPointF(area.left(), y), QPointF(area.right(), y));
+    }
+
+    // Axes: draw zero axes when inside range, otherwise on frame edge.
+    const qreal axisXValue = (minX <= 0.0 && maxX >= 0.0) ? 0.0 : minX;
+    const qreal axisYValue = (minY <= 0.0 && maxY >= 0.0) ? 0.0 : minY;
+    const qreal axisXPos = mapPoint(QPointF(axisXValue, minY)).x();
+    const qreal axisYPos = mapPoint(QPointF(minX, axisYValue)).y();
+
+    p.setPen(QPen(Qt::black, 1));
+    p.drawLine(QPointF(axisXPos, area.top()), QPointF(axisXPos, area.bottom()));
+    p.drawLine(QPointF(area.left(), axisYPos), QPointF(area.right(), axisYPos));
+
+    p.setPen(Qt::black);
+    p.drawText(QPointF(area.right() - 10, axisYPos - 4), "X");
+    p.drawText(QPointF(axisXPos + 4, area.top() + 12), "Y");
+
     for (const points_arr& line : lines)
     {
-        if (line.points.size() < 2)
-            continue;
-
         QPolygonF poly;
         for (const QPointF& pt : line.points)
             poly << mapPoint(pt);
 
-        p.setPen(QPen(line.color, 2));
-        p.drawPolyline(poly);
+        if (poly.size() >= 2)
+        {
+            p.setPen(QPen(line.color, 2));
+            p.drawPolyline(poly);
+        }
+
+        // Mark calibration points.
+        p.setPen(QPen(line.color, 1));
+        p.setBrush(QBrush(line.color));
+        for (const QPointF& mappedPoint : poly)
+            p.drawEllipse(mappedPoint, 3.0, 3.0);
     }
 }
 
