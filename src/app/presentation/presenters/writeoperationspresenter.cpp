@@ -213,16 +213,30 @@ void WriteOperationsPresenter::TickCalibAllWrite(CalibAllWriteContext& context) 
     uint& state = context.workflow.state.writeCalibAllState;
     int& index = context.workflow.state.writeCalibAllCount;
 
+    const bool hasExplicitTargets = !context.targetRows.isEmpty();
+    auto resolveDeviceIndex = [&](int cursor) -> int {
+        if (hasExplicitTargets)
+        {
+            if (cursor < 0 || cursor >= context.targetRows.size())
+                return -1;
+            return context.targetRows[cursor];
+        }
+        return cursor;
+    };
+
     int excludedInCalibrationRange = 0;
-    for (int i = 0; i < context.calibrationDeviceCount; ++i)
+    if (!hasExplicitTargets)
     {
-        if (context.excluded.contains(i))
-            ++excludedInCalibrationRange;
+        for (int i = 0; i < context.calibrationDeviceCount; ++i)
+        {
+            if (context.excluded.contains(i))
+                ++excludedInCalibrationRange;
+        }
     }
 
     if (state == 0)
     {
-        if (excludedInCalibrationRange == context.calibrationDeviceCount)
+        if (!hasExplicitTargets && excludedInCalibrationRange == context.calibrationDeviceCount)
         {
             context.workflow.resetWriteCalibAllState();
             context.workflow.currentMode = app::workflow::Mode::SendRequestData;
@@ -232,10 +246,14 @@ void WriteOperationsPresenter::TickCalibAllWrite(CalibAllWriteContext& context) 
         }
 
         ++index;
-        while (index < context.calibrationDeviceCount && context.excluded.contains(index))
-            ++index;
+        if (!hasExplicitTargets)
+        {
+            while (index < context.calibrationDeviceCount && context.excluded.contains(index))
+                ++index;
+        }
 
-        if (index >= context.calibrationDeviceCount)
+        const int maxCount = hasExplicitTargets ? context.targetRows.size() : context.calibrationDeviceCount;
+        if (index >= maxCount)
         {
             context.workflow.resetWriteCalibAllState();
             context.workflow.currentMode = app::workflow::Mode::SendRequestData;
@@ -244,34 +262,48 @@ void WriteOperationsPresenter::TickCalibAllWrite(CalibAllWriteContext& context) 
             return;
         }
 
-        while (index < context.calibrationDeviceCount)
+        while (index < maxCount)
         {
-            if (context.getState(index).Connected)
+            const int deviceIndex = resolveDeviceIndex(index);
+            if (deviceIndex < 0 || deviceIndex >= context.calibrationDeviceCount)
             {
-                context.requestData(index);
+                ++index;
+                continue;
+            }
+
+            if (context.getState(deviceIndex).Connected)
+            {
+                context.requestData(deviceIndex);
                 ++state;
                 return;
             }
 
-            if (!context.excluded.contains(index))
-                context.onDataSent(QString("Датчик %1 не найден").arg(context.baseAddr + index), false);
+            if (hasExplicitTargets || !context.excluded.contains(deviceIndex))
+                context.onDataSent(QString("Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
             ++index;
         }
         return;
     }
 
+    const int deviceIndex = resolveDeviceIndex(index);
+    if (deviceIndex < 0 || deviceIndex >= context.calibrationDeviceCount)
+    {
+        state = 0;
+        return;
+    }
+
     if (state == 1)
     {
-        if (context.getState(index).Busy)
+        if (context.getState(deviceIndex).Busy)
             return;
 
         ++state;
-        if (context.getState(index).NoError)
+        if (context.getState(deviceIndex).NoError)
         {
-            auto buffer = context.getResult(index);
+            auto buffer = context.getResult(deviceIndex);
             if (buffer == nullptr)
             {
-                context.onDataSent(QString("Датчик %1 не найден ").arg(context.baseAddr + index), false);
+                context.onDataSent(QString("Датчик %1 не найден ").arg(context.baseAddr + deviceIndex), false);
             }
             else
             {
@@ -284,24 +316,24 @@ void WriteOperationsPresenter::TickCalibAllWrite(CalibAllWriteContext& context) 
                     context.setGasMix1,
                     context.setGasMix2,
                     context.setGasMix3,
-                    index);
+                    deviceIndex);
                 if (!sent)
                     context.onDataSent(QString("Невозможно градуировать датчик %1 выбранным ПГС")
-                        .arg(context.baseAddr + index), false);
+                        .arg(context.baseAddr + deviceIndex), false);
             }
         }
         else
         {
-            context.onDataSent(QString("Датчик %1 не найден ").arg(context.baseAddr + index), false);
+            context.onDataSent(QString("Датчик %1 не найден ").arg(context.baseAddr + deviceIndex), false);
             state = 0;
         }
         return;
     }
 
-    if (context.getState(index).NoError)
-        context.onDataSent("Отградуирован датчик " + QString::number(context.baseAddr + index), true);
+    if (context.getState(deviceIndex).NoError)
+        context.onDataSent("Отградуирован датчик " + QString::number(context.baseAddr + deviceIndex), true);
     else
-        context.onDataSent("Ошибка подтверждения от датчика " + QString::number(context.baseAddr + index), false);
+        context.onDataSent("Ошибка подтверждения от датчика " + QString::number(context.baseAddr + deviceIndex), false);
     state = 0;
 }
 } // namespace app::ui::presenters

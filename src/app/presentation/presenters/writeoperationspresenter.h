@@ -54,6 +54,7 @@ public:
     {
         app::workflow::WorkflowController& workflow;
         const QVector<int>& excluded;
+        const QVector<int>& targetRows;
         int calibrationDeviceCount = 0;
         int baseAddr = 0;
         int currentGasMix = 0;

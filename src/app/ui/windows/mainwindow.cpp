@@ -1903,6 +1903,7 @@ void MainWindow::tempCorrButton()
 void MainWindow::resetWriteCalibAllState()
 {
     workflow.resetWriteCalibAllState();
+    calibrationTargetRowsInProgress.clear();
     if (selectionCalibrationInProgress)
     {
         excluded = excludedBackupForSelection;
@@ -2220,6 +2221,7 @@ void MainWindow::handleWriteCalibAllMode(int addr)
     app::ui::presenters::WriteOperationsPresenter::CalibAllWriteContext context{
         workflow,
         excluded,
+        calibrationTargetRowsInProgress,
         activePollDeviceCountForTab(Tabs::calibrationTab),
         addr,
         currentGasMix,
@@ -2482,9 +2484,11 @@ void MainWindow::calibrateAll()
     std::sort(selectedRowsEligible.begin(), selectedRowsEligible.end());
 
     QVector<int> targetRows;
+    calibrationTargetRowsInProgress.clear();
     if (selectedRowsRaw.size() > 1)
     {
         targetRows = selectedRowsEligible;
+        calibrationTargetRowsInProgress = targetRows;
     }
     else
     {

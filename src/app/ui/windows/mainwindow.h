@@ -141,6 +141,7 @@ private:
     QHash<int, QPointer<app::ui::trend::TrendWindow>> trendWindows;
     QHash<int, QPointer<app::ui::systeminfo::SystemInfoWindow>> systemInfoWindows;
     QVector<int> excludedBackupForSelection;
+    QVector<int> calibrationTargetRowsInProgress;
     bool selectionCalibrationInProgress = false;
 
     void readSettingsFile();
