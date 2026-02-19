@@ -428,7 +428,9 @@ void SgitemProtocol::ResetCalibration()
    {
        codec = &legacyCodec;
        clearCalibrationFields(data);
-       legacy.WriteAllData(slaveAddr, BuildLegacyPayload());
+       // Legacy 2.0 uses dedicated reset-calibration command (offset 20, len 40).
+       // Writing full payload here may corrupt calibration-related fields on some devices.
+       legacy.ResetCalibration(slaveAddr);
    }
 }
 

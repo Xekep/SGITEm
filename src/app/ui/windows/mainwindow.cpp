@@ -3742,8 +3742,18 @@ void MainWindow::timerOverflow2()
 
 void MainWindow::clearSystemInfoTable(QTableWidget* table)
 {
+    if (table == nullptr)
+        return;
+
+    const QColor normalBg = table->palette().base().color();
     for (int i = 0; i < table->rowCount(); i++)
-        table->item(i, 0)->setText("");
+    {
+        auto* item = table->item(i, 0);
+        if (item == nullptr)
+            continue;
+        item->setText("");
+        item->setBackground(normalBg);
+    }
 }
 
 void MainWindow::populateSystemInfoTable(QTableWidget* table,
@@ -3942,6 +3952,17 @@ void MainWindow::populateSystemInfoTable(QTableWidget* table,
     table->item(27,0)->setText(hasTempComp ? QString::number(data.tcT0) : "N/A");
     table->item(28,0)->setText(hasTempComp ? QString::number(data.tcT1) : "N/A");
     table->item(29,0)->setText(hasTempComp ? QString::number(data.tcT2) : "N/A");
+
+    // Re-apply NaN highlighting for values represented as text.
+    for (int row = 0; row < table->rowCount(); ++row)
+    {
+        auto* item = table->item(row, 0);
+        if (item == nullptr)
+            continue;
+        const QString text = item->text().trimmed();
+        const bool isNaN = text.compare("NaN", Qt::CaseInsensitive) == 0;
+        item->setBackground(isNaN ? errorBg : normalBg);
+    }
 }
 
 void MainWindow::aboutButton()

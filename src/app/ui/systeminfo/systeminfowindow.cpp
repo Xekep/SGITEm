@@ -148,7 +148,7 @@ void SystemInfoWindow::showContextMenuForRow(int row, const QPoint& globalPos)
 
     if (row >= kRowCalibrationResetFirst && row <= kRowCalibrationResetLast && allowResetCalibrationAction)
     {
-        auto* action = menu.addAction("Сбросить градуировку");
+        auto* action = menu.addAction("Обнулить градуировку");
         connect(action, &QAction::triggered, this, [this]() {
             emit contextActionRequested(absoluteAddr, ContextAction::ResetCalibration);
         });
