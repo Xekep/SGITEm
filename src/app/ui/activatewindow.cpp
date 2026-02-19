@@ -1,7 +1,9 @@
-#include "app/ui/activatewindow.h"
+﻿#include "app/ui/activatewindow.h"
+#include "app/ui/mainwindow.h"
 #include "app/ui/windowchrome.h"
 #include "ui_activatewindow.h"
 #include "build_version.h"
+#include <QMetaObject>
 
 namespace app::ui
 {
@@ -25,13 +27,18 @@ LicenseWindow::LicenseWindow(QWidget *parent) :
 
     connect(ui->okayButton, &QPushButton::clicked, this, &LicenseWindow::close);
     connect(ui->deleteKeyButton, &QPushButton::clicked, this, &LicenseWindow::deleteKeyButton);
-    connect(this, SIGNAL(registered()), parent, SLOT(registered()));
+    if (auto* mw = qobject_cast<MainWindow*>(parent))
+    {
+        connect(this, &LicenseWindow::registered, mw, [mw]() {
+            QMetaObject::invokeMethod(mw, "registered");
+        });
+    }
 
-    QString text = QString("Ключ выдан %1\r\n").arg(activate.GetOrgName());
+    QString text = QString("Ключ выдан: %1\r\n").arg(activate.GetOrgName());
 
     QString date = activate.GetExpireDate();
     if(!date.isEmpty())
-        text.append("Дата истечения срока действия " + activate.GetExpireDate() + "\r\n");
+        text.append("Дата истечения срока действия: " + activate.GetExpireDate() + "\r\n");
 
     text.append("\r\n");
 
@@ -41,7 +48,7 @@ LicenseWindow::LicenseWindow(QWidget *parent) :
     if(activate.GetKeyInfo("sn"))
             text.append("Изменение серийного номера\r\n");
 
-    if(activate.GetKeyInfo("thresolds"))
+    if(activate.GetKeyInfo("Thresholds"))
             text.append("Изменение порогов\r\n");
 
     if(activate.GetKeyInfo("lifecounter"))
@@ -54,7 +61,7 @@ LicenseWindow::LicenseWindow(QWidget *parent) :
             text.append("Изменение типа датчика\r\n");
 
     if(activate.GetKeyInfo("sysinfo"))
-            text.append("Системные настройки\r\n");
+            text.append("Системная информация\r\n");
 
     if(activate.GetKeyInfo("calibration"))
             text.append("Градуировка\r\n");
@@ -62,7 +69,7 @@ LicenseWindow::LicenseWindow(QWidget *parent) :
     if(activate.GetKeyInfo("tcomp"))
             text.append("Температурная компенсация\r\n");
 
-    if(activate.GetKeyInfo("tthresolds"))
+    if(activate.GetKeyInfo("tThresholds"))
             text.append("Изменение температурных порогов\r\n");
 
     ui->plainTextEdit->setPlainText(text);
@@ -81,6 +88,7 @@ LicenseWindow::~LicenseWindow()
     delete ui;
 }
 } // namespace app::ui
+
 
 
 

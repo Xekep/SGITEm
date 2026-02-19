@@ -25,7 +25,9 @@ public:
         int tempValue = 0;
 
         std::function<bool(int)> isConnected;
+        std::function<domain::DeviceState(int)> getState;
         std::function<void(int)> requestData;
+        std::function<std::unique_ptr<domain::SgitemData>(int)> getResult;
         std::function<void(int, int8_t)> setTempCorr;
         std::function<void(const QString&, bool)> onDataSent;
         std::function<void()> onEndSending;

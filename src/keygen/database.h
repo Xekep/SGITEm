@@ -1,4 +1,4 @@
-#ifndef DATABASE_H
+﻿#ifndef DATABASE_H
 #define DATABASE_H
 
 #include <QObject>
@@ -24,14 +24,14 @@ struct KeyInfo
     QString Comment;
     bool Expire;
     bool SN;
-    bool Thresolds;
+    bool Thresholds;
     bool LifeCounter;
     bool Valve;
     bool SensorType;
     bool DeviceClass;
     bool Calibration;
     bool SysInfo;
-    bool TempThresolds;
+    bool TempThresholds;
     bool TempCompensation;
 };
 
@@ -70,3 +70,4 @@ signals:
 } // namespace app::keygen
 
 #endif // DATABASE_H
+

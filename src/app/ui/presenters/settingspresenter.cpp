@@ -65,7 +65,7 @@ void SettingsPresenter::Tick(Context& context) const
     else if (context.workflow.currentMode == app::workflow::Mode::WaitResponse)
     {
         const auto state = context.session.GetState();
-        if (state.Bisy)
+        if (state.Busy)
             return;
 
         if (state.NoError)
@@ -79,7 +79,7 @@ void SettingsPresenter::Tick(Context& context) const
     else if (context.workflow.currentMode == app::workflow::Mode::WaitWriteOk)
     {
         const auto state = context.session.GetState();
-        if (state.Bisy)
+        if (state.Busy)
             return;
 
         if (state.NoError)
@@ -119,3 +119,4 @@ void SettingsPresenter::Tick(Context& context) const
     }
 }
 } // namespace app::ui::presenters
+

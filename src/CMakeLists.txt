@@ -86,7 +86,6 @@ set(SGITEM_SOURCES
     app/ui/settingswindow.cpp
     app/core/settings.cpp
     app/ui/loadingwindow.cpp
-    app/core/journal.cpp
     app/ui/progresswindow.cpp
     app/ui/enteringkeycode.cpp
     app/ui/activatewindow.cpp
@@ -110,6 +109,12 @@ set(SGITEM_SOURCES
     app/ui/presenters/pollingpresenter.cpp
     app/ui/presenters/writeoperationspresenter.cpp
     app/ui/presenters/operationqueuepresenter.cpp
+    app/ui/presenters/systeminfotablepresenter.cpp
+    app/ui/presenters/tablerowstatepresenter.cpp
+    app/ui/presenters/devicecontextmenupresenter.cpp
+    app/ui/presenters/devicetablepresenter.cpp
+    app/ui/presenters/primarysettingswritepresenter.cpp
+    app/ui/presenters/primarysettingsreadpresenter.cpp
     protocol/protocolcodec.cpp
 )
 
@@ -124,7 +129,6 @@ set(SGITEM_HEADERS
     app/ui/settingswindow.h
     app/core/settings.h
     app/ui/loadingwindow.h
-    app/core/journal.h
     app/ui/progresswindow.h
     app/ui/enteringkeycode.h
     app/ui/activatewindow.h
@@ -151,6 +155,12 @@ set(SGITEM_HEADERS
     app/ui/presenters/pollingpresenter.h
     app/ui/presenters/writeoperationspresenter.h
     app/ui/presenters/operationqueuepresenter.h
+    app/ui/presenters/systeminfotablepresenter.h
+    app/ui/presenters/tablerowstatepresenter.h
+    app/ui/presenters/devicecontextmenupresenter.h
+    app/ui/presenters/devicetablepresenter.h
+    app/ui/presenters/primarysettingswritepresenter.h
+    app/ui/presenters/primarysettingsreadpresenter.h
     app/ui/theme.h
     protocol/protocolcodec.h
 )

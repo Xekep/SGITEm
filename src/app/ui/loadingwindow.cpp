@@ -1,4 +1,5 @@
 #include "app/ui/loadingwindow.h"
+#include "app/ui/mainwindow.h"
 #include "ui_loadingwindow.h"
 
 namespace app::ui
@@ -10,8 +11,9 @@ LoadingWindow::LoadingWindow(QWidget *parent) :
     ui->setupUi(this);
     setFixedSize(size());
     setWindowFlag(Qt::WindowMaximizeButtonHint, false);
-    connect(parent, SIGNAL(verifyData(bool)), SLOT(verifyData(bool)));
-    connect(ui->pushButton, SIGNAL(clicked()), SLOT(close()));
+    if (auto* mw = qobject_cast<MainWindow*>(parent))
+        connect(mw, &MainWindow::verifyData, this, &LoadingWindow::verifyData);
+    connect(ui->pushButton, &QPushButton::clicked, this, &LoadingWindow::close);
     setAttribute(Qt::WA_DeleteOnClose);
 
     movie = new QMovie(":/icons/rolling.gif");

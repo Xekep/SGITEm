@@ -1,4 +1,4 @@
-#ifndef KEYGEN_H
+﻿#ifndef KEYGEN_H
 #define KEYGEN_H
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -19,7 +19,7 @@ private:
     std::map<int,bool> options;
     int orgID;
 public:
-    enum options {SN, Thresolds, LifeCounter, Valve, SensorType, DeviceClass, Calibration, SysInfo, TempThresolds, TempCompensation};
+    enum options {SN, Thresholds, LifeCounter, Valve, SensorType, DeviceClass, Calibration, SysInfo, TempThresholds, TempCompensation};
 
     void SetOptions(const std::map<int,bool> options);
     std::map<int,bool> GetOptions();
@@ -37,3 +37,4 @@ public:
 } // namespace app::keygen
 
 #endif // KEYGEN_H
+

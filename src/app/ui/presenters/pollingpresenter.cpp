@@ -33,7 +33,7 @@ bool PollingPresenter::Tick(Context& context) const
 void PollingPresenter::HandleWaitConnect(Context& context) const
 {
     const auto state = context.getState(context.workflow.pollIndex);
-    if (state.Bisy)
+    if (state.Busy)
     {
         context.onBusy();
         return;
@@ -105,7 +105,7 @@ void PollingPresenter::HandleWaitResponse(Context& context) const
     if (!context.excluded.contains(context.workflow.pollIndex))
     {
         const auto state = context.getState(context.workflow.pollIndex);
-        if (state.Bisy)
+        if (state.Busy)
         {
             context.onBusy();
             return;
@@ -141,3 +141,4 @@ void PollingPresenter::HandleWaitResponse(Context& context) const
     context.workflow.advancePollIndex(context.excluded, context.activeMaxIndex);
 }
 } // namespace app::ui::presenters
+

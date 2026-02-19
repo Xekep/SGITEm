@@ -9,7 +9,7 @@ Loading::Loading(QWidget *parent) :
 {
     ui->setupUi(this);
 
-    QMovie *movie = new QMovie(":/icons/rolling.gif");
+    QMovie *movie = new QMovie(":/icons/rolling.gif", QByteArray(), ui->gifLabel);
     ui->gifLabel->setMovie(movie);
     movie->start();
 }
@@ -18,7 +18,6 @@ Loading::Loading(QWidget *parent) :
 
 Loading::~Loading()
 {
-    //delete movie;
     delete ui;
 }
 } // namespace app::ui

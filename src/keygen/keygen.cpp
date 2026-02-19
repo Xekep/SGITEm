@@ -1,4 +1,4 @@
-#include "keygen.h"
+﻿#include "keygen.h"
 
 namespace app::keygen
 {
@@ -36,13 +36,13 @@ QString keygen::GetKey()
 {
     QJsonObject json;
     json["sn"] = options[SN];
-    json["thresolds"] = options[Thresolds];
+    json["Thresholds"] = options[Thresholds];
     json["lifecounter"] = options[LifeCounter];
     json["sensortype"] = options[SensorType];
     json["deviceclass"] = options[DeviceClass];
     json["calibration"] = options[Calibration];
     json["sysinfo"] = options[SysInfo];
-    json["tthresolds"] = options[TempThresolds];
+    json["tThresholds"] = options[TempThresholds];
     json["tcomp"] = options[TempCompensation];
     json["hwid"] = HWID;
     json["orgname"] = orgName;
@@ -65,13 +65,13 @@ bool keygen::ParseKey(QString key)
     options.clear();
 
     options.insert({ SN, json["sn"].toBool() });
-    options.insert({ Thresolds, json["thresolds"].toBool() });
+    options.insert({ Thresholds, json["Thresholds"].toBool() });
     options.insert({ LifeCounter, json["lifecounter"].toBool() });
     options.insert({ SensorType, json["sensortype"].toBool() });
     options.insert({ DeviceClass, json["deviceclass"].toBool() });
     options.insert({ Calibration, json["calibration"].toBool() });
     options.insert({ SysInfo, json["sysinfo"].toBool() });
-    options.insert({ TempThresolds, json["tthresolds"].toBool() });
+    options.insert({ TempThresholds, json["tThresholds"].toBool() });
     options.insert({ TempCompensation, json["tcomp"].toBool() });
     orgName = json["orgname"].toString();
     HWID = json["hwid"].toString();
@@ -101,4 +101,5 @@ QString keygen::GetExpireDate()
     return expireDate;
 }
 } // namespace app::keygen
+
 

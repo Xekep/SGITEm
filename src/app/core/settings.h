@@ -1,4 +1,4 @@
-#ifndef SETTINGS_H
+﻿#ifndef SETTINGS_H
 #define SETTINGS_H
 
 #include <QSettings>
@@ -28,11 +28,11 @@ private:
     QString toString(float value);
 
 public:
-    float MethaneThresold1;
-    float MethaneThresold2;
+    float MethaneThreshold1;
+    float MethaneThreshold2;
     float MethaneOverload;
-    float CarbonMonoxideThresold1;
-    float CarbonMonoxideThresold2;
+    float CarbonMonoxideThreshold1;
+    float CarbonMonoxideThreshold2;
     float CarbonMonoxideOverload;
     float MethaneGasMix1;
     float MethaneGasMix2;
@@ -49,3 +49,4 @@ public:
 } // namespace app::core
 
 #endif // SETTINGS_H
+

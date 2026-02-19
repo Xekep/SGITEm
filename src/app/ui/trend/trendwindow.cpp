@@ -1063,31 +1063,31 @@ QVector<TrendEventPoint> TrendWindow::DetectEvents(uint16_t currentFlags, const 
     const auto curr = domain::SgitemData::_iFlags::fromUINT16(currentFlags);
 
     const auto hasThreshold1 = [](const domain::SgitemData::_iFlags& f) {
-        return f.Thresold1 || f.Thresold2 || f.Overlaod;
+        return f.Threshold1 || f.Threshold2 || f.Overload;
     };
     const auto hasThreshold2 = [](const domain::SgitemData::_iFlags& f) {
-        return f.Thresold2 || f.Overlaod;
+        return f.Threshold2 || f.Overload;
     };
 
-    if (prev.Overlaod && !curr.Overlaod)
+    if (prev.Overload && !curr.Overload)
         addEvent("Перегрузка снята", 2, TrendEventCategory::GasThreshold);
     if (hasThreshold2(prev) && !hasThreshold2(curr))
         addEvent("Порог 2 снят", 2, TrendEventCategory::GasThreshold);
     if (hasThreshold1(prev) && !hasThreshold1(curr))
         addEvent("Порог 1 снят", 1, TrendEventCategory::GasThreshold);
 
-    if (curr.Thresold1 && !hasThreshold1(prev))
+    if (curr.Threshold1 && !hasThreshold1(prev))
         addEvent("Порог 1", 1, TrendEventCategory::GasThreshold);
-    else if (curr.Thresold2 && !hasThreshold2(prev))
+    else if (curr.Threshold2 && !hasThreshold2(prev))
         addEvent("Порог 2", 2, TrendEventCategory::GasThreshold);
-    else if (curr.Overlaod && !prev.Overlaod)
+    else if (curr.Overload && !prev.Overload)
         addEvent("Перегрузка", 2, TrendEventCategory::GasThreshold);
 
     const auto hasTempThreshold1 = [](const domain::SgitemData::_iFlags& f) {
-        return f.TempThresold1 || f.TempThresold2;
+        return f.TempThreshold1 || f.TempThreshold2;
     };
     const auto hasTempThreshold2 = [](const domain::SgitemData::_iFlags& f) {
-        return f.TempThresold2;
+        return f.TempThreshold2;
     };
 
     if (hasTempThreshold2(prev) && !hasTempThreshold2(curr))
@@ -1095,15 +1095,15 @@ QVector<TrendEventPoint> TrendWindow::DetectEvents(uint16_t currentFlags, const 
     if (hasTempThreshold1(prev) && !hasTempThreshold1(curr))
         addEvent("Темп. порог 1 снят", 0, TrendEventCategory::TemperatureThreshold);
 
-    if (curr.TempThresold1 && !hasTempThreshold1(prev))
+    if (curr.TempThreshold1 && !hasTempThreshold1(prev))
         addEvent("Темп. порог 1", 0, TrendEventCategory::TemperatureThreshold);
-    else if (curr.TempThresold2 && !hasTempThreshold2(prev))
+    else if (curr.TempThreshold2 && !hasTempThreshold2(prev))
         addEvent("Темп. порог 2", 0, TrendEventCategory::TemperatureThreshold);
 
     if (prev.ValveOpen != curr.ValveOpen)
         addEvent(curr.ValveOpen ? "Клапан открыт" : "Открытие клапана снято", 0, TrendEventCategory::ValveState);
-    if (prev.VavlveClosed != curr.VavlveClosed)
-        addEvent(curr.VavlveClosed ? "Клапан закрыт" : "Закрытие клапана снято", 0, TrendEventCategory::ValveState);
+    if (prev.ValveClosed != curr.ValveClosed)
+        addEvent(curr.ValveClosed ? "Клапан закрыт" : "Закрытие клапана снято", 0, TrendEventCategory::ValveState);
     if (!prev.ValveBroken && curr.ValveBroken)
         addEvent("Неисправность клапана", 0, TrendEventCategory::ValveState);
     if (!prev.SensorBroken && curr.SensorBroken)
@@ -1116,6 +1116,7 @@ QVector<TrendEventPoint> TrendWindow::DetectEvents(uint16_t currentFlags, const 
 }
 
 } // namespace app::ui::trend
+
 
 
 

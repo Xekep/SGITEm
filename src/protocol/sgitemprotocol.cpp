@@ -1,4 +1,4 @@
-#include "protocol/sgitemprotocol.h"
+﻿#include "protocol/sgitemprotocol.h"
 #include <QDate>
 #include <algorithm>
 #include <cstring>
@@ -84,13 +84,13 @@ bool SgitemProtocol::BeginOperation()
     if (!busy.compare_exchange_strong(expected, true))
         return false;
 
-    bisy = true;
+    isBusy = true;
     return true;
 }
 
 void SgitemProtocol::EndOperation()
 {
-    bisy = false;
+    isBusy = false;
     busy.store(false);
     readInProgress = false;
     readProbeIndex = -1;
@@ -446,6 +446,13 @@ void SgitemProtocol::SetTempCorr(int8_t temp)
         ModbusWriteFinished(false);
         return;
     }
+
+    if (data.Type.SensorType == FLAG_CO_TYPE)
+    {
+        ModbusWriteFinished(false);
+        return;
+    }
+
     data.dT = temp - data.rT;
     std::vector<uint16_t> buff;
     buff.push_back(data.dT);
@@ -618,14 +625,14 @@ void SgitemProtocol::SetPrimarySettings(const domain::PrimarySettings& settings)
         return;
     }
 
-    if (settings.flags.Thresolds)
+    if (settings.flags.Thresholds)
     {
         data.P1 = settings.P1;
         data.P2 = settings.P2;
         data.Pr = settings.Pr;
     }
 
-    if (settings.flags.TempThresolds)
+    if (settings.flags.TempThresholds)
     {
         data.tP1 = settings.tP1;
         data.tP2 = settings.tP2;
@@ -740,7 +747,7 @@ domain::DeviceState SgitemProtocol::GetState()
 
     state.NoError = IsModern() ? (modbus.Error() == NoError) : (legacy.Error() == LegacyNoError);
     state.Connected = !_notconnected && (modernConnected || legacyConnected || modbus.State() == NowConnected);
-    state.Bisy = bisy;
+    state.Busy = isBusy;
     return state;
 }
 
@@ -776,5 +783,7 @@ void SgitemProtocol::Disconnect()
     }
 }
 } // namespace protocol
+
+
 
 

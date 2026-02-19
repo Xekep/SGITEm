@@ -1,4 +1,4 @@
-#ifndef SGITEM_H
+﻿#ifndef SGITEM_H
 #define SGITEM_H
 
 #include <QObject>
@@ -20,19 +20,19 @@ struct TempComp
 
 struct PrimarySettings
 {
-    numeric::fixed P1;               //	Порог 1
-    numeric::fixed P2;               //	Порог 2
-    numeric::fixed Pr;               //	Перегрузка
-    int8_t tP1;             //	Темп. Порог 1
-    int8_t tP2;             //	Темп. Порог 2
-    SgitemData::_Type Type; //	Тип датчика
-    uint8_t Nnum;           //	Сетевой номер
-    uint8_t Valv;           //	Работа с клапаном
-    uint16_t Snum;          //	Серийный номер
-    uint16_t Livecnt;       //	Счетчик жизни
+    numeric::fixed P1;               //	РџРѕСЂРѕРі 1
+    numeric::fixed P2;               //	РџРѕСЂРѕРі 2
+    numeric::fixed Pr;               //	РџРµСЂРµРіСЂСѓР·РєР°
+    int8_t tP1;             //	РўРµРјРї. РџРѕСЂРѕРі 1
+    int8_t tP2;             //	РўРµРјРї. РџРѕСЂРѕРі 2
+    SgitemData::_Type Type; //	РўРёРї РґР°С‚С‡РёРєР°
+    uint8_t Nnum;           //	РЎРµС‚РµРІРѕР№ РЅРѕРјРµСЂ
+    uint8_t Valv;           //	Р Р°Р±РѕС‚Р° СЃ РєР»Р°РїР°РЅРѕРј
+    uint16_t Snum;          //	РЎРµСЂРёР№РЅС‹Р№ РЅРѕРјРµСЂ
+    uint16_t Livecnt;       //	РЎС‡РµС‚С‡РёРє Р¶РёР·РЅРё
     struct {
-        unsigned short Thresolds:1;
-        unsigned short TempThresolds:1;
+        unsigned short Thresholds:1;
+        unsigned short TempThresholds:1;
         unsigned short SensorType:1;
         unsigned short DeviceClass:1;
         unsigned short Valve:1;
@@ -48,7 +48,7 @@ struct PrimarySettings
 struct DeviceState
 {
     unsigned short Connected:1;
-    unsigned short Bisy:1;
+    unsigned short Busy:1;
     unsigned short NoError:1;
 
 };
@@ -83,3 +83,4 @@ public:
 } // namespace domain
 
 #endif // SGITEM_H
+

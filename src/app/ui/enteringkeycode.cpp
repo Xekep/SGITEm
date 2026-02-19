@@ -1,5 +1,7 @@
 #include "app/ui/enteringkeycode.h"
+#include "app/ui/mainwindow.h"
 #include "ui_enteringkeycode.h"
+#include <QMetaObject>
 
 namespace app::ui
 {
@@ -30,7 +32,12 @@ EnteringKeyCode::EnteringKeyCode(QWidget *parent) :
     });
 
     connect(ui->registerButton, &QPushButton::clicked, this, &EnteringKeyCode::registerButton);
-    connect(this, SIGNAL(registered()), parent, SLOT(registered()));
+    if (auto* mw = qobject_cast<MainWindow*>(parent))
+    {
+        connect(this, &EnteringKeyCode::registered, mw, [mw]() {
+            QMetaObject::invokeMethod(mw, "registered");
+        });
+    }
     ui->hwidEdit->setText(QString(activate.GetHWID().toHex()));
 }
 

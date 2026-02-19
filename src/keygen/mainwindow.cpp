@@ -15,8 +15,8 @@ MainWindow::MainWindow(QWidget *parent) :
     TableKeysIni();
     TableOptionsIni();
 
-    connect(&db, SIGNAL(ReadOrgsFinish()), SLOT(DBReadOrganisations()));
-    connect(&db, SIGNAL(ReadKeysFinish()), SLOT(DBReadKeys()));
+    connect(&db, &Database::ReadOrgsFinish, this, &MainWindow::DBReadOrganisations);
+    connect(&db, &Database::ReadKeysFinish, this, &MainWindow::DBReadKeys);
     connect(&db, &Database::OrgSuccess, [this]()
     {
         auto model = ui->keyLogTableView->model();
@@ -71,13 +71,13 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->copyKeyButton->setToolTip("Копировать ключ в буфер обмена");
     ui->lineComment->setToolTip("Комментарий к ключу");
 
-    connect(ui->lineOrg, SIGNAL(textChanged(const QString&)), this, SLOT(GenerateKey()));
-    connect(ui->orgID, SIGNAL(textChanged(const QString&)), this, SLOT(GenerateKey()));
-    connect(ui->lineHWID, SIGNAL(textChanged(const QString&)), this, SLOT(GenerateKey()));
-    connect(ui->checkBox, SIGNAL(clicked()), this, SLOT(GenerateKey()));
-    connect(ui->dateEdit, SIGNAL(dateChanged(const QDate&)), this, SLOT(GenerateKey()));
-    connect(ui->pushButton, SIGNAL(clicked()), this, SLOT(GenerateKey()));
-    connect(ui->addKeyToDbButton, SIGNAL(clicked()), this, SLOT(DBAddKey()));
+    connect(ui->lineOrg, &QLineEdit::textChanged, this, &MainWindow::GenerateKey);
+    connect(ui->orgID, &QLineEdit::textChanged, this, &MainWindow::GenerateKey);
+    connect(ui->lineHWID, &QLineEdit::textChanged, this, &MainWindow::GenerateKey);
+    connect(ui->checkBox, &QCheckBox::clicked, this, &MainWindow::GenerateKey);
+    connect(ui->dateEdit, &QDateEdit::dateChanged, this, &MainWindow::GenerateKey);
+    connect(ui->pushButton, &QPushButton::clicked, this, &MainWindow::GenerateKey);
+    connect(ui->addKeyToDbButton, &QPushButton::clicked, this, &MainWindow::DBAddKey);
 
     ui->comboBox->addItem("Нет профиля");
     ui->comboBox->addItem("Ремонт");
@@ -121,7 +121,7 @@ void MainWindow::TableOptionsIni()
         ui->tableWidget->setItem(i,1, item);
     }
     ui->tableWidget->resizeColumnsToContents();
-    connect(ui->tableWidget, SIGNAL(cellChanged(int, int)), this, SLOT(changeTable()));
+    connect(ui->tableWidget, &QTableWidget::cellChanged, this, &MainWindow::changeTable);
     ui->tableWidget->setSelectionMode(QAbstractItemView::NoSelection);
 }
 
@@ -259,12 +259,12 @@ void MainWindow::TableKeysIni()
         }
         ui->comboBox->setCurrentIndex(0);
         ui->tableWidget->item(0, 1)->setCheckState( key.SN ? Qt::Checked : Qt::Unchecked);
-        ui->tableWidget->item(1, 1)->setCheckState( key.Thresolds ? Qt::Checked : Qt::Unchecked);
+        ui->tableWidget->item(1, 1)->setCheckState( key.Thresholds ? Qt::Checked : Qt::Unchecked);
         ui->tableWidget->item(2, 1)->setCheckState( key.LifeCounter ? Qt::Checked : Qt::Unchecked);
         ui->tableWidget->item(3, 1)->setCheckState( key.SensorType ? Qt::Checked : Qt::Unchecked);
         ui->tableWidget->item(4, 1)->setCheckState( key.DeviceClass ? Qt::Checked : Qt::Unchecked);
         ui->tableWidget->item(5, 1)->setCheckState( key.SysInfo ? Qt::Checked : Qt::Unchecked);
-        ui->tableWidget->item(6, 1)->setCheckState( key.TempThresolds ? Qt::Checked : Qt::Unchecked);
+        ui->tableWidget->item(6, 1)->setCheckState( key.TempThresholds ? Qt::Checked : Qt::Unchecked);
         ui->tableWidget->item(7, 1)->setCheckState( key.TempCompensation ? Qt::Checked : Qt::Unchecked);
         ui->tableWidget->item(8, 1)->setCheckState( key.Calibration ? Qt::Checked : Qt::Unchecked);
         ui->tableWidget->blockSignals(false);
@@ -379,12 +379,12 @@ void MainWindow::DBAddKey()
     KeyInfo key;
 
     key.SN = ui->tableWidget->item(0, 1)->checkState();
-    key.Thresolds = ui->tableWidget->item(1, 1)->checkState();
+    key.Thresholds = ui->tableWidget->item(1, 1)->checkState();
     key.LifeCounter = ui->tableWidget->item(2, 1)->checkState();
     key.SensorType = ui->tableWidget->item(3, 1)->checkState();
     key.DeviceClass = ui->tableWidget->item(4, 1)->checkState();
     key.SysInfo = ui->tableWidget->item(5, 1)->checkState();
-    key.TempThresolds = ui->tableWidget->item(6, 1)->checkState();
+    key.TempThresholds = ui->tableWidget->item(6, 1)->checkState();
     key.TempCompensation = ui->tableWidget->item(7, 1)->checkState();
     key.Calibration = ui->tableWidget->item(8, 1)->checkState();
 
@@ -447,12 +447,12 @@ void MainWindow::GenerateKey()
     }
     std::map<int, bool> options;
     options.insert({keygen::SN, ui->tableWidget->item(0, 1)->checkState()});
-    options.insert({keygen::Thresolds, ui->tableWidget->item(1, 1)->checkState()});
+    options.insert({keygen::Thresholds, ui->tableWidget->item(1, 1)->checkState()});
     options.insert({keygen::LifeCounter, ui->tableWidget->item(2, 1)->checkState()});
     options.insert({keygen::SensorType, ui->tableWidget->item(3, 1)->checkState()});
     options.insert({keygen::DeviceClass, ui->tableWidget->item(4, 1)->checkState()});
     options.insert({keygen::SysInfo, ui->tableWidget->item(5, 1)->checkState()});
-    options.insert({keygen::TempThresolds, ui->tableWidget->item(6, 1)->checkState()});
+    options.insert({keygen::TempThresholds, ui->tableWidget->item(6, 1)->checkState()});
     options.insert({keygen::TempCompensation, ui->tableWidget->item(7, 1)->checkState()});
     options.insert({keygen::Calibration, ui->tableWidget->item(8, 1)->checkState()});
     key.SetOptions(options);
@@ -529,6 +529,7 @@ void MainWindow::on_copyKeyButton_clicked()
 }
 
 } // namespace app::keygen
+
 
 
 

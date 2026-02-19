@@ -1,0 +1,107 @@
+#include "app/ui/presenters/primarysettingsreadpresenter.h"
+
+#include "device/devicesession.h"
+#include "domain/sgitemdata.h"
+
+namespace app::ui::presenters
+{
+namespace
+{
+void addValue(QVector<PrimarySettingsReadPresenter::RowValue>& out, int row, const QString& value)
+{
+    if (row >= 0)
+        out.push_back({row, value});
+}
+} // namespace
+
+PrimarySettingsReadPresenter::Result PrimarySettingsReadPresenter::BuildNoData(const Context& context)
+{
+    Result result{};
+    result.versionText = "n/a";
+
+    addValue(result.values, context.rowVersion, "n/a");
+    addValue(result.values, context.rowAddress, "0");
+    addValue(result.values, context.rowSerial, "0");
+    addValue(result.values, context.rowThreshold1, "0");
+    addValue(result.values, context.rowThreshold2, "0");
+    addValue(result.values, context.rowOverload, "0");
+    addValue(result.values, context.rowTempThreshold1, "0");
+    addValue(result.values, context.rowTempThreshold2, "0");
+    addValue(result.values, context.rowTCompTemp1, QString::number(context.defaultTCompTemp1));
+    addValue(result.values, context.rowTCompTemp2, QString::number(context.defaultTCompTemp2));
+    addValue(result.values, context.rowTCompTemp3, QString::number(context.defaultTCompTemp3));
+    addValue(result.values, context.rowTCompCoeff1, QString::number(context.defaultTCompCoeff1, 'f', 3));
+    addValue(result.values, context.rowTCompCoeff2, QString::number(context.defaultTCompCoeff2, 'f', 3));
+    addValue(result.values, context.rowTCompCoeff3, QString::number(context.defaultTCompCoeff3, 'f', 3));
+    addValue(result.values, context.rowTCompCoeff4, QString::number(context.defaultTCompCoeff4, 'f', 3));
+
+    return result;
+}
+
+PrimarySettingsReadPresenter::Result PrimarySettingsReadPresenter::BuildFromDevice(
+    const Context& context,
+    const domain::SgitemData& data,
+    const device::DeviceCapabilities& caps)
+{
+    Result result{};
+
+    if (caps.supportsExtendedSystemInfo)
+        result.versionText = QString("%1.%2.%3").arg(data.vMaj).arg(data.vMin).arg(data.vBuild);
+    else
+        result.versionText = QString("%1.%2 (limited)").arg(data.vMaj).arg(data.vMin);
+
+    addValue(result.values, context.rowVersion, result.versionText);
+    addValue(result.values, context.rowAddress, QString::number(data.Nnum));
+    addValue(result.values, context.rowSerial, QString::number(data.Snum));
+    addValue(result.values, context.rowThreshold1, QString::fromStdString(data.P1));
+    addValue(result.values, context.rowThreshold2, QString::fromStdString(data.P2));
+    addValue(result.values, context.rowOverload, QString::fromStdString(data.Pr));
+
+    result.lifeCounter = data.Livecnt;
+
+    if (context.hasValveCombo)
+        result.valveIndex = data.Valv ? 0 : 1;
+    if (context.hasClassCombo)
+        result.classIndex = data.Type.DeviceClass == FLAG_DOMESTIC ? 0 : 1;
+    if (context.hasSensorCombo)
+        result.sensorIndex = data.Type.SensorType == FLAG_CO_TYPE ? 1 : 0;
+
+    if (caps.supportsTempThresholds)
+    {
+        addValue(result.values, context.rowTempThreshold1, QString::number(data.tP1));
+        addValue(result.values, context.rowTempThreshold2, QString::number(data.tP2));
+    }
+    else
+    {
+        addValue(result.values, context.rowTempThreshold1, QString::number(context.defaultTempThreshold1));
+        addValue(result.values, context.rowTempThreshold2, QString::number(context.defaultTempThreshold2));
+    }
+
+    const bool methaneSelected = !context.hasSensorCombo || data.Type.SensorType != FLAG_CO_TYPE;
+    if (methaneSelected)
+    {
+        if (caps.supportsTempCompWrite)
+        {
+            addValue(result.values, context.rowTCompTemp1, QString::number(data.tcT0));
+            addValue(result.values, context.rowTCompTemp2, QString::number(data.tcT1));
+            addValue(result.values, context.rowTCompTemp3, QString::number(data.tcT2));
+            addValue(result.values, context.rowTCompCoeff1, QString::fromStdString(data.tcC0.toString(4)));
+            addValue(result.values, context.rowTCompCoeff2, QString::fromStdString(data.tcC1.toString(4)));
+            addValue(result.values, context.rowTCompCoeff3, QString::fromStdString(data.tcC2.toString(4)));
+            addValue(result.values, context.rowTCompCoeff4, QString::fromStdString(data.tcC3.toString(4)));
+        }
+        else
+        {
+            addValue(result.values, context.rowTCompTemp1, QString::number(context.defaultTCompTemp1));
+            addValue(result.values, context.rowTCompTemp2, QString::number(context.defaultTCompTemp2));
+            addValue(result.values, context.rowTCompTemp3, QString::number(context.defaultTCompTemp3));
+            addValue(result.values, context.rowTCompCoeff1, QString::number(context.defaultTCompCoeff1, 'f', 3));
+            addValue(result.values, context.rowTCompCoeff2, QString::number(context.defaultTCompCoeff2, 'f', 3));
+            addValue(result.values, context.rowTCompCoeff3, QString::number(context.defaultTCompCoeff3, 'f', 3));
+            addValue(result.values, context.rowTCompCoeff4, QString::number(context.defaultTCompCoeff4, 'f', 3));
+        }
+    }
+
+    return result;
+}
+} // namespace app::ui::presenters

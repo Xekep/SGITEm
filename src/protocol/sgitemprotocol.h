@@ -61,7 +61,7 @@ private:
     std::atomic_bool busy{false};
     std::mutex dataMutex;
     domain::SgitemData data;
-    bool bisy = false;
+    bool isBusy = false;
     device::Port* port = nullptr;
     bool _notconnected = false;
     bool modernRequested = true;

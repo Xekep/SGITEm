@@ -1,4 +1,4 @@
-#include "database.h"
+﻿#include "database.h"
 
 namespace app::keygen
 {
@@ -26,14 +26,14 @@ void Database::AddKey(KeyInfo key)
     json["OrgID"] = key.OrgID;
     json["Valve"] = key.Valve;
     json["SysInfo"] = key.SysInfo;
-    json["Thresolds"] = key.Thresolds;
+    json["Thresholds"] = key.Thresholds;
     json["Expire"] = key.Expire;
     json["ExpireDate"] = key.ExpireDate;
     json["SensorType"] = key.SensorType;
     json["Calibration"] = key.Calibration;
     json["DeviceClass"] = key.DeviceClass;
     json["LifeCounter"] = key.LifeCounter;
-    json["TempThresolds"] = key.TempThresolds;
+    json["TempThresholds"] = key.TempThresholds;
     json["TempCompensation"] = key.TempCompensation;
     json["Comment"] = key.Comment;
 
@@ -123,14 +123,14 @@ void Database::ReadKeys(int orgID)
                 key.Expire = item["Expire"].toInt();
                 key.ExpireDate = item["ExpireDate"].toString();
                 key.SN = item["SN"].toInt();
-                key.Thresolds = item["Thresolds"].toInt();
+                key.Thresholds = item["Thresholds"].toInt();
                 key.LifeCounter = item["LifeCounter"].toInt();
                 key.Valve = item["Valve"].toInt();
                 key.SensorType = item["SensorType"].toInt();
                 key.DeviceClass = item["DeviceClass"].toInt();
                 key.Calibration = item["Calibration"].toInt();
                 key.SysInfo = item["SysInfo"].toInt();
-                key.TempThresolds = item["TempThresolds"].toInt();
+                key.TempThresholds = item["TempThresholds"].toInt();
                 key.TempCompensation = item["TempCompensation"].toInt();
                 key.CreateDate = item["CreateDate"].toString();
                 key.Comment = item["Comment"].toString();
@@ -184,12 +184,27 @@ void Database::ReadOrganisations()
 void Database::SendRequest(const QString& apiStr, const handleFunc& funcSuccess,
                            const handleFunc& funcErr, Requester::Type type, const QVariantMap& data)
 {
-    Requester *r = new Requester();
+    auto* r = new Requester(this);
     //QSslConfiguration sslConfiguration(QSslConfiguration::defaultConfiguration());
     //sslConfiguration.setProtocol(QSsl::TlsV1_0);
-    r->initRequester("192.168.0.89", 8080, nullptr);
+    bool portOk = false;
+    const int envPort = qEnvironmentVariableIntValue("SGITEM_KEYGEN_API_PORT", &portOk);
+    const int apiPort = portOk ? envPort : 8080;
+    const QString apiHost = qEnvironmentVariable("SGITEM_KEYGEN_API_HOST", "192.168.0.89");
+    r->initRequester(apiHost, apiPort, nullptr);
 
     r->setToken(token);
-    r->sendRequest(apiStr, funcSuccess, funcErr, type, data);
+    const handleFunc successWrapper = [funcSuccess, r](const QJsonObject& obj) {
+        if (funcSuccess != nullptr)
+            funcSuccess(obj);
+        r->deleteLater();
+    };
+    const handleFunc errorWrapper = [funcErr, r](const QJsonObject& obj) {
+        if (funcErr != nullptr)
+            funcErr(obj);
+        r->deleteLater();
+    };
+    r->sendRequest(apiStr, successWrapper, errorWrapper, type, data);
 }
 } // namespace app::keygen
+

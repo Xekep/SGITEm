@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once ('class.mysqlidb.php');
 
 class database
@@ -24,7 +24,7 @@ class database
     {
         $this->db->where("ID", $keydata['OrgID']);
         if(!$this->db->has("organisations"))
-            throw new Exception('Ошибка добавления ключа в базу');
+            throw new Exception('РћС€РёР±РєР° РґРѕР±Р°РІР»РµРЅРёСЏ РєР»СЋС‡Р° РІ Р±Р°Р·Сѓ');
 
         $ExpDateTime = $keydata['expiration'];
         if($keydata['expire'])
@@ -44,12 +44,12 @@ class database
             'createdate' => $this->db->now(),
             'expire' => $keydata['expire'],
             'sn' => $keydata['sn'],
-            'thresolds' => $keydata['thresolds'],
+            'Thresholds' => $keydata['Thresholds'],
             'lifecounter' => $keydata['lifecounter'],
             'sensortype' => $keydata['sensortype'],
             'deviceclass' => $keydata['deviceclass'],
             'sysinfo' => $keydata['sysinfo'],
-            'tthresolds' => $keydata['tthresolds'],
+            'tThresholds' => $keydata['tThresholds'],
             'tcomp' => $keydata['tcomp'],
             'calibration' => $keydata['calibration'],
 			'comment' => '',
@@ -83,7 +83,7 @@ class database
     public function deleteorganisation($orgid)
     {
         if ($this->db->where('OrgID', $orgid)->getValue('sgitemkeys', 'count(*)') != 0)
-            throw new Exception('Невозможно удалить оранизацию с зарегистрированными ключами');
+            throw new Exception('РќРµРІРѕР·РјРѕР¶РЅРѕ СѓРґР°Р»РёС‚СЊ РѕСЂР°РЅРёР·Р°С†РёСЋ СЃ Р·Р°СЂРµРіРёСЃС‚СЂРёСЂРѕРІР°РЅРЅС‹РјРё РєР»СЋС‡Р°РјРё');
         $result = $this->db->where('ID', $orgid)->delete('organisations');
 		if($result)
 		{
@@ -96,7 +96,7 @@ class database
     {
         $this->db->where("Name", $name);
         if($this->db->has("organisations")) 
-            throw new Exception('Невозможно повторно зарегистрировать организацию');
+            throw new Exception('РќРµРІРѕР·РјРѕР¶РЅРѕ РїРѕРІС‚РѕСЂРЅРѕ Р·Р°СЂРµРіРёСЃС‚СЂРёСЂРѕРІР°С‚СЊ РѕСЂРіР°РЅРёР·Р°С†РёСЋ');
 		
 		$id = $this->db->getValue('ids', 'ID');
 		if($id === null)

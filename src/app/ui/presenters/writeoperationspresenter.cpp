@@ -41,6 +41,13 @@ bool applyCalibrationByGasMix(
 
 void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 {
+    auto finishAll = [&context]() {
+        context.workflow.resetWriteTempState();
+        context.workflow.currentMode = app::workflow::Mode::SendRequestData;
+        context.workflow.pollIndex = 0;
+        context.onEndSending();
+    };
+
     int excludedInCalibrationRange = 0;
     for (int i = 0; i < context.calibrationDeviceCount; ++i)
     {
@@ -53,9 +60,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
     if (excludedInCalibrationRange == context.calibrationDeviceCount)
     {
-        context.workflow.resetWriteTempState();
-        context.workflow.currentMode = app::workflow::Mode::SendRequestData;
-        context.onEndSending();
+        finishAll();
         return;
     }
 
@@ -66,10 +71,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
         if (index >= context.calibrationDeviceCount)
         {
-            context.workflow.resetWriteTempState();
-            context.workflow.currentMode = app::workflow::Mode::SendRequestData;
-            context.workflow.pollIndex = 0;
-            context.onEndSending();
+            finishAll();
             return;
         }
 
@@ -78,7 +80,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
             if (context.isConnected(index))
             {
                 context.requestData(index);
-                ++state;
+                state = 1;
                 return;
             }
 
@@ -90,10 +92,60 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         return;
     }
 
-    context.setTempCorr(index, static_cast<int8_t>(context.tempValue));
-    context.onDataSent("Данные отправлены датчику " + QString::number(context.baseAddr + index), true);
-    state = 0;
-    ++index;
+    if (state == 1)
+    {
+        const auto deviceState = context.getState(index);
+        if (deviceState.Busy)
+            return;
+
+        if (!deviceState.NoError)
+        {
+            context.onDataSent(QString("Нет ответа от датчика %1").arg(context.baseAddr + index), false);
+            state = 0;
+            ++index;
+            return;
+        }
+
+        auto data = context.getResult(index);
+        if (data == nullptr)
+        {
+            context.onDataSent(QString("Нет данных от датчика %1").arg(context.baseAddr + index), false);
+            state = 0;
+            ++index;
+            return;
+        }
+
+        if (data->Type.SensorType == FLAG_CO_TYPE)
+        {
+            context.onDataSent(QString("Темп. правка для CO датчика %1 не поддерживается")
+                                   .arg(context.baseAddr + index),
+                               false);
+            state = 0;
+            ++index;
+            return;
+        }
+
+        context.setTempCorr(index, static_cast<int8_t>(context.tempValue));
+        state = 2;
+        return;
+    }
+
+    if (state == 2)
+    {
+        const auto deviceState = context.getState(index);
+        if (deviceState.Busy)
+            return;
+
+        if (deviceState.NoError)
+            context.onDataSent("Температурная правка внесена датчику " + QString::number(context.baseAddr + index), true);
+        else
+            context.onDataSent("Ошибка внесения температурной правки датчику " + QString::number(context.baseAddr + index), false);
+
+        state = 0;
+        ++index;
+        if (index >= context.calibrationDeviceCount)
+            finishAll();
+    }
 }
 
 void WriteOperationsPresenter::TickCalibWrite(CalibWriteContext& context) const
@@ -118,7 +170,7 @@ void WriteOperationsPresenter::TickCalibWrite(CalibWriteContext& context) const
         return;
     }
 
-    if (currentState.Bisy)
+    if (currentState.Busy)
         return;
 
     context.workflow.resetWriteCalibState();
@@ -207,7 +259,7 @@ void WriteOperationsPresenter::TickCalibAllWrite(CalibAllWriteContext& context) 
 
     if (state == 1)
     {
-        if (context.getState(index).Bisy)
+        if (context.getState(index).Busy)
             return;
 
         ++state;
@@ -250,3 +302,4 @@ void WriteOperationsPresenter::TickCalibAllWrite(CalibAllWriteContext& context) 
     state = 0;
 }
 } // namespace app::ui::presenters
+

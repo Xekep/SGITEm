@@ -2,6 +2,7 @@
 #define SETTINGSWINDOW_H
 
 #include <QMainWindow>
+#include "app/core/settings.h"
 #include <QPushButton>
 #include <QSerialPortInfo>
 #include "app/core/settings.h"
@@ -18,11 +19,12 @@ class SettingsWindow : public QMainWindow
     Q_OBJECT
 
 public:
-    explicit SettingsWindow(QWidget *parent = nullptr);
+    explicit SettingsWindow(app::core::Settings* settings, QWidget *parent = nullptr);
     ~SettingsWindow();
 
 private:
     Ui::SettingsWindow *ui;
+    app::core::Settings* settings = nullptr;
 
 private slots:
     void okayButton();

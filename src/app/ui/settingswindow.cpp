@@ -4,12 +4,12 @@
 
 namespace app::ui
 {
-extern app::core::Settings* mySettings;
 extern app::core::Activate& activate;
 
-SettingsWindow::SettingsWindow(QWidget *parent) :
+SettingsWindow::SettingsWindow(app::core::Settings* settings, QWidget *parent) :
     QMainWindow(parent),
-    ui(new Ui::SettingsWindow)
+    ui(new Ui::SettingsWindow),
+    settings(settings)
 {
     ui->setupUi(this);
     setAttribute(Qt::WA_DeleteOnClose);
@@ -33,8 +33,11 @@ SettingsWindow::SettingsWindow(QWidget *parent) :
 
     ui->PortsComboBox->addItems(ports);
 
-    ui->PortsComboBox->setCurrentText(mySettings->PortName);
-    ui->legacyProtocolCheckBox->setChecked(mySettings->LegacyProtocolEnabled);
+    if (this->settings != nullptr)
+    {
+        ui->PortsComboBox->setCurrentText(this->settings->PortName);
+        ui->legacyProtocolCheckBox->setChecked(this->settings->LegacyProtocolEnabled);
+    }
 }
 
 SettingsWindow::~SettingsWindow()
@@ -44,11 +47,17 @@ SettingsWindow::~SettingsWindow()
 //------------------------------------------------------------------------------
 void SettingsWindow::okayButton()
 {
+    if (settings == nullptr)
+    {
+        close();
+        return;
+    }
+
     QString portName = ui->PortsComboBox->currentText();
 
-    mySettings->PortName = portName;
-    mySettings->LegacyProtocolEnabled = ui->legacyProtocolCheckBox->isChecked();
-    mySettings->saveSettings();
+    settings->PortName = portName;
+    settings->LegacyProtocolEnabled = ui->legacyProtocolCheckBox->isChecked();
+    settings->saveSettings();
 
     close();
 }

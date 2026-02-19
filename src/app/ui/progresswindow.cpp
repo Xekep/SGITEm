@@ -1,4 +1,5 @@
 #include "app/ui/progresswindow.h"
+#include "app/ui/mainwindow.h"
 #include "ui_progresswindow.h"
 
 namespace app::ui
@@ -14,9 +15,12 @@ progresswindow::progresswindow(QString title, int q, QWidget *parent) :
     setWindowFlag(Qt::WindowMaximizeButtonHint, false);
     ui->progressBar->setMaximum(q);
     setWindowTitle(title);
-    connect(parent, SIGNAL(endDataSending()), SLOT(endDataSending()));
-    connect(parent, SIGNAL(dataSent(QString, bool)), SLOT(dataSent(QString, bool)));
-    connect(ui->pushButton, SIGNAL(clicked()), SLOT(close()));
+    if (auto* mw = qobject_cast<MainWindow*>(parent))
+    {
+        connect(mw, &MainWindow::endDataSending, this, &progresswindow::endDataSending);
+        connect(mw, &MainWindow::dataSent, this, &progresswindow::dataSent);
+    }
+    connect(ui->pushButton, &QPushButton::clicked, this, &progresswindow::close);
     setAttribute(Qt::WA_DeleteOnClose);
 }
 

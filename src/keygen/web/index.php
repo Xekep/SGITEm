@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 error_reporting(0);
 require_once ('class.database.php');
 header('Content-Type: application/json; charset=utf-8');
@@ -54,12 +54,12 @@ $db->validtoken($token))
                     'ExpireDate' => $k['expiration'],
                     'Expire' => $k['expire'],
                     'SN' => $k['sn'],
-                    'Thresolds' => $k['thresolds'],
+                    'Thresholds' => $k['Thresholds'],
                     'LifeCounter' => $k['lifecounter'],
                     'SensorType' => $k['sensortype'],
                     'DeviceClass' => $k['deviceclass'],
                     'SysInfo' => $k['sysinfo'],
-                    'TempThresolds' => $k['tthresolds'],
+                    'TempThresholds' => $k['tThresholds'],
                     'TempCompensation' => $k['tcomp'],
                     'Calibration' => $k['calibration'],
 					'CreateDate' => $k['createdate'],
@@ -79,7 +79,7 @@ $db->validtoken($token))
         if($db->deletekey($data['keyid']))
             ok(null);
         else
-            err(0, "Невозможно удалить ключ");
+            err(0, "РќРµРІРѕР·РјРѕР¶РЅРѕ СѓРґР°Р»РёС‚СЊ РєР»СЋС‡");
     }
     else if ($param == 'addkey')
     {
@@ -91,12 +91,12 @@ $db->validtoken($token))
                'expiration' => $data['ExpireDate'],
                'expire' => $data['Expire'],
                'sn' => $data['SN'],
-               'thresolds' => $data['Thresolds'],
+               'Thresholds' => $data['Thresholds'],
                'lifecounter' => $data['LifeCounter'],
                'sensortype' => $data['SensorType'],
                'deviceclass' => $data['DeviceClass'],
                'sysinfo' => $data['SysInfo'],
-               'tthresolds' => $data['TempThresolds'],
+               'tThresholds' => $data['TempThresholds'],
                'tcomp' => $data['TempCompensation'],
                'calibration' => $data['Calibration'],
 			   'comment' => $data['Comment'] 
@@ -104,7 +104,7 @@ $db->validtoken($token))
 			if($db->addkey($arr) > 0)
 				ok(null);
 			else
-				err(0, "Не удалось добавить ключ");
+				err(0, "РќРµ СѓРґР°Р»РѕСЃСЊ РґРѕР±Р°РІРёС‚СЊ РєР»СЋС‡");
         }
         catch(Exception $e)
         {
@@ -113,12 +113,12 @@ $db->validtoken($token))
     } 
     else
     {
-        err(3, 'Нет доступа');
+        err(3, 'РќРµС‚ РґРѕСЃС‚СѓРїР°');
     }
 }
 else
 {
-    err(3, 'Нет доступа');
+    err(3, 'РќРµС‚ РґРѕСЃС‚СѓРїР°');
 }
 
 function err($code, $reason)

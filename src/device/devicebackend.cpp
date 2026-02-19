@@ -1,10 +1,11 @@
-#include "device/devicebackend.h"
+﻿#include "device/devicebackend.h"
 
 #include <optional>
 #include <type_traits>
 #include <utility>
 #include <QMetaObject>
 #include <QObject>
+#include <QDebug>
 #include <QThread>
 #include <QTimer>
 #include "device/serialport.h"
@@ -300,7 +301,7 @@ void DeviceBackend::MarkBusy(int index)
 
     std::lock_guard<std::mutex> lock(snapshotMutex);
     EnsureSnapshotIndex(index);
-    stateSnapshot[static_cast<size_t>(index)].Bisy = true;
+    stateSnapshot[static_cast<size_t>(index)].Busy = true;
 }
 
 void DeviceBackend::ScheduleSnapshotRefresh(int index, int remainingAttempts)
@@ -332,7 +333,7 @@ void DeviceBackend::ScheduleSnapshotRefresh(int index, int remainingAttempts)
             capabilitiesSnapshot[i] = capabilities;
         }
 
-        if (state.Bisy && remainingAttempts > 0)
+        if (state.Busy && remainingAttempts > 0)
         {
             QTimer::singleShot(10, worker, [this, index, remainingAttempts]() {
                 ScheduleSnapshotRefresh(index, remainingAttempts - 1);
@@ -351,16 +352,25 @@ auto DeviceBackend::Invoke(F&& fn) -> decltype(fn())
 
     if constexpr (std::is_void_v<ReturnType>)
     {
-        QMetaObject::invokeMethod(worker, [call = std::forward<F>(fn)]() mutable {
+        const bool invoked = QMetaObject::invokeMethod(worker, [call = std::forward<F>(fn)]() mutable {
             call();
         }, Qt::BlockingQueuedConnection);
+        if (!invoked)
+            qWarning() << "DeviceBackend::Invoke failed for void call";
     }
     else
     {
         std::optional<ReturnType> result;
-        QMetaObject::invokeMethod(worker, [call = std::forward<F>(fn), &result]() mutable {
+        const bool invoked = QMetaObject::invokeMethod(worker, [call = std::forward<F>(fn), &result]() mutable {
             result = call();
         }, Qt::BlockingQueuedConnection);
+        if (!invoked || !result.has_value())
+        {
+            qWarning() << "DeviceBackend::Invoke failed for return call";
+            if constexpr (std::is_default_constructible_v<ReturnType>)
+                return ReturnType{};
+        }
+
         return std::move(*result);
     }
 }
@@ -575,5 +585,6 @@ void DeviceBackend::ResetDeviceBroadcast()
     InvokeAsync([this]() { Impl(worker)->ResetDeviceBroadcast(); });
 }
 } // namespace device
+
 
 

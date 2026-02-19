@@ -11,7 +11,6 @@
 #include <QWidgetAction>
 #include <QLayout>
 #include <QToolTip>
-#include <QDesktopServices>
 #include <QModelIndex>
 #include <QMessageBox>
 #include <QTableWidget>
@@ -33,7 +32,6 @@
 #include "device/devicesession.h"
 #include "device/threadeddevicesession.h"
 #include "workflow/workflowcontroller.h"
-#include "app/core/journal.h"
 #include "app/ui/progresswindow.h"
 #include "app/core/activate.h"
 #include "app/ui/enteringkeycode.h"
@@ -49,7 +47,6 @@
 
 enum GasType                    { Methane, CarbonMonoxide };
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
-enum ThresoldTable              { Thresold1 = 0, Thresold2, Overload };
 enum Tabs                       { settingsTab = 0, workModeTab, calibrationTab };
 template <class T>
 struct TableItem {
@@ -113,6 +110,7 @@ private:
     app::ui::presenters::WriteOperationsPresenter writeOperationsPresenter;
     app::ui::presenters::OperationQueuePresenter operationQueuePresenter;
     QVector<int> excluded;
+    QVector<bool> noReplyRows;
     bool calibTableOk = false;
     bool settingsTableOk = false;
     bool tempCompTableOk = true;
@@ -131,12 +129,9 @@ private:
     bool selectionCalibrationInProgress = false;
 
     void readSettingsFile();
-    void setTempThresoldTableItem(int indexColumn, int value);
     void setGasMixTableItem(int type, int indexColumn, const QString& value);
-    float getGasMixTableItem(int type, int indexColumn);
     void setItemColor(QTableWidgetItem* item, QColor color);
     bool IsRange(float value, float min, float max);
-    void setThresoldTableItem(int indexColumn, const QString& value);
     void setEnabledLayout(QLayout* layout, bool enable);
     void setEnabledGasMixButtons(int gasMix, bool enable);
     bool verifyMethaneTable();
@@ -144,7 +139,6 @@ private:
     template<typename T>
     std::unique_ptr<std::vector<TableItem<T>>> getTableItems(QTableWidget* table, int row = 0);
     void initHotkeys();
-    void queryRead(int netAddr);
     bool verifySettingsTab();
     void setRowColor(QTableWidget* table, int row, QColor color);
     void clearRow(QTableWidget* table, int row);
@@ -205,7 +199,6 @@ private:
     void updateCalibrateSelectedActionState();
     void updateCurrentGasMixLabel(int gasMix);
     void showActionResultToast(const QString& text, bool success);
-    void applySystemInfoGroupsStyle();
     void showTempCompChartFromContext();
     void openSystemInfoWindowForRow(int row);
     void updateOpenSystemInfoWindow(int absoluteAddr,
@@ -213,7 +206,8 @@ private:
                                     const device::DeviceCapabilities& caps);
     void clearOpenSystemInfoWindow(int absoluteAddr);
     void handleSystemInfoContextAction(int requestedAbsoluteAddr,
-                                       app::ui::systeminfo::SystemInfoWindow::ContextAction action);
+                                       app::ui::systeminfo::SystemInfoWindow::ContextAction action,
+                                       QWidget* dialogParent);
     void tryAutoReconnectPort();
     void enqueueOperation(app::workflow::Mode mode, std::optional<uint32_t> deviceAddr = std::nullopt);
 
@@ -231,7 +225,7 @@ private slots:
     void licenseButton();
     void defaultButton();
     void typeGasDetector();
-    void gasMixRadionButtons();
+    void gasMixRadioButtons();
     void verifyCalibrationTab();
     void nextTab();
     void settingsTabChanged();
@@ -245,13 +239,10 @@ private slots:
     void writeButton();
     void tabChanged(int index);
     void tempCorrButton();
-    void openJournalButton();
     void workTableMenu(QPoint pos);
     void calibrationTableMenu(QPoint pos);
-    void openJournalMenu(uint SN);
     void resetDeviceMenu(uint addr);
     void resetCalibrationMenu(uint addr);
-    void resetMenu(int mode);
     void registered();
     void resetAllDevicesButton();
     void togglePollRow(int row);
@@ -266,6 +257,7 @@ private:
     bool suppressNextHeaderClick = false;
     int headerDragStartRow = -1;
     int headerDragEndRow = -1;
+    int lastTabIndex = Tabs::settingsTab;
     QPointer<QHeaderView> activeHeaderForDrag;
     int autoReconnectTicksLeft = 0;
 };

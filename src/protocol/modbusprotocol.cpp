@@ -1,4 +1,4 @@
-#include "protocol/modbusprotocol.h"
+﻿#include "protocol/modbusprotocol.h"
 
 namespace protocol
 {
@@ -62,15 +62,16 @@ void ModbusProtocol::Timeout()
         {
             buff.remove(0, 1);
             buff = encrypt.decrypt(buff);
-            // Удалить нулевые байты в конце
             ArrayTrimEnd(buff);
+            if (buff.length() < ModbusMinFrameSize)
+            {
+                errCode = TimeoutError;
+                goto retry_or_fail;
+            }
         }
-
         uint slave = buff.at(0);
         uint func = buff.at(1);
         bool checkCRC = crc16(buff) == 0;
-
-
         if(!checkCRC)
         {
             errCode = CRCError;
@@ -112,7 +113,7 @@ void ModbusProtocol::Timeout()
             return;
         }
     }
-
+retry_or_fail:
     if(timerCounter < currentTimeout)
     {
         timerCounter += timerTimeout;
@@ -125,16 +126,13 @@ void ModbusProtocol::Timeout()
     {
         timer.stop();
         state = NotConnected;
-
         emit Connected(false);
-
         if(errCode == ReadError)
             emit ReadFinished();
         else if (errCode == WriteError)
             emit WriteFinished();
     }
 }
-
 void ModbusProtocol::Handshake(uint8_t slaveAddr)
 {
     this->slaveAddr = slaveAddr;
@@ -160,11 +158,16 @@ void ModbusProtocol::Handshake2()
 
 void ModbusProtocol::GenSharedKey()
 {
+    if (resultBuffer.size() < 2)
+    {
+        state = NotConnected;
+        emit Connected(false);
+        return;
+    }
     uint32_t key = 0;
     key = ((resultBuffer.at(0) &0xff) << 8) | (resultBuffer.at(1) & 0xff);
     encrypt.genSharedKey(key);
 }
-
 void ModbusProtocol::SetNumberOfRetries(uint number)
 {
     numberOfRetries = number;
@@ -201,17 +204,17 @@ void ModbusProtocol::Read(uint16_t startAddress, uint16_t valueCount)
 
     currentRetry = 1;
     request.clear();
-    // Адрес прибора
+    // РђРґСЂРµСЃ РїСЂРёР±РѕСЂР°
     request.append((char) slaveAddr);
-    // Функция
+    // Р¤СѓРЅРєС†РёСЏ
     request.append((char) ReadHoldingRegisters);
-    // Адрес регистра
+    // РђРґСЂРµСЃ СЂРµРіРёСЃС‚СЂР°
     request.append((char) (startAddress >> 8));
     request.append((char) (startAddress & 0xFF));
-    // Количество регистров
+    // РљРѕР»РёС‡РµСЃС‚РІРѕ СЂРµРіРёСЃС‚СЂРѕРІ
     request.append((char) (valueCount >> 8));
     request.append((char) (valueCount & 0xFF));
-    // Контрольная сумма
+    // РљРѕРЅС‚СЂРѕР»СЊРЅР°СЏ СЃСѓРјРјР°
     uint16_t crc = crc16(request);
     request.append((char) (crc >> 8));
     request.append((char) (crc & 0xFF));
@@ -226,17 +229,17 @@ void ModbusProtocol::WriteSingle(uint16_t address, uint16_t value, int flags)
 {
     currentRetry = 1;
     request.clear();
-    // Адрес прибора
+    // РђРґСЂРµСЃ РїСЂРёР±РѕСЂР°
     request.append((char) slaveAddr);
-    // Функция
+    // Р¤СѓРЅРєС†РёСЏ
     request.append((char) WriteSingleHoldingRegister);
-    // Адрес регистра
+    // РђРґСЂРµСЃ СЂРµРіРёСЃС‚СЂР°
     request.append((char) (address >> 8));
     request.append((char) (address & 0xFF));
-    // Значение
+    // Р—РЅР°С‡РµРЅРёРµ
     request.append((char) (value >> 8));
     request.append((char) (value & 0xFF));
-    // Контрольная сумма
+    // РљРѕРЅС‚СЂРѕР»СЊРЅР°СЏ СЃСѓРјРјР°
     uint16_t crc = crc16(request);
     request.append((char) (crc >> 8));
     request.append((char) (crc & 0xFF));
@@ -251,25 +254,25 @@ void ModbusProtocol::WriteMultiple(uint16_t startAddress, const std::vector<uint
 {
     currentRetry = 1;
     request.clear();
-    // Адрес прибора
+    // РђРґСЂРµСЃ РїСЂРёР±РѕСЂР°
     request.append((char) slaveAddr);
-    // Функция
+    // Р¤СѓРЅРєС†РёСЏ
     request.append((char) WriteMultipleHoldingRegisters);
-    // Адрес регистра
+    // РђРґСЂРµСЃ СЂРµРіРёСЃС‚СЂР°
     request.append((char) (startAddress >> 8));
     request.append((char) (startAddress & 0xFF));
-    // Количество регистров
+    // РљРѕР»РёС‡РµСЃС‚РІРѕ СЂРµРіРёСЃС‚СЂРѕРІ
     uint16_t len = valueArr.size();
     request.append(len >> 8);
     request.append(len & 0xFF);
-    // Число байт
+    // Р§РёСЃР»Рѕ Р±Р°Р№С‚
     request.append((char) len * 2);
-    // Значение
+    // Р—РЅР°С‡РµРЅРёРµ
     QDataStream stream(&request, QIODevice::Append);
     stream.setByteOrder(QDataStream::LittleEndian);
      for(auto item: valueArr)
          stream << (item); //qToBigEndian
-    // Контрольная сумма
+    // РљРѕРЅС‚СЂРѕР»СЊРЅР°СЏ СЃСѓРјРјР°
     uint16_t crc = crc16(request);
     request.append((char) (crc >> 8));
     request.append((char) (crc & 0xFF));
@@ -285,9 +288,8 @@ void ModbusProtocol::ReadyRead()
     if(timer.isActive())
     {
         responseBuffer.append(port->ReadAll());
-
-        /*!!!*/ // возможно убрать
-        if(state == NowConnected && responseBuffer.at(0) != (char)0xFF)
+        /*!!!*/ // ???????? ??????
+        if(state == NowConnected && !responseBuffer.isEmpty() && responseBuffer.at(0) != (char)0xFF)
         {
             timer.stop();
             state = NotConnected;
@@ -295,7 +297,6 @@ void ModbusProtocol::ReadyRead()
         }
     }
 }
-
 uint16_t ModbusProtocol::crc16(const QByteArray& buffer)
 {
     static const uint16_t wCRCTable[] = {
@@ -348,6 +349,8 @@ uint16_t ModbusProtocol::crc16(const QByteArray& buffer)
 
 QByteArray& ModbusProtocol::ArrayTrimEnd(QByteArray& arr)
 {
+    if (arr.size() < 3)
+        return arr;
     uint func = arr.at(1);
     if(func == ReadHoldingRegisters)
     {
@@ -355,9 +358,7 @@ QByteArray& ModbusProtocol::ArrayTrimEnd(QByteArray& arr)
         if(size < arr.length())
             arr.remove(size, arr.length() - size);
     }
-
     return arr;
 }
 } // namespace protocol
-
 
