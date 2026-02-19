@@ -147,6 +147,20 @@ DeviceCapabilities DeviceSession::Capabilities() const
     return caps;
 }
 
+DeviceSnapshot DeviceSession::Snapshot()
+{
+    DeviceSnapshot snapshot;
+    snapshot.state = GetState();
+    auto data = Result();
+    if (data != nullptr)
+        snapshot.data = std::make_shared<domain::SgitemData>(*data);
+    snapshot.protocol = Protocol();
+    snapshot.protocolName = ProtocolName();
+    snapshot.isDeprecatedProtocol = IsDeprecatedProtocol();
+    snapshot.capabilities = Capabilities();
+    return snapshot;
+}
+
 void DeviceSession::ResetDeviceBroadcast(Port& port)
 {
     protocol::SgitemProtocol::ResetDeviceBroadcast(port);

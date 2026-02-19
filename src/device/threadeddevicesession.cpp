@@ -137,6 +137,11 @@ DeviceCapabilities ThreadedDeviceSession::Capabilities() const
 {
     return backend.Capabilities(index);
 }
+
+DeviceSnapshot ThreadedDeviceSession::Snapshot()
+{
+    return backend.Snapshot(index);
+}
 } // namespace device
 
 

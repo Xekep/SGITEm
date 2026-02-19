@@ -92,8 +92,9 @@ void SettingsPresenter::Tick(Context& context) const
         {
             if (context.writeTempCompAfterPrimary)
             {
-                const auto caps = context.session.Capabilities();
-                auto data = context.session.Result();
+                const auto snapshot = context.session.Snapshot();
+                const auto& caps = snapshot.capabilities;
+                const auto& data = snapshot.data;
                 const bool canWriteTempComp = caps.supportsTempCompWrite &&
                                               data != nullptr &&
                                               data->Type.SensorType == FLAG_CH4_TYPE;

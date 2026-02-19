@@ -2743,11 +2743,15 @@ void MainWindow::showTempCompChartFromContext()
 void MainWindow::readSettingsButton()
 {
     int index = kDedicatedDeviceSessionIndex;
-    auto buff = sgitemArr.at(index)->Result();
-    const auto caps = sgitemArr.at(index)->Capabilities();
+    const auto snapshot = sgitemArr.at(index)->Snapshot();
+    if (snapshot.state.Busy || !snapshot.state.Connected || !snapshot.state.NoError)
+        return;
+
+    const auto& buff = snapshot.data;
+    const auto& caps = snapshot.capabilities;
     const bool hasExtendedInfo = caps.supportsExtendedSystemInfo;
     const bool hasTempThresholds = caps.supportsTempThresholds;
-    const bool hasTempComp = caps.supportsTempCompWrite;
+    const bool hasTempComp = caps.supportsTempCompWrite && !snapshot.isDeprecatedProtocol;
     auto setPrimary = [this](int row, const QString& value) {
         if (primarySettingsUnifiedTable == nullptr)
             return;

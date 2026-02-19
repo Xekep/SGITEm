@@ -51,6 +51,7 @@ public:
     QString ProtocolName(int index);
     bool IsDeprecatedProtocol(int index);
     DeviceCapabilities Capabilities(int index);
+    DeviceSnapshot Snapshot(int index);
 
     void ResetDeviceBroadcast();
 

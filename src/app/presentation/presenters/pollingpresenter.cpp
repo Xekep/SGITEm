@@ -5,6 +5,7 @@ namespace app::ui::presenters
 namespace
 {
 constexpr int kWaitConnectGraceTicks = 3;
+constexpr int kLegacyReadRetryCount = 1;
 }
 
 bool PollingPresenter::Tick(Context& context) const
@@ -114,6 +115,7 @@ void PollingPresenter::HandleWaitResponse(Context& context) const
         const int absoluteAddr = context.baseAddr + context.workflow.pollIndex;
         if (state.NoError)
         {
+            context.workflow.state.waitConnectTicks = 0;
             auto data = context.getResult(context.workflow.pollIndex);
             if (data != nullptr)
             {
@@ -129,7 +131,20 @@ void PollingPresenter::HandleWaitResponse(Context& context) const
         }
         else
         {
-            Q_UNUSED(absoluteAddr);
+            const bool legacyConnectedRetry =
+                state.Connected &&
+                context.isDeprecatedProtocol(context.workflow.pollIndex) &&
+                context.workflow.state.waitConnectTicks < kLegacyReadRetryCount;
+
+            if (legacyConnectedRetry)
+            {
+                ++context.workflow.state.waitConnectTicks;
+                context.requestData(context.workflow.pollIndex);
+                context.onRequestIssued(absoluteAddr);
+                return;
+            }
+
+            context.workflow.state.waitConnectTicks = 0;
             context.onNoReply(context.workflow.pollIndex);
         }
 

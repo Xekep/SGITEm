@@ -39,6 +39,7 @@ public:
     QString ProtocolName() const override;
     bool IsDeprecatedProtocol() const override;
     DeviceCapabilities Capabilities() const override;
+    DeviceSnapshot Snapshot() override;
 
 private:
     DeviceBackend& backend;

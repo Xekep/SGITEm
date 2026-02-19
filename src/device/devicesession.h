@@ -22,6 +22,16 @@ struct DeviceCapabilities
     bool supportsTempThresholds = false;
 };
 
+struct DeviceSnapshot
+{
+    domain::DeviceState state{};
+    std::shared_ptr<const domain::SgitemData> data{};
+    ActiveProtocol protocol = ActiveProtocol::Unknown;
+    QString protocolName = "UNKNOWN";
+    bool isDeprecatedProtocol = false;
+    DeviceCapabilities capabilities{};
+};
+
 class IDeviceSession
 {
 public:
@@ -52,6 +62,7 @@ public:
     virtual QString ProtocolName() const = 0;
     virtual bool IsDeprecatedProtocol() const = 0;
     virtual DeviceCapabilities Capabilities() const = 0;
+    virtual DeviceSnapshot Snapshot() = 0;
 };
 
 class DeviceSession final : public IDeviceSession
@@ -86,6 +97,7 @@ public:
     QString ProtocolName() const override;
     bool IsDeprecatedProtocol() const override;
     DeviceCapabilities Capabilities() const override;
+    DeviceSnapshot Snapshot() override;
     static void ResetDeviceBroadcast(Port& port);
 
 private:

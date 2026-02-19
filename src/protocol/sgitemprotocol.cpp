@@ -113,14 +113,12 @@ void SgitemProtocol::EndOperation()
 
 void SgitemProtocol::StartReadModern()
 {
-    codec = &modernCodec;
     modbus.SetSlaveAddr(slaveAddr);
     modbus.Read(1500, SgitemDataSize / 2);
 }
 
 void SgitemProtocol::StartReadLegacy()
 {
-    codec = &legacyCodec;
     legacy.ReadAllData(slaveAddr);
 }
 
@@ -238,7 +236,7 @@ void SgitemProtocol::ModbusReadFinished()
     bool decoded = false;
     {
         std::lock_guard<std::mutex> lock(dataMutex);
-        decoded = codec->Decode(modbus.Result(), data);
+        decoded = modernCodec.Decode(modbus.Result(), data);
     }
     const bool noerr = (modbus.Error() == NoError) && decoded;
 
@@ -252,10 +250,9 @@ void SgitemProtocol::ModbusReadFinished()
 
     if (noerr)
     {
-        if (codec->IsModern())
-            modernConnected = true;
-        else
-            legacyConnected = true;
+        modernConnected = true;
+        legacyConnected = false;
+        codec = &modernCodec;
     }
 
     EndOperation();
@@ -348,7 +345,6 @@ void SgitemProtocol::ModbusConnected(bool isConnected)
         if (connectInProgress && modernRequested && legacyFallbackEnabled)
         {
             // Modern handshake failed: immediately probe legacy in the same cycle.
-            codec = &legacyCodec;
             modernRequested = false;
             modernConnected = false;
             legacyConnected = false;
@@ -741,7 +737,6 @@ void SgitemProtocol::Connect(uint8_t slaveAddr)
     modernRequested = true;
     connectInProgress = true;
     legacyProbeInProgress = false;
-    codec = &modernCodec;
     modbus.Handshake(slaveAddr);
 }
 
@@ -776,8 +771,18 @@ domain::DeviceState SgitemProtocol::GetState()
 {
     domain::DeviceState state;
 
-    state.NoError = IsModern() ? (modbus.Error() == NoError) : (legacy.Error() == LegacyNoError);
-    state.Connected = !_notconnected && (modernConnected || legacyConnected || modbus.State() == NowConnected);
+    if (modernConnected)
+        state.NoError = (modbus.Error() == NoError);
+    else if (legacyConnected)
+        state.NoError = (legacy.Error() == LegacyNoError);
+    else if (readInProgress && IsActiveReadProbeModern())
+        state.NoError = (modbus.Error() == NoError);
+    else if (readInProgress && IsActiveReadProbeLegacy())
+        state.NoError = (legacy.Error() == LegacyNoError);
+    else
+        state.NoError = false;
+
+    state.Connected = !_notconnected && (modernConnected || legacyConnected);
     state.Busy = isBusy;
     return state;
 }

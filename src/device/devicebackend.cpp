@@ -580,6 +580,24 @@ DeviceCapabilities DeviceBackend::Capabilities(int index)
     return capabilitiesSnapshot[static_cast<size_t>(index)];
 }
 
+DeviceSnapshot DeviceBackend::Snapshot(int index)
+{
+    ScheduleSnapshotRefresh(index, 1);
+    std::lock_guard<std::mutex> lock(snapshotMutex);
+    EnsureSnapshotIndex(index);
+
+    DeviceSnapshot snapshot;
+    const auto i = static_cast<size_t>(index);
+    snapshot.state = stateSnapshot[i];
+    snapshot.protocol = protocolSnapshot[i];
+    snapshot.protocolName = protocolNameSnapshot[i];
+    snapshot.isDeprecatedProtocol = deprecatedProtocolSnapshot[i];
+    snapshot.capabilities = capabilitiesSnapshot[i];
+    if (dataSnapshot[i] != nullptr)
+        snapshot.data = dataSnapshot[i];
+    return snapshot;
+}
+
 void DeviceBackend::ResetDeviceBroadcast()
 {
     InvokeAsync([this]() { Impl(worker)->ResetDeviceBroadcast(); });
