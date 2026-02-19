@@ -1,4 +1,4 @@
-#include "app/ui/trend/trendwindow.h"
+﻿#include "app/ui/trend/trendwindow.h"
 
 #include <QColor>
 #include <QHBoxLayout>
@@ -50,14 +50,14 @@ bool IsGasThresholdRemovalEvent(const TrendEventPoint& eventPoint)
 {
     if(eventPoint.category != TrendEventCategory::GasThreshold)
         return false;
-    return eventPoint.text.contains("removed", Qt::CaseInsensitive);
+    return eventPoint.text.contains("снят", Qt::CaseInsensitive);
 }
 
 bool IsOverloadEvent(const TrendEventPoint& eventPoint)
 {
     if(eventPoint.category != TrendEventCategory::GasThreshold)
         return false;
-    return eventPoint.text.contains("overload", Qt::CaseInsensitive);
+    return eventPoint.text.contains("перегруз", Qt::CaseInsensitive);
 }
 
 bool ShouldSnapEventToThreshold(const TrendEventPoint& eventPoint)
@@ -357,7 +357,7 @@ protected:
 
         QString renderHintText;
         if(useMovingAverage)
-            renderHintText = QString("Сглаживание: ON; синие точки скрыты; события: вертикальные линии");
+            renderHintText = QString("Сглаживание: ВКЛ; синие точки скрыты; события: вертикальные линии");
         else if(showConcentrationMarkers)
             renderHintText = QString("Синие точки: концентрация; ромбы событий: цвет по типу");
         else
@@ -367,9 +367,9 @@ protected:
 
         const double leftSec = static_cast<double>(viewMinTime - dataMinTime) / 1000.0;
         const double rightSec = static_cast<double>(viewMaxTime - dataMinTime) / 1000.0;
-        const QString modeText = followLatest ? "LIVE" : "HISTORY";
+        const QString modeText = followLatest ? "РЕАЛЬНОЕ ВРЕМЯ" : "ИСТОРИЯ";
         p.drawText(QRectF(plot.left(), 2, plot.width() - 240, 16), Qt::AlignLeft,
-                   QString("%1  [%2 s .. %3 s]").arg(modeText)
+                   QString("%1  [%2 с .. %3 с]").arg(modeText)
                        .arg(leftSec, 0, 'f', 1)
                        .arg(rightSec, 0, 'f', 1));
 
@@ -973,13 +973,13 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
     , sensorType(sensorType)
 {
     setWindowFlags((windowFlags() & ~Qt::WindowContextHelpButtonHint) | Qt::WindowMinMaxButtonsHint);
-    setWindowTitle(QString("Sensor trend #%1").arg(deviceAddr));
+    setWindowTitle(QString("Тренд датчика #%1").arg(deviceAddr));
     resize(900, 460);
 
     auto* rootLayout = new QVBoxLayout(this);
     rootLayout->setContentsMargins(10, 10, 10, 10);
 
-    auto* hint = new QLabel("Data is kept in memory until this window is closed.", this);
+    auto* hint = new QLabel("Данные хранятся только в памяти до закрытия этого окна.", this);
     hint->setStyleSheet("color: #5a5a5a;");
     rootLayout->addWidget(hint);
     statsLabel = new QLabel("Min: - | Max: - | Avg: - | dC: - | d/dt: -", this);
@@ -1070,18 +1070,18 @@ QVector<TrendEventPoint> TrendWindow::DetectEvents(uint16_t currentFlags, const 
     };
 
     if (prev.Overlaod && !curr.Overlaod)
-        addEvent("Overload removed", 2, TrendEventCategory::GasThreshold);
+        addEvent("Перегрузка снята", 2, TrendEventCategory::GasThreshold);
     if (hasThreshold2(prev) && !hasThreshold2(curr))
-        addEvent("Threshold 2 removed", 2, TrendEventCategory::GasThreshold);
+        addEvent("Порог 2 снят", 2, TrendEventCategory::GasThreshold);
     if (hasThreshold1(prev) && !hasThreshold1(curr))
-        addEvent("Threshold 1 removed", 1, TrendEventCategory::GasThreshold);
+        addEvent("Порог 1 снят", 1, TrendEventCategory::GasThreshold);
 
     if (curr.Thresold1 && !hasThreshold1(prev))
-        addEvent("Threshold 1", 1, TrendEventCategory::GasThreshold);
+        addEvent("Порог 1", 1, TrendEventCategory::GasThreshold);
     else if (curr.Thresold2 && !hasThreshold2(prev))
-        addEvent("Threshold 2", 2, TrendEventCategory::GasThreshold);
+        addEvent("Порог 2", 2, TrendEventCategory::GasThreshold);
     else if (curr.Overlaod && !prev.Overlaod)
-        addEvent("Overload", 2, TrendEventCategory::GasThreshold);
+        addEvent("Перегрузка", 2, TrendEventCategory::GasThreshold);
 
     const auto hasTempThreshold1 = [](const domain::SgitemData::_iFlags& f) {
         return f.TempThresold1 || f.TempThresold2;
@@ -1091,25 +1091,25 @@ QVector<TrendEventPoint> TrendWindow::DetectEvents(uint16_t currentFlags, const 
     };
 
     if (hasTempThreshold2(prev) && !hasTempThreshold2(curr))
-        addEvent("Temp threshold 2 removed", 0, TrendEventCategory::TemperatureThreshold);
+        addEvent("Темп. порог 2 снят", 0, TrendEventCategory::TemperatureThreshold);
     if (hasTempThreshold1(prev) && !hasTempThreshold1(curr))
-        addEvent("Temp threshold 1 removed", 0, TrendEventCategory::TemperatureThreshold);
+        addEvent("Темп. порог 1 снят", 0, TrendEventCategory::TemperatureThreshold);
 
     if (curr.TempThresold1 && !hasTempThreshold1(prev))
-        addEvent("Temp threshold 1", 0, TrendEventCategory::TemperatureThreshold);
+        addEvent("Темп. порог 1", 0, TrendEventCategory::TemperatureThreshold);
     else if (curr.TempThresold2 && !hasTempThreshold2(prev))
-        addEvent("Temp threshold 2", 0, TrendEventCategory::TemperatureThreshold);
+        addEvent("Темп. порог 2", 0, TrendEventCategory::TemperatureThreshold);
 
     if (prev.ValveOpen != curr.ValveOpen)
-        addEvent(curr.ValveOpen ? "Valve opened" : "Valve open off", 0, TrendEventCategory::ValveState);
+        addEvent(curr.ValveOpen ? "Клапан открыт" : "Открытие клапана снято", 0, TrendEventCategory::ValveState);
     if (prev.VavlveClosed != curr.VavlveClosed)
-        addEvent(curr.VavlveClosed ? "Valve closed" : "Valve close off", 0, TrendEventCategory::ValveState);
+        addEvent(curr.VavlveClosed ? "Клапан закрыт" : "Закрытие клапана снято", 0, TrendEventCategory::ValveState);
     if (!prev.ValveBroken && curr.ValveBroken)
-        addEvent("Valve defective", 0, TrendEventCategory::ValveState);
+        addEvent("Неисправность клапана", 0, TrendEventCategory::ValveState);
     if (!prev.SensorBroken && curr.SensorBroken)
-        addEvent("Sensor break", 0, TrendEventCategory::Sensor);
+        addEvent("Обрыв датчика", 0, TrendEventCategory::Sensor);
     if (!prev.EndOfLife && curr.EndOfLife)
-        addEvent("End of life", 0, TrendEventCategory::Sensor);
+        addEvent("Конец срока службы", 0, TrendEventCategory::Sensor);
 
     previousFlags = currentFlags;
     return events;

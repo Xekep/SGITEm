@@ -14,6 +14,14 @@ bool SerialPort::Open(const QString comPort, uint baudRate)
         {
             emit readyRead();
         });
+        connect(&serial, &QSerialPort::errorOccurred, this, [this](QSerialPort::SerialPortError error) {
+            if (error == QSerialPort::ResourceError ||
+                error == QSerialPort::DeviceNotFoundError ||
+                error == QSerialPort::PermissionError)
+            {
+                serial.close();
+            }
+        });
 
         return true;
     }

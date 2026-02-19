@@ -214,6 +214,7 @@ private:
     void clearOpenSystemInfoWindow(int absoluteAddr);
     void handleSystemInfoContextAction(int requestedAbsoluteAddr,
                                        app::ui::systeminfo::SystemInfoWindow::ContextAction action);
+    void tryAutoReconnectPort();
     void enqueueOperation(app::workflow::Mode mode, std::optional<uint32_t> deviceAddr = std::nullopt);
 
 signals:
@@ -266,6 +267,7 @@ private:
     int headerDragStartRow = -1;
     int headerDragEndRow = -1;
     QPointer<QHeaderView> activeHeaderForDrag;
+    int autoReconnectTicksLeft = 0;
 };
 } // namespace app::ui
 

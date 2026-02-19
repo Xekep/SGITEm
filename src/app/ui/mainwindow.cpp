@@ -44,6 +44,7 @@ constexpr int kDedicatedDeviceSessionIndex = kWorkDeviceCount;
 constexpr int kDeviceSessionCount = kDedicatedDeviceSessionIndex + 1;
 constexpr int kSettingsTimerIntervalMs = 850;
 constexpr int kPollDriverTickMs = 15;
+constexpr int kAutoReconnectIntervalTicks = 67;
 constexpr int kPrimaryRowVersion = 0;
 constexpr int kPrimaryRowAddress = 1;
 constexpr int kPrimaryRowSerial = 2;
@@ -1806,7 +1807,10 @@ void MainWindow::handleWaitWriteOkMode()
         return;
     }
 
-    if (state.NoError)
+    const bool legacyWriteAccepted =
+        sgitemArr.at(workflow.deviceAddr)->IsDeprecatedProtocol() && state.Connected;
+
+    if (state.NoError || legacyWriteAccepted)
         verifyData(true);
     else
         verifyData(false);
@@ -2582,7 +2586,7 @@ void MainWindow::showActionResultToast(const QString& text, bool success)
         return;
 
     Q_UNUSED(success)
-    ui->statusBar->showMessage(text, 2400);
+    ui->statusBar->showMessage(text);
     QToolTip::showText(mapToGlobal(rect().center()), text, this, rect(), 1400);
 }
 
@@ -3197,6 +3201,7 @@ void MainWindow::startButton()
     if (ui->actionStart->isChecked())
     {
         operationQueue.Clear();
+        autoReconnectTicksLeft = 0;
         if (deviceBackend->OpenPort(mySettings->PortName))
         {
             ui->actionStart->setToolTip("Остановить");
@@ -3239,6 +3244,7 @@ void MainWindow::startButton()
     else
     {  
         operationQueue.Clear();
+        autoReconnectTicksLeft = 0;
         ui->actionStart->setToolTip("Запустить");
         for (auto& sgitem : sgitemArr)
             sgitem->CloseProtocol();
@@ -3256,9 +3262,45 @@ void MainWindow::startButton()
     }
 }
 
+void MainWindow::tryAutoReconnectPort()
+{
+    if (!ui->actionStart->isChecked())
+        return;
+
+    if (deviceBackend->IsPortOpen())
+    {
+        autoReconnectTicksLeft = 0;
+        return;
+    }
+
+    if (autoReconnectTicksLeft > 0)
+    {
+        --autoReconnectTicksLeft;
+        return;
+    }
+    autoReconnectTicksLeft = kAutoReconnectIntervalTicks;
+
+    if (!deviceBackend->OpenPort(mySettings->PortName))
+    {
+        queryStatus->setText("Ожидание COM-порта " + mySettings->PortName);
+        return;
+    }
+
+    for (auto& sgitem : sgitemArr)
+    {
+        sgitem->OpenProtocol(nullptr, false);
+        sgitem->SetLegacyFallbackEnabled(mySettings->LegacyProtocolEnabled);
+        sgitem->Disconnect();
+    }
+    workflow.currentMode = app::workflow::Mode::SendRequestData;
+    pollingController.Reset();
+    queryStatus->setText("COM-порт восстановлен: " + mySettings->PortName);
+}
+
 
 void MainWindow::timerOverflow1()
 {    
+    tryAutoReconnectPort();
     if(!deviceBackend->IsPortOpen()) return;
     if(ui->tabWidget->currentIndex() != Tabs::settingsTab) return;
 
@@ -3296,6 +3338,7 @@ void MainWindow::handleSettingsTabFlow(int index, int addr)
 
 void MainWindow::timerOverflow2()
 {
+    tryAutoReconnectPort();
     if(!deviceBackend->IsPortOpen())
     {
         refreshActionButtonsState();

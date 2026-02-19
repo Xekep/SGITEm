@@ -43,7 +43,7 @@ void SettingsPresenter::Tick(Context& context) const
             context.workflow.currentMode = app::workflow::Mode::SendRequestData;
         }
     }
-    else if (!context.session.GetState().Connected && context.addr != 0)
+    else if (!context.session.GetState().Connected)
     {
         context.session.Connect(context.addr);
         context.setQueryStatus("Подключение к датчику " + QString::number(context.addr));
