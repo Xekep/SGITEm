@@ -1,4 +1,4 @@
-#ifndef MAINWINDOW_H
+﻿#ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
 #include <array>
@@ -23,27 +23,29 @@
 #include <QComboBox>
 #include <QSpinBox>
 #include <QShortcut>
-#include "app/ui/settingswindow.h"
-#include "app/ui/activatewindow.h"
+#include <QStackedWidget>
+#include <QPushButton>
+#include "app/ui/windows/settingswindow.h"
+#include "app/ui/windows/activatewindow.h"
 #include "app/core/settings.h"
-#include "app/ui/loadingwindow.h"
-#include "app/ui/aboutwindow.h"
+#include "app/ui/windows/loadingwindow.h"
+#include "app/ui/windows/aboutwindow.h"
 #include "device/devicebackend.h"
 #include "device/devicesession.h"
 #include "device/threadeddevicesession.h"
 #include "workflow/workflowcontroller.h"
-#include "app/ui/progresswindow.h"
+#include "app/ui/windows/progresswindow.h"
 #include "app/core/activate.h"
-#include "app/ui/enteringkeycode.h"
+#include "app/ui/windows/enteringkeycode.h"
 #include "app/ui/theme.h"
 #include "app/ui/trend/trendwindow.h"
 #include "app/ui/systeminfo/systeminfowindow.h"
-#include "app/ui/controllers/devicepollingcontroller.h"
-#include "app/ui/controllers/operationqueuecontroller.h"
-#include "app/ui/presenters/settingspresenter.h"
-#include "app/ui/presenters/pollingpresenter.h"
-#include "app/ui/presenters/writeoperationspresenter.h"
-#include "app/ui/presenters/operationqueuepresenter.h"
+#include "app/presentation/controllers/devicepollingcontroller.h"
+#include "app/presentation/controllers/operationqueuecontroller.h"
+#include "app/presentation/presenters/settingspresenter.h"
+#include "app/presentation/presenters/pollingpresenter.h"
+#include "app/presentation/presenters/writeoperationspresenter.h"
+#include "app/presentation/presenters/operationqueuepresenter.h"
 
 enum GasType                    { Methane, CarbonMonoxide };
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
@@ -96,6 +98,19 @@ private:
     QComboBox* primaryClassCombo = nullptr;
     QComboBox* primarySensorCombo = nullptr;
     QComboBox* primaryValveCombo = nullptr;
+    QWidget* addressControlPanel = nullptr;
+    QStackedWidget* addressControlStack = nullptr;
+    QLabel* addressControlSettingsLabel = nullptr;
+    QLabel* addressControlPollLabel = nullptr;
+    QSpinBox* addressControlSettingsSpin = nullptr;
+    QSpinBox* addressControlPollSpin = nullptr;
+    QLabel* addressControlRangeLabel = nullptr;
+    QPushButton* addressControlLeftButton = nullptr;
+    QPushButton* addressControlRightButton = nullptr;
+    bool addressControlSyncInProgress = false;
+    int settingsAddressCurrent = 0;
+    int pollBaseAddressCurrent = 1;
+    int pollDeviceCountCurrent = 7;
     bool primarySettingsSyncInProgress = false;
     bool primarySpinPairSyncInProgress = false;
     int primaryAddrSpinLastValue = 0;
@@ -143,6 +158,10 @@ private:
     void setRowColor(QTableWidget* table, int row, QColor color);
     void clearRow(QTableWidget* table, int row);
     void initUI();
+    void setupAddressControlPanel();
+    void refreshAddressControlPanel();
+    int activePollDeviceCountForTab(int tabIndex) const;
+    void applyPolledDeviceCountToTables();
     void setEnabledGasMixButton(int index, int gasMix, bool enable);
     void setVisibleLayout(QLayout* layout, bool visible);
     void incWork();
@@ -264,6 +283,8 @@ private:
 } // namespace app::ui
 
 #endif // MAINWINDOW_H
+
+
 
 
 

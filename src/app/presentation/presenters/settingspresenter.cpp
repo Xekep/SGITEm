@@ -1,4 +1,4 @@
-﻿#include "app/ui/presenters/settingspresenter.h"
+﻿#include "app/presentation/presenters/settingspresenter.h"
 
 #include "domain/sgitemdata.h"
 
@@ -119,4 +119,5 @@ void SettingsPresenter::Tick(Context& context) const
     }
 }
 } // namespace app::ui::presenters
+
 

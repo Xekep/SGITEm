@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.21)
+﻿cmake_minimum_required(VERSION 3.21)
 
 project(calibrate-sgitem LANGUAGES C CXX)
 
@@ -82,13 +82,13 @@ set(SGITEM_SOURCES
     crypto/mini-gmp.c
     crypto/qrsaencryption.cpp
     main.cpp
-    app/ui/mainwindow.cpp
-    app/ui/settingswindow.cpp
+    app/ui/windows/mainwindow.cpp
+    app/ui/windows/settingswindow.cpp
     app/core/settings.cpp
-    app/ui/loadingwindow.cpp
-    app/ui/progresswindow.cpp
-    app/ui/enteringkeycode.cpp
-    app/ui/activatewindow.cpp
+    app/ui/windows/loadingwindow.cpp
+    app/ui/windows/progresswindow.cpp
+    app/ui/windows/enteringkeycode.cpp
+    app/ui/windows/activatewindow.cpp
     app/core/activate.cpp
     app/core/chart.cpp
     device/serialport.cpp
@@ -100,21 +100,21 @@ set(SGITEM_SOURCES
     protocol/modbusencrypt.cpp
     protocol/modbusprotocol.cpp
     protocol/legacyprotocol.cpp
-    app/ui/aboutwindow.cpp
+    app/ui/windows/aboutwindow.cpp
     app/ui/trend/trendwindow.cpp
     app/ui/systeminfo/systeminfowindow.cpp
-    app/ui/controllers/devicepollingcontroller.cpp
-    app/ui/controllers/operationqueuecontroller.cpp
-    app/ui/presenters/settingspresenter.cpp
-    app/ui/presenters/pollingpresenter.cpp
-    app/ui/presenters/writeoperationspresenter.cpp
-    app/ui/presenters/operationqueuepresenter.cpp
-    app/ui/presenters/systeminfotablepresenter.cpp
-    app/ui/presenters/tablerowstatepresenter.cpp
-    app/ui/presenters/devicecontextmenupresenter.cpp
-    app/ui/presenters/devicetablepresenter.cpp
-    app/ui/presenters/primarysettingswritepresenter.cpp
-    app/ui/presenters/primarysettingsreadpresenter.cpp
+    app/presentation/controllers/devicepollingcontroller.cpp
+    app/presentation/controllers/operationqueuecontroller.cpp
+    app/presentation/presenters/settingspresenter.cpp
+    app/presentation/presenters/pollingpresenter.cpp
+    app/presentation/presenters/writeoperationspresenter.cpp
+    app/presentation/presenters/operationqueuepresenter.cpp
+    app/presentation/presenters/systeminfotablepresenter.cpp
+    app/presentation/presenters/tablerowstatepresenter.cpp
+    app/presentation/presenters/devicecontextmenupresenter.cpp
+    app/presentation/presenters/devicetablepresenter.cpp
+    app/presentation/presenters/primarysettingswritepresenter.cpp
+    app/presentation/presenters/primarysettingsreadpresenter.cpp
     protocol/protocolcodec.cpp
 )
 
@@ -125,13 +125,13 @@ set(SGITEM_HEADERS
     crypto/minigmp_global.h
     crypto/qrsaencryption.h
     domain/fixed.h
-    app/ui/mainwindow.h
-    app/ui/settingswindow.h
+    app/ui/windows/mainwindow.h
+    app/ui/windows/settingswindow.h
     app/core/settings.h
-    app/ui/loadingwindow.h
-    app/ui/progresswindow.h
-    app/ui/enteringkeycode.h
-    app/ui/activatewindow.h
+    app/ui/windows/loadingwindow.h
+    app/ui/windows/progresswindow.h
+    app/ui/windows/enteringkeycode.h
+    app/ui/windows/activatewindow.h
     app/core/activate.h
     app/core/chart.h
     device/serialport.h
@@ -146,33 +146,33 @@ set(SGITEM_HEADERS
     protocol/modbusencrypt.h
     protocol/modbusprotocol.h
     protocol/legacyprotocol.h
-    app/ui/aboutwindow.h
+    app/ui/windows/aboutwindow.h
     app/ui/trend/trendwindow.h
     app/ui/systeminfo/systeminfowindow.h
-    app/ui/controllers/devicepollingcontroller.h
-    app/ui/controllers/operationqueuecontroller.h
-    app/ui/presenters/settingspresenter.h
-    app/ui/presenters/pollingpresenter.h
-    app/ui/presenters/writeoperationspresenter.h
-    app/ui/presenters/operationqueuepresenter.h
-    app/ui/presenters/systeminfotablepresenter.h
-    app/ui/presenters/tablerowstatepresenter.h
-    app/ui/presenters/devicecontextmenupresenter.h
-    app/ui/presenters/devicetablepresenter.h
-    app/ui/presenters/primarysettingswritepresenter.h
-    app/ui/presenters/primarysettingsreadpresenter.h
+    app/presentation/controllers/devicepollingcontroller.h
+    app/presentation/controllers/operationqueuecontroller.h
+    app/presentation/presenters/settingspresenter.h
+    app/presentation/presenters/pollingpresenter.h
+    app/presentation/presenters/writeoperationspresenter.h
+    app/presentation/presenters/operationqueuepresenter.h
+    app/presentation/presenters/systeminfotablepresenter.h
+    app/presentation/presenters/tablerowstatepresenter.h
+    app/presentation/presenters/devicecontextmenupresenter.h
+    app/presentation/presenters/devicetablepresenter.h
+    app/presentation/presenters/primarysettingswritepresenter.h
+    app/presentation/presenters/primarysettingsreadpresenter.h
     app/ui/theme.h
     protocol/protocolcodec.h
 )
 
 set(SGITEM_FORMS
-    app/ui/mainwindow.ui
-    app/ui/settingswindow.ui
-    app/ui/loadingwindow.ui
-    app/ui/progresswindow.ui
-    app/ui/enteringkeycode.ui
-    app/ui/activatewindow.ui
-    app/ui/aboutwindow.ui
+    app/ui/windows/mainwindow.ui
+    app/ui/windows/settingswindow.ui
+    app/ui/windows/loadingwindow.ui
+    app/ui/windows/progresswindow.ui
+    app/ui/windows/enteringkeycode.ui
+    app/ui/windows/activatewindow.ui
+    app/ui/windows/aboutwindow.ui
 )
 
 set(SGITEM_PLATFORM_SOURCES)
@@ -219,4 +219,6 @@ add_dependencies(SGITEM increment_version)
 enable_qt_deploy(SGITEM)
 
 add_subdirectory(keygen)
+
+
 

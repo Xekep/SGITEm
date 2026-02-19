@@ -1,5 +1,5 @@
-#include "app/ui/progresswindow.h"
-#include "app/ui/mainwindow.h"
+﻿#include "app/ui/windows/progresswindow.h"
+#include "app/ui/windows/mainwindow.h"
 #include "ui_progresswindow.h"
 
 namespace app::ui
@@ -68,5 +68,6 @@ void progresswindow::timerEvent(QTimerEvent *e)
         close();
 }
 } // namespace app::ui
+
 
 

@@ -1,4 +1,4 @@
-#include "app/ui/controllers/devicepollingcontroller.h"
+﻿#include "app/presentation/controllers/devicepollingcontroller.h"
 
 #include <algorithm>
 
@@ -67,3 +67,4 @@ void DevicePollingController::CompleteCycle(bool success)
     nextAtMs = now + dynamicIntervalMs;
 }
 } // namespace app::ui::controllers
+

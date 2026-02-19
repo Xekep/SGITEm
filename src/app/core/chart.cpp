@@ -80,8 +80,8 @@ void PlotWidget::paintEvent(QPaintEvent* event)
     p.drawLine(QPointF(area.left(), axisYPos), QPointF(area.right(), axisYPos));
 
     p.setPen(Qt::black);
-    p.drawText(QPointF(area.right() - 10, axisYPos - 4), "X");
-    p.drawText(QPointF(axisXPos + 4, area.top() + 12), "Y");
+    p.drawText(QPointF(area.right() - 50, axisYPos - 4), "U, В");
+    p.drawText(QPointF(axisXPos + 4, area.top() + 12), "C");
 
     for (const points_arr& line : lines)
     {
@@ -98,12 +98,23 @@ void PlotWidget::paintEvent(QPaintEvent* event)
         // Mark calibration points.
         p.setPen(QPen(line.color, 1));
         p.setBrush(QBrush(line.color));
-        for (const QPointF& mappedPoint : poly)
+        for (int i = 0; i < poly.size(); ++i)
+        {
+            const QPointF& mappedPoint = poly.at(i);
             p.drawEllipse(mappedPoint, 3.0, 3.0);
+            const QPointF& sourcePoint = line.points.at(i);
+            p.setPen(QPen(QColor(70, 70, 70), 1));
+            p.drawText(mappedPoint + QPointF(5.0, -5.0),
+                       QString("(%1; %2)")
+                           .arg(sourcePoint.x(), 0, 'f', 3)
+                           .arg(sourcePoint.y(), 0, 'f', 3));
+            p.setPen(QPen(line.color, 1));
+        }
     }
 }
 
 Chart::Chart(QWidget* parent)
+    : QObject(parent)
 {
     plot = new PlotWidget(parent);
     plot->setGeometry(parent->rect());
@@ -114,12 +125,12 @@ Chart::Chart(QWidget* parent)
 
 Chart::~Chart()
 {
-    delete plot;
+    plot = nullptr;
 }
 
 bool Chart::eventFilter(QObject* watched, QEvent* event)
 {
-    if (watched == plot->parent() && event->type() == QEvent::Resize)
+    if (plot != nullptr && watched == plot->parent() && event->type() == QEvent::Resize)
     {
         auto* parentWidget = static_cast<QWidget*>(watched);
         plot->setGeometry(parentWidget->rect());

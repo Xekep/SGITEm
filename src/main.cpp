@@ -1,4 +1,4 @@
-#include "app/ui/mainwindow.h"
+﻿#include "app/ui/windows/mainwindow.h"
 #include <QLockFile>
 #include <QStandardPaths>
 
@@ -27,7 +27,7 @@ int main(int argc, char *argv[])
 
     if(QDate::currentDate().year() < 2021)
     {
-        QMessageBox::warning(nullptr, nullptr, "Неверные настройки системных часов и календаря.",
+        QMessageBox::warning(nullptr, nullptr, "РќРµРІРµСЂРЅС‹Рµ РЅР°СЃС‚СЂРѕР№РєРё СЃРёСЃС‚РµРјРЅС‹С… С‡Р°СЃРѕРІ Рё РєР°Р»РµРЅРґР°СЂСЏ.",
                                             QMessageBox::Ok);
         return EXIT_SUCCESS;
     }
@@ -37,4 +37,5 @@ int main(int argc, char *argv[])
     w.show();
     return a.exec();
 }
+
 

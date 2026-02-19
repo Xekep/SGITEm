@@ -1,4 +1,4 @@
-﻿#include "app/ui/presenters/primarysettingswritepresenter.h"
+﻿#include "app/presentation/presenters/primarysettingswritepresenter.h"
 
 #include <QLocale>
 
@@ -125,4 +125,5 @@ PrimarySettingsWritePresenter::Result PrimarySettingsWritePresenter::Build(const
     return result;
 }
 } // namespace app::ui::presenters
+
 

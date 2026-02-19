@@ -1,5 +1,5 @@
-#include "app/ui/loadingwindow.h"
-#include "app/ui/mainwindow.h"
+﻿#include "app/ui/windows/loadingwindow.h"
+#include "app/ui/windows/mainwindow.h"
 #include "ui_loadingwindow.h"
 
 namespace app::ui
@@ -50,13 +50,13 @@ void LoadingWindow::verifyData(bool success)
     {
         QPixmap pixmapTarget = QPixmap(":/icons/ok.png").scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         ui->imgLabel->setPixmap(pixmapTarget);
-        ui->textLabel->setText("Подтверждение пришло");
+        ui->textLabel->setText("РџРѕРґС‚РІРµСЂР¶РґРµРЅРёРµ РїСЂРёС€Р»Рѕ");
     }
     else
     {
         QPixmap pixmapTarget = QPixmap(":/icons/error.png").scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         ui->imgLabel->setPixmap(pixmapTarget);
-        ui->textLabel->setText("Ответ так и не пришел!");
+        ui->textLabel->setText("РћС‚РІРµС‚ С‚Р°Рє Рё РЅРµ РїСЂРёС€РµР»!");
     }
 }
 
@@ -66,5 +66,6 @@ LoadingWindow::~LoadingWindow()
     delete ui;
 }
 } // namespace app::ui
+
 
 

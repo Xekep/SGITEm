@@ -17,6 +17,7 @@ struct TrendSample
 {
     QDateTime time;
     double concentration = 0.0;
+    double voltage = 0.0;
 };
 
 enum class TrendEventCategory
@@ -47,7 +48,7 @@ class TrendWindow : public QDialog
 public:
     TrendWindow(int deviceAddr, int sensorType, QWidget* parent = nullptr);
     int DeviceAddr() const { return deviceAddr; }
-    void AppendSample(double concentration, int sensorType, uint16_t iFlags);
+    void AppendSample(double concentration, double voltage, int sensorType, uint16_t iFlags);
 
 private:
     QString SensorUnits() const;

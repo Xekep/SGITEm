@@ -5,7 +5,7 @@
 #include <memory>
 #include <QVector>
 #include "workflow/workflowcontroller.h"
-#include "app/ui/controllers/devicepollingcontroller.h"
+#include "app/presentation/controllers/devicepollingcontroller.h"
 #include "domain/sgitemdata.h"
 #include "device/devicesession.h"
 
@@ -50,3 +50,4 @@ private:
 } // namespace app::ui::presenters
 
 #endif // POLLINGPRESENTER_H
+

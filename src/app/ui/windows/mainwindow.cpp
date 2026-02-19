@@ -1,9 +1,9 @@
-﻿#include "app/ui/mainwindow.h"
+﻿#include "app/ui/windows/mainwindow.h"
 #include "ui_mainwindow.h"
 #include "app/ui/windowchrome.h"
 #include "app/core/chart.h"
-#include "app/ui/presenters/devicecontextmenupresenter.h"
-#include "app/ui/presenters/devicetablepresenter.h"
+#include "app/presentation/presenters/devicecontextmenupresenter.h"
+#include "app/presentation/presenters/devicetablepresenter.h"
 #include "build_version.h"
 #include <QCloseEvent>
 #include <QMouseEvent>
@@ -11,6 +11,7 @@
 #include <QStatusBar>
 #include <QDialog>
 #include <QVBoxLayout>
+#include <QHBoxLayout>
 #include <QStyledItemDelegate>
 #include <algorithm>
 #include <QSignalBlocker>
@@ -112,8 +113,8 @@ uint8_t toProtocolValve(UiValveMode value)
     return value == UiValveMode::WithValve ? 1 : 0;
 }
 
-constexpr int kWorkDeviceCount = 15;
-constexpr int kCalibrationDeviceCount = 7;
+constexpr int kWorkDeviceCount = 16;
+constexpr int kCalibrationDeviceCount = 16;
 constexpr int kDedicatedDeviceSessionIndex = kWorkDeviceCount;
 constexpr int kDeviceSessionCount = kDedicatedDeviceSessionIndex + 1;
 constexpr int kSettingsTimerIntervalMs = 850;
@@ -269,9 +270,6 @@ MainWindow::MainWindow(QWidget *parent) :
     connect(ui->writeSettingsButton, SIGNAL(clicked()), SLOT(writeButton()));
     connect(ui->plusButton, SIGNAL(clicked()), SLOT(plusButton()));
     connect(ui->minusButton, SIGNAL(clicked()), SLOT(minusButton()));
-    connect(ui->settingsDeviceAddrSpinBox, SIGNAL(valueChanged(int)), SLOT(addrSpinChanged2(int)));
-    connect(ui->workBaseAddrSpinBox, SIGNAL(valueChanged(int)), SLOT(addrSpinChanged(int)));
-    connect(ui->calibrationBaseAddrSpinBox, SIGNAL(valueChanged(int)), SLOT(addrSpinChanged(int)));
     connect(ui->tabWidget, SIGNAL(currentChanged(int)), SLOT(tabChanged(int)));
     connect(ui->tempCorrButton, SIGNAL(clicked()), SLOT(tempCorrButton()));
 
@@ -335,11 +333,12 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->calibrationTableWidget->setSelectionMode(QAbstractItemView::ExtendedSelection);
     if (excluded.isEmpty())
     {
-        for (int row = 6; row < kWorkDeviceCount; ++row)
+        for (int row = 7; row < kWorkDeviceCount; ++row)
             excluded.append(row);
     }
     connect(ui->calibrationTableWidget->selectionModel(), &QItemSelectionModel::selectionChanged,
             this, [this]() { updateCalibrateSelectedActionState(); });
+    applyPolledDeviceCountToTables();
     syncExcludedRowInteractivity();
     updateCalibrateSelectedActionState();
     connect(this, &MainWindow::dataSent, this, &MainWindow::showActionResultToast);
@@ -388,7 +387,7 @@ void MainWindow::workTableMenu(QPoint pos)
     uint index = item->row();
     if (index >= static_cast<uint>(sgitemArr.size()))
         return;
-    uint addr = index + ui->calibrationBaseAddrSpinBox->value();
+    uint addr = index + pollBaseAddressCurrent;
 
     if(!sgitemArr.at(index)->GetState().Connected) return;
 
@@ -426,7 +425,7 @@ void MainWindow::calibrationTableMenu(QPoint pos)
     uint index = item->row();
     if (index >= static_cast<uint>(sgitemArr.size()))
         return;
-    uint addr = index + ui->calibrationBaseAddrSpinBox->value();
+    uint addr = index + pollBaseAddressCurrent;
 
     if (excluded.contains(static_cast<int>(index)))
         return;
@@ -524,10 +523,183 @@ void MainWindow::initUI()
     setupWorkModeTabLayout();
     setupPrimarySettingsTabLayout();
     setupCalibrationTabLayout();
+    setupAddressControlPanel();
     const QSize fixedMainSize(900, 640);
     resize(fixedMainSize);
     setMinimumSize(fixedMainSize);
     setMaximumSize(fixedMainSize);
+}
+
+void MainWindow::setupAddressControlPanel()
+{
+    if (addressControlPanel != nullptr || ui->tabWidget == nullptr)
+        return;
+
+    addressControlPanel = new QWidget(ui->tabWidget);
+    auto* rootLayout = new QHBoxLayout(addressControlPanel);
+    rootLayout->setContentsMargins(0, 0, 0, 0);
+    rootLayout->setSpacing(6);
+
+    addressControlStack = new QStackedWidget(addressControlPanel);
+    rootLayout->addWidget(addressControlStack);
+
+    // Settings tab: single address.
+    auto* settingsPage = new QWidget(addressControlStack);
+    auto* settingsLayout = new QHBoxLayout(settingsPage);
+    settingsLayout->setContentsMargins(0, 0, 0, 0);
+    settingsLayout->setSpacing(6);
+    addressControlSettingsLabel = new QLabel("Адрес настраиваемого прибора:", settingsPage);
+    addressControlSettingsSpin = new QSpinBox(settingsPage);
+    addressControlSettingsSpin->setRange(0, 247);
+    addressControlSettingsSpin->setMinimumWidth(74);
+    settingsLayout->addWidget(addressControlSettingsLabel);
+    settingsLayout->addWidget(addressControlSettingsSpin);
+    addressControlStack->addWidget(settingsPage);
+
+    // Polling tabs: range and sliding window.
+    auto* pollPage = new QWidget(addressControlStack);
+    auto* pollLayout = new QHBoxLayout(pollPage);
+    pollLayout->setContentsMargins(0, 0, 0, 0);
+    pollLayout->setSpacing(6);
+    addressControlPollLabel = new QLabel("Кол-во опрашиваемых:", pollPage);
+    addressControlPollSpin = new QSpinBox(pollPage);
+    addressControlPollSpin->setRange(1, 247);
+    addressControlPollSpin->setMinimumWidth(74);
+    addressControlPollSpin->setToolTip("Стартовый адрес диапазона");
+    addressControlRangeLabel = new QLabel("Диапазон опроса: 1-7", pollPage);
+    addressControlLeftButton = new QPushButton("<", pollPage);
+    addressControlRightButton = new QPushButton(">", pollPage);
+    addressControlLeftButton->setFixedWidth(28);
+    addressControlRightButton->setFixedWidth(28);
+    pollLayout->addWidget(addressControlPollLabel);
+    pollLayout->addWidget(addressControlPollSpin);
+    pollLayout->addWidget(addressControlRangeLabel);
+    pollLayout->addWidget(addressControlLeftButton);
+    pollLayout->addWidget(addressControlRightButton);
+    addressControlStack->addWidget(pollPage);
+
+    ui->tabWidget->setCornerWidget(addressControlPanel, Qt::TopRightCorner);
+
+    connect(addressControlSettingsSpin, &QSpinBox::valueChanged, this, [this](int value) {
+        if (addressControlSyncInProgress)
+            return;
+        settingsAddressCurrent = value;
+        addrSpinChanged2(value);
+    });
+
+    connect(addressControlPollSpin, &QSpinBox::valueChanged, this, [this](int value) {
+        if (addressControlSyncInProgress)
+        {
+            return;
+        }
+
+        const int maxCount = std::min(kWorkDeviceCount, kCalibrationDeviceCount);
+        pollDeviceCountCurrent = std::clamp(value, 1, maxCount);
+        const int maxBase = std::max(1, 247 - (pollDeviceCountCurrent - 1));
+        if (pollBaseAddressCurrent > maxBase)
+            pollBaseAddressCurrent = maxBase;
+        for (auto& sgitem : sgitemArr)
+            sgitem->Disconnect();
+        applyPolledDeviceCountToTables();
+        refreshAddressControlPanel();
+    });
+
+    connect(addressControlLeftButton, &QPushButton::clicked, this, [this]() {
+        const int activeCount = activePollDeviceCountForTab(ui->tabWidget->currentIndex());
+        const int minBase = 1;
+        const int maxBase = std::max(1, 247 - (activeCount - 1));
+        pollBaseAddressCurrent = std::clamp(pollBaseAddressCurrent - 1, minBase, maxBase);
+        addrSpinChanged(pollBaseAddressCurrent);
+    });
+
+    connect(addressControlRightButton, &QPushButton::clicked, this, [this]() {
+        const int activeCount = activePollDeviceCountForTab(ui->tabWidget->currentIndex());
+        const int minBase = 1;
+        const int maxBase = std::max(1, 247 - (activeCount - 1));
+        pollBaseAddressCurrent = std::clamp(pollBaseAddressCurrent + 1, minBase, maxBase);
+        addrSpinChanged(pollBaseAddressCurrent);
+    });
+
+    refreshAddressControlPanel();
+}
+
+int MainWindow::activePollDeviceCountForTab(int tabIndex) const
+{
+    Q_UNUSED(tabIndex);
+    const int maxCount = std::min(kWorkDeviceCount, kCalibrationDeviceCount);
+    return std::clamp(pollDeviceCountCurrent, 1, maxCount);
+}
+
+void MainWindow::applyPolledDeviceCountToTables()
+{
+    const int count = activePollDeviceCountForTab(ui->tabWidget->currentIndex());
+    pollDeviceCountCurrent = count;
+
+    for (int row = 0; row < kWorkDeviceCount; ++row)
+    {
+        const bool active = row < count;
+        ui->workModeTableWidget->setRowHidden(row, !active);
+        if (row < ui->calibrationTableWidget->rowCount())
+            ui->calibrationTableWidget->setRowHidden(row, !active);
+
+        if (active)
+            excluded.removeAll(row);
+        else if (!excluded.contains(row))
+            excluded.append(row);
+
+        if (row >= count && row < noReplyRows.size())
+            noReplyRows[row] = false;
+    }
+
+    workTableResetVHeader();
+    calibTableResetVHeader();
+    rowsColorRedraw(ui->workModeTableWidget);
+    rowsColorRedraw(ui->calibrationTableWidget);
+    syncExcludedRowInteractivity();
+}
+
+void MainWindow::refreshAddressControlPanel()
+{
+    if (addressControlStack == nullptr ||
+        addressControlSettingsSpin == nullptr ||
+        addressControlPollSpin == nullptr ||
+        addressControlRangeLabel == nullptr)
+    {
+        return;
+    }
+
+    QSignalBlocker lockSettings(addressControlSettingsSpin);
+    QSignalBlocker lockPoll(addressControlPollSpin);
+    QScopedValueRollback<bool> guard(addressControlSyncInProgress, true);
+
+    const int tabIndex = ui->tabWidget->currentIndex();
+    const bool settingsMode = tabIndex == Tabs::settingsTab;
+    addressControlStack->setCurrentIndex(settingsMode ? 0 : 1);
+    if (addressControlSettingsLabel != nullptr)
+        addressControlSettingsLabel->setText("Адрес настраиваемого прибора:");
+    if (addressControlPollLabel != nullptr)
+        addressControlPollLabel->setText("Кол-во опрашиваемых:");
+
+    addressControlSettingsSpin->setRange(0, 247);
+    addressControlSettingsSpin->setValue(settingsAddressCurrent);
+
+    const int activeCount = activePollDeviceCountForTab(tabIndex);
+    const int maxCount = std::min(kWorkDeviceCount, kCalibrationDeviceCount);
+    const int maxBase = std::max(1, 247 - (activeCount - 1));
+    addressControlPollSpin->setRange(1, maxCount);
+    addressControlPollSpin->setValue(activeCount);
+    pollBaseAddressCurrent = std::clamp(pollBaseAddressCurrent, 1, maxBase);
+    const int pollEnd = pollBaseAddressCurrent + activeCount - 1;
+    addressControlRangeLabel->setText(QString("Диапазон опроса: %1-%2")
+                                          .arg(pollBaseAddressCurrent)
+                                          .arg(pollEnd));
+    addressControlRangeLabel->setToolTip(QString("Текущий диапазон: %1-%2")
+                                             .arg(pollBaseAddressCurrent)
+                                             .arg(pollEnd));
+
+    const bool pollMode = tabIndex == Tabs::workModeTab || tabIndex == Tabs::calibrationTab;
+    addressControlLeftButton->setEnabled(pollMode && pollBaseAddressCurrent > 1);
+    addressControlRightButton->setEnabled(pollMode && pollBaseAddressCurrent < maxBase);
 }
 
 void MainWindow::setupWorkModeTabLayout()
@@ -1232,20 +1404,21 @@ void MainWindow::applyTableTypography()
 
 void MainWindow::syncExcludedRowInteractivity()
 {
+    const int activeCount = activePollDeviceCountForTab(ui->tabWidget->currentIndex());
     auto* sel = ui->calibrationTableWidget->selectionModel();
     if (sel != nullptr)
     {
-        for (int row = 0; row < kCalibrationDeviceCount; ++row)
+        for (int row = 0; row < ui->calibrationTableWidget->rowCount(); ++row)
         {
-            if (excluded.contains(row))
+            if (row >= activeCount || excluded.contains(row))
                 sel->select(ui->calibrationTableWidget->model()->index(row, 0),
                             QItemSelectionModel::Deselect | QItemSelectionModel::Rows);
         }
     }
 
-    for (int row = 0; row < kCalibrationDeviceCount; ++row)
+    for (int row = 0; row < ui->calibrationTableWidget->rowCount(); ++row)
     {
-        const bool selectable = !excluded.contains(row);
+        const bool selectable = row < activeCount && !excluded.contains(row);
 
         for (int col = 0; col < ui->calibrationTableWidget->columnCount(); ++col)
         {
@@ -1297,7 +1470,8 @@ void MainWindow::setRowExcluded(int row, bool exclude)
 
 bool MainWindow::hasAnyPolledConnectedDevice()
 {
-    for (int row = 0; row < kCalibrationDeviceCount && row < static_cast<int>(sgitemArr.size()); ++row)
+    const int activeCount = activePollDeviceCountForTab(ui->tabWidget->currentIndex());
+    for (int row = 0; row < activeCount && row < static_cast<int>(sgitemArr.size()); ++row)
     {
         if (excluded.contains(row))
             continue;
@@ -1309,7 +1483,8 @@ bool MainWindow::hasAnyPolledConnectedDevice()
 
 bool MainWindow::isCalibrationEligibleRow(int row)
 {
-    if (row < 0 || row >= kCalibrationDeviceCount || row >= static_cast<int>(sgitemArr.size()))
+    const int activeCount = activePollDeviceCountForTab(ui->tabWidget->currentIndex());
+    if (row < 0 || row >= activeCount || row >= static_cast<int>(sgitemArr.size()))
         return false;
     if (excluded.contains(row))
         return false;
@@ -1403,7 +1578,7 @@ void MainWindow::openTrendWindowForRow(int row)
     if (row < 0 || row >= kWorkDeviceCount)
         return;
 
-    const int baseAddr = ui->calibrationBaseAddrSpinBox->value();
+    const int baseAddr = pollBaseAddressCurrent;
     const int absoluteAddr = baseAddr + row;
     auto window = trendWindows.value(absoluteAddr);
     if (window == nullptr)
@@ -1434,7 +1609,7 @@ void MainWindow::openSystemInfoWindowForRow(int row)
     if (row < 0 || row >= kWorkDeviceCount)
         return;
 
-    const int baseAddr = ui->calibrationBaseAddrSpinBox->value();
+    const int baseAddr = pollBaseAddressCurrent;
     const int absoluteAddr = baseAddr + row;
     auto window = systemInfoWindows.value(absoluteAddr);
     if (window == nullptr)
@@ -1483,7 +1658,7 @@ void MainWindow::updateOpenSystemInfoWindow(int absoluteAddr,
     if (table == nullptr)
         return;
 
-    const int baseAddr = ui->calibrationBaseAddrSpinBox->value();
+    const int baseAddr = pollBaseAddressCurrent;
     const int index = absoluteAddr - baseAddr;
     QString protocolName = "UNKNOWN";
     if (index >= 0 && index < static_cast<int>(sgitemArr.size()))
@@ -1513,7 +1688,7 @@ void MainWindow::handleSystemInfoContextAction(
     app::ui::systeminfo::SystemInfoWindow::ContextAction action,
     QWidget* dialogParent)
 {
-    const int baseAddr = ui->calibrationBaseAddrSpinBox->value();
+    const int baseAddr = pollBaseAddressCurrent;
     const int index = requestedAbsoluteAddr - baseAddr;
     if (index < 0 || index >= kWorkDeviceCount)
     {
@@ -1571,7 +1746,10 @@ void MainWindow::appendTrendSample(int absoluteAddr, const domain::SgitemData& d
     if (window == nullptr)
         return;
 
-    window->AppendSample(static_cast<double>(data.C), data.Type.SensorType, data.iFlags.raw());
+    window->AppendSample(static_cast<double>(data.C),
+                         static_cast<double>(data.U.toFloat()),
+                         data.Type.SensorType,
+                         data.iFlags.raw());
 }
 
 void MainWindow::workOrCalibTableDoubleClicked(int row, int column)
@@ -1878,7 +2056,7 @@ void MainWindow::handleWriteTempDataMode(int addr)
     app::ui::presenters::WriteOperationsPresenter::TempWriteContext context{
         workflow,
         excluded,
-        kCalibrationDeviceCount,
+        activePollDeviceCountForTab(Tabs::calibrationTab),
         addr,
         ui->TempSpinBox->value(),
         [this](int index) { return sgitemArr.at(index)->GetState().Connected; },
@@ -1923,7 +2101,7 @@ void MainWindow::handleWriteCalibAllMode(int addr)
     app::ui::presenters::WriteOperationsPresenter::CalibAllWriteContext context{
         workflow,
         excluded,
-        kCalibrationDeviceCount,
+        activePollDeviceCountForTab(Tabs::calibrationTab),
         addr,
         currentGasMix,
         static_cast<uint>(activate.GetOrgID()),
@@ -1956,9 +2134,7 @@ void MainWindow::togglePollRow(int row)
         return;
     }
 
-    const int maxRowsForTab = (ui->tabWidget->currentIndex() == Tabs::calibrationTab)
-        ? kCalibrationDeviceCount
-        : kWorkDeviceCount;
+    const int maxRowsForTab = activePollDeviceCountForTab(ui->tabWidget->currentIndex());
     if (row < 0 || row >= maxRowsForTab)
         return;
 
@@ -1992,9 +2168,8 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
         if (me->button() == Qt::LeftButton)
         {
             const int row = header->logicalIndexAt(me->position().toPoint());
-            const int maxRowsForHeader = header == ui->calibrationTableWidget->verticalHeader()
-                ? kCalibrationDeviceCount
-                : kWorkDeviceCount;
+            const int maxRowsForHeader = activePollDeviceCountForTab(
+                header == ui->calibrationTableWidget->verticalHeader() ? Tabs::calibrationTab : Tabs::workModeTab);
             if (row >= 0 && row < maxRowsForHeader)
             {
                 // Drop stale suppression state when a new explicit header click starts.
@@ -2014,9 +2189,8 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
             if (me->buttons() & Qt::LeftButton)
             {
                 const int row = header->logicalIndexAt(me->position().toPoint());
-                const int maxRowsForHeader = header == ui->calibrationTableWidget->verticalHeader()
-                    ? kCalibrationDeviceCount
-                    : kWorkDeviceCount;
+                const int maxRowsForHeader = activePollDeviceCountForTab(
+                    header == ui->calibrationTableWidget->verticalHeader() ? Tabs::calibrationTab : Tabs::workModeTab);
                 if (row >= 0 && row < maxRowsForHeader)
                     headerDragEndRow = row;
             }
@@ -2100,6 +2274,8 @@ void MainWindow::tabChanged(int index)
         default:
             ui->actionResetDevices->setVisible(false);
             workflow.currentMode = app::workflow::Mode::SendRequestData;
+            refreshAddressControlPanel();
+            refreshActionButtonsState();
             lastTabIndex = index;
             return;
             break;
@@ -2117,15 +2293,17 @@ void MainWindow::tabChanged(int index)
     rowsColorRedraw(table);
     if(index == Tabs::workModeTab || index == Tabs::calibrationTab)
         syncExcludedRowInteractivity();
+    applyPolledDeviceCountToTables();
     if(index == Tabs::calibrationTab)
         gasMixRadioButtons();
+    refreshAddressControlPanel();
     refreshActionButtonsState();
     lastTabIndex = index;
 }
 
 void MainWindow::workTableResetVHeader(bool clear)
 {
-    int row = ui->workBaseAddrSpinBox->value();
+    int row = pollBaseAddressCurrent;
     for(int i = 0; i < ui->workModeTableWidget->rowCount(); i++)
     {
         QString str = clear ? "" : QString::number(row++);
@@ -2136,7 +2314,7 @@ void MainWindow::workTableResetVHeader(bool clear)
 }
 void MainWindow::calibTableResetVHeader(bool clear)
 {
-    int row = ui->calibrationBaseAddrSpinBox->value();
+    int row = pollBaseAddressCurrent;
     for(int i = 0; i < ui->calibrationTableWidget->rowCount(); i++)
     {
         QString str = clear ? "" : QString::number(row++);
@@ -2147,31 +2325,25 @@ void MainWindow::calibTableResetVHeader(bool clear)
 }
 void MainWindow::addrSpinChanged2(int value)
 {
-    Q_UNUSED(value);
+    settingsAddressCurrent = value;
     if (kDedicatedDeviceSessionIndex < 0 || kDedicatedDeviceSessionIndex >= static_cast<int>(sgitemArr.size()))
         return;
     sgitemArr.at(kDedicatedDeviceSessionIndex)->Disconnect();
+    refreshAddressControlPanel();
 }
 
 void MainWindow::addrSpinChanged(int value)
 {
-    Q_UNUSED(value);
+    pollBaseAddressCurrent = value;
 
     for(auto& sgitem : sgitemArr)
         sgitem->Disconnect();
 
     tabChanged(ui->tabWidget->currentIndex());
 
-    QObject* src = sender();
-    if (src == ui->workBaseAddrSpinBox)
-        workTableResetVHeader();
-    else if (src == ui->calibrationBaseAddrSpinBox)
-        calibTableResetVHeader();
-    else
-    {
-        workTableResetVHeader();
-        calibTableResetVHeader();
-    }
+    workTableResetVHeader();
+    calibTableResetVHeader();
+    refreshAddressControlPanel();
 }
 
 void MainWindow::plusButton()
@@ -2412,13 +2584,35 @@ void MainWindow::showTempCompChartFromContext()
 
     auto* layout = new QVBoxLayout(dialog);
     layout->setContentsMargins(8, 8, 8, 8);
-    layout->setSpacing(0);
+    layout->setSpacing(6);
+
+    auto* axesLabel = new QLabel("Ось X: Напряжение U (В), ось Y: Концентрация C", dialog);
+    axesLabel->setStyleSheet("color: #444;");
+    layout->addWidget(axesLabel);
+
+    QString coeffText;
+    if (ch4 && hasTempComp)
+    {
+        coeffText = QString("Коэфф.: A1=%1, B1=%2, A2=%3, B2=%4")
+                        .arg(QString::fromStdString(buff->A1.toString(4)))
+                        .arg(QString::fromStdString(buff->B1.toString(4)))
+                        .arg(QString::fromStdString(buff->A2.toString(4)))
+                        .arg(QString::fromStdString(buff->B2.toString(4)));
+    }
+    else
+    {
+        coeffText = QString("Коэфф.: A1=%1, B1=%2")
+                        .arg(QString::fromStdString(buff->A1.toString(4)))
+                        .arg(QString::fromStdString(buff->B1.toString(4)));
+    }
+    auto* coeffLabel = new QLabel(coeffText, dialog);
+    coeffLabel->setStyleSheet("color: #444;");
+    layout->addWidget(coeffLabel);
 
     auto* plotHost = new QWidget(dialog);
     layout->addWidget(plotHost, 1);
 
     auto* popupChart = new app::core::Chart(plotHost);
-    popupChart->setParent(dialog);
     popupChart->Clear();
     for (const auto& points : arr)
         popupChart->AddLine(points);
@@ -3258,21 +3452,16 @@ void MainWindow::startButton()
             ui->actionLicenseKey->setEnabled(false);
             currPort->setText(mySettings->PortName);
 
-            ui->settAddrLabel->setText("Сетевой адрес прибора, который в данный момент настраивается:");
-            ui->settingsDeviceAddrSpinBox->setValue(0);
-            ui->settingsDeviceAddrSpinBox->setMaximum(247);
-            ui->settingsDeviceAddrSpinBox->setMinimum(0);
-            const int maxPollBaseAddr = 247 - (kWorkDeviceCount - 1);
-            ui->workBaseAddrSpinBox->setMaximum(maxPollBaseAddr);
-            ui->workBaseAddrSpinBox->setMinimum(1);
-            ui->calibrationBaseAddrSpinBox->setMaximum(maxPollBaseAddr);
-            ui->calibrationBaseAddrSpinBox->setMinimum(1);
-            ui->workBaseAddrSpinBox->setValue(1);
-            ui->calibrationBaseAddrSpinBox->setValue(1);
+            settingsAddressCurrent = 0;
+            pollDeviceCountCurrent = 7;
+            pollBaseAddressCurrent = 1;
             ui->tabWidget->setCurrentIndex(Tabs::settingsTab);
             ui->tabWidget->setVisible(true);
-            setVisibleLayout(ui->workSpinBoxLayout, true);
-            setVisibleLayout(ui->calibSpinBoxLayout, true);
+            if (ui->workToolbarContainer != nullptr)
+                ui->workToolbarContainer->setVisible(false);
+            if (ui->calibrationToolbarContainer != nullptr)
+                ui->calibrationToolbarContainer->setVisible(false);
+            refreshAddressControlPanel();
             refreshActionButtonsState();
         }
         else
@@ -3352,7 +3541,7 @@ void MainWindow::timerOverflow1()
     };
     operationQueuePresenter.TryStart(queueContext);
 
-    int addr = ui->settingsDeviceAddrSpinBox->value();
+    int addr = settingsAddressCurrent;
     int index = kDedicatedDeviceSessionIndex;
     if (index < 0 || index >= static_cast<int>(sgitemArr.size()))
         return;
@@ -3396,9 +3585,7 @@ void MainWindow::timerOverflow2()
         refreshActionButtonsState();
         return;
     }
-    const int activeDeviceCount = tabIndex == Tabs::workModeTab
-        ? kWorkDeviceCount
-        : kCalibrationDeviceCount;
+    const int activeDeviceCount = activePollDeviceCountForTab(tabIndex);
     const int activeMaxIndex = activeDeviceCount - 1;
     if (workflow.pollIndex < 0 || workflow.pollIndex > activeMaxIndex)
         workflow.pollIndex = 0;
@@ -3409,7 +3596,7 @@ void MainWindow::timerOverflow2()
         if (excluded.contains(i))
             ++excludedInActiveRange;
     }
-    int addr = ui->calibrationBaseAddrSpinBox->value();
+    int addr = pollBaseAddressCurrent;
     auto* table = tabIndex == Tabs::workModeTab ? ui->workModeTableWidget : ui->calibrationTableWidget;
 
     app::ui::presenters::OperationQueuePresenter::Context queueContext{
@@ -3773,6 +3960,8 @@ void MainWindow::closeEvent(QCloseEvent* event)
     QMainWindow::closeEvent(event);
 }
 } // namespace app::ui
+
+
 
 
 

@@ -1,8 +1,8 @@
-﻿#include "app/ui/presenters/devicetablepresenter.h"
+﻿#include "app/presentation/presenters/devicetablepresenter.h"
 
 #include <QTableWidget>
 
-#include "app/ui/presenters/tablerowstatepresenter.h"
+#include "app/presentation/presenters/tablerowstatepresenter.h"
 #include "app/ui/theme.h"
 #include "domain/sgitemdata.h"
 
@@ -101,4 +101,5 @@ void DeviceTablePresenter::ApplyPollingNoReply(QTableWidget* table, int row, int
     app::ui::presenters::TableRowStatePresenter::SetRowColor(table, row, ::ui::theme::kNoReply);
 }
 } // namespace app::ui::presenters
+
 

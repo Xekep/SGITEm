@@ -1,5 +1,5 @@
-﻿#include "app/ui/activatewindow.h"
-#include "app/ui/mainwindow.h"
+﻿#include "app/ui/windows/activatewindow.h"
+#include "app/ui/windows/mainwindow.h"
 #include "app/ui/windowchrome.h"
 #include "ui_activatewindow.h"
 #include "build_version.h"
@@ -88,6 +88,7 @@ LicenseWindow::~LicenseWindow()
     delete ui;
 }
 } // namespace app::ui
+
 
 
 

@@ -1,4 +1,4 @@
-﻿#include "app/ui/presenters/systeminfotablepresenter.h"
+﻿#include "app/presentation/presenters/systeminfotablepresenter.h"
 
 #include <QDate>
 #include <QHeaderView>
@@ -201,4 +201,5 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
     table->item(29, 0)->setText(hasTempComp ? QString::number(data.tcT2) : "N/A");
 }
 } // namespace app::ui::presenters
+
 

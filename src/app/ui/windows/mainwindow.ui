@@ -148,22 +148,9 @@
       </property>
       <layout class="QHBoxLayout" name="horizontalLayout">
        <item>
-        <widget class="QLabel" name="settAddrLabel">
+        <widget class="QLabel" name="primaryAddressHintLabel">
          <property name="text">
-          <string>Сетевой адрес прибора, который в данный момент настраивается:</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QSpinBox" name="settingsDeviceAddrSpinBox">
-         <property name="minimum">
-          <number>0</number>
-         </property>
-         <property name="maximum">
-          <number>247</number>
-         </property>
-         <property name="value">
-          <number>0</number>
+          <string>Адрес датчика задается в верхней панели.</string>
          </property>
         </widget>
        </item>
@@ -948,22 +935,9 @@
       </property>
       <layout class="QHBoxLayout" name="workSpinBoxLayout">
        <item>
-        <widget class="QLabel" name="workBaseAddrLabel">
+        <widget class="QLabel" name="workRangeHintLabel">
          <property name="text">
-          <string>Сетевой адрес прибора, начиная с которого происходит опрос:</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QSpinBox" name="workBaseAddrSpinBox">
-         <property name="minimum">
-          <number>1</number>
-         </property>
-         <property name="maximum">
-          <number>247</number>
-         </property>
-         <property name="value">
-          <number>1</number>
+          <string>Диапазон опроса задается в верхней панели.</string>
          </property>
         </widget>
        </item>
@@ -2192,22 +2166,9 @@
       </property>
       <layout class="QHBoxLayout" name="calibSpinBoxLayout">
        <item>
-        <widget class="QLabel" name="calibrationBaseAddrLabel">
+        <widget class="QLabel" name="calibRangeHintLabel">
          <property name="text">
-          <string>Сетевой адрес прибора, начиная с которого происходит опрос:</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QSpinBox" name="calibrationBaseAddrSpinBox">
-         <property name="minimum">
-          <number>1</number>
-         </property>
-         <property name="maximum">
-          <number>247</number>
-         </property>
-         <property name="value">
-          <number>1</number>
+          <string>Диапазон опроса задается в верхней панели.</string>
          </property>
         </widget>
        </item>

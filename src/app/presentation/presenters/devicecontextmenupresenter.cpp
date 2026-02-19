@@ -1,4 +1,4 @@
-﻿#include "app/ui/presenters/devicecontextmenupresenter.h"
+﻿#include "app/presentation/presenters/devicecontextmenupresenter.h"
 
 #include <QAction>
 #include <QMenu>
@@ -70,3 +70,4 @@ std::optional<DeviceContextMenuPresenter::CalibrationAction> DeviceContextMenuPr
     return std::nullopt;
 }
 } // namespace app::ui::presenters
+

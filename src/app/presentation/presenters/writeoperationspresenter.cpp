@@ -1,4 +1,4 @@
-﻿#include "app/ui/presenters/writeoperationspresenter.h"
+﻿#include "app/presentation/presenters/writeoperationspresenter.h"
 
 namespace app::ui::presenters
 {
@@ -302,4 +302,5 @@ void WriteOperationsPresenter::TickCalibAllWrite(CalibAllWriteContext& context) 
     state = 0;
 }
 } // namespace app::ui::presenters
+
 

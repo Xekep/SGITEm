@@ -1,4 +1,4 @@
-#include "app/ui/settingswindow.h"
+﻿#include "app/ui/windows/settingswindow.h"
 #include "app/ui/windowchrome.h"
 #include "ui_settingswindow.h"
 
@@ -67,6 +67,7 @@ void SettingsWindow::cancelButton()
     close();
 }
 } // namespace app::ui
+
 
 
 

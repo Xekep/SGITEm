@@ -1,5 +1,5 @@
-#include "app/ui/enteringkeycode.h"
-#include "app/ui/mainwindow.h"
+﻿#include "app/ui/windows/enteringkeycode.h"
+#include "app/ui/windows/mainwindow.h"
 #include "ui_enteringkeycode.h"
 #include <QMetaObject>
 
@@ -22,9 +22,9 @@ EnteringKeyCode::EnteringKeyCode(QWidget *parent) :
     font.setPixelSize(ui->keyEdit->width()/65*5/3);
 
     ui->keyEdit->setFont(font);
-    ui->keyEdit->setPlaceholderText("Поле для ключа продукта");
+    ui->keyEdit->setPlaceholderText("РџРѕР»Рµ РґР»СЏ РєР»СЋС‡Р° РїСЂРѕРґСѓРєС‚Р°");
 
-    ui->hwidEdit->setToolTip("ID машины");
+    ui->hwidEdit->setToolTip("ID РјР°С€РёРЅС‹");
 
     connect(ui->hwidEdit, &QLineEdit::cursorPositionChanged,
     [this]() {
@@ -50,7 +50,7 @@ void EnteringKeyCode::registerButton()
 {
     if(!activate.ActivateKey(ui->keyEdit->toPlainText()))
     {
-        QMessageBox::warning(this, "Активация продукта", "Некорректный ключ продукта.\nПожалуйста, свяжитесь с нами по электронной почте pio@ite.spb.ru, для анализа проблемы.",
+        QMessageBox::warning(this, "РђРєС‚РёРІР°С†РёСЏ РїСЂРѕРґСѓРєС‚Р°", "РќРµРєРѕСЂСЂРµРєС‚РЅС‹Р№ РєР»СЋС‡ РїСЂРѕРґСѓРєС‚Р°.\nРџРѕР¶Р°Р»СѓР№СЃС‚Р°, СЃРІСЏР¶РёС‚РµСЃСЊ СЃ РЅР°РјРё РїРѕ СЌР»РµРєС‚СЂРѕРЅРЅРѕР№ РїРѕС‡С‚Рµ pio@ite.spb.ru, РґР»СЏ Р°РЅР°Р»РёР·Р° РїСЂРѕР±Р»РµРјС‹.",
                                        QMessageBox::Ok);
     }
     else
@@ -60,6 +60,7 @@ void EnteringKeyCode::registerButton()
     }
 }
 } // namespace app::ui
+
 
 
 

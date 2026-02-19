@@ -1,4 +1,4 @@
-#include "app/ui/presenters/primarysettingsreadpresenter.h"
+﻿#include "app/presentation/presenters/primarysettingsreadpresenter.h"
 
 #include "device/devicesession.h"
 #include "domain/sgitemdata.h"
@@ -105,3 +105,4 @@ PrimarySettingsReadPresenter::Result PrimarySettingsReadPresenter::BuildFromDevi
     return result;
 }
 } // namespace app::ui::presenters
+

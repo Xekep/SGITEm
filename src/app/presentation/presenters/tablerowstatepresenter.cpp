@@ -1,4 +1,4 @@
-﻿#include "app/ui/presenters/tablerowstatepresenter.h"
+﻿#include "app/presentation/presenters/tablerowstatepresenter.h"
 
 #include <QBrush>
 #include <QTableWidget>
@@ -71,4 +71,5 @@ void TableRowStatePresenter::RedrawRows(QTableWidget* table,
     table->blockSignals(false);
 }
 } // namespace app::ui::presenters
+
 

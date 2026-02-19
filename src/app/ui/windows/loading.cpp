@@ -1,4 +1,4 @@
-#include "app/ui/loading.h"
+﻿#include "app/ui/windows/loading.h"
 #include "ui_loading.h"
 
 namespace app::ui
@@ -21,4 +21,5 @@ Loading::~Loading()
     delete ui;
 }
 } // namespace app::ui
+
 

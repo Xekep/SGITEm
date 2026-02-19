@@ -1,6 +1,7 @@
 ﻿#include "app/ui/trend/trendwindow.h"
 
 #include <QColor>
+#include <QCheckBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMouseEvent>
@@ -98,6 +99,12 @@ public:
         statsCallback = std::move(callback);
     }
 
+    void SetShowVoltage(bool enabled)
+    {
+        showVoltage = enabled;
+        update();
+    }
+
 private:
     struct DataRefs
     {
@@ -124,7 +131,8 @@ protected:
         p.setRenderHint(QPainter::TextAntialiasing, true);
         p.fillRect(rect(), QColor(Qt::white));
 
-        const QRectF plot = rect().adjusted(56, 20, -20, -40);
+        const int rightMargin = showVoltage ? 82 : 20;
+        const QRectF plot = rect().adjusted(56, 20, -rightMargin, -40);
         plotArea = plot;
         p.setPen(QPen(QColor(220, 220, 220), 1));
         p.drawRect(plot);
@@ -190,6 +198,11 @@ protected:
             }
         }
         const auto [threshold1, threshold2] = ExtractThresholds(eventPoints);
+        bool voltageAxisVisible = false;
+        double voltageAxisMin = 0.0;
+        double voltageAxisMax = 0.0;
+        qreal voltageAxisYTop = plot.top();
+        qreal voltageAxisYBottom = plot.bottom();
         p.save();
         p.setClipRect(plot.adjusted(1, 1, -1, -1));
         auto drawThreshold = [&](double value, const QColor& color, const QString& name) {
@@ -206,6 +219,102 @@ protected:
             drawThreshold(*threshold2, QColor(200, 40, 40), "Порог 2");
         p.setPen(QPen(QColor(40, 120, 220), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.drawPath(path);
+
+        if(showVoltage)
+        {
+            double minUVisible = std::numeric_limits<double>::max();
+            double maxUVisible = std::numeric_limits<double>::lowest();
+            bool haveVoltage = false;
+            for(int i = firstIdx; i >= 0 && i <= lastIdx; ++i)
+            {
+                const auto& sample = samples.at(i);
+                const qint64 t = sample.time.toMSecsSinceEpoch();
+                if(t < viewMinTime || t > viewMaxTime)
+                    continue;
+                const double u = std::clamp(sample.voltage, 0.0, 5.0);
+                if(!haveVoltage)
+                {
+                    minUVisible = maxUVisible = u;
+                    haveVoltage = true;
+                }
+                else
+                {
+                    minUVisible = std::min(minUVisible, u);
+                    maxUVisible = std::max(maxUVisible, u);
+                }
+            }
+
+            double minU = 0.0;
+            double maxU = 5.0;
+            if(haveVoltage)
+            {
+                const double span = std::max(0.02, maxUVisible - minUVisible);
+                const double pad = span * 0.12;
+                minU = std::clamp(minUVisible - pad, 0.0, 5.0);
+                maxU = std::clamp(maxUVisible + pad, 0.0, 5.0);
+                if((maxU - minU) < 0.05)
+                {
+                    const double center = (maxU + minU) * 0.5;
+                    minU = std::clamp(center - 0.05, 0.0, 5.0);
+                    maxU = std::clamp(center + 0.05, 0.0, 5.0);
+                }
+            }
+
+            auto toVoltagePoint = [&](qint64 tMs, double uValue) -> QPointF {
+                const double x = plot.left() + (static_cast<double>(tMs - viewMinTime) / static_cast<double>(viewMaxTime - viewMinTime)) * plot.width();
+                const double clampedU = std::clamp(uValue, minU, maxU);
+                const double y = plot.bottom() - ((clampedU - minU) / (maxU - minU)) * plot.height();
+                return {x, y};
+            };
+
+            QPainterPath voltagePath;
+            bool hasVoltagePoint = false;
+            for(const auto& point : pathSeries)
+            {
+                const qint64 tMs = point.first;
+                int sampleIdx = -1;
+                for(int i = firstIdx; i >= 0 && i <= lastIdx; ++i)
+                {
+                    if(samples.at(i).time.toMSecsSinceEpoch() == tMs)
+                    {
+                        sampleIdx = i;
+                        break;
+                    }
+                }
+                if(sampleIdx < 0)
+                    continue;
+
+                const QPointF pt = toVoltagePoint(tMs, samples.at(sampleIdx).voltage);
+                if(!hasVoltagePoint)
+                {
+                    voltagePath.moveTo(pt);
+                    hasVoltagePoint = true;
+                }
+                else
+                {
+                    voltagePath.lineTo(pt);
+                }
+            }
+
+            if(!voltagePath.isEmpty())
+            {
+                p.setPen(QPen(QColor(90, 90, 90, 210), 1, Qt::DashLine, Qt::RoundCap, Qt::RoundJoin));
+                p.drawPath(voltagePath);
+            }
+
+            // Right Y axis for voltage (fixed 0..5 V).
+            p.setPen(QPen(QColor(50, 50, 50), 1));
+            p.drawLine(QPointF(plot.right(), plot.top()), QPointF(plot.right(), plot.bottom()));
+            auto yForU = [&](double u) {
+                return plot.bottom() - ((u - minU) / (maxU - minU)) * plot.height();
+            };
+            const double uMid = (minU + maxU) * 0.5;
+            voltageAxisVisible = true;
+            voltageAxisMin = minU;
+            voltageAxisMax = maxU;
+            voltageAxisYTop = yForU(maxU);
+            voltageAxisYBottom = yForU(minU);
+        }
 
         // Concentration points are hidden while smoothing is enabled or when point density is too high.
         if(showConcentrationMarkers)
@@ -354,6 +463,34 @@ protected:
             }
         }
         p.restore();
+
+        if (voltageAxisVisible)
+        {
+            const qreal axisX = plot.right() + 10.0;
+            const qreal textLeft = axisX + 4.0;
+            const qreal textWidth = std::max<qreal>(42.0, rect().right() - textLeft - 4.0);
+            const double axisRange = std::max(1e-9, voltageAxisMax - voltageAxisMin);
+            auto yForAxisVoltage = [&](double u) -> qreal {
+                const double alpha = (u - voltageAxisMin) / axisRange;
+                return voltageAxisYBottom - std::clamp(alpha, 0.0, 1.0) * (voltageAxisYBottom - voltageAxisYTop);
+            };
+
+            p.setPen(QPen(QColor(50, 50, 50), 1));
+            p.drawLine(QPointF(axisX, plot.top()), QPointF(axisX, plot.bottom()));
+
+            const double tickStart = std::ceil(voltageAxisMin * 2.0) / 2.0;
+            const double tickEnd = std::floor(voltageAxisMax * 2.0) / 2.0;
+            p.setPen(QPen(QColor(45, 45, 45), 1));
+            for (double tick = tickStart; tick <= tickEnd + 1e-9; tick += 0.5)
+            {
+                const qreal y = yForAxisVoltage(tick);
+                p.drawLine(QPointF(axisX - 5, y), QPointF(axisX, y));
+                p.drawText(QRectF(textLeft, y - 10, textWidth, 20),
+                           Qt::AlignLeft | Qt::AlignVCenter,
+                           QString::number(tick, 'f', 1));
+            }
+            p.drawText(QRectF(textLeft, plot.top() + 2, textWidth, 16), Qt::AlignLeft, "U, В");
+        }
 
         QString renderHintText;
         if(useMovingAverage)
@@ -961,6 +1098,7 @@ private:
     bool hasDisplayedYRange = false;
     double displayedMinY = 0.0;
     double displayedMaxY = 1.0;
+    bool showVoltage = false;
     std::function<void(const QString&)> statsCallback;
 
     static constexpr qint64 kMinWindowMs = 30 * 1000;
@@ -985,20 +1123,27 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
     statsLabel = new QLabel("Min: - | Max: - | Avg: - | dC: - | d/dt: -", this);
     statsLabel->setStyleSheet("color: #404040;");
     rootLayout->addWidget(statsLabel);
+    auto* voltageCheckBox = new QCheckBox("Показывать напряжение", this);
+    voltageCheckBox->setChecked(false);
+    rootLayout->addWidget(voltageCheckBox);
 
     plotWidget = new TrendPlotWidget(this);
     plotWidget->SetStatsCallback([this](const QString& text) {
         if (statsLabel != nullptr)
             statsLabel->setText(text);
     });
+    connect(voltageCheckBox, &QCheckBox::toggled, plotWidget, [this](bool enabled) {
+        if (plotWidget != nullptr)
+            plotWidget->SetShowVoltage(enabled);
+    });
     rootLayout->addWidget(plotWidget, 1);
 }
 
-void TrendWindow::AppendSample(double concentration, int newSensorType, uint16_t iFlags)
+void TrendWindow::AppendSample(double concentration, double voltage, int newSensorType, uint16_t iFlags)
 {
     sensorType = newSensorType;
     const auto now = QDateTime::currentDateTime();
-    samples.push_back({now, concentration});
+    samples.push_back({now, concentration, voltage});
 
     const auto events = DetectEvents(iFlags, now, concentration);
     for (const auto& eventPoint : events)
