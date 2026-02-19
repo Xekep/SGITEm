@@ -46,7 +46,10 @@ void SettingsPresenter::Tick(Context& context) const
     else if (!context.session.GetState().Connected)
     {
         context.session.Connect(context.addr);
-        context.setQueryStatus("Подключение к датчику " + QString::number(context.addr));
+        if (context.addr == 0)
+            context.setQueryStatus("Широковещательный опрос");
+        else
+            context.setQueryStatus("Подключение к датчику " + QString::number(context.addr));
         context.setResponseNA();
     }
     else if (context.workflow.currentMode == app::workflow::Mode::WriteData)
@@ -114,7 +117,10 @@ void SettingsPresenter::Tick(Context& context) const
     {
         context.session.GetData();
         context.workflow.currentMode = app::workflow::Mode::WaitResponse;
-        context.setQueryStatus("Запрос отправлен к датчику " + QString::number(context.addr));
+        if (context.addr == 0)
+            context.setQueryStatus("Широковещательный опрос");
+        else
+            context.setQueryStatus("Запрос отправлен к датчику " + QString::number(context.addr));
         context.setResponseNA();
     }
 }

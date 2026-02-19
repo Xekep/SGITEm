@@ -9,7 +9,6 @@
 #include <QApplication>
 #include <QMainWindow>
 #include <QWidgetAction>
-#include <QLayout>
 #include <QToolTip>
 #include <QModelIndex>
 #include <QMessageBox>
@@ -111,6 +110,7 @@ private:
     int settingsAddressCurrent = 0;
     int pollBaseAddressCurrent = 1;
     int pollDeviceCountCurrent = 7;
+    QString primaryVersionText = "n/a";
     bool primarySettingsSyncInProgress = false;
     bool primarySpinPairSyncInProgress = false;
     int primaryAddrSpinLastValue = 0;
@@ -147,8 +147,6 @@ private:
     void setGasMixTableItem(int type, int indexColumn, const QString& value);
     void setItemColor(QTableWidgetItem* item, QColor color);
     bool IsRange(float value, float min, float max);
-    void setEnabledLayout(QLayout* layout, bool enable);
-    void setEnabledGasMixButtons(int gasMix, bool enable);
     bool verifyMethaneTable();
     bool verifyCarbonMonoxideTable();
     template<typename T>
@@ -162,8 +160,6 @@ private:
     void refreshAddressControlPanel();
     int activePollDeviceCountForTab(int tabIndex) const;
     void applyPolledDeviceCountToTables();
-    void setEnabledGasMixButton(int index, int gasMix, bool enable);
-    void setVisibleLayout(QLayout* layout, bool visible);
     void incWork();
     void incCalib();
     void workTableResetVHeader(bool clear = false);
@@ -251,8 +247,6 @@ private slots:
     void readSettingsButton();
     void timerOverflow1();
     void timerOverflow2();
-    void plusButton();
-    void minusButton();
     void addrSpinChanged(int value);
     void addrSpinChanged2(int value);
     void writeButton();

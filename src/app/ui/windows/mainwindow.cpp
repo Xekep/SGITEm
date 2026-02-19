@@ -268,30 +268,10 @@ MainWindow::MainWindow(QWidget *parent) :
     connect(ui->setGasMix3RadioButton, SIGNAL(clicked()), SLOT(gasMixRadioButtons()));
     connect(ui->readSettingsButton, SIGNAL(clicked()), SLOT(readSettingsButton()));
     connect(ui->writeSettingsButton, SIGNAL(clicked()), SLOT(writeButton()));
-    connect(ui->plusButton, SIGNAL(clicked()), SLOT(plusButton()));
-    connect(ui->minusButton, SIGNAL(clicked()), SLOT(minusButton()));
     connect(ui->tabWidget, SIGNAL(currentChanged(int)), SLOT(tabChanged(int)));
     connect(ui->tempCorrButton, SIGNAL(clicked()), SLOT(tempCorrButton()));
 
     connect(ui->calibrateSelectedButton,  SIGNAL(clicked()), SLOT(calibrateAll()));
-    connect(ui->legacyCalibratePgs2Button,  SIGNAL(clicked()), SLOT(calibrateAll()));
-    connect(ui->legacyCalibratePgs3Button,  SIGNAL(clicked()), SLOT(calibrateAll()));
-
-    auto layout = ui->GasMix1ButtonsLayout;
-    for (int i = 0; i < layout->count(); i++)
-    {
-        connect(layout->itemAt(i)->widget(),  SIGNAL(clicked()), SLOT(writeButton()));
-    }
-    layout = ui->GasMix2ButtonsLayout;
-    for (int i = 0; i < layout->count(); i++)
-    {
-        connect(layout->itemAt(i)->widget(),  SIGNAL(clicked()), SLOT(writeButton()));
-    }
-    layout = ui->GasMix3ButtonsLayout;
-    for (int i = 0; i < layout->count(); i++)
-    {
-        connect(layout->itemAt(i)->widget(),  SIGNAL(clicked()), SLOT(writeButton()));
-    }
 
     ui->workModeTableWidget->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(ui->workModeTableWidget, SIGNAL(customContextMenuRequested(QPoint)), SLOT(workTableMenu(QPoint)));
@@ -318,13 +298,6 @@ MainWindow::MainWindow(QWidget *parent) :
     initUI();
     readSettingsFile();
     initHotkeys();
-    ui->calibrationLegacyActionsContainer->setVisible(false);
-    ui->calibrationLegacyThresholdButtonsContainer->setVisible(false);
-    ui->calibrationLegacyMethaneContainer->setVisible(false);
-    ui->calibrationLegacyCoContainer->setVisible(false);
-    ui->calibrationLegacyUnusedContainer->setVisible(false);
-    ui->legacyCalibratePgs2Button->setVisible(false);
-    ui->legacyCalibratePgs3Button->setVisible(false);
     ui->calibrateSelectedButton->setText("Градуировать выбранные");
     ui->calibrateSelectedButton->setToolTip("Градуировать выбранные датчики текущим ПГС");
     ui->calibrateSelectedButton->setStyleSheet(QString());
@@ -722,9 +695,6 @@ void MainWindow::setupWorkModeTabLayout()
     topLayout->setSpacing(8);
     topLayout->addWidget(ui->workToolbarContainer, 1);
 
-    // Work tab uses context menu operations; extra button is removed from visual flow.
-    ui->workLegacyButtonsContainer->setVisible(false);
-
     workGroupLayout->addWidget(topRow, 0);
     workGroupLayout->addWidget(ui->workModeTableWidget, 1);
     tabLayout->addWidget(workGroup, 1);
@@ -750,10 +720,6 @@ void MainWindow::setupPrimarySettingsTabLayout()
     topRowLayout->setSpacing(6);
 
     topRowLayout->addWidget(ui->primaryAddressRowContainer, 1);
-    ui->primaryLegacyHeaderContainer->setVisible(false);
-    ui->plusButton->setVisible(false);
-    ui->minusButton->setVisible(false);
-
     primaryGroupLayout->addWidget(topRowWidget, 0);
     buildPrimarySettingsUnifiedTable();
     primaryGroupLayout->addWidget(primarySettingsUnifiedTable, 1);
@@ -1056,7 +1022,7 @@ void MainWindow::syncPrimarySettingsUnifiedFromLegacy()
             item->setText(value);
     };
 
-    const QString versionText = ui->versionLabel->text().isEmpty() ? "n/a" : ui->versionLabel->text();
+    const QString versionText = primaryVersionText.isEmpty() ? "n/a" : primaryVersionText;
     setPrimaryValue(kPrimaryRowVersion, versionText);
     setPrimaryValue(kPrimaryRowDeviceClass, toLabel(deviceClassFromCombo(primaryClassCombo)));
     setPrimaryValue(kPrimaryRowSensorType, toLabel(sensorTypeFromCombo(primarySensorCombo)));
@@ -2364,24 +2330,6 @@ void MainWindow::addrSpinChanged(int value)
     refreshAddressControlPanel();
 }
 
-void MainWindow::plusButton()
-{
-    if (primaryAddrSpin != nullptr && primarySerialSpin != nullptr)
-    {
-        primaryAddrSpin->setValue(std::min(primaryAddrSpin->value() + 1, primaryAddrSpin->maximum()));
-        primarySerialSpin->setValue(std::min(primarySerialSpin->value() + 1, primarySerialSpin->maximum()));
-    }
-}
-
-void MainWindow::minusButton()
-{
-    if (primaryAddrSpin != nullptr && primarySerialSpin != nullptr)
-    {
-        primaryAddrSpin->setValue(std::max(primaryAddrSpin->value() - 1, primaryAddrSpin->minimum()));
-        primarySerialSpin->setValue(std::max(primarySerialSpin->value() - 1, primarySerialSpin->minimum()));
-    }
-}
-
 void MainWindow::calibrateAll()
 {
     if(!calibTableOk)
@@ -2666,10 +2614,10 @@ void MainWindow::readSettingsButton()
     if (buff != nullptr)
     {
         if (hasExtendedInfo)
-            ui->versionLabel->setText(QString("%1.%2.%3").arg(buff->vMaj).arg(buff->vMin).arg(buff->vBuild));
+            primaryVersionText = QString("%1.%2.%3").arg(buff->vMaj).arg(buff->vMin).arg(buff->vBuild);
         else
-            ui->versionLabel->setText(QString("%1.%2 (limited)").arg(buff->vMaj).arg(buff->vMin));
-        setPrimary(kPrimaryRowVersion, ui->versionLabel->text());
+            primaryVersionText = QString("%1.%2 (limited)").arg(buff->vMaj).arg(buff->vMin);
+        setPrimary(kPrimaryRowVersion, primaryVersionText);
         setPrimary(kPrimaryRowAddress, QString::number(buff->Nnum));
         setPrimary(kPrimaryRowSerial, QString::number(buff->Snum));
         setPrimary(kPrimaryRowThreshold1, fixedToPrimary(*buff, buff->P1, domain::SgitemData::ParseErrorP1));
@@ -2728,7 +2676,7 @@ void MainWindow::readSettingsButton()
     }
     else
     {
-        ui->versionLabel->setText("n/a");
+        primaryVersionText = "n/a";
         setPrimary(kPrimaryRowVersion, "n/a");
         setPrimary(kPrimaryRowAddress, "0");
         setPrimary(kPrimaryRowSerial, "0");
@@ -2784,7 +2732,6 @@ void MainWindow::gasMixRadioButtons()
 {
     if(!calibTableOk)
     {
-        setEnabledGasMixButtons(currentGasMix, false);
         setEnabledGasMixAllButton(currentGasMix, false);
         return;
     }
@@ -2799,25 +2746,10 @@ void MainWindow::gasMixRadioButtons()
 
     if(currentGasMix != _currentGasMix)
     {
-        setEnabledGasMixButtons(currentGasMix, false);
         setEnabledGasMixAllButton(currentGasMix, false);
     }
     currentGasMix = _currentGasMix;
     setEnabledGasMixAllButton(_currentGasMix, true);
-
-    for(int i = 0; i < kCalibrationDeviceCount; i++)
-    {
-        if(!sgitemArr.at(i)->GetState().Connected || excluded.contains(i))
-            setEnabledGasMixButton(i, currentGasMix, false);
-        else
-        {
-            if(sgitemArr.at(i)->GetGasType() == FLAG_CO_TYPE &&
-                    currentGasMix == GasMixTable::GasMix3)
-                setEnabledGasMixButton(i, currentGasMix, false);
-            else
-                setEnabledGasMixButton(i, currentGasMix, true);
-        }
-    }
 }
 
 void MainWindow::setEnabledGasMixAllButton(int gasMix, bool enable)
@@ -3330,65 +3262,6 @@ bool MainWindow::verifyMethaneTable()
     return ok;
 }
 
-void MainWindow::setEnabledGasMixButtons(int gasMix, bool enable)
-{    
-    switch(gasMix)
-    {
-        case GasMixTable::GasMix1:
-            setEnabledLayout(ui->GasMix1ButtonsLayout, enable);
-            ui->calibrateSelectedButton->setEnabled(enable);
-            break;
-        case GasMixTable::GasMix2:
-            setEnabledLayout(ui->GasMix2ButtonsLayout, enable);
-            break;
-        case GasMixTable::GasMix3:
-            setEnabledLayout(ui->GasMix3ButtonsLayout, enable);
-            break;
-    }
-}
-
-void MainWindow::setVisibleLayout(QLayout* layout, bool visible)
-{
-    for (int i = 0; i < layout->count(); i++)
-    {
-        QWidget* w = nullptr;
-        if((w = layout->itemAt(i)->widget()) != nullptr)
-            w->setVisible(visible);
-    }
-}
-
-void MainWindow::setEnabledLayout(QLayout* layout, bool enable)
-{
-    for (int i = 0; i < layout->count(); i++)
-    {
-        QWidget* w = nullptr;
-        if((w = layout->itemAt(i)->widget()) != nullptr)
-            w->setEnabled(enable);
-    }
-}
-
-void MainWindow::setEnabledGasMixButton(int index, int gasMix, bool enable)
-{
-    QWidget* w = nullptr;
-    QLayoutItem* layoutItem = nullptr;
-    switch(gasMix)
-    {
-        case GasMixTable::GasMix1:
-            layoutItem = ui->GasMix1ButtonsLayout->itemAt(index);
-            break;
-        case GasMixTable::GasMix2:
-            layoutItem = ui->GasMix2ButtonsLayout->itemAt(index);
-            break;
-        case GasMixTable::GasMix3:
-            layoutItem = ui->GasMix3ButtonsLayout->itemAt(index);
-            break;
-    }
-    if (layoutItem != nullptr)
-        w = layoutItem->widget();
-    if(w != nullptr)
-        w->setEnabled(enable);
-}
-
 void MainWindow::clearRow(QTableWidget* table, int row)
 {
     if (table == nullptr || row < 0 || row >= table->rowCount())
@@ -3658,17 +3531,11 @@ void MainWindow::timerOverflow2()
             },
             [this, table](int) { rowsColorRedraw(table); },
             [this](int absoluteAddr) {
-                if (absoluteAddr == 0)
-                    queryStatus->setText("Широковещательный опрос");
-                else
-                    queryStatus->setText("Подключение к датчику " + QString::number(absoluteAddr));
+                queryStatus->setText("Подключение к датчику " + QString::number(absoluteAddr));
                 setResponseNA();
             },
             [this](int absoluteAddr) {
-                if (absoluteAddr == 0)
-                    queryStatus->setText("Широковещательный опрос");
-                else
-                    queryStatus->setText("Запрос отправлен к датчику " + QString::number(absoluteAddr));
+                queryStatus->setText("Запрос отправлен к датчику " + QString::number(absoluteAddr));
                 setResponseNA();
             },
             [this, tabIndex, addr, table](int index, const domain::SgitemData& data, const device::DeviceCapabilities& caps, bool deprecated) {
