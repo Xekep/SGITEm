@@ -538,7 +538,7 @@ void MainWindow::setupAddressControlPanel()
     addressControlPollSpin = new QSpinBox(pollPage);
     addressControlPollSpin->setRange(1, 247);
     addressControlPollSpin->setMinimumWidth(74);
-    addressControlPollSpin->setToolTip("Стартовый адрес диапазона");
+    addressControlPollSpin->setToolTip(QString());
     addressControlRangeLabel = new QLabel("Диапазон опроса: 1-10", pollPage);
     addressControlLeftButton = new QPushButton("<", pollPage);
     addressControlRightButton = new QPushButton(">", pollPage);
@@ -1957,6 +1957,27 @@ void MainWindow::handlePollingDataSuccess(int tabIndex,
         deprecatedProtocol,
         markTempCompInvalid,
         tabIndex == Tabs::workModeTab);
+
+    auto* otherTable = (table == ui->workModeTableWidget) ? ui->calibrationTableWidget : ui->workModeTableWidget;
+    if (otherTable != nullptr)
+    {
+        const bool otherIsWork = otherTable == ui->workModeTableWidget;
+        const bool otherMarkTempCompInvalid =
+            !otherIsWork &&
+            !deprecatedProtocol &&
+            data.Type.SensorType == FLAG_CH4_TYPE &&
+            activate.GetKeyInfo("tcomp") &&
+            !tempCompTableOk;
+
+        app::ui::presenters::DeviceTablePresenter::ApplyPollingSuccess(
+            otherTable,
+            index,
+            absoluteAddr,
+            data,
+            deprecatedProtocol,
+            otherMarkTempCompInvalid,
+            otherIsWork);
+    }
     setResponseOk();
 }
 
@@ -2080,6 +2101,9 @@ void MainWindow::handlePollingNoReply(int baseAddr, QTableWidget* table, int ind
 
     clearOpenSystemInfoWindow(absoluteAddr);
     app::ui::presenters::DeviceTablePresenter::ApplyPollingNoReply(table, index, absoluteAddr);
+    auto* otherTable = (table == ui->workModeTableWidget) ? ui->calibrationTableWidget : ui->workModeTableWidget;
+    if (otherTable != nullptr)
+        app::ui::presenters::DeviceTablePresenter::ApplyPollingNoReply(otherTable, index, absoluteAddr);
     setResponseNoReply();
 }
 
@@ -2276,12 +2300,7 @@ void MainWindow::tabChanged(int index)
     const bool switchingBetweenPollingTabs =
         previousWasPollingTab && currentIsPollingTab && lastTabIndex != index;
 
-    if(index != Tabs::workModeTab && index != Tabs::calibrationTab)
-    {
-        for (auto& sgitem : sgitemArr)
-            sgitem->Disconnect();
-    }
-    else
+    if(index == Tabs::workModeTab || index == Tabs::calibrationTab)
     {
         sgitemArr.at(kDedicatedDeviceSessionIndex)->Disconnect();
     }
