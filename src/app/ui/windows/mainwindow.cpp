@@ -306,7 +306,7 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->calibrationTableWidget->setSelectionMode(QAbstractItemView::ExtendedSelection);
     if (excluded.isEmpty())
     {
-        for (int row = 7; row < kWorkDeviceCount; ++row)
+        for (int row = 6; row <= 9 && row < kWorkDeviceCount; ++row)
             excluded.append(row);
     }
     connect(ui->calibrationTableWidget->selectionModel(), &QItemSelectionModel::selectionChanged,
@@ -539,7 +539,7 @@ void MainWindow::setupAddressControlPanel()
     addressControlPollSpin->setRange(1, 247);
     addressControlPollSpin->setMinimumWidth(74);
     addressControlPollSpin->setToolTip("Стартовый адрес диапазона");
-    addressControlRangeLabel = new QLabel("Диапазон опроса: 1-7", pollPage);
+    addressControlRangeLabel = new QLabel("Диапазон опроса: 1-10", pollPage);
     addressControlLeftButton = new QPushButton("<", pollPage);
     addressControlRightButton = new QPushButton(">", pollPage);
     addressControlLeftButton->setFixedWidth(28);
@@ -615,9 +615,7 @@ void MainWindow::applyPolledDeviceCountToTables()
         if (row < ui->calibrationTableWidget->rowCount())
             ui->calibrationTableWidget->setRowHidden(row, !active);
 
-        if (active)
-            excluded.removeAll(row);
-        else if (!excluded.contains(row))
+        if (!active && !excluded.contains(row))
             excluded.append(row);
 
         if (row >= count && row < noReplyRows.size())
@@ -681,18 +679,18 @@ void MainWindow::setupWorkModeTabLayout()
         return;
 
     auto* tabLayout = new QVBoxLayout(ui->workModeTab);
-    tabLayout->setContentsMargins(8, 8, 8, 8);
-    tabLayout->setSpacing(6);
+    tabLayout->setContentsMargins(6, 6, 6, 6);
+    tabLayout->setSpacing(4);
 
     auto* workGroup = new QGroupBox("Рабочий режим", ui->workModeTab);
     auto* workGroupLayout = new QVBoxLayout(workGroup);
-    workGroupLayout->setContentsMargins(8, 8, 8, 8);
-    workGroupLayout->setSpacing(6);
+    workGroupLayout->setContentsMargins(6, 6, 6, 6);
+    workGroupLayout->setSpacing(4);
 
     auto* topRow = new QWidget(workGroup);
     auto* topLayout = new QHBoxLayout(topRow);
     topLayout->setContentsMargins(0, 0, 0, 0);
-    topLayout->setSpacing(8);
+    topLayout->setSpacing(6);
     topLayout->addWidget(ui->workToolbarContainer, 1);
 
     workGroupLayout->addWidget(topRow, 0);
@@ -705,14 +703,16 @@ void MainWindow::setupPrimarySettingsTabLayout()
     if (ui->primarySettingsTab == nullptr || ui->primarySettingsTab->layout() != nullptr)
         return;
 
+    buildPrimarySettingsUnifiedTable();
+
     auto* tabLayout = new QVBoxLayout(ui->primarySettingsTab);
-    tabLayout->setContentsMargins(8, 8, 8, 8);
-    tabLayout->setSpacing(6);
+    tabLayout->setContentsMargins(6, 6, 6, 6);
+    tabLayout->setSpacing(4);
 
     auto* primaryGroup = new QGroupBox("Первичные настройки", ui->primarySettingsTab);
     auto* primaryGroupLayout = new QVBoxLayout(primaryGroup);
-    primaryGroupLayout->setContentsMargins(8, 8, 8, 8);
-    primaryGroupLayout->setSpacing(6);
+    primaryGroupLayout->setContentsMargins(6, 6, 6, 6);
+    primaryGroupLayout->setSpacing(4);
 
     auto* topRowWidget = new QWidget(primaryGroup);
     auto* topRowLayout = new QHBoxLayout(topRowWidget);
@@ -721,7 +721,6 @@ void MainWindow::setupPrimarySettingsTabLayout()
 
     topRowLayout->addWidget(ui->primaryAddressRowContainer, 1);
     primaryGroupLayout->addWidget(topRowWidget, 0);
-    buildPrimarySettingsUnifiedTable();
     primaryGroupLayout->addWidget(primarySettingsUnifiedTable, 1);
     primaryGroupLayout->addWidget(ui->primaryResetOptionsContainer, 0);
 
@@ -740,11 +739,16 @@ void MainWindow::setupPrimarySettingsTabLayout()
 
 void MainWindow::buildPrimarySettingsUnifiedTable()
 {
-    if (primarySettingsUnifiedTable != nullptr)
-        return;
-
-    primarySettingsUnifiedTable = new QTableWidget(kPrimaryRowCount, 2, ui->primarySettingsTab);
-    primarySettingsUnifiedTable->setObjectName("primarySettingsUnifiedTable");
+    if (primarySettingsUnifiedTable == nullptr)
+    {
+        primarySettingsUnifiedTable = new QTableWidget(kPrimaryRowCount, 2, ui->primarySettingsTab);
+        primarySettingsUnifiedTable->setObjectName("primarySettingsUnifiedTable");
+    }
+    if (primarySettingsUnifiedTable->columnCount() != 2 || primarySettingsUnifiedTable->rowCount() != kPrimaryRowCount)
+    {
+        primarySettingsUnifiedTable->setRowCount(kPrimaryRowCount);
+        primarySettingsUnifiedTable->setColumnCount(2);
+    }
     primarySettingsUnifiedTable->setStyleSheet(
         "QTableWidget { selection-background-color: transparent; selection-color: palette(text); }"
         "QTableWidget::item:selected:active { background: transparent; color: palette(text); }"
@@ -1242,48 +1246,75 @@ void MainWindow::setupCalibrationTabLayout()
         return;
 
     auto* tabLayout = new QVBoxLayout(ui->calibrationTab);
-    tabLayout->setContentsMargins(8, 8, 8, 8);
-    tabLayout->setSpacing(6);
+    tabLayout->setContentsMargins(6, 6, 6, 6);
+    tabLayout->setSpacing(4);
 
     auto* calibGroup = new QGroupBox("Градуировка", ui->calibrationTab);
     auto* calibGroupLayout = new QVBoxLayout(calibGroup);
-    calibGroupLayout->setContentsMargins(8, 8, 8, 8);
-    calibGroupLayout->setSpacing(6);
+    calibGroupLayout->setContentsMargins(6, 6, 6, 6);
+    calibGroupLayout->setSpacing(4);
 
     auto* topRow = new QWidget(calibGroup);
     auto* topLayout = new QHBoxLayout(topRow);
     topLayout->setContentsMargins(0, 0, 0, 0);
-    topLayout->setSpacing(8);
+    topLayout->setSpacing(6);
     topLayout->addWidget(ui->calibrationToolbarContainer, 1);
 
     auto* pgsPanel = new QWidget(topRow);
-    auto* pgsLayout = new QVBoxLayout(pgsPanel);
+    auto* pgsLayout = new QHBoxLayout(pgsPanel);
     pgsLayout->setContentsMargins(0, 0, 0, 0);
-    pgsLayout->setSpacing(2);
-    pgsLayout->addWidget(ui->calibrationPgsLabel, 0, Qt::AlignHCenter);
-    pgsLayout->addWidget(ui->calibrationPgsSelectorContainer);
+    pgsLayout->setSpacing(6);
+    ui->calibrationPgsLabel->setVisible(false);
+    pgsLayout->addWidget(ui->calibrationPgsSelectorContainer, 0, Qt::AlignVCenter);
+    if (ui->gasMixButtonsLayout != nullptr)
+    {
+        for (int i = ui->gasMixButtonsLayout->count() - 1; i >= 0; --i)
+        {
+            QLayoutItem* item = ui->gasMixButtonsLayout->itemAt(i);
+            if (item != nullptr && item->spacerItem() != nullptr)
+            {
+                item = ui->gasMixButtonsLayout->takeAt(i);
+                delete item;
+            }
+        }
+        ui->gasMixButtonsLayout->setSpacing(4);
+    }
+    ui->setGasMix1RadioButton->setText("ПГС 1");
+    ui->setGasMix2RadioButton->setText("ПГС 2");
+    ui->setGasMix3RadioButton->setText("ПГС 3");
+    const QString pgsButtonStyle =
+        "QRadioButton { padding: 3px 8px; border: 1px solid #9A9A9A; background: #F3F3F3; border-radius: 3px; }"
+        "QRadioButton:hover { background: #FFFFFF; }"
+        "QRadioButton:checked { background: #D9E9FF; border-color: #4B7BB7; font-weight: 700; }"
+        "QRadioButton::indicator { width: 0px; height: 0px; }";
+    ui->setGasMix1RadioButton->setStyleSheet(pgsButtonStyle);
+    ui->setGasMix2RadioButton->setStyleSheet(pgsButtonStyle);
+    ui->setGasMix3RadioButton->setStyleSheet(pgsButtonStyle);
+    ui->setGasMix1RadioButton->setMinimumWidth(58);
+    ui->setGasMix2RadioButton->setMinimumWidth(58);
+    ui->setGasMix3RadioButton->setMinimumWidth(58);
 
     currentGasMixLabel = new QLabel("Текущий ПГС: ПГС 1", pgsPanel);
-    currentGasMixLabel->setAlignment(Qt::AlignHCenter);
+    currentGasMixLabel->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
     QFont currentGasMixFont = currentGasMixLabel->font();
     currentGasMixFont.setBold(true);
     currentGasMixLabel->setFont(currentGasMixFont);
-    pgsLayout->addWidget(currentGasMixLabel);
-    pgsLayout->addWidget(ui->calibrateSelectedButton);
+    pgsLayout->addWidget(currentGasMixLabel, 0, Qt::AlignVCenter);
+    pgsLayout->addWidget(ui->calibrateSelectedButton, 0, Qt::AlignVCenter);
     topLayout->addWidget(pgsPanel, 0);
     calibGroupLayout->addWidget(topRow, 0);
 
     auto* dataRow = new QWidget(calibGroup);
     auto* dataLayout = new QHBoxLayout(dataRow);
     dataLayout->setContentsMargins(0, 0, 0, 0);
-    dataLayout->setSpacing(8);
+    dataLayout->setSpacing(6);
     dataLayout->addWidget(ui->calibrationTableWidget, 1);
     calibGroupLayout->addWidget(dataRow, 1);
 
     auto* mixRow = new QWidget(calibGroup);
     auto* mixLayout = new QHBoxLayout(mixRow);
     mixLayout->setContentsMargins(0, 0, 0, 0);
-    mixLayout->setSpacing(8);
+    mixLayout->setSpacing(6);
 
     auto configurePgsTableLayout = [](QGroupBox* group, QTableWidget* table) {
         if (group == nullptr || table == nullptr)
@@ -1304,7 +1335,7 @@ void MainWindow::setupCalibrationTabLayout()
     configurePgsTableLayout(ui->methanePgsGroupBox, ui->methaneTableWidget);
     configurePgsTableLayout(ui->carbonMonoxidePgsGroupBox, ui->carbonMonoxideTableWidget);
 
-    const int bottomGroupMinHeight = 120;
+    const int bottomGroupMinHeight = 92;
     ui->methanePgsGroupBox->setMinimumHeight(bottomGroupMinHeight);
     ui->carbonMonoxidePgsGroupBox->setMinimumHeight(bottomGroupMinHeight);
     ui->calibrationInfoGroupBox->setMinimumHeight(bottomGroupMinHeight);
@@ -3344,7 +3375,7 @@ void MainWindow::startButton()
             currPort->setText(mySettings->PortName);
 
             settingsAddressCurrent = 0;
-            pollDeviceCountCurrent = 7;
+            pollDeviceCountCurrent = 10;
             pollBaseAddressCurrent = 1;
             ui->tabWidget->setCurrentIndex(Tabs::settingsTab);
             ui->tabWidget->setVisible(true);

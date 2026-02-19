@@ -109,7 +109,7 @@ private:
     bool addressControlSyncInProgress = false;
     int settingsAddressCurrent = 0;
     int pollBaseAddressCurrent = 1;
-    int pollDeviceCountCurrent = 7;
+    int pollDeviceCountCurrent = 10;
     QString primaryVersionText = "n/a";
     bool primarySettingsSyncInProgress = false;
     bool primarySpinPairSyncInProgress = false;
