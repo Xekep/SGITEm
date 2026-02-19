@@ -125,15 +125,29 @@ void SgitemProtocol::StartReadLegacy()
 void SgitemProtocol::BuildReadProbeOrder()
 {
     readProbeCount = 0;
-    const std::array<ReadProbe, 2> available = {{
-        ReadProbe{&modernCodec, false, &SgitemProtocol::StartReadModern},
-        ReadProbe{&legacyCodec, true, &SgitemProtocol::StartReadLegacy}
-    }};
-    for (const auto& probe : available)
-    {
+    const ReadProbe modernProbe{&modernCodec, false, &SgitemProtocol::StartReadModern};
+    const ReadProbe legacyProbe{&legacyCodec, true, &SgitemProtocol::StartReadLegacy};
+
+    // Sticky probing order: prefer protocol that succeeded recently.
+    // This avoids paying modern timeout on every cycle for legacy-only devices.
+    const bool preferLegacy =
+        legacyConnected || (codec == &legacyCodec && !modernConnected);
+
+    auto appendProbe = [this](const ReadProbe& probe) {
         if (probe.deprecated && !legacyFallbackEnabled)
-            continue;
+            return;
         readProbeOrder[readProbeCount++] = probe;
+    };
+
+    if (preferLegacy)
+    {
+        appendProbe(legacyProbe);
+        appendProbe(modernProbe);
+    }
+    else
+    {
+        appendProbe(modernProbe);
+        appendProbe(legacyProbe);
     }
 }
 
