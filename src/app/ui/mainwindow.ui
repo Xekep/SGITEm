@@ -111,7 +111,7 @@
        <string>-</string>
       </property>
      </widget>
-     <widget class="QWidget" name="layoutWidget_6">
+     <widget class="QWidget" name="primaryLegacyHeaderContainer">
       <property name="geometry">
        <rect>
         <x>460</x>
@@ -137,7 +137,7 @@
        </item>
       </layout>
      </widget>
-     <widget class="QWidget" name="layoutWidget_7">
+     <widget class="QWidget" name="primaryAddressRowContainer">
       <property name="geometry">
        <rect>
         <x>10</x>
@@ -155,7 +155,7 @@
         </widget>
        </item>
        <item>
-        <widget class="QSpinBox" name="addrSpinBox1">
+        <widget class="QSpinBox" name="settingsDeviceAddrSpinBox">
          <property name="minimum">
           <number>0</number>
          </property>
@@ -169,7 +169,7 @@
        </item>
       </layout>
      </widget>
-     <widget class="QWidget" name="layoutWidget_8">
+     <widget class="QWidget" name="primaryActionButtonsContainer">
       <property name="geometry">
        <rect>
         <x>10</x>
@@ -204,7 +204,7 @@
        </item>
       </layout>
      </widget>
-     <widget class="QWidget" name="layoutWidget_9">
+     <widget class="QWidget" name="primaryResetOptionsContainer">
       <property name="geometry">
        <rect>
         <x>10</x>
@@ -238,7 +238,7 @@
         </spacer>
        </item>
        <item>
-        <widget class="QLabel" name="label_4">
+        <widget class="QLabel" name="lifeCounterLabel">
          <property name="text">
           <string>Конец жизни через:</string>
          </property>
@@ -856,7 +856,7 @@
        </property>
       </item>
      </widget>
-     <widget class="QWidget" name="layoutWidget_14">
+     <widget class="QWidget" name="calibrationLegacyActionsContainer">
       <property name="geometry">
        <rect>
         <x>10</x>
@@ -937,7 +937,7 @@
        </item>
       </layout>
      </widget>
-     <widget class="QWidget" name="layoutWidget_15">
+     <widget class="QWidget" name="workToolbarContainer">
       <property name="geometry">
        <rect>
         <x>10</x>
@@ -948,14 +948,14 @@
       </property>
       <layout class="QHBoxLayout" name="workSpinBoxLayout">
        <item>
-        <widget class="QLabel" name="label_5">
+        <widget class="QLabel" name="workBaseAddrLabel">
          <property name="text">
           <string>Сетевой адрес прибора, начиная с которого происходит опрос:</string>
          </property>
         </widget>
        </item>
        <item>
-        <widget class="QSpinBox" name="addrSpinBox2">
+        <widget class="QSpinBox" name="workBaseAddrSpinBox">
          <property name="minimum">
           <number>1</number>
          </property>
@@ -969,7 +969,7 @@
        </item>
       </layout>
      </widget>
-     <widget class="QWidget" name="layoutWidget_16">
+     <widget class="QWidget" name="workLegacyButtonsContainer">
       <property name="geometry">
        <rect>
         <x>450</x>
@@ -993,7 +993,7 @@
      <attribute name="title">
       <string>Градуировка</string>
      </attribute>
-     <widget class="QGroupBox" name="groupBox_4">
+     <widget class="QGroupBox" name="methanePgsGroupBox">
       <property name="geometry">
        <rect>
         <x>10</x>
@@ -1107,7 +1107,7 @@
        </item>
       </widget>
      </widget>
-     <widget class="QGroupBox" name="groupBox_6">
+     <widget class="QGroupBox" name="calibrationInfoGroupBox">
       <property name="geometry">
        <rect>
         <x>469</x>
@@ -1119,7 +1119,7 @@
       <property name="title">
        <string>Температура (град.)</string>
       </property>
-      <widget class="QWidget" name="layoutWidget_17">
+      <widget class="QWidget" name="calibrationLegacyBottomRowContainer">
        <property name="geometry">
         <rect>
          <x>10</x>
@@ -1135,7 +1135,7 @@
         <item>
          <layout class="QHBoxLayout" name="horizontalLayout_11">
           <item>
-           <widget class="QLabel" name="label_8">
+           <widget class="QLabel" name="legacyThresholdButtonsLabel">
             <property name="text">
              <string>Текущая:</string>
             </property>
@@ -1169,7 +1169,7 @@
        </layout>
       </widget>
      </widget>
-     <widget class="QGroupBox" name="groupBox_5">
+     <widget class="QGroupBox" name="carbonMonoxidePgsGroupBox">
       <property name="geometry">
        <rect>
         <x>238</x>
@@ -1264,7 +1264,7 @@
        </item>
       </widget>
      </widget>
-     <widget class="QWidget" name="layoutWidget_3">
+     <widget class="QWidget" name="calibrationLegacyThresholdButtonsContainer">
       <property name="geometry">
        <rect>
         <x>10</x>
@@ -1700,7 +1700,7 @@
        </property>
       </item>
      </widget>
-     <widget class="QWidget" name="layoutWidget_18">
+     <widget class="QWidget" name="calibrationLegacyMethaneContainer">
       <property name="geometry">
        <rect>
         <x>493</x>
@@ -1829,7 +1829,7 @@
        </item>
       </layout>
      </widget>
-     <widget class="QWidget" name="layoutWidget_19">
+     <widget class="QWidget" name="calibrationLegacyCoContainer">
       <property name="geometry">
        <rect>
         <x>535</x>
@@ -1955,7 +1955,7 @@
        </item>
       </layout>
      </widget>
-     <widget class="QWidget" name="layoutWidget_20">
+     <widget class="QWidget" name="calibrationLegacyUnusedContainer">
       <property name="geometry">
        <rect>
         <x>577</x>
@@ -2081,7 +2081,7 @@
        </item>
       </layout>
      </widget>
-     <widget class="QWidget" name="layoutWidget_21">
+     <widget class="QWidget" name="calibrationPgsSelectorContainer">
       <property name="geometry">
        <rect>
         <x>500</x>
@@ -2181,7 +2181,7 @@
        </item>
       </layout>
      </widget>
-     <widget class="QWidget" name="layoutWidget_22">
+     <widget class="QWidget" name="calibrationToolbarContainer">
       <property name="geometry">
        <rect>
         <x>10</x>
@@ -2192,14 +2192,14 @@
       </property>
       <layout class="QHBoxLayout" name="calibSpinBoxLayout">
        <item>
-        <widget class="QLabel" name="label_7">
+        <widget class="QLabel" name="calibrationBaseAddrLabel">
          <property name="text">
           <string>Сетевой адрес прибора, начиная с которого происходит опрос:</string>
          </property>
         </widget>
        </item>
        <item>
-        <widget class="QSpinBox" name="addrSpinBox3">
+        <widget class="QSpinBox" name="calibrationBaseAddrSpinBox">
          <property name="minimum">
           <number>1</number>
          </property>
@@ -2213,7 +2213,7 @@
        </item>
       </layout>
      </widget>
-     <widget class="QPushButton" name="GMALL1">
+     <widget class="QPushButton" name="calibrateSelectedButton">
       <property name="enabled">
        <bool>true</bool>
       </property>
@@ -2254,7 +2254,7 @@ color: black;
        <string>Все</string>
       </property>
      </widget>
-     <widget class="QPushButton" name="GMALL2">
+     <widget class="QPushButton" name="legacyCalibratePgs2Button">
       <property name="enabled">
        <bool>false</bool>
       </property>
@@ -2295,7 +2295,7 @@ color: black;
        <string>Все</string>
       </property>
      </widget>
-     <widget class="QPushButton" name="GMALL3">
+     <widget class="QPushButton" name="legacyCalibratePgs3Button">
       <property name="enabled">
        <bool>false</bool>
       </property>
@@ -2336,7 +2336,7 @@ color: black;
        <string>Все</string>
       </property>
      </widget>
-     <widget class="QLabel" name="label_6">
+     <widget class="QLabel" name="calibrationPgsLabel">
       <property name="geometry">
        <rect>
         <x>511</x>
@@ -2356,21 +2356,21 @@ color: black;
        <string>Выбор ПГС</string>
       </property>
      </widget>
-     <zorder>layoutWidget_17</zorder>
-     <zorder>layoutWidget_18</zorder>
-     <zorder>layoutWidget_19</zorder>
-     <zorder>layoutWidget_20</zorder>
+     <zorder>calibrationLegacyBottomRowContainer</zorder>
+     <zorder>calibrationLegacyMethaneContainer</zorder>
+     <zorder>calibrationLegacyCoContainer</zorder>
+     <zorder>calibrationLegacyUnusedContainer</zorder>
      <zorder>calibrationTableWidget</zorder>
-     <zorder>layoutWidget_21</zorder>
-     <zorder>layoutWidget_22</zorder>
-     <zorder>groupBox_4</zorder>
-     <zorder>groupBox_6</zorder>
-     <zorder>groupBox_5</zorder>
-     <zorder>layoutWidget_3</zorder>
-     <zorder>GMALL1</zorder>
-     <zorder>GMALL2</zorder>
-     <zorder>GMALL3</zorder>
-     <zorder>label_6</zorder>
+     <zorder>calibrationPgsSelectorContainer</zorder>
+     <zorder>calibrationToolbarContainer</zorder>
+     <zorder>methanePgsGroupBox</zorder>
+     <zorder>calibrationInfoGroupBox</zorder>
+     <zorder>carbonMonoxidePgsGroupBox</zorder>
+     <zorder>calibrationLegacyThresholdButtonsContainer</zorder>
+     <zorder>calibrateSelectedButton</zorder>
+     <zorder>legacyCalibratePgs2Button</zorder>
+     <zorder>legacyCalibratePgs3Button</zorder>
+     <zorder>calibrationPgsLabel</zorder>
     </widget>
      </widget>
     </item>
@@ -2553,3 +2553,5 @@ color: black;
  </resources>
  <connections/>
 </ui>
+
+

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+﻿<?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
  <class>MainWindow</class>
  <widget class="QMainWindow" name="MainWindow">
@@ -140,7 +140,7 @@
      <item>
       <layout class="QHBoxLayout" name="horizontalLayout_2">
        <item>
-        <widget class="QPushButton" name="pushButton_2">
+        <widget class="QPushButton" name="checkKeyButton">
          <property name="enabled">
           <bool>false</bool>
          </property>
@@ -150,7 +150,7 @@
         </widget>
        </item>
        <item>
-        <widget class="QPushButton" name="pushButton_3">
+        <widget class="QPushButton" name="copyKeyButton">
          <property name="enabled">
           <bool>false</bool>
          </property>
@@ -162,7 +162,7 @@
       </layout>
      </item>
      <item>
-      <widget class="QPushButton" name="pushButton_4">
+      <widget class="QPushButton" name="addKeyToDbButton">
        <property name="enabled">
         <bool>false</bool>
        </property>
@@ -183,7 +183,7 @@
      </rect>
     </property>
    </widget>
-   <widget class="QTableView" name="tableView_2">
+   <widget class="QTableView" name="keyLogTableView">
     <property name="geometry">
      <rect>
       <x>530</x>
@@ -200,3 +200,5 @@
  <resources/>
  <connections/>
 </ui>
+
+

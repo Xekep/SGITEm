@@ -1,4 +1,4 @@
-#include "mainwindow.h"
+﻿#include "mainwindow.h"
 #include "ui_mainwindow.h"
 #include <QRegularExpression>
 #include <QRegularExpressionValidator>
@@ -19,7 +19,7 @@ MainWindow::MainWindow(QWidget *parent) :
     connect(&db, SIGNAL(ReadKeysFinish()), SLOT(DBReadKeys()));
     connect(&db, &Database::OrgSuccess, [this]()
     {
-        auto model = ui->tableView_2->model();
+        auto model = ui->keyLogTableView->model();
         model->removeRows(0, model->rowCount());
         db.ReadOrganisations();
     });
@@ -31,7 +31,7 @@ MainWindow::MainWindow(QWidget *parent) :
     });
     connect(&db, &Database::ErrorConnect, [this]()
     {
-        auto model = ui->tableView_2->model();
+        auto model = ui->keyLogTableView->model();
         model->removeRows(0, model->rowCount());
         ui->tableView->selectionModel()->clear();
         ui->orgID->clear();
@@ -40,7 +40,7 @@ MainWindow::MainWindow(QWidget *parent) :
     });
     connect(&db, &Database::Error, [this](QString reason)
     {
-        auto model = ui->tableView_2->model();
+        auto model = ui->keyLogTableView->model();
         model->removeRows(0, model->rowCount());
         ui->tableView->selectionModel()->clear();
         ui->orgID->clear();
@@ -66,9 +66,9 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->orgID->setToolTip("ID Организации (записывается при калибровке в датчик)");
     ui->plainTextEdit->setToolTip("Текст сгенерированного ключа");
     ui->tableView->setToolTip("Список организаций");
-    ui->tableView_2->setToolTip("Список ключей выбранной организации");
-    ui->pushButton_2->setToolTip("Проверить ключ в буфере обмена");
-    ui->pushButton_3->setToolTip("Копировать ключ в буфер обмена");
+    ui->keyLogTableView->setToolTip("Список ключей выбранной организации");
+    ui->checkKeyButton->setToolTip("Проверить ключ в буфере обмена");
+    ui->copyKeyButton->setToolTip("Копировать ключ в буфер обмена");
     ui->lineComment->setToolTip("Комментарий к ключу");
 
     connect(ui->lineOrg, SIGNAL(textChanged(const QString&)), this, SLOT(GenerateKey()));
@@ -77,7 +77,7 @@ MainWindow::MainWindow(QWidget *parent) :
     connect(ui->checkBox, SIGNAL(clicked()), this, SLOT(GenerateKey()));
     connect(ui->dateEdit, SIGNAL(dateChanged(const QDate&)), this, SLOT(GenerateKey()));
     connect(ui->pushButton, SIGNAL(clicked()), this, SLOT(GenerateKey()));
-    connect(ui->pushButton_4, SIGNAL(clicked()), this, SLOT(DBAddKey()));
+    connect(ui->addKeyToDbButton, SIGNAL(clicked()), this, SLOT(DBAddKey()));
 
     ui->comboBox->addItem("Нет профиля");
     ui->comboBox->addItem("Ремонт");
@@ -146,7 +146,7 @@ void MainWindow::TableOrganisationsIni()
     {
         if(selected.isEmpty()) return;
         if(!ui->plainTextEdit->document()->isEmpty())
-            ui->pushButton_4->setEnabled(true);
+            ui->addKeyToDbButton->setEnabled(true);
         auto index = selected.indexes().at(0).row();
         int orgid = db.GetOrganisations().at(index).ID;
         QString name = db.GetOrganisations().at(index).Name;
@@ -191,7 +191,7 @@ void MainWindow::TableOrganisationsIni()
 
         QAction * ref = new QAction("Обновить список", this);
         connect(ref, &QAction::triggered, this, [this](){
-            ui->pushButton_4->setEnabled(false);
+            ui->addKeyToDbButton->setEnabled(false);
             db.ReadOrganisations();
         });
         menu->addAction(ref);
@@ -201,7 +201,7 @@ void MainWindow::TableOrganisationsIni()
             QAction * del = new QAction("Удалить", this);
             connect(del, &QAction::triggered, this, [this]()
             {
-                ui->pushButton_4->setEnabled(false);
+                ui->addKeyToDbButton->setEnabled(false);
                 int index = ui->tableView->selectionModel()->currentIndex().row();
                 int orgid = db.GetOrganisations().at(index).ID;
                 db.DeleteOrganisation(orgid);
@@ -225,15 +225,15 @@ void MainWindow::TableKeysIni()
                 << "Время жизни"
                 << "Сгенерирован"
                 );
-    ui->tableView_2->setModel(csvModel);
-    ui->tableView_2->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    ui->tableView_2->setSelectionBehavior(QAbstractItemView::SelectRows);
-    ui->tableView_2->setSelectionMode(QAbstractItemView::SingleSelection);
+    ui->keyLogTableView->setModel(csvModel);
+    ui->keyLogTableView->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    ui->keyLogTableView->setSelectionBehavior(QAbstractItemView::SelectRows);
+    ui->keyLogTableView->setSelectionMode(QAbstractItemView::SingleSelection);
 
-    QPalette p = ui->tableView_2->palette();
+    QPalette p = ui->keyLogTableView->palette();
     p.setColor(QPalette::Inactive, QPalette::Highlight, p.color(QPalette::Active, QPalette::Highlight));
     p.setColor(QPalette::Inactive, QPalette::HighlightedText, Qt::white);
-    ui->tableView_2->setPalette(p);
+    ui->keyLogTableView->setPalette(p);
 
     auto handlerClicked = [this](const QModelIndex & index)
     {
@@ -275,13 +275,13 @@ void MainWindow::TableKeysIni()
     };
 
     connect(
-     ui->tableView_2,
+     ui->keyLogTableView,
      &QTableView::clicked,
      this,
      handlerClicked
     );
 
-    ui->tableView_2->setContextMenuPolicy(Qt::CustomContextMenu);
+    ui->keyLogTableView->setContextMenuPolicy(Qt::CustomContextMenu);
     auto menuHandler = [this, handlerClicked](QPoint pos)
     {       
         auto table1CurrentIndex = ui->tableView->selectionModel()->currentIndex();
@@ -298,7 +298,7 @@ void MainWindow::TableKeysIni()
         });
         menu->addAction(ref);
 
-        auto table2selectionModel = ui->tableView_2->selectionModel();
+        auto table2selectionModel = ui->keyLogTableView->selectionModel();
         auto table2CurrentIndex = table2selectionModel->currentIndex();
 
         bool tableKeysValid = table2CurrentIndex.isValid();
@@ -317,15 +317,15 @@ void MainWindow::TableKeysIni()
             menu->addAction(del);
         }
 
-        menu->popup(ui->tableView_2->viewport()->mapToGlobal(pos));
+        menu->popup(ui->keyLogTableView->viewport()->mapToGlobal(pos));
     };
-    connect(ui->tableView_2, &QTableView::customContextMenuRequested, this, menuHandler);
+    connect(ui->keyLogTableView, &QTableView::customContextMenuRequested, this, menuHandler);
 }
 
 void MainWindow::DBReadKeys()
 {
     auto keys = db.GetKeys();
-    auto model = (QStandardItemModel*)ui->tableView_2->model();
+    auto model = (QStandardItemModel*)ui->keyLogTableView->model();
     model->removeRows(0, model->rowCount());
     for (auto key : keys)
     {
@@ -352,7 +352,7 @@ void MainWindow::DBReadKeys()
 void MainWindow::DBReadOrganisations()
 {
     auto orgs = db.GetOrganisations();
-    auto model = (QStandardItemModel*)ui->tableView_2->model();
+    auto model = (QStandardItemModel*)ui->keyLogTableView->model();
     model->removeRows(0, model->rowCount());
     model = (QStandardItemModel*)ui->tableView->model();
     model->removeRows(0, model->rowCount());
@@ -421,27 +421,27 @@ void MainWindow::GenerateKey()
     if(ui->lineOrg->text().isEmpty())
     {
         ui->statusBar->showMessage("Ошибка: необходимо ввести название организации", 10000);
-        ui->pushButton_2->setEnabled(false);
-        ui->pushButton_3->setEnabled(false);
-        ui->pushButton_4->setEnabled(false);
+        ui->checkKeyButton->setEnabled(false);
+        ui->copyKeyButton->setEnabled(false);
+        ui->addKeyToDbButton->setEnabled(false);
         ui->plainTextEdit->clear();
         return;
     }
     if(ui->orgID->text().isEmpty())
     {
         ui->statusBar->showMessage("Ошибка: необходимо ввести ID организации", 10000);
-        ui->pushButton_2->setEnabled(false);
-        ui->pushButton_3->setEnabled(false);
-        ui->pushButton_4->setEnabled(false);
+        ui->checkKeyButton->setEnabled(false);
+        ui->copyKeyButton->setEnabled(false);
+        ui->addKeyToDbButton->setEnabled(false);
         ui->plainTextEdit->clear();
         return;
     }
     if (!QRegularExpression("^[0-9a-f]{40}$").match(ui->lineHWID->text()).hasMatch())
     {
         ui->statusBar->showMessage("Ошибка: необходимо ввести корректный HWID", 10000);
-        ui->pushButton_2->setEnabled(false);
-        ui->pushButton_3->setEnabled(false);
-        ui->pushButton_4->setEnabled(false);
+        ui->checkKeyButton->setEnabled(false);
+        ui->copyKeyButton->setEnabled(false);
+        ui->addKeyToDbButton->setEnabled(false);
         ui->plainTextEdit->clear();
         return;
     }
@@ -466,10 +466,10 @@ void MainWindow::GenerateKey()
         key.SetExpireDate(QString());
     }
     ui->plainTextEdit->setPlainText(key.GetKey());
-    ui->pushButton_2->setEnabled(true);
-    ui->pushButton_3->setEnabled(true);
+    ui->checkKeyButton->setEnabled(true);
+    ui->copyKeyButton->setEnabled(true);
     if (ui->tableView->selectionModel()->selectedRows().count() > 0)
-        ui->pushButton_4->setEnabled(true);
+        ui->addKeyToDbButton->setEnabled(true);
     ui->statusBar->showMessage("Ключ сгенерирован", 10000);
 }
 
@@ -489,7 +489,7 @@ void MainWindow::on_comboBox_currentIndexChanged(int index)
 
 
 
-void MainWindow::on_pushButton_2_clicked()
+void MainWindow::on_checkKeyButton_clicked()
 {
     QString keyString = QApplication::clipboard()->text();
 
@@ -515,7 +515,7 @@ void MainWindow::on_pushButton_2_clicked()
 
 }
 
-void MainWindow::on_pushButton_3_clicked()
+void MainWindow::on_copyKeyButton_clicked()
 {
     QString origText = ui->plainTextEdit->toPlainText();
     QString text;
@@ -529,5 +529,7 @@ void MainWindow::on_pushButton_3_clicked()
 }
 
 } // namespace app::keygen
+
+
 
 

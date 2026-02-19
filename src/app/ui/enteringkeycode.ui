@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+﻿<?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
  <class>EnteringKeyCode</class>
  <widget class="QDialog" name="EnteringKeyCode">
@@ -68,7 +68,7 @@ p, li { white-space: pre-wrap; }
     <string>Активировать</string>
    </property>
   </widget>
-  <widget class="QWidget" name="layoutWidget">
+  <widget class="QWidget" name="hwidRowContainer">
    <property name="geometry">
     <rect>
      <x>10</x>
@@ -79,7 +79,7 @@ p, li { white-space: pre-wrap; }
    </property>
    <layout class="QHBoxLayout" name="horizontalLayout">
     <item>
-     <widget class="QLabel" name="label_2">
+     <widget class="QLabel" name="hwidLabel">
       <property name="text">
        <string>HWID:</string>
       </property>
@@ -107,3 +107,5 @@ p, li { white-space: pre-wrap; }
  <resources/>
  <connections/>
 </ui>
+
+

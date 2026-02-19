@@ -193,16 +193,16 @@ MainWindow::MainWindow(QWidget *parent) :
     connect(ui->writeSettingsButton, SIGNAL(clicked()), SLOT(writeButton()));
     connect(ui->plusButton, SIGNAL(clicked()), SLOT(plusButton()));
     connect(ui->minusButton, SIGNAL(clicked()), SLOT(minusButton()));
-    connect(ui->addrSpinBox1, SIGNAL(valueChanged(int)), SLOT(addrSpinChanged2(int)));
-    connect(ui->addrSpinBox2, SIGNAL(valueChanged(int)), SLOT(addrSpinChanged(int)));
-    connect(ui->addrSpinBox3, SIGNAL(valueChanged(int)), SLOT(addrSpinChanged(int)));
+    connect(ui->settingsDeviceAddrSpinBox, SIGNAL(valueChanged(int)), SLOT(addrSpinChanged2(int)));
+    connect(ui->workBaseAddrSpinBox, SIGNAL(valueChanged(int)), SLOT(addrSpinChanged(int)));
+    connect(ui->calibrationBaseAddrSpinBox, SIGNAL(valueChanged(int)), SLOT(addrSpinChanged(int)));
     connect(ui->tabWidget, SIGNAL(currentChanged(int)), SLOT(tabChanged(int)));
     connect(ui->tempCorrButton, SIGNAL(clicked()), SLOT(tempCorrButton()));
     connect(ui->openJournalButton, SIGNAL(clicked()), SLOT(openJournalButton()));
 
-    connect(ui->GMALL1,  SIGNAL(clicked()), SLOT(calibrateAll()));
-    connect(ui->GMALL2,  SIGNAL(clicked()), SLOT(calibrateAll()));
-    connect(ui->GMALL3,  SIGNAL(clicked()), SLOT(calibrateAll()));
+    connect(ui->calibrateSelectedButton,  SIGNAL(clicked()), SLOT(calibrateAll()));
+    connect(ui->legacyCalibratePgs2Button,  SIGNAL(clicked()), SLOT(calibrateAll()));
+    connect(ui->legacyCalibratePgs3Button,  SIGNAL(clicked()), SLOT(calibrateAll()));
 
     auto layout = ui->GasMix1ButtonsLayout;
     for (int i = 0; i < layout->count(); i++)
@@ -245,17 +245,17 @@ MainWindow::MainWindow(QWidget *parent) :
     initUI();
     readSettingsFile();
     initHotkeys();
-    ui->layoutWidget_14->setVisible(false);
-    ui->layoutWidget_3->setVisible(false);
-    ui->layoutWidget_18->setVisible(false);
-    ui->layoutWidget_19->setVisible(false);
-    ui->layoutWidget_20->setVisible(false);
-    ui->GMALL2->setVisible(false);
-    ui->GMALL3->setVisible(false);
-    ui->GMALL1->setText("Градуировать выбранные");
-    ui->GMALL1->setToolTip("Градуировать выбранные датчики текущим ПГС");
-    ui->GMALL1->setStyleSheet(QString());
-    ui->GMALL1->setProperty("gas_enabled", false);
+    ui->calibrationLegacyActionsContainer->setVisible(false);
+    ui->calibrationLegacyThresholdButtonsContainer->setVisible(false);
+    ui->calibrationLegacyMethaneContainer->setVisible(false);
+    ui->calibrationLegacyCoContainer->setVisible(false);
+    ui->calibrationLegacyUnusedContainer->setVisible(false);
+    ui->legacyCalibratePgs2Button->setVisible(false);
+    ui->legacyCalibratePgs3Button->setVisible(false);
+    ui->calibrateSelectedButton->setText("Градуировать выбранные");
+    ui->calibrateSelectedButton->setToolTip("Градуировать выбранные датчики текущим ПГС");
+    ui->calibrateSelectedButton->setStyleSheet(QString());
+    ui->calibrateSelectedButton->setProperty("gas_enabled", false);
     ui->calibrationTableWidget->setSelectionBehavior(QAbstractItemView::SelectRows);
     ui->calibrationTableWidget->setSelectionMode(QAbstractItemView::ExtendedSelection);
     if (excluded.isEmpty())
@@ -288,7 +288,7 @@ void MainWindow::registered()
 
     const bool registeredUser = activate.IsRegistered();
     ui->lifeCounterSpinBox->setVisible(registeredUser && activate.GetKeyInfo("lifecounter"));
-    ui->label_4->setVisible(registeredUser && activate.GetKeyInfo("lifecounter"));
+    ui->lifeCounterLabel->setVisible(registeredUser && activate.GetKeyInfo("lifecounter"));
     ui->defaultLifeButton->setVisible(registeredUser && activate.GetKeyInfo("lifecounter"));
     ui->resetCheckBox->setVisible(registeredUser && activate.GetKeyInfo("calibration") && activate.GetKeyInfo("tcomp"));
 
@@ -313,7 +313,7 @@ void MainWindow::workTableMenu(QPoint pos)
     uint index = item->row();
     if (index >= static_cast<uint>(sgitemArr.size()))
         return;
-    uint addr = index + ui->addrSpinBox3->value();
+    uint addr = index + ui->calibrationBaseAddrSpinBox->value();
 
     if(!sgitemArr.at(index)->GetState().Connected) return;
 
@@ -355,7 +355,7 @@ void MainWindow::calibrationTableMenu(QPoint pos)
     uint index = item->row();
     if (index >= static_cast<uint>(sgitemArr.size()))
         return;
-    uint addr = index + ui->addrSpinBox3->value();
+    uint addr = index + ui->calibrationBaseAddrSpinBox->value();
 
     if (excluded.contains(static_cast<int>(index)))
         return;
@@ -482,10 +482,10 @@ void MainWindow::setupWorkModeTabLayout()
     auto* topLayout = new QHBoxLayout(topRow);
     topLayout->setContentsMargins(0, 0, 0, 0);
     topLayout->setSpacing(8);
-    topLayout->addWidget(ui->layoutWidget_15, 1);
+    topLayout->addWidget(ui->workToolbarContainer, 1);
 
     // Work tab uses context menu operations; extra button is removed from visual flow.
-    ui->layoutWidget_16->setVisible(false);
+    ui->workLegacyButtonsContainer->setVisible(false);
 
     workGroupLayout->addWidget(topRow, 0);
     workGroupLayout->addWidget(ui->workModeTableWidget, 1);
@@ -511,20 +511,20 @@ void MainWindow::setupPrimarySettingsTabLayout()
     topRowLayout->setContentsMargins(0, 0, 0, 0);
     topRowLayout->setSpacing(6);
 
-    topRowLayout->addWidget(ui->layoutWidget_7, 1);
-    ui->layoutWidget_6->setVisible(false);
+    topRowLayout->addWidget(ui->primaryAddressRowContainer, 1);
+    ui->primaryLegacyHeaderContainer->setVisible(false);
     ui->plusButton->setVisible(false);
     ui->minusButton->setVisible(false);
 
     primaryGroupLayout->addWidget(topRowWidget, 0);
     buildPrimarySettingsUnifiedTable();
     primaryGroupLayout->addWidget(primarySettingsUnifiedTable, 1);
-    primaryGroupLayout->addWidget(ui->layoutWidget_9, 0);
+    primaryGroupLayout->addWidget(ui->primaryResetOptionsContainer, 0);
 
     tabLayout->addWidget(primaryGroup, 1);
-    tabLayout->addWidget(ui->layoutWidget_8, 0);
+    tabLayout->addWidget(ui->primaryActionButtonsContainer, 0);
 
-    ui->layoutWidget_8->setMinimumHeight(0);
+    ui->primaryActionButtonsContainer->setMinimumHeight(0);
     ui->readSettingsButton->setMinimumHeight(0);
     ui->writeSettingsButton->setMinimumHeight(0);
     ui->defaultLifeButton->setMinimumHeight(0);
@@ -1051,14 +1051,14 @@ void MainWindow::setupCalibrationTabLayout()
     auto* topLayout = new QHBoxLayout(topRow);
     topLayout->setContentsMargins(0, 0, 0, 0);
     topLayout->setSpacing(8);
-    topLayout->addWidget(ui->layoutWidget_22, 1);
+    topLayout->addWidget(ui->calibrationToolbarContainer, 1);
 
     auto* pgsPanel = new QWidget(topRow);
     auto* pgsLayout = new QVBoxLayout(pgsPanel);
     pgsLayout->setContentsMargins(0, 0, 0, 0);
     pgsLayout->setSpacing(2);
-    pgsLayout->addWidget(ui->label_6, 0, Qt::AlignHCenter);
-    pgsLayout->addWidget(ui->layoutWidget_21);
+    pgsLayout->addWidget(ui->calibrationPgsLabel, 0, Qt::AlignHCenter);
+    pgsLayout->addWidget(ui->calibrationPgsSelectorContainer);
 
     currentGasMixLabel = new QLabel("Текущий ПГС: ПГС 1", pgsPanel);
     currentGasMixLabel->setAlignment(Qt::AlignHCenter);
@@ -1066,7 +1066,7 @@ void MainWindow::setupCalibrationTabLayout()
     currentGasMixFont.setBold(true);
     currentGasMixLabel->setFont(currentGasMixFont);
     pgsLayout->addWidget(currentGasMixLabel);
-    pgsLayout->addWidget(ui->GMALL1);
+    pgsLayout->addWidget(ui->calibrateSelectedButton);
     topLayout->addWidget(pgsPanel, 0);
     calibGroupLayout->addWidget(topRow, 0);
 
@@ -1098,19 +1098,19 @@ void MainWindow::setupCalibrationTabLayout()
             groupLayout->addWidget(table, 1);
         }
     };
-    configurePgsTableLayout(ui->groupBox_4, ui->methaneTableWidget);
-    configurePgsTableLayout(ui->groupBox_5, ui->carbonMonoxideTableWidget);
+    configurePgsTableLayout(ui->methanePgsGroupBox, ui->methaneTableWidget);
+    configurePgsTableLayout(ui->carbonMonoxidePgsGroupBox, ui->carbonMonoxideTableWidget);
 
     const int bottomGroupMinHeight = 120;
-    ui->groupBox_4->setMinimumHeight(bottomGroupMinHeight);
-    ui->groupBox_5->setMinimumHeight(bottomGroupMinHeight);
-    ui->groupBox_6->setMinimumHeight(bottomGroupMinHeight);
-    ui->groupBox_4->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    ui->groupBox_5->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    ui->groupBox_6->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    mixLayout->addWidget(ui->groupBox_4, 2);
-    mixLayout->addWidget(ui->groupBox_5, 2);
-    mixLayout->addWidget(ui->groupBox_6, 1);
+    ui->methanePgsGroupBox->setMinimumHeight(bottomGroupMinHeight);
+    ui->carbonMonoxidePgsGroupBox->setMinimumHeight(bottomGroupMinHeight);
+    ui->calibrationInfoGroupBox->setMinimumHeight(bottomGroupMinHeight);
+    ui->methanePgsGroupBox->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    ui->carbonMonoxidePgsGroupBox->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    ui->calibrationInfoGroupBox->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    mixLayout->addWidget(ui->methanePgsGroupBox, 2);
+    mixLayout->addWidget(ui->carbonMonoxidePgsGroupBox, 2);
+    mixLayout->addWidget(ui->calibrationInfoGroupBox, 1);
 
     calibGroupLayout->addWidget(mixRow, 0);
     tabLayout->addWidget(calibGroup, 1);
@@ -1290,16 +1290,16 @@ void MainWindow::refreshActionButtonsState()
         }
     }
 
-    const bool enabledByGas = ui->GMALL1->property("gas_enabled").toBool();
+    const bool enabledByGas = ui->calibrateSelectedButton->property("gas_enabled").toBool();
     const bool enabled = calibTableOk && enabledByGas && eligibleSelectedCount > 0;
-    ui->GMALL1->setEnabled(enabled);
+    ui->calibrateSelectedButton->setEnabled(enabled);
 
     if (!calibTableOk)
-        ui->GMALL1->setToolTip("Проверьте значения ПГС в таблицах: есть ошибки ввода.");
+        ui->calibrateSelectedButton->setToolTip("Проверьте значения ПГС в таблицах: есть ошибки ввода.");
     else if (!hasConnectedPolled)
-        ui->GMALL1->setToolTip("Нет опрашиваемых датчиков для градуировки.");
+        ui->calibrateSelectedButton->setToolTip("Нет опрашиваемых датчиков для градуировки.");
     else if (eligibleSelectedCount == 0)
-        ui->GMALL1->setToolTip("Выберите одну или несколько строк в таблице градуировки.");
+        ui->calibrateSelectedButton->setToolTip("Выберите одну или несколько строк в таблице градуировки.");
 }
 
 void MainWindow::updateCalibrateSelectedActionState()
@@ -1363,7 +1363,7 @@ void MainWindow::openTrendWindowForRow(int row)
     if (row < 0 || row >= kWorkDeviceCount)
         return;
 
-    const int baseAddr = ui->addrSpinBox3->value();
+    const int baseAddr = ui->calibrationBaseAddrSpinBox->value();
     const int absoluteAddr = baseAddr + row;
     auto window = trendWindows.value(absoluteAddr);
     if (window == nullptr)
@@ -1394,7 +1394,7 @@ void MainWindow::openSystemInfoWindowForRow(int row)
     if (row < 0 || row >= kWorkDeviceCount)
         return;
 
-    const int baseAddr = ui->addrSpinBox3->value();
+    const int baseAddr = ui->calibrationBaseAddrSpinBox->value();
     const int absoluteAddr = baseAddr + row;
     auto window = systemInfoWindows.value(absoluteAddr);
     if (window == nullptr)
@@ -1443,7 +1443,7 @@ void MainWindow::updateOpenSystemInfoWindow(int absoluteAddr,
     if (table == nullptr)
         return;
 
-    const int baseAddr = ui->addrSpinBox3->value();
+    const int baseAddr = ui->calibrationBaseAddrSpinBox->value();
     const int index = absoluteAddr - baseAddr;
     QString protocolName = "UNKNOWN";
     if (index >= 0 && index < static_cast<int>(sgitemArr.size()))
@@ -1472,7 +1472,7 @@ void MainWindow::handleSystemInfoContextAction(
     int requestedAbsoluteAddr,
     app::ui::systeminfo::SystemInfoWindow::ContextAction action)
 {
-    const int baseAddr = ui->addrSpinBox3->value();
+    const int baseAddr = ui->calibrationBaseAddrSpinBox->value();
     const int index = requestedAbsoluteAddr - baseAddr;
     if (index < 0 || index >= kWorkDeviceCount)
     {
@@ -2079,7 +2079,7 @@ void MainWindow::tabChanged(int index)
 
 void MainWindow::workTableResetVHeader(bool clear)
 {
-    int row = ui->addrSpinBox2->value();
+    int row = ui->workBaseAddrSpinBox->value();
 
     for(int i = 0; i < ui->workModeTableWidget->rowCount(); i++)
     {
@@ -2090,7 +2090,7 @@ void MainWindow::workTableResetVHeader(bool clear)
 
 void MainWindow::calibTableResetVHeader(bool clear)
 {
-    int row = ui->addrSpinBox3->value();
+    int row = ui->calibrationBaseAddrSpinBox->value();
 
     for(int i = 0; i < ui->calibrationTableWidget->rowCount(); i++)
     {
@@ -2107,8 +2107,8 @@ void MainWindow::addrSpinChanged2(int value)
 
 void MainWindow::addrSpinChanged(int value)
 {
-    ui->addrSpinBox2->setValue(value);
-    ui->addrSpinBox3->setValue(value);
+    ui->workBaseAddrSpinBox->setValue(value);
+    ui->calibrationBaseAddrSpinBox->setValue(value);
 
     for(auto& sgitem : sgitemArr)
         sgitem->Disconnect();
@@ -2560,8 +2560,8 @@ void MainWindow::setEnabledGasMixAllButton(int gasMix, bool enable)
     else if (gasMix == GasMixTable::GasMix3)
         pgs = "ПГС 3";
 
-    ui->GMALL1->setToolTip("Градуировать выбранные датчики " + pgs);
-    ui->GMALL1->setProperty("gas_enabled", enable);
+    ui->calibrateSelectedButton->setToolTip("Градуировать выбранные датчики " + pgs);
+    ui->calibrateSelectedButton->setProperty("gas_enabled", enable);
     updateCurrentGasMixLabel(gasMix);
     updateCalibrateSelectedActionState();
 }
@@ -3081,7 +3081,7 @@ void MainWindow::setEnabledGasMixButtons(int gasMix, bool enable)
     {
         case GasMixTable::GasMix1:
             setEnabledLayout(ui->GasMix1ButtonsLayout, enable);
-            ui->GMALL1->setEnabled(enable);
+            ui->calibrateSelectedButton->setEnabled(enable);
             break;
         case GasMixTable::GasMix2:
             setEnabledLayout(ui->GasMix2ButtonsLayout, enable);
@@ -3218,16 +3218,16 @@ void MainWindow::startButton()
             currPort->setText(mySettings->PortName);
 
             ui->settAddrLabel->setText("Сетевой адрес прибора, который в данный момент настраивается:");
-            ui->addrSpinBox1->setValue(0);
-            ui->addrSpinBox1->setMaximum(247);
-            ui->addrSpinBox1->setMinimum(0);
+            ui->settingsDeviceAddrSpinBox->setValue(0);
+            ui->settingsDeviceAddrSpinBox->setMaximum(247);
+            ui->settingsDeviceAddrSpinBox->setMinimum(0);
             const int maxPollBaseAddr = 247 - (kWorkDeviceCount - 1);
-            ui->addrSpinBox2->setMaximum(maxPollBaseAddr);
-            ui->addrSpinBox2->setMinimum(1);
-            ui->addrSpinBox3->setMaximum(maxPollBaseAddr);
-            ui->addrSpinBox3->setMinimum(1);
-            ui->addrSpinBox2->setValue(1);
-            ui->addrSpinBox3->setValue(1);
+            ui->workBaseAddrSpinBox->setMaximum(maxPollBaseAddr);
+            ui->workBaseAddrSpinBox->setMinimum(1);
+            ui->calibrationBaseAddrSpinBox->setMaximum(maxPollBaseAddr);
+            ui->calibrationBaseAddrSpinBox->setMinimum(1);
+            ui->workBaseAddrSpinBox->setValue(1);
+            ui->calibrationBaseAddrSpinBox->setValue(1);
             ui->tabWidget->setCurrentIndex(Tabs::settingsTab);
             ui->tabWidget->setVisible(true);
             setVisibleLayout(ui->workSpinBoxLayout, true);
@@ -3311,7 +3311,7 @@ void MainWindow::timerOverflow1()
     };
     operationQueuePresenter.TryStart(queueContext);
 
-    int addr = ui->addrSpinBox1->value();
+    int addr = ui->settingsDeviceAddrSpinBox->value();
     int index = kDedicatedDeviceSessionIndex;
     handleSettingsTabFlow(index, addr);
 }
@@ -3363,7 +3363,7 @@ void MainWindow::timerOverflow2()
         if (excluded.contains(i))
             ++excludedInActiveRange;
     }
-    int addr = ui->addrSpinBox3->value();
+    int addr = ui->calibrationBaseAddrSpinBox->value();
     auto* table = tabIndex == Tabs::workModeTab ? ui->workModeTableWidget : ui->calibrationTableWidget;
 
     app::ui::presenters::OperationQueuePresenter::Context queueContext{
@@ -3711,3 +3711,4 @@ void MainWindow::closeEvent(QCloseEvent* event)
     QMainWindow::closeEvent(event);
 }
 } // namespace app::ui
+

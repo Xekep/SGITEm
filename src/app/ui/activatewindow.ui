@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+﻿<?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
  <class>LicenseWindow</class>
  <widget class="QMainWindow" name="LicenseWindow">
@@ -42,7 +42,7 @@
      <enum>QFrame::NoFrame</enum>
     </property>
    </widget>
-   <widget class="QWidget" name="layoutWidget">
+   <widget class="QWidget" name="activationContactContainer">
     <property name="geometry">
      <rect>
       <x>370</x>
@@ -53,7 +53,7 @@
     </property>
     <layout class="QVBoxLayout" name="verticalLayout_3">
      <item>
-      <widget class="QLabel" name="label_2">
+      <widget class="QLabel" name="siteLinkLabel">
        <property name="text">
         <string>&lt;a href=&quot;https://www.ite.spb.ru/&quot;&gt;www.ite.spb.ru&lt;/a&gt;</string>
        </property>
@@ -66,7 +66,7 @@
       </widget>
      </item>
      <item>
-      <widget class="QLabel" name="label_3">
+      <widget class="QLabel" name="supportEmailLabel">
        <property name="text">
         <string>pio@ite.spb.ru</string>
        </property>
@@ -74,7 +74,7 @@
      </item>
     </layout>
    </widget>
-   <widget class="QWidget" name="layoutWidget_2">
+   <widget class="QWidget" name="activationContentContainer">
     <property name="geometry">
      <rect>
       <x>10</x>
@@ -164,7 +164,7 @@
      </item>
     </layout>
    </widget>
-   <widget class="QLabel" name="label_4">
+   <widget class="QLabel" name="activationBannerLabel">
     <property name="geometry">
      <rect>
       <x>0</x>
@@ -186,3 +186,5 @@ background-repeat: no-repeat;</string>
  <resources/>
  <connections/>
 </ui>
+
+

@@ -1,4 +1,4 @@
-#ifndef MAINWINDOW_H
+﻿#ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
 #include <QtGui>
@@ -37,9 +37,9 @@ private slots:
 
     void on_comboBox_currentIndexChanged(int index);
 
-    void on_pushButton_2_clicked();
+    void on_checkKeyButton_clicked();
 
-    void on_pushButton_3_clicked();
+    void on_copyKeyButton_clicked();
 
     void GenerateKey();
 
@@ -61,3 +61,4 @@ public slots:
 } // namespace app::keygen
 
 #endif // MAINWINDOW_H
+
