@@ -39,6 +39,20 @@ uint8_t toLegacyTypeByte(const domain::SgitemData::_Type& type)
     result |= static_cast<uint8_t>((type.DeviceClass & 0x3) << 4);
     return result;
 }
+
+void clearCalibrationFields(domain::SgitemData& data)
+{
+    data.PGS0 = 0;
+    data.uPGS0 = 0;
+    data.PGS1 = 0;
+    data.uPGS1 = 0;
+    data.PGS2 = 0;
+    data.uPGS2 = 0;
+    data.A1 = 0;
+    data.B1 = 0;
+    data.A2 = 0;
+    data.B2 = 0;
+}
 }
 
 SgitemProtocol::~SgitemProtocol()
@@ -394,16 +408,17 @@ void SgitemProtocol::ResetCalibration()
 {
    if (!BeginOperation()) return;
 
-   std::vector<uint16_t> buff(26);
    const bool useLegacy = legacyConnected && !modernConnected;
    if (!useLegacy && IsModern())
    {
+       std::vector<uint16_t> buff(26);
        modbus.WriteMultiple(1540, buff);
    }
    else
    {
        codec = &legacyCodec;
-       legacy.ResetCalibration(slaveAddr);
+       clearCalibrationFields(data);
+       legacy.WriteAllData(slaveAddr, BuildLegacyPayload());
    }
 }
 
@@ -693,7 +708,10 @@ void SgitemProtocol::SetPrimarySettings(const domain::PrimarySettings& settings)
     auto buff = data.toVector();
 
     if (settings.flags.ResetCalibration)
+    {
         std::fill(buff.begin() + 26, buff.end(), 0);
+        clearCalibrationFields(data);
+    }
     if (IsModern())
         modbus.WriteMultiple(1514, buff);
     else

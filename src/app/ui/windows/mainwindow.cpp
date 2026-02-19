@@ -933,6 +933,58 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
             cycleCombo(primarySensorCombo);
         else if (row == kPrimaryRowValveMode)
             cycleCombo(primaryValveCombo);
+        else if (row == kPrimaryRowThreshold1 || row == kPrimaryRowThreshold2 || row == kPrimaryRowOverload)
+        {
+            // Fill default concentration thresholds for the currently selected sensor type.
+            typeGasDetector();
+            syncPrimarySettingsLegacyFromUnified(kPrimaryRowThreshold1);
+            syncPrimarySettingsLegacyFromUnified(kPrimaryRowThreshold2);
+            syncPrimarySettingsLegacyFromUnified(kPrimaryRowOverload);
+            verifyTempCompTab();
+            settingsTabChanged();
+        }
+        else if (row >= kPrimaryRowTempThreshold1 && row <= kPrimaryRowTempThreshold2)
+        {
+            auto setPrimary = [this](int targetRow, const QString& value) {
+                auto* item = primarySettingsUnifiedTable->item(targetRow, 1);
+                if (item != nullptr)
+                    item->setText(value);
+            };
+
+            setPrimary(kPrimaryRowTempThreshold1, QString::number(40));
+            setPrimary(kPrimaryRowTempThreshold2, QString::number(70));
+
+            syncPrimarySettingsLegacyFromUnified(kPrimaryRowTempThreshold1);
+            syncPrimarySettingsLegacyFromUnified(kPrimaryRowTempThreshold2);
+            verifyTempCompTab();
+            settingsTabChanged();
+        }
+        else if (row >= kPrimaryRowTCompTemp1 && row <= kPrimaryRowTCompCoeff4)
+        {
+            auto setPrimary = [this](int targetRow, const QString& value) {
+                auto* item = primarySettingsUnifiedTable->item(targetRow, 1);
+                if (item != nullptr)
+                    item->setText(value);
+            };
+
+            setPrimary(kPrimaryRowTCompTemp1, QString::number(kDefaultTCompTemp1));
+            setPrimary(kPrimaryRowTCompTemp2, QString::number(kDefaultTCompTemp2));
+            setPrimary(kPrimaryRowTCompTemp3, QString::number(kDefaultTCompTemp3));
+            setPrimary(kPrimaryRowTCompCoeff1, QString::number(kDefaultTCompCoeff1, 'f', 3));
+            setPrimary(kPrimaryRowTCompCoeff2, QString::number(kDefaultTCompCoeff2, 'f', 3));
+            setPrimary(kPrimaryRowTCompCoeff3, QString::number(kDefaultTCompCoeff3, 'f', 3));
+            setPrimary(kPrimaryRowTCompCoeff4, QString::number(kDefaultTCompCoeff4, 'f', 3));
+
+            syncPrimarySettingsLegacyFromUnified(kPrimaryRowTCompTemp1);
+            syncPrimarySettingsLegacyFromUnified(kPrimaryRowTCompTemp2);
+            syncPrimarySettingsLegacyFromUnified(kPrimaryRowTCompTemp3);
+            syncPrimarySettingsLegacyFromUnified(kPrimaryRowTCompCoeff1);
+            syncPrimarySettingsLegacyFromUnified(kPrimaryRowTCompCoeff2);
+            syncPrimarySettingsLegacyFromUnified(kPrimaryRowTCompCoeff3);
+            syncPrimarySettingsLegacyFromUnified(kPrimaryRowTCompCoeff4);
+            verifyTempCompTab();
+            settingsTabChanged();
+        }
     });
 
     connect(primarySettingsUnifiedTable, &QTableWidget::itemChanged, this, [this](QTableWidgetItem* item) {
@@ -1515,11 +1567,13 @@ void MainWindow::refreshActionButtonsState()
     const bool hasConnectedPolled = hasAnyPolledConnectedDevice();
     ui->tempCorrButton->setEnabled(hasConnectedPolled);
 
+    int selectedRowsCount = 0;
     int eligibleSelectedCount = 0;
     const auto* selectionModel = ui->calibrationTableWidget->selectionModel();
     if (selectionModel != nullptr)
     {
         const auto rows = selectionModel->selectedRows();
+        selectedRowsCount = rows.count();
         for (const QModelIndex& idx : rows)
         {
             if (isCalibrationEligibleRow(idx.row()))
@@ -1536,7 +1590,7 @@ void MainWindow::refreshActionButtonsState()
             ++polledEligibleCount;
     }
 
-    const bool useSelectedRows = eligibleSelectedCount > 1;
+    const bool useSelectedRows = selectedRowsCount > 1;
     ui->calibrateSelectedButton->setText(useSelectedRows
                                          ? "Градуировать выбранные"
                                          : "Градуировать опрашиваемые");
@@ -2410,22 +2464,26 @@ void MainWindow::calibrateAll()
     if(!calibTableOk)
         return;
 
-    QVector<int> selectedRows;
+    QVector<int> selectedRowsRaw;
+    QVector<int> selectedRowsEligible;
     const auto selected = ui->calibrationTableWidget->selectionModel()->selectedRows();
     for (const QModelIndex& idx : selected)
     {
         const int row = idx.row();
-        if (row >= 0 && row < kCalibrationDeviceCount &&
-            isCalibrationEligibleRow(row) &&
-            !selectedRows.contains(row))
-            selectedRows.append(row);
+        if (row < 0 || row >= kCalibrationDeviceCount)
+            continue;
+        if (!selectedRowsRaw.contains(row))
+            selectedRowsRaw.append(row);
+        if (isCalibrationEligibleRow(row) && !selectedRowsEligible.contains(row))
+            selectedRowsEligible.append(row);
     }
-    std::sort(selectedRows.begin(), selectedRows.end());
+    std::sort(selectedRowsRaw.begin(), selectedRowsRaw.end());
+    std::sort(selectedRowsEligible.begin(), selectedRowsEligible.end());
 
     QVector<int> targetRows;
-    if (selectedRows.size() > 1)
+    if (selectedRowsRaw.size() > 1)
     {
-        targetRows = selectedRows;
+        targetRows = selectedRowsEligible;
     }
     else
     {
