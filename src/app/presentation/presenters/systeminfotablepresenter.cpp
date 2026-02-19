@@ -37,7 +37,7 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
         versionText = QString("%1.%2.%3").arg(data.vMaj).arg(data.vMin).arg(data.vBuild);
     else
         versionText = QString("%1.%2 (limited)").arg(data.vMaj).arg(data.vMin);
-    const QString protocolText = QString("РџСЂРѕС‚РѕРєРѕР»: %1").arg(protocolName);
+    const QString protocolText = QString::fromUtf8(u8"Протокол: %1").arg(protocolName);
     table->item(0, 0)->setText(versionText + "\n" + protocolText);
     table->item(0, 0)->setTextAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     table->verticalHeader()->resizeSection(0, 44);
@@ -53,7 +53,7 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
     table->item(9, 0)->setText(QString::fromStdString(data.A2.toString(4)));
     table->item(10, 0)->setText(QString::fromStdString(data.B2.toString(4)));
 
-    const QString format = "РѕСЂРі.: %1, С‚РёРї: %2";
+    const QString format = QString::fromUtf8(u8"орг.: %1, тип: %2");
     QString inf1;
     QString inf2;
     QString inf3;
@@ -68,7 +68,7 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
     {
         if (data.ID0.raw() == 0 && data.D0.raw() == 0)
         {
-            inf1 = "РќРµС‚ РґР°РЅРЅС‹С…";
+            inf1 = QString::fromUtf8(u8"Нет данных");
         }
         else
         {
@@ -76,13 +76,13 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
             if (data.D0.raw() != 0)
             {
                 const QDate date(data.D0.Year + 2020, data.D0.Month, data.D0.Day);
-                inf1 += ", РґР°С‚Р°: " + date.toString("dd.MM.yyyy");
+                inf1 += QString::fromUtf8(u8", дата: ") + date.toString("dd.MM.yyyy");
             }
         }
 
         if (data.ID1.raw() == 0 && data.D1.raw() == 0)
         {
-            inf2 = "РќРµС‚ РґР°РЅРЅС‹С…";
+            inf2 = QString::fromUtf8(u8"Нет данных");
         }
         else
         {
@@ -90,13 +90,13 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
             if (data.D1.raw() != 0)
             {
                 const QDate date(data.D1.Year + 2020, data.D1.Month, data.D1.Day);
-                inf2 += ", РґР°С‚Р°: " + date.toString("dd.MM.yyyy");
+                inf2 += QString::fromUtf8(u8", дата: ") + date.toString("dd.MM.yyyy");
             }
         }
 
         if (data.ID2.raw() == 0 && data.D2.raw() == 0)
         {
-            inf3 = "РќРµС‚ РґР°РЅРЅС‹С…";
+            inf3 = QString::fromUtf8(u8"Нет данных");
         }
         else
         {
@@ -104,7 +104,7 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
             if (data.D2.raw() != 0)
             {
                 const QDate date(data.D2.Year + 2020, data.D2.Month, data.D2.Day);
-                inf3 += ", РґР°С‚Р°: " + date.toString("dd.MM.yyyy");
+                inf3 += QString::fromUtf8(u8", дата: ") + date.toString("dd.MM.yyyy");
             }
         }
     }
@@ -120,18 +120,18 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
     {
         str += QString::number(d);
         if (d % 10 == 1 && d % 100 != 11)
-            str += " РґРµРЅСЊ ";
+            str += QString::fromUtf8(u8" день ");
         else if (d % 10 >= 2 && d % 10 <= 4 && (d % 100 < 10 || d % 100 >= 20))
-            str += " РґРЅСЏ";
+            str += QString::fromUtf8(u8" дня");
         else
-            str += " РґРЅРµР№";
+            str += QString::fromUtf8(u8" дней");
         if (y > 0)
         {
             str += "; >" + QString::number(y);
             if (y == 1)
-                str += " РіРѕРґР°";
+                str += QString::fromUtf8(u8" года");
             else
-                str += " Р»РµС‚";
+                str += QString::fromUtf8(u8" лет");
         }
     }
     str += ")";
@@ -146,45 +146,45 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
     str = QString::number(data.iFlags.raw());
     if (data.iFlags.raw() == 0)
     {
-        str.append(" (РІСЃС‘ РІ РЅРѕСЂРјРµ)");
+        str.append(QString::fromUtf8(u8" (всё в норме)"));
     }
     else
     {
         QStringList list;
         if (data.iFlags.EndOfLife)
         {
-            list.append("РєРѕРЅРµС† Р¶РёР·РЅРё");
+            list.append(QString::fromUtf8(u8"конец жизни"));
         }
         else
         {
             if (data.iFlags.SensorBroken)
-                list.append("РѕР±СЂС‹РІ СЃРµРЅСЃРѕСЂР°");
+                list.append(QString::fromUtf8(u8"обрыв сенсора"));
             else if (data.iFlags.Overload)
-                list.append("РїРµСЂРµРіСЂСѓР·РєР°");
+                list.append(QString::fromUtf8(u8"перегрузка"));
             else if (data.iFlags.Threshold2)
-                list.append("2 РїРѕСЂРѕРі");
+                list.append(QString::fromUtf8(u8"2 порог"));
             else if (data.iFlags.Threshold1)
-                list.append("1 РїРѕСЂРѕРі");
+                list.append(QString::fromUtf8(u8"1 порог"));
 
             if (data.iFlags.EEPROMErr)
-                list.append("РѕС€РёР±РєР° EEPROM");
+                list.append(QString::fromUtf8(u8"ошибка EEPROM"));
 
             if (data.iFlags.ValveBroken)
-                list.append("РѕР±СЂС‹РІ РєР»Р°РїР°РЅР°");
+                list.append(QString::fromUtf8(u8"обрыв клапана"));
             else
             {
                 if (data.iFlags.ValveOpen)
-                    list.append("РєР»Р°РїР°РЅ РѕС‚РєСЂС‹С‚");
+                    list.append(QString::fromUtf8(u8"клапан открыт"));
                 if (data.iFlags.ValveClosed)
-                    list.append("РєР»Р°РїР°РЅ Р·Р°РєСЂС‹С‚");
+                    list.append(QString::fromUtf8(u8"клапан закрыт"));
             }
 
             if (data.iFlags.TempErr)
-                list.append("РѕС€РёР±РєР° С‚РµРјРїРµСЂР°С‚СѓСЂС‹");
+                list.append(QString::fromUtf8(u8"ошибка температуры"));
             else if (data.iFlags.TempThreshold2)
-                list.append("2 С‚РµРјРї. РїРѕСЂРѕРі");
+                list.append(QString::fromUtf8(u8"2 темп. порог"));
             else if (data.iFlags.TempThreshold1)
-                list.append("1 С‚РµРјРї. РїРѕСЂРѕРі");
+                list.append(QString::fromUtf8(u8"1 темп. порог"));
         }
         str.append(" (" + list.join(", ") + ")");
     }

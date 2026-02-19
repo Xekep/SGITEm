@@ -8,7 +8,7 @@ namespace
 constexpr uint8_t kMagicNumber = 0xFF;
 constexpr uint8_t kReadMode = 0xAA;
 constexpr uint8_t kWriteMode = 0x55;
-constexpr uint8_t kLegacyPayloadSize = 91;
+constexpr uint8_t kLegacyPayloadSize = 90;
 
 QString toHex(const QByteArray& data)
 {

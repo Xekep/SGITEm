@@ -298,8 +298,8 @@ MainWindow::MainWindow(QWidget *parent) :
     initUI();
     readSettingsFile();
     initHotkeys();
-    ui->calibrateSelectedButton->setText("Градуировать выбранные");
-    ui->calibrateSelectedButton->setToolTip("Градуировать выбранные датчики текущим ПГС");
+    ui->calibrateSelectedButton->setText("Градуировать");
+    ui->calibrateSelectedButton->setToolTip("Градуировать датчики текущим ПГС");
     ui->calibrateSelectedButton->setStyleSheet(QString());
     ui->calibrateSelectedButton->setProperty("gas_enabled", false);
     ui->calibrationTableWidget->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -1528,15 +1528,40 @@ void MainWindow::refreshActionButtonsState()
     }
 
     const bool enabledByGas = ui->calibrateSelectedButton->property("gas_enabled").toBool();
-    const bool enabled = calibTableOk && enabledByGas && eligibleSelectedCount > 0;
+    const int activeCount = activePollDeviceCountForTab(Tabs::calibrationTab);
+    int polledEligibleCount = 0;
+    for (int row = 0; row < activeCount && row < static_cast<int>(sgitemArr.size()); ++row)
+    {
+        if (isCalibrationEligibleRow(row))
+            ++polledEligibleCount;
+    }
+
+    const bool useSelectedRows = eligibleSelectedCount > 1;
+    ui->calibrateSelectedButton->setText(useSelectedRows
+                                         ? "Градуировать выбранные"
+                                         : "Градуировать опрашиваемые");
+
+    const int targetCount = useSelectedRows ? eligibleSelectedCount : polledEligibleCount;
+    const bool enabled = calibTableOk && enabledByGas && targetCount > 0;
     ui->calibrateSelectedButton->setEnabled(enabled);
 
     if (!calibTableOk)
         ui->calibrateSelectedButton->setToolTip("Проверьте значения ПГС в таблицах: есть ошибки ввода.");
     else if (!hasConnectedPolled)
         ui->calibrateSelectedButton->setToolTip("Нет опрашиваемых датчиков для градуировки.");
-    else if (eligibleSelectedCount == 0)
-        ui->calibrateSelectedButton->setToolTip("Выберите одну или несколько строк в таблице градуировки.");
+    else
+    {
+        QString pgs = "ПГС 1";
+        if (currentGasMix == GasMixTable::GasMix2)
+            pgs = "ПГС 2";
+        else if (currentGasMix == GasMixTable::GasMix3)
+            pgs = "ПГС 3";
+
+        if (useSelectedRows)
+            ui->calibrateSelectedButton->setToolTip("Градуировать выбранные датчики " + pgs);
+        else
+            ui->calibrateSelectedButton->setToolTip("Градуировать опрашиваемые датчики " + pgs);
+    }
 }
 
 void MainWindow::updateCalibrateSelectedActionState()
@@ -2371,11 +2396,29 @@ void MainWindow::calibrateAll()
     for (const QModelIndex& idx : selected)
     {
         const int row = idx.row();
-        if (row >= 0 && row < kCalibrationDeviceCount && !selectedRows.contains(row))
+        if (row >= 0 && row < kCalibrationDeviceCount &&
+            isCalibrationEligibleRow(row) &&
+            !selectedRows.contains(row))
             selectedRows.append(row);
     }
     std::sort(selectedRows.begin(), selectedRows.end());
-    if (selectedRows.isEmpty())
+
+    QVector<int> targetRows;
+    if (selectedRows.size() > 1)
+    {
+        targetRows = selectedRows;
+    }
+    else
+    {
+        const int activeCount = activePollDeviceCountForTab(Tabs::calibrationTab);
+        for (int row = 0; row < activeCount && row < kCalibrationDeviceCount; ++row)
+        {
+            if (isCalibrationEligibleRow(row))
+                targetRows.append(row);
+        }
+    }
+
+    if (targetRows.isEmpty())
         return;
 
     excludedBackupForSelection = excluded;
@@ -2383,11 +2426,11 @@ void MainWindow::calibrateAll()
     excluded.clear();
     for (int i = 0; i < kCalibrationDeviceCount; ++i)
     {
-        if (!selectedRows.contains(i))
+        if (!targetRows.contains(i))
             excluded.append(i);
     }
 
-    progresswindow* _loading = new progresswindow("Градуировка датчиков", selectedRows.count(), this);
+    progresswindow* _loading = new progresswindow("Градуировка датчиков", targetRows.count(), this);
     _loading->show();
     resetWriteCalibAllState();
     enqueueOperation(app::workflow::Mode::WriteCalibAll);
@@ -2785,13 +2828,6 @@ void MainWindow::gasMixRadioButtons()
 
 void MainWindow::setEnabledGasMixAllButton(int gasMix, bool enable)
 {
-    QString pgs = "ПГС 1";
-    if (gasMix == GasMixTable::GasMix2)
-        pgs = "ПГС 2";
-    else if (gasMix == GasMixTable::GasMix3)
-        pgs = "ПГС 3";
-
-    ui->calibrateSelectedButton->setToolTip("Градуировать выбранные датчики " + pgs);
     ui->calibrateSelectedButton->setProperty("gas_enabled", enable);
     updateCurrentGasMixLabel(gasMix);
     updateCalibrateSelectedActionState();

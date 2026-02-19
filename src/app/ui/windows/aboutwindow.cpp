@@ -19,12 +19,12 @@ AboutWindow::AboutWindow(QWidget *parent) :
     windowchrome::applyNoMaximizeButtons(this, false);
     setFixedSize(fixedAboutSize);
     setAttribute(Qt::WA_DeleteOnClose);
-    setWindowTitle(QString::fromUtf8(u8"РРЅС„РѕСЂРјР°С†РёСЏ Рѕ РїСЂРѕРіСЂР°РјРјРµ"));
+    setWindowTitle(QString::fromUtf8(u8"Информация о программе"));
     ui->labelInfo->setText(
-        QString::fromUtf8(u8"РџСЂРѕРіСЂР°РјРјР° РЅР°СЃС‚СЂРѕР№РєРё Рё РіСЂР°РґСѓРёСЂРѕРІРєРё SGITEm\n"
-                           u8"Р’РµСЂСЃРёСЏ: %1.%2.%3 СЃР±РѕСЂРєР° %4\n"
-                           u8"В© РћРћРћ В«РЎРџР± РРЅСЃС‚РёС‚СѓС‚ РўРµРїР»РѕСЌРЅРµСЂРіРµС‚РёРєРёВ».\n"
-                           u8"Р’СЃРµ РїСЂР°РІР° Р·Р°С‰РёС‰РµРЅС‹.")
+        QString::fromUtf8(u8"Программа настройки и градуировки SGITEm\n"
+                           u8"Версия: %1.%2.%3 сборка %4\n"
+                           u8"© ООО «СПб Институт Теплоэнергетики».\n"
+                           u8"Все права защищены.")
             .arg(VERSION_MAJOR)
             .arg(VERSION_MINOR)
             .arg(VERSION_MICRO)

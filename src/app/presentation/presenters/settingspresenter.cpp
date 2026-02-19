@@ -85,7 +85,10 @@ void SettingsPresenter::Tick(Context& context) const
         if (state.Busy)
             return;
 
-        if (state.NoError)
+        const bool legacyWriteAccepted =
+            context.session.IsDeprecatedProtocol() && state.Connected;
+
+        if (state.NoError || legacyWriteAccepted)
         {
             if (context.writeTempCompAfterPrimary)
             {

@@ -50,13 +50,13 @@ void LoadingWindow::verifyData(bool success)
     {
         QPixmap pixmapTarget = QPixmap(":/icons/ok.png").scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         ui->imgLabel->setPixmap(pixmapTarget);
-        ui->textLabel->setText("РџРѕРґС‚РІРµСЂР¶РґРµРЅРёРµ РїСЂРёС€Р»Рѕ");
+        ui->textLabel->setText(QString::fromUtf8(u8"Подтверждение пришло"));
     }
     else
     {
         QPixmap pixmapTarget = QPixmap(":/icons/error.png").scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         ui->imgLabel->setPixmap(pixmapTarget);
-        ui->textLabel->setText("РћС‚РІРµС‚ С‚Р°Рє Рё РЅРµ РїСЂРёС€РµР»!");
+        ui->textLabel->setText(QString::fromUtf8(u8"Ответ так и не пришел!"));
     }
 }
 
