@@ -1006,7 +1006,25 @@ void MainWindow::applyPrimarySensorVisuals()
 
     const bool methaneSelected = sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4;
     const QColor currentColor = methaneSelected ? ::ui::theme::kSensorTypeCH4 : ::ui::theme::kSensorTypeCO;
-    primarySensorCombo->setStyleSheet(QString("QComboBox { background-color: %1; }").arg(currentColor.name()));
+
+    QPalette comboPalette = primarySensorCombo->palette();
+    comboPalette.setColor(QPalette::Button, currentColor);
+    comboPalette.setColor(QPalette::Base, Qt::white);
+    comboPalette.setColor(QPalette::Text, Qt::black);
+    comboPalette.setColor(QPalette::ButtonText, Qt::black);
+    comboPalette.setColor(QPalette::Highlight, Qt::white);
+    comboPalette.setColor(QPalette::HighlightedText, Qt::black);
+    primarySensorCombo->setPalette(comboPalette);
+
+    if (auto* comboView = primarySensorCombo->view(); comboView != nullptr)
+    {
+        QPalette viewPalette = comboView->palette();
+        viewPalette.setColor(QPalette::Base, Qt::white);
+        viewPalette.setColor(QPalette::Text, Qt::black);
+        viewPalette.setColor(QPalette::Highlight, Qt::white);
+        viewPalette.setColor(QPalette::HighlightedText, Qt::black);
+        comboView->setPalette(viewPalette);
+    }
 
     primarySensorCombo->setItemData(0, QBrush(::ui::theme::kSensorTypeCH4), Qt::BackgroundRole);
     primarySensorCombo->setItemData(1, QBrush(::ui::theme::kSensorTypeCO), Qt::BackgroundRole);
@@ -3640,11 +3658,17 @@ void MainWindow::timerOverflow2()
             },
             [this, table](int) { rowsColorRedraw(table); },
             [this](int absoluteAddr) {
-                queryStatus->setText("Подключение к датчику " + QString::number(absoluteAddr));
+                if (absoluteAddr == 0)
+                    queryStatus->setText("Широковещательный опрос");
+                else
+                    queryStatus->setText("Подключение к датчику " + QString::number(absoluteAddr));
                 setResponseNA();
             },
             [this](int absoluteAddr) {
-                queryStatus->setText("Запрос отправлен к датчику " + QString::number(absoluteAddr));
+                if (absoluteAddr == 0)
+                    queryStatus->setText("Широковещательный опрос");
+                else
+                    queryStatus->setText("Запрос отправлен к датчику " + QString::number(absoluteAddr));
                 setResponseNA();
             },
             [this, tabIndex, addr, table](int index, const domain::SgitemData& data, const device::DeviceCapabilities& caps, bool deprecated) {
