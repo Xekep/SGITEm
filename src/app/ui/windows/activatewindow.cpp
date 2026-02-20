@@ -1,6 +1,7 @@
 ﻿#include "app/ui/windows/activatewindow.h"
 #include "app/ui/windows/mainwindow.h"
 #include "app/ui/windowchrome.h"
+#include "app/core/accesskeys.h"
 #include "ui_activatewindow.h"
 #include "build_version.h"
 #include <QMetaObject>
@@ -45,31 +46,31 @@ LicenseWindow::LicenseWindow(QWidget *parent) :
     if(activate.IsExpired())
             text.append("Истек срок действия ключа!\r\n");
 
-    if(activate.GetKeyInfo("sn"))
+    if(activate.GetKeyInfo(app::core::access_keys::kSerialNumber))
             text.append("Изменение серийного номера\r\n");
 
-    if(activate.GetKeyInfo("Thresholds"))
+    if(activate.GetKeyInfo(app::core::access_keys::kThresholds))
             text.append("Изменение порогов\r\n");
 
-    if(activate.GetKeyInfo("lifecounter"))
+    if(activate.GetKeyInfo(app::core::access_keys::kLifeCounter))
             text.append("Изменение срока жизни\r\n");
 
-    if(activate.GetKeyInfo("sensortype"))
+    if(activate.GetKeyInfo(app::core::access_keys::kSensorType))
             text.append("Изменение типа сенсора\r\n");
 
-    if(activate.GetKeyInfo("deviceclass"))
+    if(activate.GetKeyInfo(app::core::access_keys::kDeviceClass))
             text.append("Изменение типа датчика\r\n");
 
-    if(activate.GetKeyInfo("sysinfo"))
+    if(activate.GetKeyInfo(app::core::access_keys::kSystemInfo))
             text.append("Системная информация\r\n");
 
-    if(activate.GetKeyInfo("calibration"))
+    if(activate.GetKeyInfo(app::core::access_keys::kCalibration))
             text.append("Градуировка\r\n");
 
-    if(activate.GetKeyInfo("tcomp"))
+    if(activate.GetKeyInfo(app::core::access_keys::kTempComp))
             text.append("Температурная компенсация\r\n");
 
-    if(activate.GetKeyInfo("tThresholds"))
+    if(activate.GetKeyInfo(app::core::access_keys::kTempThresholds))
             text.append("Изменение температурных порогов\r\n");
 
     ui->plainTextEdit->setPlainText(text);
@@ -88,6 +89,8 @@ LicenseWindow::~LicenseWindow()
     delete ui;
 }
 } // namespace app::ui
+
+
 
 
 

@@ -1,4 +1,5 @@
 ﻿#include "app/presentation/presenters/primarysettingswritepresenter.h"
+#include "app/core/accesskeys.h"
 
 #include <QLocale>
 
@@ -52,7 +53,7 @@ PrimarySettingsWritePresenter::Result PrimarySettingsWritePresenter::Build(const
         return result;
     }
 
-    if (context.hasKeyInfo("lifecounter"))
+    if (context.hasKeyInfo(app::core::access_keys::kLifeCounter))
     {
         result.primarySettings.Livecnt = context.lifeCounterValue;
         result.primarySettings.flags.LiveCounter = true;
@@ -62,13 +63,13 @@ PrimarySettingsWritePresenter::Result PrimarySettingsWritePresenter::Build(const
     result.primarySettings.flags.Valve = true;
     result.primarySettings.Nnum = okAddr ? parsedAddr : 0;
 
-    if (context.hasKeyInfo("sn"))
+    if (context.hasKeyInfo(app::core::access_keys::kSerialNumber))
     {
         result.primarySettings.Snum = okSn ? parsedSn : 0;
         result.primarySettings.flags.SerialNumber = true;
     }
 
-    if (context.hasKeyInfo("Thresholds"))
+    if (context.hasKeyInfo(app::core::access_keys::kThresholds))
     {
         result.primarySettings.P1 = toFixed(context.textAtRow(context.rowThreshold1));
         result.primarySettings.P2 = toFixed(context.textAtRow(context.rowThreshold2));
@@ -76,21 +77,21 @@ PrimarySettingsWritePresenter::Result PrimarySettingsWritePresenter::Build(const
         result.primarySettings.flags.Thresholds = true;
     }
 
-    if (context.hasKeyInfo("tThresholds"))
+    if (context.hasKeyInfo(app::core::access_keys::kTempThresholds))
     {
         result.primarySettings.tP1 = okTp1 ? parsedTp1 : 0;
         result.primarySettings.tP2 = okTp2 ? parsedTp2 : 0;
         result.primarySettings.flags.TempThresholds = true;
     }
 
-    if (context.hasKeyInfo("sensortype"))
+    if (context.hasKeyInfo(app::core::access_keys::kSensorType))
     {
         result.primarySettings.Type.SensorType =
             (context.sensorIndex < 0 || context.sensorIndex == 0) ? FLAG_CH4_TYPE : FLAG_CO_TYPE;
         result.primarySettings.flags.SensorType = true;
     }
 
-    if (context.hasKeyInfo("deviceclass"))
+    if (context.hasKeyInfo(app::core::access_keys::kDeviceClass))
     {
         result.primarySettings.Type.DeviceClass =
             (context.classIndex == 1) ? FLAG_INDUSTRIAL : FLAG_DOMESTIC;
@@ -98,8 +99,8 @@ PrimarySettingsWritePresenter::Result PrimarySettingsWritePresenter::Build(const
     }
 
     if (context.resetRequested &&
-        context.hasKeyInfo("calibration") &&
-        context.hasKeyInfo("tcomp"))
+        context.hasKeyInfo(app::core::access_keys::kCalibration) &&
+        context.hasKeyInfo(app::core::access_keys::kTempComp))
     {
         result.primarySettings.flags.ResetCalibration = true;
         result.primarySettings.flags.ResetTCompensation = true;
@@ -108,7 +109,7 @@ PrimarySettingsWritePresenter::Result PrimarySettingsWritePresenter::Build(const
     }
 
     result.writeTempCompAfterPrimary = false;
-    if (context.hasKeyInfo("tcomp") &&
+    if (context.hasKeyInfo(app::core::access_keys::kTempComp) &&
         (context.sensorIndex < 0 || context.sensorIndex == 0) &&
         context.tempCompTableOk)
     {
@@ -125,5 +126,7 @@ PrimarySettingsWritePresenter::Result PrimarySettingsWritePresenter::Build(const
     return result;
 }
 } // namespace app::ui::presenters
+
+
 
 

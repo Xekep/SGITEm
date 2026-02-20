@@ -135,6 +135,7 @@ set(SGITEM_HEADERS
     app/ui/windows/mainwindow.h
     app/ui/windows/settingswindow.h
     app/core/settings.h
+    app/core/accesskeys.h
     app/ui/windows/loadingwindow.h
     app/ui/windows/progresswindow.h
     app/ui/windows/enteringkeycode.h

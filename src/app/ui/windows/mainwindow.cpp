@@ -2,6 +2,7 @@
 #include "ui_mainwindow.h"
 #include "app/ui/windowchrome.h"
 #include "app/core/chart.h"
+#include "app/core/accesskeys.h"
 #include "app/presentation/presenters/devicecontextmenupresenter.h"
 #include "build_version.h"
 #include <QCloseEvent>
@@ -326,14 +327,14 @@ void MainWindow::registered()
     ui->tabWidget->insertTab(Tabs::workModeTab, workTab, "Рабочий режим");
     ui->tabWidget->insertTab(Tabs::settingsTab, settTab, "Первичные настройки");
     ui->tabWidget->insertTab(Tabs::calibrationTab,
-                            activate.GetKeyInfo("calibration") ? calibTab : new QWidget(), "Градуировка");
-    ui->tabWidget->setTabEnabled(Tabs::calibrationTab, activate.GetKeyInfo("calibration"));
+                            activate.GetKeyInfo(app::core::access_keys::kCalibration) ? calibTab : new QWidget(), "Градуировка");
+    ui->tabWidget->setTabEnabled(Tabs::calibrationTab, activate.GetKeyInfo(app::core::access_keys::kCalibration));
 
     const bool registeredUser = activate.IsRegistered();
-    ui->lifeCounterSpinBox->setVisible(registeredUser && activate.GetKeyInfo("lifecounter"));
-    ui->lifeCounterLabel->setVisible(registeredUser && activate.GetKeyInfo("lifecounter"));
-    ui->defaultLifeButton->setVisible(registeredUser && activate.GetKeyInfo("lifecounter"));
-    ui->resetCheckBox->setVisible(registeredUser && activate.GetKeyInfo("calibration") && activate.GetKeyInfo("tcomp"));
+    ui->lifeCounterSpinBox->setVisible(registeredUser && activate.GetKeyInfo(app::core::access_keys::kLifeCounter));
+    ui->lifeCounterLabel->setVisible(registeredUser && activate.GetKeyInfo(app::core::access_keys::kLifeCounter));
+    ui->defaultLifeButton->setVisible(registeredUser && activate.GetKeyInfo(app::core::access_keys::kLifeCounter));
+    ui->resetCheckBox->setVisible(registeredUser && activate.GetKeyInfo(app::core::access_keys::kCalibration) && activate.GetKeyInfo(app::core::access_keys::kTempComp));
 
 
     ui->tabWidget->setCurrentIndex(Tabs::settingsTab);
@@ -366,7 +367,7 @@ void MainWindow::workTableMenu(QPoint pos)
     {
         app::ui::presenters::DeviceContextMenuPresenter::WorkMenuContext context;
         context.serial = buff->Snum;
-        context.canShowSystemInfo = activate.GetKeyInfo("sysinfo");
+        context.canShowSystemInfo = activate.GetKeyInfo(app::core::access_keys::kSystemInfo);
 
         const auto action = app::ui::presenters::DeviceContextMenuPresenter::ShowWorkMenu(
             this, table, pos, context);
@@ -424,7 +425,7 @@ void MainWindow::calibrationTableMenu(QPoint pos)
         context.serial = buff->Snum;
         context.pgsNumber = pgsNumber;
         context.showCalibrateByPgs = !hideCalibrateByPgs;
-        context.canShowSystemInfo = activate.GetKeyInfo("sysinfo");
+        context.canShowSystemInfo = activate.GetKeyInfo(app::core::access_keys::kSystemInfo);
 
         const auto action = app::ui::presenters::DeviceContextMenuPresenter::ShowCalibrationMenu(
             this, table, pos, context);
@@ -1113,12 +1114,12 @@ void MainWindow::syncPrimarySettingsUnifiedFromLegacy()
         primarySerialSpin->setValue(okSN ? snValue : primarySerialSpin->minimum());
         primarySerialSpinLastValue = primarySerialSpin->value();
     }
-    const bool hasSN = activate.GetKeyInfo("sn");
-    const bool hasThresholds = activate.GetKeyInfo("Thresholds");
-    const bool hasTempThresholds = activate.GetKeyInfo("tThresholds");
-    const bool hasTempComp = activate.GetKeyInfo("tcomp");
-    const bool hasDeviceClass = activate.GetKeyInfo("deviceclass");
-    const bool hasSensorType = activate.GetKeyInfo("sensortype");
+    const bool hasSN = activate.GetKeyInfo(app::core::access_keys::kSerialNumber);
+    const bool hasThresholds = activate.GetKeyInfo(app::core::access_keys::kThresholds);
+    const bool hasTempThresholds = activate.GetKeyInfo(app::core::access_keys::kTempThresholds);
+    const bool hasTempComp = activate.GetKeyInfo(app::core::access_keys::kTempComp);
+    const bool hasDeviceClass = activate.GetKeyInfo(app::core::access_keys::kDeviceClass);
+    const bool hasSensorType = activate.GetKeyInfo(app::core::access_keys::kSensorType);
     const bool methaneSensor = sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4;
     const bool registeredUser = activate.IsRegistered();
 
@@ -1278,7 +1279,7 @@ void MainWindow::syncPrimarySettingsLegacyForVerification()
     setUnifiedIfEmpty(kPrimaryRowTempThreshold2, QString::number(70));
 
     const bool methaneSelected = sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4;
-    if (methaneSelected && activate.GetKeyInfo("tcomp"))
+    if (methaneSelected && activate.GetKeyInfo(app::core::access_keys::kTempComp))
     {
         setUnifiedIfEmpty(kPrimaryRowTCompTemp1, QString::number(kDefaultTCompTemp1));
         setUnifiedIfEmpty(kPrimaryRowTCompTemp2, QString::number(kDefaultTCompTemp2));
@@ -1736,7 +1737,7 @@ void MainWindow::openTrendWindowForRow(int row)
 
 void MainWindow::openSystemInfoWindowForRow(int row)
 {
-    if (!activate.GetKeyInfo("sysinfo"))
+    if (!activate.GetKeyInfo(app::core::access_keys::kSystemInfo))
         return;
 
     if (row < 0 || row >= kWorkDeviceCount)
@@ -1760,9 +1761,9 @@ void MainWindow::openSystemInfoWindowForRow(int row)
         });
     }
     window->setActionPermissions(
-        activate.GetKeyInfo("calibration"),
-        activate.GetKeyInfo("lifecounter"),
-        activate.GetKeyInfo("lifecounter"));
+        activate.GetKeyInfo(app::core::access_keys::kCalibration),
+        activate.GetKeyInfo(app::core::access_keys::kLifeCounter),
+        activate.GetKeyInfo(app::core::access_keys::kLifeCounter));
 
     auto data = sgitemArr.at(row)->Result();
     if (data != nullptr)
@@ -1842,7 +1843,7 @@ void MainWindow::handleSystemInfoContextAction(
 
     if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetCalibration)
     {
-        if (!activate.GetKeyInfo("calibration"))
+        if (!activate.GetKeyInfo(app::core::access_keys::kCalibration))
             return;
         if (!askConfirm("Сбросить градуировку " + deviceLabel + "?"))
             return;
@@ -1850,7 +1851,7 @@ void MainWindow::handleSystemInfoContextAction(
     }
     else if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetCounters)
     {
-        if (!activate.GetKeyInfo("lifecounter"))
+        if (!activate.GetKeyInfo(app::core::access_keys::kLifeCounter))
             return;
         if (!askConfirm("Сбросить счетчики " + deviceLabel + "?"))
             return;
@@ -1858,7 +1859,7 @@ void MainWindow::handleSystemInfoContextAction(
     }
     else if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetLifetime)
     {
-        if (!activate.GetKeyInfo("lifecounter"))
+        if (!activate.GetKeyInfo(app::core::access_keys::kLifeCounter))
             return;
         if (!askConfirm("Сбросить время жизни " + deviceLabel + "?"))
             return;
@@ -1984,7 +1985,7 @@ void MainWindow::handlePollingDataSuccess(int tabIndex,
     app::ui::presenters::PollingViewPresenter::SuccessContext context{
         tabIndex == Tabs::workModeTab,
         tabIndex == Tabs::calibrationTab,
-        activate.GetKeyInfo("tcomp"),
+        activate.GetKeyInfo(app::core::access_keys::kTempComp),
         tempCompTableOk,
         deprecatedProtocol,
         baseAddr,
@@ -2541,7 +2542,7 @@ void MainWindow::writeButton()
         }
 
 
-        if(activate.GetKeyInfo("lifecounter"))
+        if(activate.GetKeyInfo(app::core::access_keys::kLifeCounter))
         {
             newSettings.Livecnt = ui->lifeCounterSpinBox->value();
             newSettings.flags.LiveCounter = true;
@@ -2551,13 +2552,13 @@ void MainWindow::writeButton()
         newSettings.flags.Valve = true;
 
         newSettings.Nnum = okAddr ? parsedAddr : 0;
-        if(activate.GetKeyInfo("sn"))
+        if(activate.GetKeyInfo(app::core::access_keys::kSerialNumber))
         {
             newSettings.Snum = okSn ? parsedSn : 0;
             newSettings.flags.SerialNumber = true;
         }
 
-        if(activate.GetKeyInfo("Thresholds"))
+        if(activate.GetKeyInfo(app::core::access_keys::kThresholds))
         {
             newSettings.P1 = toFixed(primaryText(kPrimaryRowThreshold1));
             newSettings.P2 = toFixed(primaryText(kPrimaryRowThreshold2));
@@ -2565,27 +2566,27 @@ void MainWindow::writeButton()
             newSettings.flags.Thresholds = true;
         }
 
-        if(activate.GetKeyInfo("tThresholds"))
+        if(activate.GetKeyInfo(app::core::access_keys::kTempThresholds))
         {
             newSettings.tP1 = okTp1 ? parsedTp1 : 0;
             newSettings.tP2 = okTp2 ? parsedTp2 : 0;
             newSettings.flags.TempThresholds = true;
         }
-        if(activate.GetKeyInfo("sensortype"))
+        if(activate.GetKeyInfo(app::core::access_keys::kSensorType))
         {
             newSettings.Type.SensorType = toProtocolSensorType(sensorTypeFromCombo(primarySensorCombo));
             newSettings.flags.SensorType = true;
         }
 
-        if(activate.GetKeyInfo("deviceclass"))
+        if(activate.GetKeyInfo(app::core::access_keys::kDeviceClass))
         {
             newSettings.Type.DeviceClass = toProtocolDeviceClass(deviceClassFromCombo(primaryClassCombo));
             newSettings.flags.DeviceClass = true;
         }
 
         if(ui->resetCheckBox->isChecked() &&
-           activate.GetKeyInfo("calibration") &&
-           activate.GetKeyInfo("tcomp"))
+           activate.GetKeyInfo(app::core::access_keys::kCalibration) &&
+           activate.GetKeyInfo(app::core::access_keys::kTempComp))
         {
              newSettings.flags.ResetCalibration = true;
              newSettings.flags.ResetTCompensation = true;
@@ -2594,7 +2595,7 @@ void MainWindow::writeButton()
         }
 
         writeTempCompAfterPrimary = false;
-        if (activate.GetKeyInfo("tcomp") &&
+        if (activate.GetKeyInfo(app::core::access_keys::kTempComp) &&
             sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4 &&
             tempCompTableOk)
         {
@@ -3099,7 +3100,7 @@ bool MainWindow::verifySettingsTab()
     parseInt(kPrimaryRowAddress, 0, 247, &okAddr);
     ok &= okAddr;
 
-    if (activate.GetKeyInfo("sn"))
+    if (activate.GetKeyInfo(app::core::access_keys::kSerialNumber))
     {
         bool okSn = false;
         parseInt(kPrimaryRowSerial, 0, 65535, &okSn);
@@ -3110,7 +3111,7 @@ bool MainWindow::verifySettingsTab()
         setRowColor(kPrimaryRowSerial, ::ui::theme::kNormal);
     }
 
-    if (activate.GetKeyInfo("Thresholds"))
+    if (activate.GetKeyInfo(app::core::access_keys::kThresholds))
     {
         bool okP1 = false;
         bool okP2 = false;
@@ -3137,17 +3138,17 @@ bool MainWindow::verifySettingsTab()
     ok &= (primaryValveCombo == nullptr ||
            (valveModeFromCombo(primaryValveCombo) == UiValveMode::WithValve ||
             valveModeFromCombo(primaryValveCombo) == UiValveMode::WithoutValve));
-    if (activate.GetKeyInfo("deviceclass"))
+    if (activate.GetKeyInfo(app::core::access_keys::kDeviceClass))
         ok &= (primaryClassCombo != nullptr &&
                (deviceClassFromCombo(primaryClassCombo) == UiDeviceClass::Domestic ||
                 deviceClassFromCombo(primaryClassCombo) == UiDeviceClass::Industrial));
-    if (activate.GetKeyInfo("sensortype"))
+    if (activate.GetKeyInfo(app::core::access_keys::kSensorType))
         ok &= (primarySensorCombo != nullptr &&
                (sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4 ||
                 sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CO));
 
     const bool methane = sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4;
-    if (methane && activate.GetKeyInfo("tThresholds"))
+    if (methane && activate.GetKeyInfo(app::core::access_keys::kTempThresholds))
     {
         bool okT1 = false;
         bool okT2 = false;
@@ -3167,7 +3168,7 @@ bool MainWindow::verifySettingsTab()
         setRowColor(kPrimaryRowTempThreshold2, ::ui::theme::kNormal);
     }
 
-    if (methane && activate.GetKeyInfo("tcomp"))
+    if (methane && activate.GetKeyInfo(app::core::access_keys::kTempComp))
     {
         bool okTcT1 = false;
         bool okTcT2 = false;
@@ -3971,6 +3972,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
     QMainWindow::closeEvent(event);
 }
 } // namespace app::ui
+
 
 
 
