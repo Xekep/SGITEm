@@ -45,13 +45,13 @@
 #include "app/presentation/controllers/contextmenucoordinator.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
 #include "app/presentation/controllers/rangeoperationdispatcher.h"
+#include "app/presentation/controllers/statusbarcoordinator.h"
 #include "app/presentation/controllers/tabflowcoordinator.h"
 #include "app/presentation/presenters/settingspresenter.h"
 #include "app/presentation/presenters/pollingpresenter.h"
 #include "app/presentation/presenters/writeoperationspresenter.h"
 #include "app/presentation/presenters/calibrationwritepresenter.h"
 #include "app/presentation/presenters/operationqueuepresenter.h"
-#include "app/presentation/presenters/statusbarpresenter.h"
 #include "app/presentation/presenters/resetpresenter.h"
 #include "app/presentation/presenters/pollingviewpresenter.h"
 #include "app/presentation/presenters/pollingrowstylepresenter.h"
@@ -143,7 +143,7 @@ private:
     app::ui::presenters::WriteOperationsPresenter writeOperationsPresenter;
     app::ui::presenters::CalibrationWritePresenter calibrationWritePresenter;
     app::ui::presenters::OperationQueuePresenter operationQueuePresenter;
-    app::ui::presenters::StatusBarPresenter statusBarPresenter;
+    app::ui::controllers::StatusBarCoordinator statusBarCoordinator;
     app::ui::presenters::ResetPresenter resetPresenter;
     app::ui::presenters::PollingViewPresenter pollingViewPresenter;
     app::ui::presenters::PollingRowStylePresenter pollingRowStylePresenter;

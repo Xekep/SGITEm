@@ -109,6 +109,7 @@ set(SGITEM_SOURCES
     app/ui/systeminfo/systeminfowindow.cpp
     app/presentation/controllers/devicepollingcontroller.cpp
     app/presentation/controllers/contextmenucoordinator.cpp
+    app/presentation/controllers/statusbarcoordinator.cpp
     app/presentation/controllers/devicewindowscontroller.cpp
     app/presentation/controllers/operationqueuecontroller.cpp
     app/presentation/controllers/pollingenginecontroller.cpp
@@ -173,6 +174,7 @@ set(SGITEM_HEADERS
     app/ui/systeminfo/systeminfowindow.h
     app/presentation/controllers/devicepollingcontroller.h
     app/presentation/controllers/contextmenucoordinator.h
+    app/presentation/controllers/statusbarcoordinator.h
     app/presentation/controllers/devicewindowscontroller.h
     app/presentation/controllers/operationqueuecontroller.h
     app/presentation/controllers/pollingenginecontroller.h

@@ -475,7 +475,7 @@ void MainWindow::initUI()
     layout->addWidget(responseStatus, 0, Qt::AlignCenter);
     layout->addWidget(currPort, 0, Qt::AlignCenter);
     ui->statusBar->addWidget(widget, 1);
-    statusBarPresenter.Bind(queryStatus, responseStatus);
+    statusBarCoordinator.Bind(queryStatus, responseStatus, currPort);
     setResponseNA();
 
     ui->workModeTableWidget->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
@@ -1767,22 +1767,22 @@ void MainWindow::updateCalibrateSelectedActionState()
 
 void MainWindow::setResponseOk()
 {
-    statusBarPresenter.SetOk();
+    statusBarCoordinator.SetOk();
 }
 
 void MainWindow::setResponseNoReply()
 {
-    statusBarPresenter.SetNoReply();
+    statusBarCoordinator.SetNoReply();
 }
 
 void MainWindow::setResponseNA()
 {
-    statusBarPresenter.SetNA();
+    statusBarCoordinator.SetNA();
 }
 
 void MainWindow::setOperationPendingStatus(const QString& text)
 {
-    statusBarPresenter.SetPending(text);
+    statusBarCoordinator.SetPending(text);
 }
 
 app::ui::presenters::WriteOperationsPresenter::SingleDeviceWriteContext
@@ -2182,7 +2182,7 @@ void MainWindow::handleWaitWriteOkMode()
 void MainWindow::handleResetAllDevicesMode()
 {
     workflow.currentMode = app::workflow::Mode::SendRequestData;
-    queryStatus->setText("Широковещательный сброс датчиков");
+    statusBarCoordinator.SetQuery("Широковещательный сброс датчиков");
     deviceBackend->ResetDeviceBroadcast();
     for (auto& sgitem : sgitemArr)
         sgitem->Disconnect();
@@ -2215,7 +2215,7 @@ void MainWindow::handlePollingAfterResponse(int tabIndex, int index)
     app::ui::presenters::PollingViewPresenter::AfterResponseContext context{
         tabIndex == Tabs::calibrationTab,
         [this]() { gasMixRadioButtons(); },
-        [this]() { statusBarPresenter.ClearQuery(); }
+        [this]() { statusBarCoordinator.ClearQuery(); }
     };
     pollingViewPresenter.ApplyAfterResponse(context);
 }
@@ -2252,7 +2252,7 @@ MainWindow::makePollingPresenterContext(int tabIndex,
         [this](int index) { return sgitemArr.at(index)->IsDeprecatedProtocol(); },
         [this]() { refreshActionButtonsState(); },
         [this]() {
-            statusBarPresenter.ClearQuery();
+            statusBarCoordinator.ClearQuery();
             setResponseNA();
         },
         [this, table](int) { pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(table)); },
@@ -2868,7 +2868,7 @@ void MainWindow::showActionResultToast(const QString& text, bool success)
         return;
     Q_UNUSED(success)
     if (queryStatus != nullptr)
-        queryStatus->setText(text);
+        statusBarCoordinator.SetQuery(text);
     QToolTip::showText(mapToGlobal(rect().center()), text, this, rect(), 1400);
 }
 
@@ -3232,7 +3232,7 @@ void MainWindow::startButton()
             ui->actionResetDevices->setVisible(true);
             ui->actionSettings->setEnabled(false);
             ui->actionLicenseKey->setEnabled(false);
-            currPort->setText(mySettings->PortName);
+            statusBarCoordinator.SetPort(mySettings->PortName);
 
             settingsAddressCurrent = 0;
             pollDeviceCountCurrent = 12;
@@ -3249,7 +3249,7 @@ void MainWindow::startButton()
         else
         {
             ui->actionStart->setChecked(false);
-            queryStatus->setText("Ошибка открытия порта");
+            statusBarCoordinator.SetQuery("Ошибка открытия порта");
             QMessageBox::critical(this, nullptr, "Ошибка открытия порта", QMessageBox::Ok);
         }
     }
@@ -3265,8 +3265,8 @@ void MainWindow::startButton()
         ui->tabWidget->setVisible(false);
         ui->actionSettings->setEnabled(true);
         ui->actionLicenseKey->setEnabled(true);
-        currPort->clear();
-        statusBarPresenter.ClearAll();
+        statusBarCoordinator.ClearPort();
+        statusBarCoordinator.ClearAll();
         pollingController.Reset();
         releaseExclusiveWriteWindow();
         deviceBackend->ClosePort();
@@ -3294,7 +3294,7 @@ void MainWindow::tryAutoReconnectPort()
 
     if (!deviceBackend->OpenPort(mySettings->PortName))
     {
-        queryStatus->setText("Ожидание COM-порта " + mySettings->PortName);
+        statusBarCoordinator.SetQuery("Ожидание COM-порта " + mySettings->PortName);
         return;
     }
 
@@ -3306,7 +3306,7 @@ void MainWindow::tryAutoReconnectPort()
     }
     workflow.currentMode = app::workflow::Mode::SendRequestData;
     pollingController.Reset();
-    queryStatus->setText("COM-порт восстановлен: " + mySettings->PortName);
+    statusBarCoordinator.SetQuery("COM-порт восстановлен: " + mySettings->PortName);
 }
 
 
@@ -3372,7 +3372,7 @@ MainWindow::makeSettingsPresenterContext(int index, int addr)
         [this]() { setResponseNoReply(); },
         [this]() { setResponseNA(); },
         [](int) {},
-        [this](const QString& text) { queryStatus->setText(text); }
+        [this](const QString& text) { statusBarCoordinator.SetQuery(text); }
     };
 }
 
