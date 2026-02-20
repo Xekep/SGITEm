@@ -28,6 +28,7 @@
 #include "app/core/settings.h"
 #include "app/ui/windows/loadingwindow.h"
 #include "app/ui/windows/aboutwindow.h"
+#include "app/features/devicewindows/devicewindowsfeature.h"
 #include "app/features/polling/pollingfeature.h"
 #include "app/features/primarysettings/primarysettingsfeature.h"
 #include "device/devicebackend.h"
@@ -41,7 +42,6 @@
 #include "app/ui/trend/trendwindow.h"
 #include "app/ui/systeminfo/systeminfowindow.h"
 #include "app/presentation/controllers/devicepollingcontroller.h"
-#include "app/presentation/controllers/devicewindowscontroller.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
 #include "app/presentation/presenters/settingspresenter.h"
 #include "app/presentation/presenters/pollingpresenter.h"
@@ -153,7 +153,7 @@ private:
     app::workflow::WorkflowController workflow;
     domain::PrimarySettings newSettings;
     domain::TempComp newTCompSettings;
-    app::ui::controllers::DeviceWindowsController deviceWindowsController;
+    app::features::devicewindows::DeviceWindowsFeature deviceWindowsFeature;
     QVector<int> excludedBackupForSelection;
     QVector<int> calibrationTargetRowsInProgress;
     bool selectionCalibrationInProgress = false;

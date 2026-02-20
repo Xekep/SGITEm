@@ -4,7 +4,6 @@
 #include "app/core/chart.h"
 #include "app/core/accesskeys.h"
 #include "app/presentation/presenters/devicecontextmenupresenter.h"
-#include "app/presentation/presenters/systeminfotablepresenter.h"
 #include "build_version.h"
 #include <QCloseEvent>
 #include <QMouseEvent>
@@ -1867,7 +1866,7 @@ void MainWindow::openTrendWindowForRow(int row)
     if (current != nullptr)
         sensorType = current->Type.SensorType;
 
-    auto* window = deviceWindowsController.EnsureTrendWindow(absoluteAddr, sensorType);
+    auto* window = deviceWindowsFeature.EnsureTrendWindow(absoluteAddr, sensorType);
 
     window->show();
     window->raise();
@@ -1884,7 +1883,7 @@ void MainWindow::openSystemInfoWindowForRow(int row)
 
     const int baseAddr = pollBaseAddressCurrent;
     const int absoluteAddr = baseAddr + row;
-    auto* window = deviceWindowsController.EnsureSystemInfoWindow(
+    auto* window = deviceWindowsFeature.EnsureSystemInfoWindow(
         absoluteAddr,
         this,
         [this](int requestedAbsoluteAddr, app::ui::systeminfo::SystemInfoWindow::ContextAction action, QWidget* dialogParent) {
@@ -1914,7 +1913,7 @@ void MainWindow::updateOpenSystemInfoWindow(int absoluteAddr,
                                             const domain::SgitemData& data,
                                             const device::DeviceCapabilities& caps)
 {
-    auto* window = deviceWindowsController.SystemInfoWindowAt(absoluteAddr);
+    auto* window = deviceWindowsFeature.SystemInfoWindowAt(absoluteAddr);
     if (window == nullptr)
         return;
 
@@ -1930,13 +1929,13 @@ void MainWindow::updateOpenSystemInfoWindow(int absoluteAddr,
         protocolName = sgitemArr.at(index)->ProtocolName();
     }
 
-    app::ui::presenters::SystemInfoTablePresenter::Populate(table, data, caps, protocolName);
+    deviceWindowsFeature.PopulateSystemInfoTable(table, data, caps, protocolName);
     window->setDeviceSerial(data.Snum);
 }
 
 void MainWindow::clearOpenSystemInfoWindow(int absoluteAddr)
 {
-    auto* window = deviceWindowsController.SystemInfoWindowAt(absoluteAddr);
+    auto* window = deviceWindowsFeature.SystemInfoWindowAt(absoluteAddr);
     if (window == nullptr)
         return;
 
@@ -1944,7 +1943,7 @@ void MainWindow::clearOpenSystemInfoWindow(int absoluteAddr)
     if (table == nullptr)
         return;
 
-    app::ui::presenters::SystemInfoTablePresenter::Clear(table);
+    deviceWindowsFeature.ClearSystemInfoTable(table);
 }
 
 void MainWindow::handleSystemInfoContextAction(
@@ -2006,7 +2005,7 @@ void MainWindow::handleSystemInfoContextAction(
 
 void MainWindow::appendTrendSample(int absoluteAddr, const domain::SgitemData& data)
 {
-    auto* window = deviceWindowsController.TrendWindowAt(absoluteAddr);
+    auto* window = deviceWindowsFeature.TrendWindowAt(absoluteAddr);
     if (window == nullptr)
         return;
 
@@ -3519,7 +3518,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
 
     operationQueue.Clear();
 
-    deviceWindowsController.CloseAll();
+    deviceWindowsFeature.CloseAll();
 
     for (auto& sgitem : sgitemArr)
         sgitem->CloseProtocol();
