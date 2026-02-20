@@ -42,6 +42,7 @@
 #include "app/presentation/controllers/devicewindowscontroller.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
 #include "app/presentation/controllers/pollingenginecontroller.h"
+#include "app/presentation/controllers/primarysettingscontroller.h"
 #include "app/presentation/presenters/settingspresenter.h"
 #include "app/presentation/presenters/pollingpresenter.h"
 #include "app/presentation/presenters/writeoperationspresenter.h"
@@ -128,6 +129,7 @@ private:
     app::ui::controllers::DevicePollingController pollingController;
     app::ui::controllers::OperationQueueController operationQueue;
     app::ui::controllers::PollingEngineController pollingEngine;
+    app::ui::controllers::PrimarySettingsController primarySettingsController;
     app::ui::presenters::SettingsPresenter settingsPresenter;
     app::ui::presenters::PollingPresenter pollingPresenter;
     app::ui::presenters::WriteOperationsPresenter writeOperationsPresenter;

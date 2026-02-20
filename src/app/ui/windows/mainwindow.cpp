@@ -2603,24 +2603,27 @@ void MainWindow::writeButton()
     if(ui->tabWidget->currentIndex() == Tabs::settingsTab)
     {
         settingsTableOk = verifySettingsTab();
-        if (!settingsTableOk)
-        {
-            verifyData(false);
-            return;
-        }
-
-        newSettings.flags = {};
         const auto primaryText = [this](int row) -> QString {
             if (primarySettingsUnifiedTable == nullptr)
                 return {};
             auto* item = primarySettingsUnifiedTable->item(row, 1);
             return item == nullptr ? QString() : item->text().trimmed();
         };
-        const auto context = makePrimarySettingsWriteContext(primaryText);
-        const auto result = app::ui::presenters::PrimarySettingsWritePresenter::Build(context);
-        newSettings = result.primarySettings;
-        newTCompSettings = result.tempComp;
-        writeTempCompAfterPrimary = result.writeTempCompAfterPrimary;
+        const auto writeContext = makePrimarySettingsWriteContext(primaryText);
+        app::ui::controllers::PrimarySettingsController::SettingsWriteContext context{
+            settingsTableOk,
+            writeContext
+        };
+        const auto writeResult = primarySettingsController.BuildSettingsWriteResult(context);
+        if (!writeResult.has_value())
+        {
+            verifyData(false);
+            return;
+        }
+
+        newSettings = writeResult->primarySettings;
+        newTCompSettings = writeResult->tempComp;
+        writeTempCompAfterPrimary = writeResult->writeTempCompAfterPrimary;
 
         enqueueOperation(app::workflow::Mode::WriteSettings);
     }
@@ -2735,25 +2738,16 @@ void MainWindow::showTempCompChartFromContext()
 void MainWindow::readSettingsButton()
 {
     int index = kDedicatedDeviceSessionIndex;
-    const auto snapshot = sgitemArr.at(index)->Snapshot();
-    if (snapshot.state.Busy || !snapshot.state.Connected || !snapshot.state.NoError)
+    auto snapshot = sgitemArr.at(index)->Snapshot();
+    app::ui::controllers::PrimarySettingsController::ReadContext context{
+        snapshot,
+        makePrimarySettingsReadContext(snapshot.isDeprecatedProtocol)
+    };
+    const auto readResult = primarySettingsController.BuildReadResult(context);
+    if (!readResult.has_value())
         return;
 
-    const auto& buff = snapshot.data;
-    const auto context = makePrimarySettingsReadContext(snapshot.isDeprecatedProtocol);
-
-    app::ui::presenters::PrimarySettingsReadPresenter::Result readResult{};
-    if (buff != nullptr)
-    {
-        readResult = app::ui::presenters::PrimarySettingsReadPresenter::BuildFromDevice(
-            context, *buff, snapshot.capabilities);
-    }
-    else
-    {
-        readResult = app::ui::presenters::PrimarySettingsReadPresenter::BuildNoData(context);
-    }
-
-    applyPrimarySettingsReadResult(readResult);
+    applyPrimarySettingsReadResult(*readResult);
     syncPrimarySettingsUnifiedFromLegacy();
     verifyTempCompTab();
     settingsTabChanged();
