@@ -39,6 +39,19 @@ void ModbusProtocol::CloseProtocol()
     emit StateChanged(false);
 }
 
+void ModbusProtocol::Abort()
+{
+    timer.stop();
+    responseBuffer.clear();
+    resultBuffer.clear();
+    request.clear();
+    timerCounter = 0;
+    currentRetry = 0;
+    currentTimeout = 0;
+    errCode = NoError;
+    state = NotConnected;
+}
+
 void ModbusProtocol::SetReadTimeout(uint newTimeout)
 {
     readtimeout = newTimeout;
@@ -69,7 +82,14 @@ void ModbusProtocol::Timeout()
                 goto retry_or_fail;
             }
         }
-        uint slave = buff.at(0);
+        const uint8_t slave = static_cast<uint8_t>(buff.at(0));
+        if (slave != slaveAddr)
+        {
+            // Foreign frame on shared bus: ignore for this session.
+            errCode = TimeoutError;
+            responseBuffer.clear();
+            goto retry_or_fail;
+        }
         uint func = buff.at(1);
         bool checkCRC = crc16(buff) == 0;
         if(!checkCRC)

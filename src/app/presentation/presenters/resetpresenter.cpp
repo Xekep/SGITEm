@@ -1,4 +1,4 @@
-#include "app/presentation/presenters/resetpresenter.h"
+﻿#include "app/presentation/presenters/resetpresenter.h"
 
 namespace app::ui::presenters
 {
@@ -86,26 +86,30 @@ void ResetPresenter::TickResetCalibration(ResetCalibrationContext& context) cons
         return;
     }
 
-    const auto state = context.getState(targetIndex);
-    if (state.Busy || !context.isBusIdle())
+    if (resetState == 1)
     {
-        if (++waitTicks > context.drainTicks)
+        const auto state = context.getState(targetIndex);
+        if (state.Busy || !context.isBusIdle())
         {
-            context.verifyData(false);
-            context.releaseExclusiveWriteWindow();
-            resetState = 0;
-            waitTicks = 0;
-            context.workflow.currentMode = app::workflow::Mode::SendRequestData;
-            context.workflow.pollIndex = 0;
+            if (++waitTicks > context.drainTicks)
+            {
+                context.verifyData(false);
+                context.releaseExclusiveWriteWindow();
+                resetState = 0;
+                waitTicks = 0;
+                context.workflow.currentMode = app::workflow::Mode::SendRequestData;
+                context.workflow.pollIndex = 0;
+            }
+            context.refreshActionButtons();
+            return;
         }
-        context.refreshActionButtons();
-        return;
-    }
 
-    resetState = 0;
-    waitTicks = 0;
-    context.setPendingStatus("Сброс градуировки датчика " + QString::number(context.workflow.deviceAddr));
-    context.resetCalibration(targetIndex);
-    context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+        resetState = 0;
+        waitTicks = 0;
+        context.workflow.state.waitWriteOkTicks = 0;
+        context.setPendingStatus("Сброс градуировки датчика " + QString::number(context.workflow.deviceAddr));
+        context.resetCalibration(targetIndex);
+        context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+    }
 }
 } // namespace app::ui::presenters

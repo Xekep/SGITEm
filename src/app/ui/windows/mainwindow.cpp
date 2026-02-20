@@ -437,8 +437,17 @@ void MainWindow::showCalibrationContextMenuForRow(int row, QTableWidget* table, 
             return std::nullopt;
         return static_cast<int>(data->Type.SensorType);
     };
-    context.onCalibrateCurrentPgs = [this]() { calibrateAll(); };
-    context.onResetCalibration = [this](uint targetRow) { resetCalibrationMenu(targetRow); };
+    context.onCalibrateCurrentPgs = [this, row]() {
+        if (row < 0 || row >= activePollDeviceCount() || row >= static_cast<int>(sgitemArr.size()))
+            return;
+        if (!isCalibrationEligibleRow(row))
+            return;
+        workflow.resetWriteCalibState();
+        enqueueOperation(app::workflow::Mode::WriteCalib, static_cast<uint32_t>(row));
+        LoadingWindow* loading = new LoadingWindow(this);
+        loading->show();
+    };
+    context.onResetCalibration = [this](uint absoluteAddr) { resetCalibrationMenu(absoluteAddr); };
     context.onShowSystemInfo = [this](int targetRow) { openSystemInfoWindowForRow(targetRow); };
     context.onResetDevice = [this](uint addr) { resetDeviceMenu(addr); };
     calibrationTabController.HandleContextMenu(context);
@@ -1788,7 +1797,6 @@ MainWindow::makeSingleDeviceWriteContext()
         workflow.deviceAddr,
         ::ui::theme::kDefaultLife,
         [this](int index) { return sgitemArr.at(index)->GetState(); },
-        [this](int index) { return sgitemArr.at(index)->IsDeprecatedProtocol(); },
         [](int) {},
         [](int, const domain::PrimarySettings&) {},
         [this](bool success) { verifyData(success); },
@@ -2024,19 +2032,23 @@ void MainWindow::resetDeviceMenu(uint addr)
     _loading->show();
 }
 
-void MainWindow::resetCalibrationMenu(uint addr)
+void MainWindow::resetCalibrationMenu(uint absoluteAddr)
 {
-    auto buff = sgitemArr.at(addr)->Result();
+    const int index = static_cast<int>(absoluteAddr) - pollBaseAddressCurrent;
+    if (index < 0 || index >= activePollDeviceCount() || index >= static_cast<int>(sgitemArr.size()))
+        return;
+
+    auto buff = sgitemArr.at(index)->Result();
 
     if(buff == nullptr) return;
 
     QString text = "Вы уверены, что хотите сбросить градуировку прибора № %1?";
 
-    int r = QMessageBox::question(this, nullptr, text.arg(buff->Snum),
+    int r = QMessageBox::question(this, nullptr, text.arg(absoluteAddr),
                                   QMessageBox::Ok, QMessageBox::Cancel);
     if(r == QMessageBox::Ok)
     {
-        enqueueOperation(app::workflow::Mode::ResetCalibration, addr);
+        enqueueOperation(app::workflow::Mode::ResetCalibration, static_cast<uint32_t>(index));
         LoadingWindow* _loading = new LoadingWindow(this);
         _loading->show();
     }
@@ -2128,6 +2140,9 @@ void MainWindow::handlePollingDataSuccess(int tabIndex,
 
 void MainWindow::handleResetCalibrationMode()
 {
+    if (!prepareSingleDeviceWrite(true))
+        return;
+
     app::ui::presenters::ResetPresenter::ResetCalibrationContext context{
         workflow,
         static_cast<int>(sgitemArr.size()),
@@ -2327,7 +2342,6 @@ void MainWindow::handleWriteTempDataMode(int addr)
         addr,
         ui->TempSpinBox->value(),
         [this](int index) { return sgitemArr.at(index)->GetState().Connected; },
-        [this](int index) { return sgitemArr.at(index)->IsDeprecatedProtocol(); },
         [this](int index) { return sgitemArr.at(index)->GetState(); },
         [this](int index) { sgitemArr.at(index)->GetData(); },
         [this](int index) { return sgitemArr.at(index)->Result(); },
@@ -2518,6 +2532,9 @@ void MainWindow::calibrateAll()
     if(!calibTableOk)
         return;
 
+    const bool forceUseSelectedRows = forceUseSelectedRowsForCalibrationOnce;
+    forceUseSelectedRowsForCalibrationOnce = false;
+
     QVector<int> selectedRowsRaw;
     QVector<int> selectedRowsEligible;
     const auto selected = ui->calibrationTableWidget->selectionModel()->selectedRows();
@@ -2536,7 +2553,7 @@ void MainWindow::calibrateAll()
 
     QVector<int> targetRows;
     calibrationTargetRowsInProgress.clear();
-    if (selectedRowsRaw.size() > 1)
+    if (forceUseSelectedRows || selectedRowsRaw.size() > 1)
     {
         targetRows = selectedRowsEligible;
         calibrationTargetRowsInProgress = targetRows;
@@ -2565,7 +2582,7 @@ void MainWindow::calibrateAll()
 
     progresswindow* _loading = new progresswindow("Градуировка датчиков", targetRows.count(), this);
     _loading->show();
-    resetWriteCalibAllState();
+    workflow.resetWriteCalibAllState();
     enqueueOperation(app::workflow::Mode::WriteCalibAll);
 }
 

@@ -104,6 +104,8 @@ set(SGITEM_SOURCES
     protocol/modbusprotocol.cpp
     protocol/legacyprotocol.cpp
     protocol/protocolprobechain.cpp
+    protocol/protocolregistry.cpp
+    protocol/protocolwritestrategy.cpp
     app/ui/windows/aboutwindow.cpp
     app/ui/trend/trendwindow.cpp
     app/ui/systeminfo/systeminfowindow.cpp
@@ -175,6 +177,8 @@ set(SGITEM_HEADERS
     protocol/modbusprotocol.h
     protocol/legacyprotocol.h
     protocol/protocolprobechain.h
+    protocol/protocolregistry.h
+    protocol/protocolwritestrategy.h
     app/ui/windows/aboutwindow.h
     app/ui/trend/trendwindow.h
     app/ui/systeminfo/systeminfowindow.h
@@ -267,6 +271,50 @@ target_link_libraries(SGITEM PRIVATE
 
 add_dependencies(SGITEM increment_version)
 enable_qt_deploy(SGITEM)
+
+set(COM_SMOKETEST_SOURCES
+    tools/com_bus_smoketest.cpp
+    crypto/bigint.cpp
+    crypto/mini-gmp.c
+    device/serialport.cpp
+    device/devicesession.cpp
+    device/devicebackend.cpp
+    protocol/sgitemprotocol.cpp
+    protocol/modbusencrypt.cpp
+    protocol/modbusprotocol.cpp
+    protocol/legacyprotocol.cpp
+    protocol/protocolprobechain.cpp
+    protocol/protocolregistry.cpp
+    protocol/protocolwritestrategy.cpp
+    protocol/protocolcodec.cpp
+)
+
+qt_add_executable(com_bus_smoketest
+    ${COM_SMOKETEST_SOURCES}
+)
+
+set_target_properties(com_bus_smoketest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+    ARCHIVE_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+    AUTOMOC_COMPILER_PREDEFINES OFF
+    WIN32_EXECUTABLE FALSE
+)
+
+target_include_directories(com_bus_smoketest PRIVATE
+    ${CMAKE_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/crypto
+)
+
+if(MINGW)
+    target_compile_options(com_bus_smoketest PRIVATE -mno-ms-bitfields)
+endif()
+
+target_link_libraries(com_bus_smoketest PRIVATE
+    Qt6::Core
+    Qt6::SerialPort
+    Qt6::Network
+)
 
 add_subdirectory(keygen)
 

@@ -80,7 +80,10 @@ void CalibrationWritePresenter::TickSingle(SingleCalibrationContext& context) co
             context.setGasMix3,
             deviceIndex);
         if (sent)
+        {
+            context.workflow.state.waitWriteOkTicks = 0;
             context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+        }
         else
         {
             context.verifyData(false);

@@ -41,6 +41,7 @@ public:
     void Read(uint16_t startAddress, uint16_t valueCount);
     void WriteSingle(uint16_t startAddress, uint16_t value, int flags = true);
     void WriteMultiple(uint16_t startAddress, const std::vector<uint16_t>& valueArr, int flags = 0);
+    void Abort();
     uint Error() { return errCode; };
     uint State() { return state; };
     QByteArray Result() { return resultBuffer; };

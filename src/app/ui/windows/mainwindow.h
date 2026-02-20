@@ -174,6 +174,7 @@ private:
     QVector<int> excludedBackupForSelection;
     QVector<int> calibrationTargetRowsInProgress;
     bool selectionCalibrationInProgress = false;
+    bool forceUseSelectedRowsForCalibrationOnce = false;
 
     void readSettingsFile();
     void setGasMixTableItem(int type, int indexColumn, const QString& value);

@@ -2,6 +2,11 @@
 
 namespace app::ui::presenters
 {
+namespace
+{
+constexpr int kWaitWriteOkMaxTicks = 400;
+}
+
 void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 {
     auto finishAll = [&context]() {
@@ -99,10 +104,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         if (deviceState.Busy)
             return;
 
-        const bool legacyWriteAccepted =
-            context.isDeprecated(index) && deviceState.Connected;
-
-        if (deviceState.NoError || legacyWriteAccepted)
+        if (deviceState.lastWriteResult == domain::DeviceOpResult::Success)
             context.onDataSent("Температурная правка внесена датчику " + QString::number(context.baseAddr + index), true);
         else
             context.onDataSent("Ошибка внесения температурной правки датчику " + QString::number(context.baseAddr + index), false);
@@ -123,6 +125,7 @@ void WriteOperationsPresenter::TickResetCounters(SingleDeviceWriteContext& conte
 
     context.setPendingStatus("Сброс счетчиков датчика " + QString::number(context.deviceAddr));
     context.resetCounters(index);
+    context.workflow.state.waitWriteOkTicks = 0;
     context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
 }
 
@@ -138,6 +141,7 @@ void WriteOperationsPresenter::TickResetLifetime(SingleDeviceWriteContext& conte
     settings.Livecnt = context.defaultLife;
     settings.flags.LiveCounter = true;
     context.setPrimarySettings(index, settings);
+    context.workflow.state.waitWriteOkTicks = 0;
     context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
 }
 
@@ -149,10 +153,20 @@ void WriteOperationsPresenter::TickWaitWriteOk(SingleDeviceWriteContext& context
     const int index = static_cast<int>(context.deviceAddr);
     const auto state = context.getState(index);
     if (state.Busy)
+    {
+        if (++context.workflow.state.waitWriteOkTicks > kWaitWriteOkMaxTicks)
+        {
+            context.verifyData(false);
+            context.releaseExclusiveWriteWindow();
+            context.workflow.state.waitWriteOkTicks = 0;
+            context.workflow.currentMode = app::workflow::Mode::SendRequestData;
+            context.workflow.pollIndex = 0;
+        }
         return;
+    }
 
-    const bool legacyWriteAccepted = context.isDeprecated(index) && state.Connected;
-    context.verifyData(state.NoError || legacyWriteAccepted);
+    context.workflow.state.waitWriteOkTicks = 0;
+    context.verifyData(state.lastWriteResult == domain::DeviceOpResult::Success);
     context.releaseExclusiveWriteWindow();
     context.workflow.currentMode = app::workflow::Mode::SendRequestData;
     context.workflow.pollIndex = 0;

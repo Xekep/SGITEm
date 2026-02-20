@@ -14,6 +14,11 @@ namespace device
 {
 namespace
 {
+constexpr int kWriteBarrierReleaseIdleChecks = 3;
+constexpr int kWriteBarrierDrainStepMs = 20;
+constexpr int kWriteBarrierQuietWindowMs = 120;
+constexpr int kWriteBarrierDrainMaxMs = 1200;
+
 class DeviceBackendWorker final : public QObject
 {
 public:
@@ -57,6 +62,7 @@ public:
 
     bool OpenProtocol(int index, bool autoReconnect)
     {
+        UpdateWriteBarrier();
         EnsureInitialized();
         auto* session = SessionAt(index);
         if (!session || !serial || !serial->IsOpen())
@@ -66,78 +72,104 @@ public:
 
     bool IsProtocolOpen(int index)
     {
+        UpdateWriteBarrier();
         auto* session = SessionAt(index);
         return session ? session->IsOpen() : false;
     }
 
     void CloseProtocol(int index)
     {
+        UpdateWriteBarrier();
         if (auto* session = SessionAt(index))
             session->CloseProtocol();
     }
 
     void GetData(int index)
     {
+        UpdateWriteBarrier();
+        if (IsWriteBarrierBlocking(index))
+            return;
+
         if (auto* session = SessionAt(index))
             session->GetData();
     }
 
     void SendData(int index, const domain::SgitemData& data)
     {
+        UpdateWriteBarrier();
+        BeginWriteBarrier(index);
         if (auto* session = SessionAt(index))
             session->SendData(data);
     }
 
     void ConnectDevice(int index, uint8_t slaveAddr)
     {
+        UpdateWriteBarrier();
+        if (IsWriteBarrierBlocking(index))
+            return;
+
         if (auto* session = SessionAt(index))
             session->Connect(slaveAddr);
     }
 
     void DisconnectDevice(int index)
     {
+        UpdateWriteBarrier();
         if (auto* session = SessionAt(index))
             session->Disconnect();
     }
 
     void SetGasMixSettings1(int index, numeric::fixed gasMix, uint orgID)
     {
+        UpdateWriteBarrier();
+        BeginWriteBarrier(index);
         if (auto* session = SessionAt(index))
             session->SetGasMixSettings1(gasMix, orgID);
     }
 
     void SetGasMixSettings2(int index, numeric::fixed gasMix, uint orgID)
     {
+        UpdateWriteBarrier();
+        BeginWriteBarrier(index);
         if (auto* session = SessionAt(index))
             session->SetGasMixSettings2(gasMix, orgID);
     }
 
     void SetGasMixSettings3(int index, numeric::fixed gasMix, uint orgID)
     {
+        UpdateWriteBarrier();
+        BeginWriteBarrier(index);
         if (auto* session = SessionAt(index))
             session->SetGasMixSettings3(gasMix, orgID);
     }
 
     void SetPrimarySettings(int index, const domain::PrimarySettings& settings)
     {
+        UpdateWriteBarrier();
+        BeginWriteBarrier(index);
         if (auto* session = SessionAt(index))
             session->SetPrimarySettings(settings);
     }
 
     void SetTempCorr(int index, int8_t temp)
     {
+        UpdateWriteBarrier();
+        BeginWriteBarrier(index);
         if (auto* session = SessionAt(index))
             session->SetTempCorr(temp);
     }
 
     void SetTempComp(int index, const domain::TempComp& tempComp)
     {
+        UpdateWriteBarrier();
+        BeginWriteBarrier(index);
         if (auto* session = SessionAt(index))
             session->SetTempComp(tempComp);
     }
 
     int GetGasType(int index)
     {
+        UpdateWriteBarrier();
         if (auto* session = SessionAt(index))
             return session->GetGasType();
         return 0;
@@ -145,18 +177,23 @@ public:
 
     void ResetDevice(int index)
     {
+        UpdateWriteBarrier();
+        BeginWriteBarrier(index);
         if (auto* session = SessionAt(index))
             session->ResetDevice();
     }
 
     void ResetCalibration(int index)
     {
+        UpdateWriteBarrier();
+        BeginWriteBarrier(index);
         if (auto* session = SessionAt(index))
             session->ResetCalibration();
     }
 
     domain::DeviceState GetState(int index)
     {
+        UpdateWriteBarrier();
         if (auto* session = SessionAt(index))
             return session->GetState();
         return domain::DeviceState{};
@@ -164,6 +201,7 @@ public:
 
     std::unique_ptr<domain::SgitemData> Result(int index)
     {
+        UpdateWriteBarrier();
         if (auto* session = SessionAt(index))
             return session->Result();
         return nullptr;
@@ -171,6 +209,7 @@ public:
 
     bool IsConnected(int index)
     {
+        UpdateWriteBarrier();
         if (auto* session = SessionAt(index))
             return session->IsConnected();
         return false;
@@ -178,24 +217,30 @@ public:
 
     void ResetCounters(int index)
     {
+        UpdateWriteBarrier();
+        BeginWriteBarrier(index);
         if (auto* session = SessionAt(index))
             session->ResetCounters();
     }
 
     void ResetTempCorr(int index)
     {
+        UpdateWriteBarrier();
+        BeginWriteBarrier(index);
         if (auto* session = SessionAt(index))
             session->ResetTempCorr();
     }
 
     void SetLegacyFallbackEnabled(int index, bool enabled)
     {
+        UpdateWriteBarrier();
         if (auto* session = SessionAt(index))
             session->SetLegacyFallbackEnabled(enabled);
     }
 
     ActiveProtocol Protocol(int index)
     {
+        UpdateWriteBarrier();
         if (auto* session = SessionAt(index))
             return session->Protocol();
         return ActiveProtocol::Unknown;
@@ -203,6 +248,7 @@ public:
 
     QString ProtocolName(int index)
     {
+        UpdateWriteBarrier();
         if (auto* session = SessionAt(index))
             return session->ProtocolName();
         return "UNKNOWN";
@@ -210,6 +256,7 @@ public:
 
     bool IsDeprecatedProtocol(int index)
     {
+        UpdateWriteBarrier();
         if (auto* session = SessionAt(index))
             return session->IsDeprecatedProtocol();
         return false;
@@ -217,6 +264,7 @@ public:
 
     DeviceCapabilities Capabilities(int index)
     {
+        UpdateWriteBarrier();
         if (auto* session = SessionAt(index))
             return session->Capabilities();
         return DeviceCapabilities{};
@@ -224,6 +272,10 @@ public:
 
     bool IsAnySessionBusy(int sessionCount)
     {
+        UpdateWriteBarrier();
+        if (writeBarrierActive)
+            return true;
+
         EnsureInitialized(sessionCount);
         const int count = std::min(sessionCount, static_cast<int>(sessions.size()));
         for (int i = 0; i < count; ++i)
@@ -237,12 +289,17 @@ public:
 
     void ResetDeviceBroadcast()
     {
+        UpdateWriteBarrier();
         if (serial && serial->IsOpen())
             DeviceSession::ResetDeviceBroadcast(*serial);
     }
 
     void Shutdown()
     {
+        writeBarrierActive = false;
+        writeBarrierOwner = -1;
+        writeBarrierIdleChecks = 0;
+
         for (auto& session : sessions)
             session->CloseProtocol();
         sessions.clear();
@@ -256,6 +313,102 @@ public:
     }
 
 private:
+    bool IsWriteBarrierBlocking(int index) const
+    {
+        return writeBarrierActive && index != writeBarrierOwner;
+    }
+
+    void BeginWriteBarrier(int ownerIndex)
+    {
+        if (ownerIndex < 0)
+            return;
+
+        EnsureInitialized(ownerIndex + 1);
+
+        if (writeBarrierActive && writeBarrierOwner == ownerIndex)
+        {
+            writeBarrierIdleChecks = 0;
+            return;
+        }
+
+        writeBarrierActive = true;
+        writeBarrierOwner = ownerIndex;
+        writeBarrierIdleChecks = 0;
+
+        for (int i = 0; i < static_cast<int>(sessions.size()); ++i)
+        {
+            if (i == ownerIndex)
+                continue;
+            if (sessions[static_cast<size_t>(i)] != nullptr)
+                sessions[static_cast<size_t>(i)]->Disconnect();
+        }
+
+        // Shared half-duplex line: after forcing disconnects, give bus a short
+        // quiet window and drain pending bytes before write command.
+        if (serial != nullptr && serial->IsOpen())
+        {
+            int quietElapsed = 0;
+            int totalElapsed = 0;
+            while (totalElapsed < kWriteBarrierDrainMaxMs)
+            {
+                const QByteArray pending = serial->ReadAll();
+                if (pending.isEmpty())
+                    quietElapsed += kWriteBarrierDrainStepMs;
+                else
+                    quietElapsed = 0;
+
+                if (quietElapsed >= kWriteBarrierQuietWindowMs)
+                    break;
+
+                QThread::msleep(kWriteBarrierDrainStepMs);
+                totalElapsed += kWriteBarrierDrainStepMs;
+            }
+
+            // Final drain right before first write command.
+            while (!serial->ReadAll().isEmpty())
+            {
+            }
+        }
+    }
+
+    void UpdateWriteBarrier()
+    {
+        if (!writeBarrierActive)
+            return;
+
+        if (writeBarrierOwner < 0 || writeBarrierOwner >= static_cast<int>(sessions.size()))
+        {
+            writeBarrierActive = false;
+            writeBarrierOwner = -1;
+            writeBarrierIdleChecks = 0;
+            return;
+        }
+
+        auto* ownerSession = sessions[static_cast<size_t>(writeBarrierOwner)].get();
+        if (ownerSession == nullptr)
+        {
+            writeBarrierActive = false;
+            writeBarrierOwner = -1;
+            writeBarrierIdleChecks = 0;
+            return;
+        }
+
+        const auto ownerState = ownerSession->GetState();
+        if (ownerState.Busy)
+        {
+            writeBarrierIdleChecks = 0;
+            return;
+        }
+
+        ++writeBarrierIdleChecks;
+        if (writeBarrierIdleChecks < kWriteBarrierReleaseIdleChecks)
+            return;
+
+        writeBarrierActive = false;
+        writeBarrierOwner = -1;
+        writeBarrierIdleChecks = 0;
+    }
+
     DeviceSession* SessionAt(int index)
     {
         EnsureInitialized(index + 1);
@@ -266,6 +419,9 @@ private:
 
     std::unique_ptr<SerialPort> serial;
     std::vector<std::unique_ptr<DeviceSession>> sessions;
+    bool writeBarrierActive = false;
+    int writeBarrierOwner = -1;
+    int writeBarrierIdleChecks = 0;
 };
 
 DeviceBackendWorker* Impl(QObject* worker)
@@ -322,7 +478,7 @@ void DeviceBackend::ScheduleSnapshotRefresh(int index, int remainingAttempts)
     if (index < 0)
         return;
 
-    InvokeAsync([this, index, remainingAttempts]() {
+    const bool invoked = QMetaObject::invokeMethod(worker, [this, index, remainingAttempts]() {
         const auto state = Impl(worker)->GetState(index);
         auto data = Impl(worker)->Result(index);
         const auto protocol = Impl(worker)->Protocol(index);
@@ -352,7 +508,10 @@ void DeviceBackend::ScheduleSnapshotRefresh(int index, int remainingAttempts)
                 ScheduleSnapshotRefresh(index, remainingAttempts - 1);
             });
         }
-    });
+    }, Qt::QueuedConnection);
+
+    if (!invoked)
+        qWarning() << "DeviceBackend::ScheduleSnapshotRefresh invoke failed";
 }
 
 template <typename F>

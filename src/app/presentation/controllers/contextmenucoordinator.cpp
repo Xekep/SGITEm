@@ -59,7 +59,7 @@ void ContextMenuCoordinator::HandleCalibrationMenu(const CalibrationContext& con
         break;
     case app::ui::presenters::DeviceContextMenuPresenter::CalibrationAction::ResetCalibration:
         if (context.onResetCalibration)
-            context.onResetCalibration(static_cast<uint>(context.row));
+            context.onResetCalibration(addr);
         break;
     case app::ui::presenters::DeviceContextMenuPresenter::CalibrationAction::ShowSystemInfo:
         if (context.onShowSystemInfo)

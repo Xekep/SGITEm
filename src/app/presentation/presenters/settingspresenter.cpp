@@ -4,6 +4,11 @@
 
 namespace app::ui::presenters
 {
+namespace
+{
+constexpr int kWaitWriteOkMaxTicks = 400;
+}
+
 bool SettingsPresenter::IsSettingsMode(app::workflow::Mode mode)
 {
     switch (mode)
@@ -54,8 +59,13 @@ void SettingsPresenter::Tick(Context& context) const
     }
     else if (context.workflow.currentMode == app::workflow::Mode::WriteData)
     {
-        if (context.session.GetState().Connected)
+        const auto state = context.session.GetState();
+        if (state.Busy)
+            return;
+
+        if (state.Connected && state.NoError)
         {
+            context.workflow.state.waitWriteOkTicks = 0;
             context.session.SetPrimarySettings(context.newSettings);
             context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
         }
@@ -83,12 +93,19 @@ void SettingsPresenter::Tick(Context& context) const
     {
         const auto state = context.session.GetState();
         if (state.Busy)
+        {
+            if (++context.workflow.state.waitWriteOkTicks > kWaitWriteOkMaxTicks)
+            {
+                context.writeTempCompAfterPrimary = false;
+                context.verifyData(false);
+                context.workflow.state.waitWriteOkTicks = 0;
+                context.workflow.currentMode = app::workflow::Mode::SendRequestData;
+            }
             return;
+        }
 
-        const bool legacyWriteAccepted =
-            context.session.IsDeprecatedProtocol() && state.Connected;
-
-        if (state.NoError || legacyWriteAccepted)
+        context.workflow.state.waitWriteOkTicks = 0;
+        if (state.lastWriteResult == domain::DeviceOpResult::Success)
         {
             if (context.writeTempCompAfterPrimary)
             {
@@ -101,6 +118,7 @@ void SettingsPresenter::Tick(Context& context) const
                 context.writeTempCompAfterPrimary = false;
                 if (canWriteTempComp)
                 {
+                    context.workflow.state.waitWriteOkTicks = 0;
                     context.session.SetTempComp(context.newTCompSettings);
                     context.setQueryStatus("Запись ТК датчику " + QString::number(context.addr));
                     context.setResponseNA();

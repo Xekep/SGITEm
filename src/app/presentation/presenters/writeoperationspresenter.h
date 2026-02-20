@@ -25,7 +25,6 @@ public:
         int tempValue = 0;
 
         std::function<bool(int)> isConnected;
-        std::function<bool(int)> isDeprecated;
         std::function<domain::DeviceState(int)> getState;
         std::function<void(int)> requestData;
         std::function<std::unique_ptr<domain::SgitemData>(int)> getResult;
@@ -40,7 +39,6 @@ public:
         uint32_t deviceAddr = 0;
         int defaultLife = 0;
         std::function<domain::DeviceState(int)> getState;
-        std::function<bool(int)> isDeprecated;
         std::function<void(int)> resetCounters;
         std::function<void(int, const domain::PrimarySettings&)> setPrimarySettings;
         std::function<void(bool)> verifyData;

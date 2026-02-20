@@ -45,12 +45,23 @@ struct PrimarySettings
     } flags;
 };
 
+enum class DeviceOpResult
+{
+    Unknown = 0,
+    Success,
+    Timeout,
+    ProtocolError,
+    TransportError,
+    Unsupported,
+    Busy
+};
+
 struct DeviceState
 {
     unsigned short Connected:1;
     unsigned short Busy:1;
     unsigned short NoError:1;
-
+    DeviceOpResult lastWriteResult = DeviceOpResult::Unknown;
 };
 
 class Sgitem : public QObject
