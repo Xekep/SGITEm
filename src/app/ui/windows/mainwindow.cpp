@@ -2279,38 +2279,19 @@ MainWindow::makePollingPresenterContext(int tabIndex,
 
 void MainWindow::handleRangeOperationMode(int addr)
 {
-    switch (workflow.currentMode)
-    {
-    case app::workflow::Mode::ResetDevice:
-        handleResetDeviceMode(addr);
-        break;
-    case app::workflow::Mode::WriteTempData:
-        handleWriteTempDataMode(addr);
-        break;
-    case app::workflow::Mode::ResetCalibration:
-        handleResetCalibrationMode();
-        break;
-    case app::workflow::Mode::ResetCounters:
-        handleResetCountersMode();
-        break;
-    case app::workflow::Mode::ResetTempData:
-        handleResetLifetimeMode();
-        break;
-    case app::workflow::Mode::WaitWriteOk:
-        handleWaitWriteOkMode();
-        break;
-    case app::workflow::Mode::WriteCalib:
-        handleWriteCalibMode();
-        break;
-    case app::workflow::Mode::WriteCalibAll:
-        handleWriteCalibAllMode(addr);
-        break;
-    case app::workflow::Mode::ResetAllDevices:
-        handleResetAllDevicesMode();
-        break;
-    default:
-        break;
-    }
+    app::ui::controllers::RangeOperationDispatcher::Context context{};
+    context.mode = workflow.currentMode;
+    context.addr = addr;
+    context.onResetDevice = [this](int baseAddr) { handleResetDeviceMode(baseAddr); };
+    context.onWriteTempData = [this](int baseAddr) { handleWriteTempDataMode(baseAddr); };
+    context.onResetCalibration = [this]() { handleResetCalibrationMode(); };
+    context.onResetCounters = [this]() { handleResetCountersMode(); };
+    context.onResetLifetime = [this]() { handleResetLifetimeMode(); };
+    context.onWaitWriteOk = [this]() { handleWaitWriteOkMode(); };
+    context.onWriteCalib = [this]() { handleWriteCalibMode(); };
+    context.onWriteCalibAll = [this, addr]() { handleWriteCalibAllMode(addr); };
+    context.onResetAllDevices = [this]() { handleResetAllDevicesMode(); };
+    rangeOperationDispatcher.Dispatch(context);
 }
 
 void MainWindow::handleWriteTempDataMode(int addr)

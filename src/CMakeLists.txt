@@ -112,6 +112,7 @@ set(SGITEM_SOURCES
     app/presentation/controllers/operationqueuecontroller.cpp
     app/presentation/controllers/pollingenginecontroller.cpp
     app/presentation/controllers/primarysettingscontroller.cpp
+    app/presentation/controllers/rangeoperationdispatcher.cpp
     app/presentation/presenters/settingspresenter.cpp
     app/presentation/presenters/pollingpresenter.cpp
     app/presentation/presenters/writeoperationspresenter.cpp
@@ -172,6 +173,7 @@ set(SGITEM_HEADERS
     app/presentation/controllers/operationqueuecontroller.h
     app/presentation/controllers/pollingenginecontroller.h
     app/presentation/controllers/primarysettingscontroller.h
+    app/presentation/controllers/rangeoperationdispatcher.h
     app/presentation/presenters/settingspresenter.h
     app/presentation/presenters/pollingpresenter.h
     app/presentation/presenters/writeoperationspresenter.h

@@ -43,6 +43,7 @@
 #include "app/ui/systeminfo/systeminfowindow.h"
 #include "app/presentation/controllers/devicepollingcontroller.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
+#include "app/presentation/controllers/rangeoperationdispatcher.h"
 #include "app/presentation/presenters/settingspresenter.h"
 #include "app/presentation/presenters/pollingpresenter.h"
 #include "app/presentation/presenters/writeoperationspresenter.h"
@@ -129,6 +130,7 @@ private:
     QTimer* timer2 = nullptr;
     app::ui::controllers::DevicePollingController pollingController;
     app::ui::controllers::OperationQueueController operationQueue;
+    app::ui::controllers::RangeOperationDispatcher rangeOperationDispatcher;
     app::features::polling::PollingFeature pollingFeature;
     app::features::primarysettings::PrimarySettingsFeature primarySettingsFeature;
     app::ui::presenters::SettingsPresenter settingsPresenter;
