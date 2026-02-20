@@ -207,6 +207,8 @@ private:
                                     QTableWidget* table,
                                     int activeDeviceCount,
                                     int activeMaxIndex);
+    void tickPollingForInactiveTabs(bool portOpen);
+    void tickPollingForActiveTab(bool portOpen, int tabIndex);
     void handleResetCalibrationMode();
     void handleResetCountersMode();
     void handleResetLifetimeMode();

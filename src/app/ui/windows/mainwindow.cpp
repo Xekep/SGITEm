@@ -3440,30 +3440,40 @@ void MainWindow::timerOverflow2()
 {
     tryAutoReconnectPort();
     const bool portOpen = deviceBackend->IsPortOpen();
-    int tabIndex = ui->tabWidget->currentIndex();
+    const int tabIndex = ui->tabWidget->currentIndex();
     const bool pollingTabActive = tabIndex == Tabs::workModeTab || tabIndex == Tabs::calibrationTab;
     if (!pollingTabActive)
     {
-        app::features::polling::PollingFeature::RangeContext inactiveContext{
-            portOpen,
-            false,
-            workflow,
-            operationQueue,
-            operationQueuePresenter,
-            pollingController,
-            []() {},
-            []() {},
-            [this]() { refreshActionButtonsState(); }
-        };
-        pollingFeature.TickRange(inactiveContext);
+        tickPollingForInactiveTabs(portOpen);
         return;
     }
 
+    tickPollingForActiveTab(portOpen, tabIndex);
+}
+
+void MainWindow::tickPollingForInactiveTabs(bool portOpen)
+{
+    app::features::polling::PollingFeature::RangeContext inactiveContext{
+        portOpen,
+        false,
+        workflow,
+        operationQueue,
+        operationQueuePresenter,
+        pollingController,
+        []() {},
+        []() {},
+        [this]() { refreshActionButtonsState(); }
+    };
+    pollingFeature.TickRange(inactiveContext);
+}
+
+void MainWindow::tickPollingForActiveTab(bool portOpen, int tabIndex)
+{
     const int activeDeviceCount = activePollDeviceCountForTab(tabIndex);
     const int activeMaxIndex = activeDeviceCount - 1;
     if (workflow.pollIndex < 0 || workflow.pollIndex > activeMaxIndex)
         workflow.pollIndex = 0;
-    int addr = pollBaseAddressCurrent;
+    const int addr = pollBaseAddressCurrent;
     auto* table = tabIndex == Tabs::workModeTab ? ui->workModeTableWidget : ui->calibrationTableWidget;
 
     app::features::polling::PollingFeature::RangeContext context{
