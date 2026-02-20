@@ -9,6 +9,7 @@
 #include <QStatusBar>
 #include <QHBoxLayout>
 #include <QStyledItemDelegate>
+#include <QStyle>
 #include <algorithm>
 #include <QSignalBlocker>
 #include <QScopedValueRollback>
@@ -459,6 +460,9 @@ void MainWindow::initUI()
     ui->actionResetDevices->setVisible(false);
 
     ui->toolBar->toggleViewAction()->setEnabled(false);
+    const int toolbarIconExtent =
+        style()->pixelMetric(QStyle::PM_ToolBarIconSize, nullptr, ui->toolBar);
+    ui->toolBar->setIconSize(QSize(toolbarIconExtent, toolbarIconExtent));
     ui->statusBar->setSizeGripEnabled(false);
     this->setWindowTitle(QString("Настройка и градуировка СГИТЭм - [Версия %1.%2.%3 Сборка %4]")
                          .arg(VERSION_MAJOR)
