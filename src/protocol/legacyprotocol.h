@@ -30,6 +30,7 @@ public:
     void ResetCalibration(uint8_t slaveAddr);
     void SetReadTimeout(uint newTimeout);
     void SetNumberOfRetries(uint number);
+    void Abort();
     uint Error() const { return errCode; }
     QByteArray Result() const { return resultBuffer; }
 

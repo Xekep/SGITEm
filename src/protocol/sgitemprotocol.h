@@ -7,10 +7,12 @@
 #include <memory>
 #include <array>
 #include <functional>
+#include <optional>
 #include "protocol/modbusprotocol.h"
 #include "protocol/legacyprotocol.h"
 #include "protocol/protocolcodec.h"
-#include "protocol/protocolprobechain.h"
+#include "protocol/protocolregistry.h"
+#include "protocol/protocolwritestrategy.h"
 #include "domain/sgitem.h"
 
 namespace protocol
@@ -19,6 +21,7 @@ class SgitemProtocol : public domain::Sgitem
 {
     Q_OBJECT
 public:
+    SgitemProtocol();
     ~SgitemProtocol();
     bool OpenProtocol(device::Port* port, bool autoReconnect = true);
     bool IsOpen() { return modbus.IsOpen(); };
@@ -48,6 +51,14 @@ public:
     void SetLegacyFallbackEnabled(bool enabled);
 
 private:
+    enum class LegacyWriteOp
+    {
+        None,
+        WriteAllData,
+        ResetCalibration,
+        TempCorr
+    };
+
     struct ReadProbe
     {
         const IProtocolCodec* codec = nullptr;
@@ -68,8 +79,17 @@ private:
     bool modernRequested = true;
     bool modernConnected = false;
     bool legacyConnected = false;
+    domain::DeviceOpResult lastWriteResult = domain::DeviceOpResult::Unknown;
+    bool hasFreshReadData = false;
+    bool hasFreshLegacyRawPayload = false;
+    QByteArray legacyRawPayload;
+    uint8_t freshReadAddr = 0;
+    const IProtocolCodec* freshReadCodec = nullptr;
     bool connectInProgress = false;
     bool legacyProbeInProgress = false;
+    bool legacyWriteVerifyPending = false;
+    int legacyWriteVerifyAttempt = 0;
+    LegacyWriteOp pendingLegacyWriteOp = LegacyWriteOp::None;
     bool readInProgress = false;
     bool legacyFallbackEnabled = true;
     std::array<ReadProbe, 4> readProbeOrder{};
@@ -78,7 +98,8 @@ private:
     ModernProtocolCodec modernCodec;
     LegacyProtocolCodec legacyCodec;
     const IProtocolCodec* codec = &modernCodec;
-    ProtocolProbeChain probeChain;
+    ProtocolRegistry protocolRegistry;
+    ProtocolWriteStrategy writeStrategy;
 
     bool BeginOperation();
     void EndOperation();
@@ -89,8 +110,11 @@ private:
     bool StartNextReadProbe();
     bool IsActiveReadProbeModern() const;
     bool IsActiveReadProbeLegacy() const;
+    TransportChannel ResolveWriteChannel() const;
+    bool ShouldUseModernWrite() const;
     bool RequiresModernForWrite();
-    QByteArray BuildLegacyPayload() const;
+    bool EnsureLegacyWriteDataReady();
+    QByteArray BuildLegacyPayload(std::optional<uint8_t> forcedNetAddr = std::nullopt) const;
     void EmitWriteFailure();
 
 private slots:

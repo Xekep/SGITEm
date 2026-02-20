@@ -17,6 +17,33 @@ constexpr uint8_t kMagicNumber = 0xFF;
 constexpr uint8_t kReadMode = 0xAA;
 constexpr uint8_t kWriteMode = 0x55;
 constexpr uint8_t kLegacyPayloadSize = 90;
+constexpr uint8_t kLegacyReadPayloadMin = 90;
+constexpr uint8_t kLegacyReadPayloadMax = 91;
+
+bool isLikelyLegacyPayload(const QByteArray& payload, uint8_t requestedAddr, uint8_t frameAddr)
+{
+    if (payload.size() < static_cast<int>(kLegacyReadPayloadMin))
+        return false;
+
+    if (payload.size() <= 80)
+        return false;
+    const uint8_t netAddr = static_cast<uint8_t>(payload.at(80));
+
+    // Address matching rules:
+    // - broadcast request may accept any returned net address;
+    // - addressed request accepts exact frame addr or fallback addr=0;
+    // - for fallback addr=0 we additionally require payload net address match.
+    if (requestedAddr == 0)
+        return true;
+
+    if (frameAddr == requestedAddr)
+        return netAddr == requestedAddr || netAddr == 0;
+
+    if (frameAddr == 0)
+        return netAddr == requestedAddr;
+
+    return false;
+}
 
 QString toHex(const QByteArray& data)
 {
@@ -74,6 +101,19 @@ void LegacyProtocol::CloseProtocol()
     resultBuffer.clear();
     request.clear();
     currentRetry = 0;
+    writeMode = false;
+    writeOpName = "none";
+}
+
+void LegacyProtocol::Abort()
+{
+    timer.stop();
+    responseBuffer.clear();
+    resultBuffer.clear();
+    request.clear();
+    currentRetry = 0;
+    timerCounter = 0;
+    errCode = LegacyNoError;
     writeMode = false;
     writeOpName = "none";
 }
@@ -249,50 +289,88 @@ void LegacyProtocol::SendRequest()
 
 bool LegacyProtocol::TryParseFrame()
 {
-    while (!responseBuffer.isEmpty() &&
-           static_cast<uint8_t>(responseBuffer.at(0)) != kMagicNumber)
+    while (true)
     {
+        while (!responseBuffer.isEmpty() &&
+               static_cast<uint8_t>(responseBuffer.at(0)) != kMagicNumber)
+        {
+            responseBuffer.remove(0, 1);
+        }
+
+        if (responseBuffer.size() < 4)
+            return false;
+
+        // Keep parsing tolerant for legacy variants and converters:
+        // - short header:    FF ?? addr len payload
+        // - extended header: FF ?? addr rel len payload
+        const uint8_t addr = static_cast<uint8_t>(responseBuffer.at(2));
+        const bool addressMatches = (requestedAddr == 0) || (addr == requestedAddr) || (addr == 0);
+        if (!addressMatches)
+        {
+            responseBuffer.remove(0, 1);
+            continue;
+        }
+
+        auto tryParseWith = [this, addr](int headerSize, uint8_t len) -> bool
+        {
+            if (len < kLegacyReadPayloadMin || len > kLegacyReadPayloadMax)
+                return false;
+            const int frameSize = headerSize + static_cast<int>(len);
+            if (responseBuffer.size() < frameSize)
+                return false;
+
+            const QByteArray payload = responseBuffer.mid(headerSize, len);
+            if (!isLikelyLegacyPayload(payload, requestedAddr, addr))
+                return false;
+
+            resultBuffer = payload;
+            responseBuffer.remove(0, frameSize);
+            errCode = LegacyNoError;
+            return true;
+        };
+
+        const uint8_t lenShort = static_cast<uint8_t>(responseBuffer.at(3));
+        if (tryParseWith(4, lenShort))
+            return true;
+
+        if (responseBuffer.size() >= 5)
+        {
+            const uint8_t lenExtended = static_cast<uint8_t>(responseBuffer.at(4));
+            if (tryParseWith(5, lenExtended))
+                return true;
+        }
+
         responseBuffer.remove(0, 1);
     }
-
-    if (responseBuffer.size() < 4)
-        return false;
-
-    const uint8_t len = static_cast<uint8_t>(responseBuffer.at(3));
-    const int frameSize = 4 + len;
-
-    if (len == 0)
-    {
-        errCode = LegacyFormatError;
-        return false;
-    }
-
-    if (responseBuffer.size() < frameSize)
-        return false;
-
-    resultBuffer = responseBuffer.mid(4, len);
-    responseBuffer.remove(0, frameSize);
-    errCode = LegacyNoError;
-    return true;
 }
 
 bool LegacyProtocol::TryParseWriteAck()
 {
+    if (responseBuffer.isEmpty())
+        return false;
+
+    // ACK must start at frame boundary for this protocol ("FE FE").
+    // Matching FE FE anywhere in mixed bus traffic causes false positives.
+    while (!responseBuffer.isEmpty() &&
+           static_cast<uint8_t>(responseBuffer.at(0)) != 0xFE)
+    {
+        responseBuffer.remove(0, 1);
+    }
+
     if (responseBuffer.size() < 2)
         return false;
 
-    for (int i = 0; i + 1 < responseBuffer.size(); ++i)
+    if (static_cast<uint8_t>(responseBuffer.at(0)) == 0xFE &&
+        static_cast<uint8_t>(responseBuffer.at(1)) == 0xFE)
     {
-        if (static_cast<uint8_t>(responseBuffer.at(i)) == 0xFE &&
-            static_cast<uint8_t>(responseBuffer.at(i + 1)) == 0xFE)
-        {
-            errCode = LegacyNoError;
-            traceLog(QString("ack op=%1 addr=%2 rx=%3").arg(writeOpName).arg(requestedAddr).arg(toHex(responseBuffer)));
-            qInfo().noquote() << "[legacy ack]" << writeOpName << "addr" << requestedAddr << "rx" << toHex(responseBuffer);
-            return true;
-        }
+        errCode = LegacyNoError;
+        traceLog(QString("ack op=%1 addr=%2 rx=%3").arg(writeOpName).arg(requestedAddr).arg(toHex(responseBuffer)));
+        qInfo().noquote() << "[legacy ack]" << writeOpName << "addr" << requestedAddr << "rx" << toHex(responseBuffer);
+        return true;
     }
 
+    // First FE is not followed by FE -> shift and keep parsing.
+    responseBuffer.remove(0, 1);
     return false;
 }
 
