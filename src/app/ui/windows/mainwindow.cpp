@@ -1134,6 +1134,55 @@ MainWindow::makePrimarySettingsWriteContext(const std::function<QString(int)>& t
     return context;
 }
 
+app::ui::presenters::PrimarySettingsValidationPresenter::Context
+MainWindow::makePrimarySettingsValidationContext(
+    const std::function<QString(int)>& textAtRow,
+    const std::function<void(int, const QColor&)>& setRowColor) const
+{
+    const bool valveOk = (primaryValveCombo == nullptr ||
+                          (valveModeFromCombo(primaryValveCombo) == UiValveMode::WithValve ||
+                           valveModeFromCombo(primaryValveCombo) == UiValveMode::WithoutValve));
+    const bool classOk = (primaryClassCombo != nullptr &&
+                          (deviceClassFromCombo(primaryClassCombo) == UiDeviceClass::Domestic ||
+                           deviceClassFromCombo(primaryClassCombo) == UiDeviceClass::Industrial));
+    const bool sensorOk = (primarySensorCombo != nullptr &&
+                           (sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4 ||
+                            sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CO));
+
+    app::ui::presenters::PrimarySettingsValidationPresenter::Context context{};
+    context.isRegistered = activate.IsRegistered();
+    context.hasSerialNumberAccess = activate.HasAccess(app::core::access_keys::kSerialNumber);
+    context.hasThresholdsAccess = activate.HasAccess(app::core::access_keys::kThresholds);
+    context.hasTempThresholdsAccess = activate.HasAccess(app::core::access_keys::kTempThresholds);
+    context.hasTempCompAccess = activate.HasAccess(app::core::access_keys::kTempComp);
+    context.hasDeviceClassAccess = activate.HasAccess(app::core::access_keys::kDeviceClass);
+    context.hasSensorTypeAccess = activate.HasAccess(app::core::access_keys::kSensorType);
+    context.methaneSelected = sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4;
+    context.valveValid = valveOk;
+    context.classValid = classOk;
+    context.sensorValid = sensorOk;
+    context.rowAddress = kPrimaryRowAddress;
+    context.rowSerial = kPrimaryRowSerial;
+    context.rowThreshold1 = kPrimaryRowThreshold1;
+    context.rowThreshold2 = kPrimaryRowThreshold2;
+    context.rowOverload = kPrimaryRowOverload;
+    context.rowValveMode = kPrimaryRowValveMode;
+    context.rowTempThreshold1 = kPrimaryRowTempThreshold1;
+    context.rowTempThreshold2 = kPrimaryRowTempThreshold2;
+    context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
+    context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
+    context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
+    context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
+    context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
+    context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
+    context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
+    context.normalColor = ::ui::theme::kNormal;
+    context.errorColor = ::ui::theme::kError;
+    context.textAtRow = textAtRow;
+    context.setRowColor = setRowColor;
+    return context;
+}
+
 void MainWindow::applyPrimarySettingsReadResult(
     const app::ui::presenters::PrimarySettingsReadPresenter::Result& result)
 {
@@ -2993,47 +3042,7 @@ bool MainWindow::verifySettingsTab()
         if (item != nullptr)
             item->setBackground(QBrush(color));
     };
-    const bool valveOk = (primaryValveCombo == nullptr ||
-                          (valveModeFromCombo(primaryValveCombo) == UiValveMode::WithValve ||
-                           valveModeFromCombo(primaryValveCombo) == UiValveMode::WithoutValve));
-    const bool classOk = (primaryClassCombo != nullptr &&
-                          (deviceClassFromCombo(primaryClassCombo) == UiDeviceClass::Domestic ||
-                           deviceClassFromCombo(primaryClassCombo) == UiDeviceClass::Industrial));
-    const bool sensorOk = (primarySensorCombo != nullptr &&
-                           (sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4 ||
-                            sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CO));
-
-    app::ui::presenters::PrimarySettingsValidationPresenter::Context context{};
-    context.isRegistered = activate.IsRegistered();
-    context.hasSerialNumberAccess = activate.HasAccess(app::core::access_keys::kSerialNumber);
-    context.hasThresholdsAccess = activate.HasAccess(app::core::access_keys::kThresholds);
-    context.hasTempThresholdsAccess = activate.HasAccess(app::core::access_keys::kTempThresholds);
-    context.hasTempCompAccess = activate.HasAccess(app::core::access_keys::kTempComp);
-    context.hasDeviceClassAccess = activate.HasAccess(app::core::access_keys::kDeviceClass);
-    context.hasSensorTypeAccess = activate.HasAccess(app::core::access_keys::kSensorType);
-    context.methaneSelected = sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4;
-    context.valveValid = valveOk;
-    context.classValid = classOk;
-    context.sensorValid = sensorOk;
-    context.rowAddress = kPrimaryRowAddress;
-    context.rowSerial = kPrimaryRowSerial;
-    context.rowThreshold1 = kPrimaryRowThreshold1;
-    context.rowThreshold2 = kPrimaryRowThreshold2;
-    context.rowOverload = kPrimaryRowOverload;
-    context.rowValveMode = kPrimaryRowValveMode;
-    context.rowTempThreshold1 = kPrimaryRowTempThreshold1;
-    context.rowTempThreshold2 = kPrimaryRowTempThreshold2;
-    context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
-    context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
-    context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
-    context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
-    context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
-    context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
-    context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
-    context.normalColor = ::ui::theme::kNormal;
-    context.errorColor = ::ui::theme::kError;
-    context.textAtRow = textAt;
-    context.setRowColor = setRowColor;
+    const auto context = makePrimarySettingsValidationContext(textAt, setRowColor);
 
     const auto result = app::ui::presenters::PrimarySettingsValidationPresenter::Evaluate(context);
     tempCompTableOk = result.tempCompTableOk;

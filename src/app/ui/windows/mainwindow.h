@@ -53,6 +53,7 @@
 #include "app/presentation/presenters/pollingviewpresenter.h"
 #include "app/presentation/presenters/primarysettingsreadpresenter.h"
 #include "app/presentation/presenters/primarysettingswritepresenter.h"
+#include "app/presentation/presenters/primarysettingsvalidationpresenter.h"
 
 enum GasType                    { Methane, CarbonMonoxide };
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
@@ -227,6 +228,10 @@ private:
         bool disableTempComp) const;
     app::ui::presenters::PrimarySettingsWritePresenter::Context makePrimarySettingsWriteContext(
         const std::function<QString(int)>& textAtRow) const;
+    app::ui::presenters::PrimarySettingsValidationPresenter::Context
+    makePrimarySettingsValidationContext(
+        const std::function<QString(int)>& textAtRow,
+        const std::function<void(int, const QColor&)>& setRowColor) const;
     void applyPrimarySettingsReadResult(
         const app::ui::presenters::PrimarySettingsReadPresenter::Result& result);
     void applyPrimarySensorVisuals();
