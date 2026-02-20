@@ -231,6 +231,9 @@ private:
     void handleSettingsTabFlow(int index, int addr);
     app::ui::presenters::SettingsPresenter::Context makeSettingsPresenterContext(int index, int addr);
     void openTrendWindowForRow(int row);
+    std::optional<int> resolveTableRowFromContextMenuPos(QTableWidget* table, const QPoint& pos) const;
+    void showWorkContextMenuForRow(int row, QTableWidget* table, const QPoint& pos);
+    void showCalibrationContextMenuForRow(int row, QTableWidget* table, const QPoint& pos);
     void appendTrendSample(int absoluteAddr, const domain::SgitemData& data);
     void setResponseOk();
     void setResponseNoReply();

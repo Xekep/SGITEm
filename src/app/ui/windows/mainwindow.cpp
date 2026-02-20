@@ -351,105 +351,129 @@ void MainWindow::registered()
 void MainWindow::workTableMenu(QPoint pos)
 {
     QTableWidget* table = ui->workModeTableWidget;
-    auto* item = table->itemAt(pos);
-    if (item == nullptr)
+    const auto row = resolveTableRowFromContextMenuPos(table, pos);
+    if (!row.has_value())
         return;
-    uint index = item->row();
-    if (index >= static_cast<uint>(sgitemArr.size()))
-        return;
-    uint addr = index + pollBaseAddressCurrent;
 
-    if(!sgitemArr.at(index)->GetState().Connected) return;
-
-    auto buff = sgitemArr.at(index)->Result();
-
-    if(!excluded.contains(index) && buff != nullptr)
-    {
-        app::ui::presenters::DeviceContextMenuPresenter::WorkMenuContext context;
-        context.serial = buff->Snum;
-        context.canShowSystemInfo = activate.HasAccess(app::core::access_keys::kSystemInfo);
-
-        const auto action = app::ui::presenters::DeviceContextMenuPresenter::ShowWorkMenu(
-            this, table, pos, context);
-        if (!action.has_value())
-            return;
-
-        switch (*action)
-        {
-        case app::ui::presenters::DeviceContextMenuPresenter::WorkAction::ShowSystemInfo:
-            openSystemInfoWindowForRow(static_cast<int>(index));
-            break;
-        case app::ui::presenters::DeviceContextMenuPresenter::WorkAction::ResetDevice:
-            resetDeviceMenu(addr);
-            break;
-        }
-    }
+    showWorkContextMenuForRow(*row, table, pos);
 }
 
 void MainWindow::calibrationTableMenu(QPoint pos)
 {
     QTableWidget* table = ui->calibrationTableWidget;
+    const auto row = resolveTableRowFromContextMenuPos(table, pos);
+    if (!row.has_value())
+        return;
+
+    showCalibrationContextMenuForRow(*row, table, pos);
+}
+
+std::optional<int> MainWindow::resolveTableRowFromContextMenuPos(QTableWidget* table,
+                                                                 const QPoint& pos) const
+{
+    if (table == nullptr)
+        return std::nullopt;
+
     auto* item = table->itemAt(pos);
     if (item == nullptr)
-        return;
-    uint index = item->row();
-    if (index >= static_cast<uint>(sgitemArr.size()))
-        return;
-    uint addr = index + pollBaseAddressCurrent;
+        return std::nullopt;
 
-    if (excluded.contains(static_cast<int>(index)))
+    const int row = item->row();
+    if (row < 0 || row >= static_cast<int>(sgitemArr.size()))
+        return std::nullopt;
+
+    return row;
+}
+
+void MainWindow::showWorkContextMenuForRow(int row, QTableWidget* table, const QPoint& pos)
+{
+    if (row < 0 || row >= static_cast<int>(sgitemArr.size()) || table == nullptr)
         return;
 
-    if (!table->selectionModel()->isRowSelected(static_cast<int>(index), QModelIndex()))
+    const uint addr = static_cast<uint>(row + pollBaseAddressCurrent);
+    if (!sgitemArr.at(row)->GetState().Connected || excluded.contains(row))
+        return;
+
+    auto buff = sgitemArr.at(row)->Result();
+    if (buff == nullptr)
+        return;
+
+    app::ui::presenters::DeviceContextMenuPresenter::WorkMenuContext context;
+    context.serial = buff->Snum;
+    context.canShowSystemInfo = activate.HasAccess(app::core::access_keys::kSystemInfo);
+
+    const auto action = app::ui::presenters::DeviceContextMenuPresenter::ShowWorkMenu(
+        this, table, pos, context);
+    if (!action.has_value())
+        return;
+
+    switch (*action)
     {
-        table->clearSelection();
-        table->selectRow(static_cast<int>(index));
-    }
-
-    if(!sgitemArr.at(index)->GetState().Connected) return;
-
-    auto buff = sgitemArr.at(index)->Result();
-
-    if(!excluded.contains(index) && buff != nullptr)
-    {
-        int pgsNumber = 1;
-        if (currentGasMix == GasMixTable::GasMix2)
-            pgsNumber = 2;
-        else if (currentGasMix == GasMixTable::GasMix3)
-            pgsNumber = 3;
-
-        const bool hideCalibrateByPgs =
-            (buff->Type.SensorType == FLAG_CO_TYPE && currentGasMix == GasMixTable::GasMix3);
-
-        app::ui::presenters::DeviceContextMenuPresenter::CalibrationMenuContext context;
-        context.serial = buff->Snum;
-        context.pgsNumber = pgsNumber;
-        context.showCalibrateByPgs = !hideCalibrateByPgs;
-        context.canShowSystemInfo = activate.HasAccess(app::core::access_keys::kSystemInfo);
-
-        const auto action = app::ui::presenters::DeviceContextMenuPresenter::ShowCalibrationMenu(
-            this, table, pos, context);
-        if (!action.has_value())
-            return;
-
-        switch (*action)
-        {
-        case app::ui::presenters::DeviceContextMenuPresenter::CalibrationAction::CalibrateCurrentPgs:
-            calibrateAll();
-            break;
-        case app::ui::presenters::DeviceContextMenuPresenter::CalibrationAction::ResetCalibration:
-            resetCalibrationMenu(index);
-            break;
-        case app::ui::presenters::DeviceContextMenuPresenter::CalibrationAction::ShowSystemInfo:
-            openSystemInfoWindowForRow(static_cast<int>(index));
-            break;
-        case app::ui::presenters::DeviceContextMenuPresenter::CalibrationAction::ResetDevice:
-            resetDeviceMenu(addr);
-            break;
-        }
+    case app::ui::presenters::DeviceContextMenuPresenter::WorkAction::ShowSystemInfo:
+        openSystemInfoWindowForRow(row);
+        break;
+    case app::ui::presenters::DeviceContextMenuPresenter::WorkAction::ResetDevice:
+        resetDeviceMenu(addr);
+        break;
     }
 }
 
+void MainWindow::showCalibrationContextMenuForRow(int row, QTableWidget* table, const QPoint& pos)
+{
+    if (row < 0 || row >= static_cast<int>(sgitemArr.size()) || table == nullptr)
+        return;
+    if (excluded.contains(row))
+        return;
+
+    const uint addr = static_cast<uint>(row + pollBaseAddressCurrent);
+    if (!table->selectionModel()->isRowSelected(row, QModelIndex()))
+    {
+        table->clearSelection();
+        table->selectRow(row);
+    }
+    if (!sgitemArr.at(row)->GetState().Connected)
+        return;
+
+    auto buff = sgitemArr.at(row)->Result();
+    if (buff == nullptr)
+        return;
+
+    int pgsNumber = 1;
+    if (currentGasMix == GasMixTable::GasMix2)
+        pgsNumber = 2;
+    else if (currentGasMix == GasMixTable::GasMix3)
+        pgsNumber = 3;
+
+    const bool hideCalibrateByPgs =
+        (buff->Type.SensorType == FLAG_CO_TYPE && currentGasMix == GasMixTable::GasMix3);
+
+    app::ui::presenters::DeviceContextMenuPresenter::CalibrationMenuContext context;
+    context.serial = buff->Snum;
+    context.pgsNumber = pgsNumber;
+    context.showCalibrateByPgs = !hideCalibrateByPgs;
+    context.canShowSystemInfo = activate.HasAccess(app::core::access_keys::kSystemInfo);
+
+    const auto action = app::ui::presenters::DeviceContextMenuPresenter::ShowCalibrationMenu(
+        this, table, pos, context);
+    if (!action.has_value())
+        return;
+
+    switch (*action)
+    {
+    case app::ui::presenters::DeviceContextMenuPresenter::CalibrationAction::CalibrateCurrentPgs:
+        calibrateAll();
+        break;
+    case app::ui::presenters::DeviceContextMenuPresenter::CalibrationAction::ResetCalibration:
+        resetCalibrationMenu(static_cast<uint>(row));
+        break;
+    case app::ui::presenters::DeviceContextMenuPresenter::CalibrationAction::ShowSystemInfo:
+        openSystemInfoWindowForRow(row);
+        break;
+    case app::ui::presenters::DeviceContextMenuPresenter::CalibrationAction::ResetDevice:
+        resetDeviceMenu(addr);
+        break;
+    }
+}
 
 void MainWindow::initUI()
 {
