@@ -108,6 +108,7 @@ set(SGITEM_SOURCES
     app/ui/trend/trendwindow.cpp
     app/ui/systeminfo/systeminfowindow.cpp
     app/presentation/controllers/devicepollingcontroller.cpp
+    app/presentation/controllers/commandpipelinecontroller.cpp
     app/presentation/controllers/contextmenucoordinator.cpp
     app/presentation/controllers/statusbarcoordinator.cpp
     app/presentation/controllers/primarysettingscoordinator.cpp
@@ -175,6 +176,7 @@ set(SGITEM_HEADERS
     app/ui/trend/trendwindow.h
     app/ui/systeminfo/systeminfowindow.h
     app/presentation/controllers/devicepollingcontroller.h
+    app/presentation/controllers/commandpipelinecontroller.h
     app/presentation/controllers/contextmenucoordinator.h
     app/presentation/controllers/statusbarcoordinator.h
     app/presentation/controllers/primarysettingscoordinator.h

@@ -1843,7 +1843,7 @@ void MainWindow::resetAllDevicesButton()
     }
 
     // Broadcast reset must be immediate even while polling is in WaitConnect/WaitResponse.
-    operationQueue.Clear();
+    commandPipelineController.Clear(operationQueue);
     workflow.currentMode = app::workflow::Mode::SendRequestData;
     workflow.state.waitConnectTicks = 0;
     pollingController.Reset();
@@ -2675,7 +2675,7 @@ QString MainWindow::primarySettingsValueAt(int row) const
 
 void MainWindow::enqueueOperation(app::workflow::Mode mode, std::optional<uint32_t> deviceAddr)
 {
-    operationQueue.Enqueue({mode, deviceAddr});
+    commandPipelineController.Enqueue(operationQueue, mode, deviceAddr);
 }
 
 void MainWindow::showTempCompChartFromContext()
@@ -3229,7 +3229,7 @@ void MainWindow::startButton()
 {    
     if (ui->actionStart->isChecked())
     {
-        operationQueue.Clear();
+        commandPipelineController.Clear(operationQueue);
         autoReconnectTicksLeft = 0;
         if (deviceBackend->OpenPort(mySettings->PortName))
         {
@@ -3268,7 +3268,7 @@ void MainWindow::startButton()
     }
     else
     {  
-        operationQueue.Clear();
+        commandPipelineController.Clear(operationQueue);
         autoReconnectTicksLeft = 0;
         ui->actionStart->setToolTip("Запустить");
         for (auto& sgitem : sgitemArr)
@@ -3494,7 +3494,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
     if (timer2 != nullptr)
         timer2->stop();
 
-    operationQueue.Clear();
+    commandPipelineController.Clear(operationQueue);
 
     deviceWindowsFeature.CloseAll();
 
