@@ -7,6 +7,7 @@
 #include "app/presentation/presenters/primarysettingsreadpresenter.h"
 #include "app/presentation/presenters/primarysettingstempcomppresenter.h"
 #include "app/presentation/presenters/primarysettingsvalidationpresenter.h"
+#include "app/presentation/presenters/primarysettingswritepresenter.h"
 #include "app/presentation/presenters/systeminfotablepresenter.h"
 #include "build_version.h"
 #include <QCloseEvent>
@@ -2576,101 +2577,44 @@ void MainWindow::writeButton()
             auto* item = primarySettingsUnifiedTable->item(row, 1);
             return item == nullptr ? QString() : item->text().trimmed();
         };
-        auto toFixed = [](const QString& value) -> numeric::fixed {
-            try
-            {
-                return numeric::fixed(value.toStdString());
-            }
-            catch(...)
-            {
-                return numeric::fixed(0);
-            }
-        };
-        bool okAddr = false;
-        const int parsedAddr = QLocale::c().toInt(primaryText(kPrimaryRowAddress), &okAddr);
-        bool okSn = false;
-        const int parsedSn = QLocale::c().toInt(primaryText(kPrimaryRowSerial), &okSn);
-        bool okTp1 = false;
-        const int parsedTp1 = QLocale::c().toInt(primaryText(kPrimaryRowTempThreshold1), &okTp1);
-        bool okTp2 = false;
-        const int parsedTp2 = QLocale::c().toInt(primaryText(kPrimaryRowTempThreshold2), &okTp2);
+        app::ui::presenters::PrimarySettingsWritePresenter::Context context{};
+        context.isRegistered = activate.IsRegistered();
+        context.hasLifeCounterAccess = activate.HasAccess(app::core::access_keys::kLifeCounter);
+        context.hasSerialNumberAccess = activate.HasAccess(app::core::access_keys::kSerialNumber);
+        context.hasThresholdsAccess = activate.HasAccess(app::core::access_keys::kThresholds);
+        context.hasTempThresholdsAccess = activate.HasAccess(app::core::access_keys::kTempThresholds);
+        context.hasTempCompAccess = activate.HasAccess(app::core::access_keys::kTempComp);
+        context.hasSensorTypeAccess = activate.HasAccess(app::core::access_keys::kSensorType);
+        context.hasDeviceClassAccess = activate.HasAccess(app::core::access_keys::kDeviceClass);
+        context.canResetCalibration = activate.HasAccess(app::core::access_keys::kCalibration) &&
+                                      activate.HasAccess(app::core::access_keys::kTempComp);
+        context.resetRequested = ui->resetCheckBox->isChecked();
+        context.methaneSelected = sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4;
+        context.tempCompTableOk = tempCompTableOk;
+        context.lifeCounterValue = ui->lifeCounterSpinBox->value();
+        context.valveValue = toProtocolValve(valveModeFromCombo(primaryValveCombo));
+        context.sensorTypeValue = toProtocolSensorType(sensorTypeFromCombo(primarySensorCombo));
+        context.deviceClassValue = toProtocolDeviceClass(deviceClassFromCombo(primaryClassCombo));
+        context.rowAddress = kPrimaryRowAddress;
+        context.rowSerial = kPrimaryRowSerial;
+        context.rowThreshold1 = kPrimaryRowThreshold1;
+        context.rowThreshold2 = kPrimaryRowThreshold2;
+        context.rowOverload = kPrimaryRowOverload;
+        context.rowTempThreshold1 = kPrimaryRowTempThreshold1;
+        context.rowTempThreshold2 = kPrimaryRowTempThreshold2;
+        context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
+        context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
+        context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
+        context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
+        context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
+        context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
+        context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
+        context.textAtRow = primaryText;
 
-        if (!activate.IsRegistered())
-        {
-            newSettings.Nnum = okAddr ? parsedAddr : 0;
-            newSettings.Valv = toProtocolValve(valveModeFromCombo(primaryValveCombo));
-            newSettings.flags.Valve = true;
-            enqueueOperation(app::workflow::Mode::WriteSettings);
-            return;
-        }
-
-
-        if(activate.HasAccess(app::core::access_keys::kLifeCounter))
-        {
-            newSettings.Livecnt = ui->lifeCounterSpinBox->value();
-            newSettings.flags.LiveCounter = true;
-        }
-
-        newSettings.Valv = toProtocolValve(valveModeFromCombo(primaryValveCombo));
-        newSettings.flags.Valve = true;
-
-        newSettings.Nnum = okAddr ? parsedAddr : 0;
-        if(activate.HasAccess(app::core::access_keys::kSerialNumber))
-        {
-            newSettings.Snum = okSn ? parsedSn : 0;
-            newSettings.flags.SerialNumber = true;
-        }
-
-        if(activate.HasAccess(app::core::access_keys::kThresholds))
-        {
-            newSettings.P1 = toFixed(primaryText(kPrimaryRowThreshold1));
-            newSettings.P2 = toFixed(primaryText(kPrimaryRowThreshold2));
-            newSettings.Pr = toFixed(primaryText(kPrimaryRowOverload));
-            newSettings.flags.Thresholds = true;
-        }
-
-        if(activate.HasAccess(app::core::access_keys::kTempThresholds))
-        {
-            newSettings.tP1 = okTp1 ? parsedTp1 : 0;
-            newSettings.tP2 = okTp2 ? parsedTp2 : 0;
-            newSettings.flags.TempThresholds = true;
-        }
-        if(activate.HasAccess(app::core::access_keys::kSensorType))
-        {
-            newSettings.Type.SensorType = toProtocolSensorType(sensorTypeFromCombo(primarySensorCombo));
-            newSettings.flags.SensorType = true;
-        }
-
-        if(activate.HasAccess(app::core::access_keys::kDeviceClass))
-        {
-            newSettings.Type.DeviceClass = toProtocolDeviceClass(deviceClassFromCombo(primaryClassCombo));
-            newSettings.flags.DeviceClass = true;
-        }
-
-        if(ui->resetCheckBox->isChecked() &&
-           activate.HasAccess(app::core::access_keys::kCalibration) &&
-           activate.HasAccess(app::core::access_keys::kTempComp))
-        {
-             newSettings.flags.ResetCalibration = true;
-             newSettings.flags.ResetTCompensation = true;
-             newSettings.flags.ResetCounters = true;
-             newSettings.flags.ResetTempCorr = true;
-        }
-
-        writeTempCompAfterPrimary = false;
-        if (activate.HasAccess(app::core::access_keys::kTempComp) &&
-            sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4 &&
-            tempCompTableOk)
-        {
-            newTCompSettings.temp1 = QLocale::c().toInt(primaryText(kPrimaryRowTCompTemp1));
-            newTCompSettings.temp2 = QLocale::c().toInt(primaryText(kPrimaryRowTCompTemp2));
-            newTCompSettings.temp3 = QLocale::c().toInt(primaryText(kPrimaryRowTCompTemp3));
-            newTCompSettings.tempC1 = toFixed(primaryText(kPrimaryRowTCompCoeff1));
-            newTCompSettings.tempC2 = toFixed(primaryText(kPrimaryRowTCompCoeff2));
-            newTCompSettings.tempC3 = toFixed(primaryText(kPrimaryRowTCompCoeff3));
-            newTCompSettings.tempC4 = toFixed(primaryText(kPrimaryRowTCompCoeff4));
-            writeTempCompAfterPrimary = true;
-        }
+        const auto result = app::ui::presenters::PrimarySettingsWritePresenter::Build(context);
+        newSettings = result.primarySettings;
+        newTCompSettings = result.tempComp;
+        writeTempCompAfterPrimary = result.writeTempCompAfterPrimary;
 
         enqueueOperation(app::workflow::Mode::WriteSettings);
     }
