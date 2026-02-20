@@ -3397,6 +3397,11 @@ void MainWindow::timerOverflow1()
     if (index < 0 || index >= static_cast<int>(sgitemArr.size()))
         return;
 
+    tickSettingsPolling(portOpen, settingsTabActive, index, addr);
+}
+
+void MainWindow::tickSettingsPolling(bool portOpen, bool settingsTabActive, int index, int addr)
+{
     app::features::polling::PollingFeature::SettingsContext context{
         portOpen,
         settingsTabActive,
