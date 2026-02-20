@@ -4,10 +4,6 @@
 #include "app/core/chart.h"
 #include "app/core/accesskeys.h"
 #include "app/presentation/presenters/devicecontextmenupresenter.h"
-#include "app/presentation/presenters/primarysettingsreadpresenter.h"
-#include "app/presentation/presenters/primarysettingstempcomppresenter.h"
-#include "app/presentation/presenters/primarysettingsvalidationpresenter.h"
-#include "app/presentation/presenters/primarysettingswritepresenter.h"
 #include "app/presentation/presenters/systeminfotablepresenter.h"
 #include "build_version.h"
 #include <QCloseEvent>
