@@ -1095,6 +1095,45 @@ MainWindow::makePrimarySettingsReadContext(bool disableTempComp) const
     return context;
 }
 
+app::ui::presenters::PrimarySettingsWritePresenter::Context
+MainWindow::makePrimarySettingsWriteContext(const std::function<QString(int)>& textAtRow) const
+{
+    app::ui::presenters::PrimarySettingsWritePresenter::Context context{};
+    context.isRegistered = activate.IsRegistered();
+    context.hasLifeCounterAccess = activate.HasAccess(app::core::access_keys::kLifeCounter);
+    context.hasSerialNumberAccess = activate.HasAccess(app::core::access_keys::kSerialNumber);
+    context.hasThresholdsAccess = activate.HasAccess(app::core::access_keys::kThresholds);
+    context.hasTempThresholdsAccess = activate.HasAccess(app::core::access_keys::kTempThresholds);
+    context.hasTempCompAccess = activate.HasAccess(app::core::access_keys::kTempComp);
+    context.hasSensorTypeAccess = activate.HasAccess(app::core::access_keys::kSensorType);
+    context.hasDeviceClassAccess = activate.HasAccess(app::core::access_keys::kDeviceClass);
+    context.canResetCalibration = activate.HasAccess(app::core::access_keys::kCalibration) &&
+                                  activate.HasAccess(app::core::access_keys::kTempComp);
+    context.resetRequested = ui->resetCheckBox->isChecked();
+    context.methaneSelected = sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4;
+    context.tempCompTableOk = tempCompTableOk;
+    context.lifeCounterValue = ui->lifeCounterSpinBox->value();
+    context.valveValue = toProtocolValve(valveModeFromCombo(primaryValveCombo));
+    context.sensorTypeValue = toProtocolSensorType(sensorTypeFromCombo(primarySensorCombo));
+    context.deviceClassValue = toProtocolDeviceClass(deviceClassFromCombo(primaryClassCombo));
+    context.rowAddress = kPrimaryRowAddress;
+    context.rowSerial = kPrimaryRowSerial;
+    context.rowThreshold1 = kPrimaryRowThreshold1;
+    context.rowThreshold2 = kPrimaryRowThreshold2;
+    context.rowOverload = kPrimaryRowOverload;
+    context.rowTempThreshold1 = kPrimaryRowTempThreshold1;
+    context.rowTempThreshold2 = kPrimaryRowTempThreshold2;
+    context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
+    context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
+    context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
+    context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
+    context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
+    context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
+    context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
+    context.textAtRow = textAtRow;
+    return context;
+}
+
 void MainWindow::applyPrimarySettingsReadResult(
     const app::ui::presenters::PrimarySettingsReadPresenter::Result& result)
 {
@@ -2577,40 +2616,7 @@ void MainWindow::writeButton()
             auto* item = primarySettingsUnifiedTable->item(row, 1);
             return item == nullptr ? QString() : item->text().trimmed();
         };
-        app::ui::presenters::PrimarySettingsWritePresenter::Context context{};
-        context.isRegistered = activate.IsRegistered();
-        context.hasLifeCounterAccess = activate.HasAccess(app::core::access_keys::kLifeCounter);
-        context.hasSerialNumberAccess = activate.HasAccess(app::core::access_keys::kSerialNumber);
-        context.hasThresholdsAccess = activate.HasAccess(app::core::access_keys::kThresholds);
-        context.hasTempThresholdsAccess = activate.HasAccess(app::core::access_keys::kTempThresholds);
-        context.hasTempCompAccess = activate.HasAccess(app::core::access_keys::kTempComp);
-        context.hasSensorTypeAccess = activate.HasAccess(app::core::access_keys::kSensorType);
-        context.hasDeviceClassAccess = activate.HasAccess(app::core::access_keys::kDeviceClass);
-        context.canResetCalibration = activate.HasAccess(app::core::access_keys::kCalibration) &&
-                                      activate.HasAccess(app::core::access_keys::kTempComp);
-        context.resetRequested = ui->resetCheckBox->isChecked();
-        context.methaneSelected = sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4;
-        context.tempCompTableOk = tempCompTableOk;
-        context.lifeCounterValue = ui->lifeCounterSpinBox->value();
-        context.valveValue = toProtocolValve(valveModeFromCombo(primaryValveCombo));
-        context.sensorTypeValue = toProtocolSensorType(sensorTypeFromCombo(primarySensorCombo));
-        context.deviceClassValue = toProtocolDeviceClass(deviceClassFromCombo(primaryClassCombo));
-        context.rowAddress = kPrimaryRowAddress;
-        context.rowSerial = kPrimaryRowSerial;
-        context.rowThreshold1 = kPrimaryRowThreshold1;
-        context.rowThreshold2 = kPrimaryRowThreshold2;
-        context.rowOverload = kPrimaryRowOverload;
-        context.rowTempThreshold1 = kPrimaryRowTempThreshold1;
-        context.rowTempThreshold2 = kPrimaryRowTempThreshold2;
-        context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
-        context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
-        context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
-        context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
-        context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
-        context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
-        context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
-        context.textAtRow = primaryText;
-
+        const auto context = makePrimarySettingsWriteContext(primaryText);
         const auto result = app::ui::presenters::PrimarySettingsWritePresenter::Build(context);
         newSettings = result.primarySettings;
         newTCompSettings = result.tempComp;

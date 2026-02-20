@@ -51,6 +51,7 @@
 #include "app/presentation/presenters/resetpresenter.h"
 #include "app/presentation/presenters/pollingviewpresenter.h"
 #include "app/presentation/presenters/primarysettingsreadpresenter.h"
+#include "app/presentation/presenters/primarysettingswritepresenter.h"
 
 enum GasType                    { Methane, CarbonMonoxide };
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
@@ -217,6 +218,8 @@ private:
     void buildPrimarySettingsUnifiedTable();
     app::ui::presenters::PrimarySettingsReadPresenter::Context makePrimarySettingsReadContext(
         bool disableTempComp) const;
+    app::ui::presenters::PrimarySettingsWritePresenter::Context makePrimarySettingsWriteContext(
+        const std::function<QString(int)>& textAtRow) const;
     void applyPrimarySettingsReadResult(
         const app::ui::presenters::PrimarySettingsReadPresenter::Result& result);
     void applyPrimarySensorVisuals();
