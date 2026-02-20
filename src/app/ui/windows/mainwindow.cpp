@@ -2601,36 +2601,42 @@ void MainWindow::writeButton()
     LoadingWindow* _loading = new LoadingWindow(this);
     _loading->show();
     if(ui->tabWidget->currentIndex() == Tabs::settingsTab)
-    {
-        settingsTableOk = verifySettingsTab();
-        const auto primaryText = [this](int row) -> QString {
-            if (primarySettingsUnifiedTable == nullptr)
-                return {};
-            auto* item = primarySettingsUnifiedTable->item(row, 1);
-            return item == nullptr ? QString() : item->text().trimmed();
-        };
-        const auto writeContext = makePrimarySettingsWriteContext(primaryText);
-        app::ui::controllers::PrimarySettingsController::SettingsWriteContext context{
-            settingsTableOk,
-            writeContext
-        };
-        const auto writeResult = primarySettingsController.BuildSettingsWriteResult(context);
-        if (!writeResult.has_value())
-        {
-            verifyData(false);
-            return;
-        }
-
-        newSettings = writeResult->primarySettings;
-        newTCompSettings = writeResult->tempComp;
-        writeTempCompAfterPrimary = writeResult->writeTempCompAfterPrimary;
-
-        enqueueOperation(app::workflow::Mode::WriteSettings);
-    }
+        handleSettingsTabWrite();
     else
+        handleCalibrationTabWrite();
+}
+
+void MainWindow::handleSettingsTabWrite()
+{
+    settingsTableOk = verifySettingsTab();
+    const auto primaryText = [this](int row) -> QString {
+        if (primarySettingsUnifiedTable == nullptr)
+            return {};
+        auto* item = primarySettingsUnifiedTable->item(row, 1);
+        return item == nullptr ? QString() : item->text().trimmed();
+    };
+    const auto writeContext = makePrimarySettingsWriteContext(primaryText);
+    app::ui::controllers::PrimarySettingsController::SettingsWriteContext context{
+        settingsTableOk,
+        writeContext
+    };
+    const auto writeResult = primarySettingsController.BuildSettingsWriteResult(context);
+    if (!writeResult.has_value())
     {
-        enqueueOperation(app::workflow::Mode::WriteCalib, sender()->property("row").toUInt());
+        verifyData(false);
+        return;
     }
+
+    newSettings = writeResult->primarySettings;
+    newTCompSettings = writeResult->tempComp;
+    writeTempCompAfterPrimary = writeResult->writeTempCompAfterPrimary;
+
+    enqueueOperation(app::workflow::Mode::WriteSettings);
+}
+
+void MainWindow::handleCalibrationTabWrite()
+{
+    enqueueOperation(app::workflow::Mode::WriteCalib, sender()->property("row").toUInt());
 }
 
 void MainWindow::enqueueOperation(app::workflow::Mode mode, std::optional<uint32_t> deviceAddr)
