@@ -57,6 +57,7 @@ public:
         bool hasValveCombo = false;
         bool hasClassCombo = false;
         bool hasSensorCombo = false;
+        bool disableTempComp = false;
     };
 
     struct Result

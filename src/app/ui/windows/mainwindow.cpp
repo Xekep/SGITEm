@@ -4,6 +4,7 @@
 #include "app/core/chart.h"
 #include "app/core/accesskeys.h"
 #include "app/presentation/presenters/devicecontextmenupresenter.h"
+#include "app/presentation/presenters/primarysettingsreadpresenter.h"
 #include "app/presentation/presenters/systeminfotablepresenter.h"
 #include "build_version.h"
 #include <QCloseEvent>
@@ -2728,10 +2729,36 @@ void MainWindow::readSettingsButton()
         return;
 
     const auto& buff = snapshot.data;
-    const auto& caps = snapshot.capabilities;
-    const bool hasExtendedInfo = caps.supportsExtendedSystemInfo;
-    const bool hasTempThresholds = caps.supportsTempThresholds;
-    const bool hasTempComp = caps.supportsTempCompWrite && !snapshot.isDeprecatedProtocol;
+    app::ui::presenters::PrimarySettingsReadPresenter::Context context{};
+    context.rowVersion = kPrimaryRowVersion;
+    context.rowAddress = kPrimaryRowAddress;
+    context.rowSerial = kPrimaryRowSerial;
+    context.rowThreshold1 = kPrimaryRowThreshold1;
+    context.rowThreshold2 = kPrimaryRowThreshold2;
+    context.rowOverload = kPrimaryRowOverload;
+    context.rowTempThreshold1 = kPrimaryRowTempThreshold1;
+    context.rowTempThreshold2 = kPrimaryRowTempThreshold2;
+    context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
+    context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
+    context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
+    context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
+    context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
+    context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
+    context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
+    context.defaultTempThreshold1 = 40;
+    context.defaultTempThreshold2 = 70;
+    context.defaultTCompTemp1 = kDefaultTCompTemp1;
+    context.defaultTCompTemp2 = kDefaultTCompTemp2;
+    context.defaultTCompTemp3 = kDefaultTCompTemp3;
+    context.defaultTCompCoeff1 = kDefaultTCompCoeff1;
+    context.defaultTCompCoeff2 = kDefaultTCompCoeff2;
+    context.defaultTCompCoeff3 = kDefaultTCompCoeff3;
+    context.defaultTCompCoeff4 = kDefaultTCompCoeff4;
+    context.hasValveCombo = (primaryValveCombo != nullptr);
+    context.hasClassCombo = (primaryClassCombo != nullptr);
+    context.hasSensorCombo = (primarySensorCombo != nullptr);
+    context.disableTempComp = snapshot.isDeprecatedProtocol;
+
     auto setPrimary = [this](int row, const QString& value) {
         if (primarySettingsUnifiedTable == nullptr)
             return;
@@ -2739,99 +2766,33 @@ void MainWindow::readSettingsButton()
         if (item != nullptr)
             item->setText(value);
     };
-    auto fixedToPrimary = [](const domain::SgitemData& d,
-                             numeric::fixed value,
-                             domain::SgitemData::ParseError parseError) {
-        return d.HasParseError(parseError)
-            ? QStringLiteral("NaN")
-            : QString::fromStdString(value.toString(4));
-    };
 
+    app::ui::presenters::PrimarySettingsReadPresenter::Result readResult{};
     if (buff != nullptr)
     {
-        if (hasExtendedInfo)
-            primaryVersionText = QString("%1.%2.%3").arg(buff->vMaj).arg(buff->vMin).arg(buff->vBuild);
-        else
-            primaryVersionText = QString("%1.%2 (limited)").arg(buff->vMaj).arg(buff->vMin);
-        setPrimary(kPrimaryRowVersion, primaryVersionText);
-        setPrimary(kPrimaryRowAddress, QString::number(buff->Nnum));
-        setPrimary(kPrimaryRowSerial, QString::number(buff->Snum));
-        setPrimary(kPrimaryRowThreshold1, fixedToPrimary(*buff, buff->P1, domain::SgitemData::ParseErrorP1));
-        setPrimary(kPrimaryRowThreshold2, fixedToPrimary(*buff, buff->P2, domain::SgitemData::ParseErrorP2));
-        setPrimary(kPrimaryRowOverload, fixedToPrimary(*buff, buff->Pr, domain::SgitemData::ParseErrorPr));
-
-        ui->lifeCounterSpinBox->setValue(buff->Livecnt);
-
-        if (primaryValveCombo != nullptr)
-            primaryValveCombo->setCurrentIndex(buff->Valv ? 0 : 1);
-
-        if (primaryClassCombo != nullptr)
-            primaryClassCombo->setCurrentIndex(buff->Type.DeviceClass == FLAG_DOMESTIC ? 0 : 1);
-
-        if (primarySensorCombo != nullptr)
-            primarySensorCombo->setCurrentIndex(buff->Type.SensorType == FLAG_CO_TYPE ? 1 : 0);
-
-        if (hasTempThresholds)
-        {
-            setPrimary(kPrimaryRowTempThreshold1, QString::number(buff->tP1));
-            setPrimary(kPrimaryRowTempThreshold2, QString::number(buff->tP2));
-        }
-        else
-        {
-            setPrimary(kPrimaryRowTempThreshold1, QString::number(40));
-            setPrimary(kPrimaryRowTempThreshold2, QString::number(70));
-        }
-
-        if (sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4)
-        {
-            if (hasTempComp)
-            {
-                setPrimary(kPrimaryRowTCompTemp1, QString::number(buff->tcT0));
-                setPrimary(kPrimaryRowTCompTemp2, QString::number(buff->tcT1));
-                setPrimary(kPrimaryRowTCompTemp3, QString::number(buff->tcT2));
-                setPrimary(kPrimaryRowTCompCoeff1, QString::fromStdString(buff->tcC0.toString(4)));
-                setPrimary(kPrimaryRowTCompCoeff2, QString::fromStdString(buff->tcC1.toString(4)));
-                setPrimary(kPrimaryRowTCompCoeff3, QString::fromStdString(buff->tcC2.toString(4)));
-                setPrimary(kPrimaryRowTCompCoeff4, QString::fromStdString(buff->tcC3.toString(4)));
-            }
-            else
-            {
-                setPrimary(kPrimaryRowTCompTemp1, QString::number(kDefaultTCompTemp1));
-                setPrimary(kPrimaryRowTCompTemp2, QString::number(kDefaultTCompTemp2));
-                setPrimary(kPrimaryRowTCompTemp3, QString::number(kDefaultTCompTemp3));
-                setPrimary(kPrimaryRowTCompCoeff1, QString::number(kDefaultTCompCoeff1, 'f', 3));
-                setPrimary(kPrimaryRowTCompCoeff2, QString::number(kDefaultTCompCoeff2, 'f', 3));
-                setPrimary(kPrimaryRowTCompCoeff3, QString::number(kDefaultTCompCoeff3, 'f', 3));
-                setPrimary(kPrimaryRowTCompCoeff4, QString::number(kDefaultTCompCoeff4, 'f', 3));
-            }
-        }
-
-        syncPrimarySettingsUnifiedFromLegacy();
-        verifyTempCompTab();
-        settingsTabChanged();
+        readResult = app::ui::presenters::PrimarySettingsReadPresenter::BuildFromDevice(
+            context, *buff, snapshot.capabilities);
     }
     else
     {
-        primaryVersionText = "n/a";
-        setPrimary(kPrimaryRowVersion, "n/a");
-        setPrimary(kPrimaryRowAddress, "0");
-        setPrimary(kPrimaryRowSerial, "0");
-        setPrimary(kPrimaryRowThreshold1, "0");
-        setPrimary(kPrimaryRowThreshold2, "0");
-        setPrimary(kPrimaryRowOverload, "0");
-        setPrimary(kPrimaryRowTempThreshold1, "0");
-        setPrimary(kPrimaryRowTempThreshold2, "0");
-        setPrimary(kPrimaryRowTCompTemp1, QString::number(kDefaultTCompTemp1));
-        setPrimary(kPrimaryRowTCompTemp2, QString::number(kDefaultTCompTemp2));
-        setPrimary(kPrimaryRowTCompTemp3, QString::number(kDefaultTCompTemp3));
-        setPrimary(kPrimaryRowTCompCoeff1, QString::number(kDefaultTCompCoeff1, 'f', 3));
-        setPrimary(kPrimaryRowTCompCoeff2, QString::number(kDefaultTCompCoeff2, 'f', 3));
-        setPrimary(kPrimaryRowTCompCoeff3, QString::number(kDefaultTCompCoeff3, 'f', 3));
-        setPrimary(kPrimaryRowTCompCoeff4, QString::number(kDefaultTCompCoeff4, 'f', 3));
-        syncPrimarySettingsUnifiedFromLegacy();
-        verifyTempCompTab();
-        settingsTabChanged();
+        readResult = app::ui::presenters::PrimarySettingsReadPresenter::BuildNoData(context);
     }
+
+    primaryVersionText = readResult.versionText;
+    for (const auto& rowValue : readResult.values)
+        setPrimary(rowValue.row, rowValue.value);
+    if (readResult.lifeCounter.has_value())
+        ui->lifeCounterSpinBox->setValue(*readResult.lifeCounter);
+    if (primaryValveCombo != nullptr && readResult.valveIndex >= 0)
+        primaryValveCombo->setCurrentIndex(readResult.valveIndex);
+    if (primaryClassCombo != nullptr && readResult.classIndex >= 0)
+        primaryClassCombo->setCurrentIndex(readResult.classIndex);
+    if (primarySensorCombo != nullptr && readResult.sensorIndex >= 0)
+        primarySensorCombo->setCurrentIndex(readResult.sensorIndex);
+
+    syncPrimarySettingsUnifiedFromLegacy();
+    verifyTempCompTab();
+    settingsTabChanged();
 }
 
 void MainWindow::initHotkeys()

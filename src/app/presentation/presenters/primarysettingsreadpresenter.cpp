@@ -12,6 +12,15 @@ void addValue(QVector<PrimarySettingsReadPresenter::RowValue>& out, int row, con
     if (row >= 0)
         out.push_back({row, value});
 }
+
+QString fixedWithParseState(const domain::SgitemData& data,
+                            numeric::fixed value,
+                            domain::SgitemData::ParseError parseError)
+{
+    return data.HasParseError(parseError)
+        ? QStringLiteral("NaN")
+        : QString::fromStdString(value.toString(4));
+}
 } // namespace
 
 PrimarySettingsReadPresenter::Result PrimarySettingsReadPresenter::BuildNoData(const Context& context)
@@ -53,9 +62,9 @@ PrimarySettingsReadPresenter::Result PrimarySettingsReadPresenter::BuildFromDevi
     addValue(result.values, context.rowVersion, result.versionText);
     addValue(result.values, context.rowAddress, QString::number(data.Nnum));
     addValue(result.values, context.rowSerial, QString::number(data.Snum));
-    addValue(result.values, context.rowThreshold1, QString::fromStdString(data.P1));
-    addValue(result.values, context.rowThreshold2, QString::fromStdString(data.P2));
-    addValue(result.values, context.rowOverload, QString::fromStdString(data.Pr));
+    addValue(result.values, context.rowThreshold1, fixedWithParseState(data, data.P1, domain::SgitemData::ParseErrorP1));
+    addValue(result.values, context.rowThreshold2, fixedWithParseState(data, data.P2, domain::SgitemData::ParseErrorP2));
+    addValue(result.values, context.rowOverload, fixedWithParseState(data, data.Pr, domain::SgitemData::ParseErrorPr));
 
     result.lifeCounter = data.Livecnt;
 
@@ -78,9 +87,10 @@ PrimarySettingsReadPresenter::Result PrimarySettingsReadPresenter::BuildFromDevi
     }
 
     const bool methaneSelected = !context.hasSensorCombo || data.Type.SensorType != FLAG_CO_TYPE;
+    const bool hasTempComp = caps.supportsTempCompWrite && !context.disableTempComp;
     if (methaneSelected)
     {
-        if (caps.supportsTempCompWrite)
+        if (hasTempComp)
         {
             addValue(result.values, context.rowTCompTemp1, QString::number(data.tcT0));
             addValue(result.values, context.rowTCompTemp2, QString::number(data.tcT1));
