@@ -6,6 +6,7 @@
 #include "app/presentation/presenters/devicecontextmenupresenter.h"
 #include "app/presentation/presenters/primarysettingsreadpresenter.h"
 #include "app/presentation/presenters/primarysettingstempcomppresenter.h"
+#include "app/presentation/presenters/primarysettingsvalidationpresenter.h"
 #include "app/presentation/presenters/systeminfotablepresenter.h"
 #include "build_version.h"
 #include <QCloseEvent>
@@ -3017,172 +3018,52 @@ bool MainWindow::verifySettingsTab()
         if (item != nullptr)
             item->setBackground(QBrush(color));
     };
-    auto parseInt = [&](int row, int min, int max, bool* outOk = nullptr) -> int {
-        bool ok = false;
-        const int value = QLocale::c().toInt(textAt(row), &ok);
-        ok = ok && value >= min && value <= max;
-        setRowColor(row, ok ? ::ui::theme::kNormal : ::ui::theme::kError);
-        if (outOk != nullptr)
-            *outOk = ok;
-        return value;
-    };
-    auto parseFixed = [&](int row, bool* outOk = nullptr) -> numeric::fixed {
-        bool ok = true;
-        numeric::fixed value = 0;
-        try
-        {
-            value = numeric::fixed(textAt(row).toStdString());
-            ok = value >= 0;
-        }
-        catch(...)
-        {
-            ok = false;
-        }
-        setRowColor(row, ok ? ::ui::theme::kNormal : ::ui::theme::kError);
-        if (outOk != nullptr)
-            *outOk = ok;
-        return value;
-    };
+    const bool valveOk = (primaryValveCombo == nullptr ||
+                          (valveModeFromCombo(primaryValveCombo) == UiValveMode::WithValve ||
+                           valveModeFromCombo(primaryValveCombo) == UiValveMode::WithoutValve));
+    const bool classOk = (primaryClassCombo != nullptr &&
+                          (deviceClassFromCombo(primaryClassCombo) == UiDeviceClass::Domestic ||
+                           deviceClassFromCombo(primaryClassCombo) == UiDeviceClass::Industrial));
+    const bool sensorOk = (primarySensorCombo != nullptr &&
+                           (sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4 ||
+                            sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CO));
 
-    if (!activate.IsRegistered())
-    {
-        bool okAddrOnly = false;
-        parseInt(kPrimaryRowAddress, 0, 247, &okAddrOnly);
-        setRowColor(kPrimaryRowValveMode, ::ui::theme::kNormal);
-        const bool valveOk = (primaryValveCombo == nullptr ||
-                              (valveModeFromCombo(primaryValveCombo) == UiValveMode::WithValve ||
-                               valveModeFromCombo(primaryValveCombo) == UiValveMode::WithoutValve));
-        settingsTableOk = okAddrOnly && valveOk;
-        tempCompTableOk = true;
-        return settingsTableOk;
-    }
+    app::ui::presenters::PrimarySettingsValidationPresenter::Context context{};
+    context.isRegistered = activate.IsRegistered();
+    context.hasSerialNumberAccess = activate.HasAccess(app::core::access_keys::kSerialNumber);
+    context.hasThresholdsAccess = activate.HasAccess(app::core::access_keys::kThresholds);
+    context.hasTempThresholdsAccess = activate.HasAccess(app::core::access_keys::kTempThresholds);
+    context.hasTempCompAccess = activate.HasAccess(app::core::access_keys::kTempComp);
+    context.hasDeviceClassAccess = activate.HasAccess(app::core::access_keys::kDeviceClass);
+    context.hasSensorTypeAccess = activate.HasAccess(app::core::access_keys::kSensorType);
+    context.methaneSelected = sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4;
+    context.valveValid = valveOk;
+    context.classValid = classOk;
+    context.sensorValid = sensorOk;
+    context.rowAddress = kPrimaryRowAddress;
+    context.rowSerial = kPrimaryRowSerial;
+    context.rowThreshold1 = kPrimaryRowThreshold1;
+    context.rowThreshold2 = kPrimaryRowThreshold2;
+    context.rowOverload = kPrimaryRowOverload;
+    context.rowValveMode = kPrimaryRowValveMode;
+    context.rowTempThreshold1 = kPrimaryRowTempThreshold1;
+    context.rowTempThreshold2 = kPrimaryRowTempThreshold2;
+    context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
+    context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
+    context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
+    context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
+    context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
+    context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
+    context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
+    context.normalColor = ::ui::theme::kNormal;
+    context.errorColor = ::ui::theme::kError;
+    context.textAtRow = textAt;
+    context.setRowColor = setRowColor;
 
-    bool ok = true;
-
-    bool okAddr = false;
-    parseInt(kPrimaryRowAddress, 0, 247, &okAddr);
-    ok &= okAddr;
-
-    if (activate.HasAccess(app::core::access_keys::kSerialNumber))
-    {
-        bool okSn = false;
-        parseInt(kPrimaryRowSerial, 0, 65535, &okSn);
-        ok &= okSn;
-    }
-    else
-    {
-        setRowColor(kPrimaryRowSerial, ::ui::theme::kNormal);
-    }
-
-    if (activate.HasAccess(app::core::access_keys::kThresholds))
-    {
-        bool okP1 = false;
-        bool okP2 = false;
-        bool okPr = false;
-        const numeric::fixed p1 = parseFixed(kPrimaryRowThreshold1, &okP1);
-        const numeric::fixed p2 = parseFixed(kPrimaryRowThreshold2, &okP2);
-        const numeric::fixed pr = parseFixed(kPrimaryRowOverload, &okPr);
-        const bool monotonic = okP1 && okP2 && okPr && p1 < p2 && p2 < pr;
-        if (!monotonic)
-        {
-            setRowColor(kPrimaryRowThreshold1, ::ui::theme::kError);
-            setRowColor(kPrimaryRowThreshold2, ::ui::theme::kError);
-            setRowColor(kPrimaryRowOverload, ::ui::theme::kError);
-        }
-        ok &= monotonic;
-    }
-    else
-    {
-        setRowColor(kPrimaryRowThreshold1, ::ui::theme::kNormal);
-        setRowColor(kPrimaryRowThreshold2, ::ui::theme::kNormal);
-        setRowColor(kPrimaryRowOverload, ::ui::theme::kNormal);
-    }
-
-    ok &= (primaryValveCombo == nullptr ||
-           (valveModeFromCombo(primaryValveCombo) == UiValveMode::WithValve ||
-            valveModeFromCombo(primaryValveCombo) == UiValveMode::WithoutValve));
-    if (activate.HasAccess(app::core::access_keys::kDeviceClass))
-        ok &= (primaryClassCombo != nullptr &&
-               (deviceClassFromCombo(primaryClassCombo) == UiDeviceClass::Domestic ||
-                deviceClassFromCombo(primaryClassCombo) == UiDeviceClass::Industrial));
-    if (activate.HasAccess(app::core::access_keys::kSensorType))
-        ok &= (primarySensorCombo != nullptr &&
-               (sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4 ||
-                sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CO));
-
-    const bool methane = sensorTypeFromCombo(primarySensorCombo) == UiSensorType::CH4;
-    if (methane && activate.HasAccess(app::core::access_keys::kTempThresholds))
-    {
-        bool okT1 = false;
-        bool okT2 = false;
-        const int t1 = parseInt(kPrimaryRowTempThreshold1, -127, 127, &okT1);
-        const int t2 = parseInt(kPrimaryRowTempThreshold2, -127, 127, &okT2);
-        const bool tempThresholdOk = okT1 && okT2 && t1 < t2;
-        if (!tempThresholdOk)
-        {
-            setRowColor(kPrimaryRowTempThreshold1, ::ui::theme::kError);
-            setRowColor(kPrimaryRowTempThreshold2, ::ui::theme::kError);
-        }
-        ok &= tempThresholdOk;
-    }
-    else
-    {
-        setRowColor(kPrimaryRowTempThreshold1, ::ui::theme::kNormal);
-        setRowColor(kPrimaryRowTempThreshold2, ::ui::theme::kNormal);
-    }
-
-    if (methane && activate.HasAccess(app::core::access_keys::kTempComp))
-    {
-        bool okTcT1 = false;
-        bool okTcT2 = false;
-        bool okTcT3 = false;
-        const int tcT1 = parseInt(kPrimaryRowTCompTemp1, 0, 127, &okTcT1);
-        const int tcT2 = parseInt(kPrimaryRowTCompTemp2, 0, 127, &okTcT2);
-        const int tcT3 = parseInt(kPrimaryRowTCompTemp3, 0, 127, &okTcT3);
-        bool okC1 = false;
-        bool okC2 = false;
-        bool okC3 = false;
-        bool okC4 = false;
-        const numeric::fixed c1 = parseFixed(kPrimaryRowTCompCoeff1, &okC1);
-        const numeric::fixed c2 = parseFixed(kPrimaryRowTCompCoeff2, &okC2);
-        const numeric::fixed c3 = parseFixed(kPrimaryRowTCompCoeff3, &okC3);
-        const numeric::fixed c4 = parseFixed(kPrimaryRowTCompCoeff4, &okC4);
-        const bool tOk = okTcT1 && okTcT2 && okTcT3 && tcT1 < tcT2 && tcT2 < tcT3;
-        const bool cOk = okC1 && okC2 && okC3 && okC4 &&
-                         c1 > numeric::fixed(0) &&
-                         c2 > numeric::fixed(0) &&
-                         c3 > numeric::fixed(0) &&
-                         c4 > numeric::fixed(0);
-        tempCompTableOk = tOk && cOk;
-        if (!tOk)
-        {
-            setRowColor(kPrimaryRowTCompTemp1, ::ui::theme::kError);
-            setRowColor(kPrimaryRowTCompTemp2, ::ui::theme::kError);
-            setRowColor(kPrimaryRowTCompTemp3, ::ui::theme::kError);
-        }
-        if (!cOk)
-        {
-            setRowColor(kPrimaryRowTCompCoeff1, ::ui::theme::kError);
-            setRowColor(kPrimaryRowTCompCoeff2, ::ui::theme::kError);
-            setRowColor(kPrimaryRowTCompCoeff3, ::ui::theme::kError);
-            setRowColor(kPrimaryRowTCompCoeff4, ::ui::theme::kError);
-        }
-        ok &= tempCompTableOk;
-    }
-    else
-    {
-        tempCompTableOk = true;
-        setRowColor(kPrimaryRowTCompTemp1, ::ui::theme::kNormal);
-        setRowColor(kPrimaryRowTCompTemp2, ::ui::theme::kNormal);
-        setRowColor(kPrimaryRowTCompTemp3, ::ui::theme::kNormal);
-        setRowColor(kPrimaryRowTCompCoeff1, ::ui::theme::kNormal);
-        setRowColor(kPrimaryRowTCompCoeff2, ::ui::theme::kNormal);
-        setRowColor(kPrimaryRowTCompCoeff3, ::ui::theme::kNormal);
-        setRowColor(kPrimaryRowTCompCoeff4, ::ui::theme::kNormal);
-    }
-
-    settingsTableOk = ok;
-    return ok;
+    const auto result = app::ui::presenters::PrimarySettingsValidationPresenter::Evaluate(context);
+    tempCompTableOk = result.tempCompTableOk;
+    settingsTableOk = result.settingsTableOk;
+    return settingsTableOk;
 }
 
 void MainWindow::verifyCalibrationTab()
