@@ -647,8 +647,7 @@ void MainWindow::applyPolledDeviceCountToTables()
 
     resetTableVHeader(ui->workModeTableWidget);
     resetTableVHeader(ui->calibrationTableWidget);
-    pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->workModeTableWidget));
-    pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->calibrationTableWidget));
+    redrawAllPollingTables();
     syncExcludedRowInteractivity();
 }
 
@@ -2102,10 +2101,7 @@ void MainWindow::resetWriteCalibAllState()
         excluded = excludedBackupForSelection;
         excludedBackupForSelection.clear();
         selectionCalibrationInProgress = false;
-        if (ui->tabWidget->currentIndex() == Tabs::workModeTab)
-            pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->workModeTableWidget));
-        else if (ui->tabWidget->currentIndex() == Tabs::calibrationTab)
-            pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->calibrationTableWidget));
+        redrawPollingTableForTab(ui->tabWidget->currentIndex());
         syncExcludedRowInteractivity();
         gasMixRadioButtons();
     }
@@ -2313,6 +2309,17 @@ MainWindow::makePollingRowStyleContext(QTableWidget* table)
         [this](int index) { return sgitemArr.at(index)->IsDeprecatedProtocol(); }};
 }
 
+void MainWindow::redrawPollingTableForTab(int tabIndex)
+{
+    redrawPollingTableForTab(tabIndex);
+}
+
+void MainWindow::redrawAllPollingTables()
+{
+    pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->workModeTableWidget));
+    pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->calibrationTableWidget));
+}
+
 void MainWindow::handleRangeOperationMode(int addr)
 {
     app::ui::controllers::RangeOperationDispatcher::Context context{};
@@ -2486,10 +2493,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
                     setRowExcluded(row, true);
 
                 const int tabIndex = ui->tabWidget->currentIndex();
-                if (tabIndex == Tabs::workModeTab)
-                    pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->workModeTableWidget));
-                else if (tabIndex == Tabs::calibrationTab)
-                    pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->calibrationTableWidget));
+                redrawPollingTableForTab(tabIndex);
                 syncExcludedRowInteractivity();
                 if (tabIndex == Tabs::calibrationTab)
                     gasMixRadioButtons();

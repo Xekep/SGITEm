@@ -215,6 +215,8 @@ private:
         int activeMaxIndex);
     app::ui::presenters::PollingRowStylePresenter::RedrawContext makePollingRowStyleContext(
         QTableWidget* table);
+    void redrawPollingTableForTab(int tabIndex);
+    void redrawAllPollingTables();
     void tickSettingsPolling(bool portOpen, bool settingsTabActive, int index, int addr);
     app::features::polling::PollingFeature::SettingsContext makeSettingsTickContext(
         bool portOpen, bool settingsTabActive, int index, int addr);
