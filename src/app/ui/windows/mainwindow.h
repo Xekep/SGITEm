@@ -46,6 +46,7 @@
 #include "app/presentation/presenters/settingspresenter.h"
 #include "app/presentation/presenters/pollingpresenter.h"
 #include "app/presentation/presenters/writeoperationspresenter.h"
+#include "app/presentation/presenters/calibrationwritepresenter.h"
 #include "app/presentation/presenters/operationqueuepresenter.h"
 #include "app/presentation/presenters/statusbarpresenter.h"
 #include "app/presentation/presenters/resetpresenter.h"
@@ -130,6 +131,7 @@ private:
     app::ui::presenters::SettingsPresenter settingsPresenter;
     app::ui::presenters::PollingPresenter pollingPresenter;
     app::ui::presenters::WriteOperationsPresenter writeOperationsPresenter;
+    app::ui::presenters::CalibrationWritePresenter calibrationWritePresenter;
     app::ui::presenters::OperationQueuePresenter operationQueuePresenter;
     app::ui::presenters::StatusBarPresenter statusBarPresenter;
     app::ui::presenters::ResetPresenter resetPresenter;

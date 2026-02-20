@@ -1,0 +1,63 @@
+#ifndef APP_UI_PRESENTERS_CALIBRATIONWRITEPRESENTER_H
+#define APP_UI_PRESENTERS_CALIBRATIONWRITEPRESENTER_H
+
+#include <functional>
+#include <memory>
+#include <vector>
+
+#include <QString>
+#include <QVector>
+
+#include "workflow/workflowcontroller.h"
+#include "domain/sgitem.h"
+#include "domain/sgitemdata.h"
+#include "domain/fixed.h"
+
+namespace app::ui::presenters
+{
+class CalibrationWritePresenter
+{
+public:
+    struct SingleCalibrationContext
+    {
+        app::workflow::WorkflowController& workflow;
+        int currentGasMix = 0;
+        uint orgId = 0;
+
+        std::function<domain::DeviceState(int)> getState;
+        std::function<void(int)> requestData;
+        std::function<std::unique_ptr<domain::SgitemData>(int)> getResult;
+        std::function<std::vector<numeric::fixed>(int)> gasMixValuesForSensor;
+        std::function<void(int, numeric::fixed, uint)> setGasMix1;
+        std::function<void(int, numeric::fixed, uint)> setGasMix2;
+        std::function<void(int, numeric::fixed, uint)> setGasMix3;
+        std::function<void(bool)> verifyData;
+    };
+
+    struct BatchCalibrationContext
+    {
+        app::workflow::WorkflowController& workflow;
+        const QVector<int>& excluded;
+        const QVector<int>& targetRows;
+        int calibrationDeviceCount = 0;
+        int baseAddr = 0;
+        int currentGasMix = 0;
+        uint orgId = 0;
+
+        std::function<domain::DeviceState(int)> getState;
+        std::function<void(int)> requestData;
+        std::function<std::unique_ptr<domain::SgitemData>(int)> getResult;
+        std::function<std::vector<numeric::fixed>(int)> gasMixValuesForSensor;
+        std::function<void(int, numeric::fixed, uint)> setGasMix1;
+        std::function<void(int, numeric::fixed, uint)> setGasMix2;
+        std::function<void(int, numeric::fixed, uint)> setGasMix3;
+        std::function<void(const QString&, bool)> onDataSent;
+        std::function<void()> onEndSending;
+    };
+
+    void TickSingle(SingleCalibrationContext& context) const;
+    void TickBatch(BatchCalibrationContext& context) const;
+};
+} // namespace app::ui::presenters
+
+#endif // APP_UI_PRESENTERS_CALIBRATIONWRITEPRESENTER_H

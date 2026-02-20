@@ -2183,7 +2183,7 @@ void MainWindow::handleWriteCalibMode()
         return;
     }
 
-    app::ui::presenters::WriteOperationsPresenter::CalibWriteContext context{
+    app::ui::presenters::CalibrationWritePresenter::SingleCalibrationContext context{
         workflow,
         currentGasMix,
         static_cast<uint>(activate.GetOrgID()),
@@ -2196,14 +2196,14 @@ void MainWindow::handleWriteCalibMode()
         [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings3(value, orgId); },
         [this](bool success) { verifyData(success); }
     };
-    writeOperationsPresenter.TickCalibWrite(context);
+    calibrationWritePresenter.TickSingle(context);
     if (workflow.currentMode == app::workflow::Mode::SendRequestData)
         releaseExclusiveWriteWindow();
 }
 
 void MainWindow::handleWriteCalibAllMode(int addr)
 {
-    app::ui::presenters::WriteOperationsPresenter::CalibAllWriteContext context{
+    app::ui::presenters::CalibrationWritePresenter::BatchCalibrationContext context{
         workflow,
         excluded,
         calibrationTargetRowsInProgress,
@@ -2221,7 +2221,7 @@ void MainWindow::handleWriteCalibAllMode(int addr)
         [this](const QString& text, bool success) { dataSent(text, success); },
         [this]() { emit endDataSending(); }
     };
-    writeOperationsPresenter.TickCalibAllWrite(context);
+    calibrationWritePresenter.TickBatch(context);
 }
 
 void MainWindow::togglePollRow(int row)

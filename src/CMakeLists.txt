@@ -111,6 +111,7 @@ set(SGITEM_SOURCES
     app/presentation/presenters/settingspresenter.cpp
     app/presentation/presenters/pollingpresenter.cpp
     app/presentation/presenters/writeoperationspresenter.cpp
+    app/presentation/presenters/calibrationwritepresenter.cpp
     app/presentation/presenters/operationqueuepresenter.cpp
     app/presentation/presenters/statusbarpresenter.cpp
     app/presentation/presenters/resetpresenter.cpp
@@ -163,6 +164,7 @@ set(SGITEM_HEADERS
     app/presentation/presenters/settingspresenter.h
     app/presentation/presenters/pollingpresenter.h
     app/presentation/presenters/writeoperationspresenter.h
+    app/presentation/presenters/calibrationwritepresenter.h
     app/presentation/presenters/operationqueuepresenter.h
     app/presentation/presenters/statusbarpresenter.h
     app/presentation/presenters/resetpresenter.h
