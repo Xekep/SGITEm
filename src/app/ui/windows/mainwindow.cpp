@@ -2140,20 +2140,38 @@ void MainWindow::runPollingFlowForActiveTab(int tabIndex,
 
 void MainWindow::handleRangeOperationMode(int addr)
 {
-    const app::ui::controllers::RangeOperationController::Context context{
-        workflow.currentMode,
-        addr,
-        [this](int targetAddr) { handleResetDeviceMode(targetAddr); },
-        [this](int targetAddr) { handleWriteTempDataMode(targetAddr); },
-        [this]() { handleResetCalibrationMode(); },
-        [this]() { handleResetCountersMode(); },
-        [this]() { handleResetLifetimeMode(); },
-        [this]() { handleWaitWriteOkMode(); },
-        [this]() { handleWriteCalibMode(); },
-        [this](int targetAddr) { handleWriteCalibAllMode(targetAddr); },
-        [this]() { handleResetAllDevicesMode(); }
-    };
-    rangeOperationController.Dispatch(context);
+    switch (workflow.currentMode)
+    {
+    case app::workflow::Mode::ResetDevice:
+        handleResetDeviceMode(addr);
+        break;
+    case app::workflow::Mode::WriteTempData:
+        handleWriteTempDataMode(addr);
+        break;
+    case app::workflow::Mode::ResetCalibration:
+        handleResetCalibrationMode();
+        break;
+    case app::workflow::Mode::ResetCounters:
+        handleResetCountersMode();
+        break;
+    case app::workflow::Mode::ResetTempData:
+        handleResetLifetimeMode();
+        break;
+    case app::workflow::Mode::WaitWriteOk:
+        handleWaitWriteOkMode();
+        break;
+    case app::workflow::Mode::WriteCalib:
+        handleWriteCalibMode();
+        break;
+    case app::workflow::Mode::WriteCalibAll:
+        handleWriteCalibAllMode(addr);
+        break;
+    case app::workflow::Mode::ResetAllDevices:
+        handleResetAllDevicesMode();
+        break;
+    default:
+        break;
+    }
 }
 
 void MainWindow::handleWriteTempDataMode(int addr)
