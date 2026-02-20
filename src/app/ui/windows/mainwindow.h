@@ -214,8 +214,13 @@ private:
         int activeDeviceCount,
         int activeMaxIndex);
     void tickSettingsPolling(bool portOpen, bool settingsTabActive, int index, int addr);
+    app::features::polling::PollingFeature::SettingsContext makeSettingsTickContext(
+        bool portOpen, bool settingsTabActive, int index, int addr);
     void tickPollingForInactiveTabs(bool portOpen);
+    app::features::polling::PollingFeature::RangeContext makeInactiveRangeTickContext(bool portOpen);
     void tickPollingForActiveTab(bool portOpen, int tabIndex);
+    app::features::polling::PollingFeature::RangeContext makeActiveRangeTickContext(
+        bool portOpen, int tabIndex);
     void handleResetCalibrationMode();
     void handleResetCountersMode();
     void handleResetLifetimeMode();

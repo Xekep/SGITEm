@@ -3412,7 +3412,14 @@ void MainWindow::timerOverflow1()
 
 void MainWindow::tickSettingsPolling(bool portOpen, bool settingsTabActive, int index, int addr)
 {
-    app::features::polling::PollingFeature::SettingsContext context{
+    auto context = makeSettingsTickContext(portOpen, settingsTabActive, index, addr);
+    pollingFeature.TickSettings(context);
+}
+
+app::features::polling::PollingFeature::SettingsContext
+MainWindow::makeSettingsTickContext(bool portOpen, bool settingsTabActive, int index, int addr)
+{
+    return app::features::polling::PollingFeature::SettingsContext{
         portOpen,
         settingsTabActive,
         index,
@@ -3425,7 +3432,6 @@ void MainWindow::tickSettingsPolling(bool portOpen, bool settingsTabActive, int 
         [this](int sessionIndex, int targetAddr) { handleSettingsTabFlow(sessionIndex, targetAddr); },
         [this]() { refreshActionButtonsState(); }
     };
-    pollingFeature.TickSettings(context);
 }
 
 void MainWindow::handleSettingsTabFlow(int index, int addr)
@@ -3474,7 +3480,14 @@ void MainWindow::timerOverflow2()
 
 void MainWindow::tickPollingForInactiveTabs(bool portOpen)
 {
-    app::features::polling::PollingFeature::RangeContext inactiveContext{
+    auto inactiveContext = makeInactiveRangeTickContext(portOpen);
+    pollingFeature.TickRange(inactiveContext);
+}
+
+app::features::polling::PollingFeature::RangeContext
+MainWindow::makeInactiveRangeTickContext(bool portOpen)
+{
+    return app::features::polling::PollingFeature::RangeContext{
         portOpen,
         false,
         workflow,
@@ -3485,10 +3498,16 @@ void MainWindow::tickPollingForInactiveTabs(bool portOpen)
         []() {},
         [this]() { refreshActionButtonsState(); }
     };
-    pollingFeature.TickRange(inactiveContext);
 }
 
 void MainWindow::tickPollingForActiveTab(bool portOpen, int tabIndex)
+{
+    auto context = makeActiveRangeTickContext(portOpen, tabIndex);
+    pollingFeature.TickRange(context);
+}
+
+app::features::polling::PollingFeature::RangeContext
+MainWindow::makeActiveRangeTickContext(bool portOpen, int tabIndex)
 {
     const int activeDeviceCount = activePollDeviceCountForTab(tabIndex);
     const int activeMaxIndex = activeDeviceCount - 1;
@@ -3497,7 +3516,7 @@ void MainWindow::tickPollingForActiveTab(bool portOpen, int tabIndex)
     const int addr = pollBaseAddressCurrent;
     auto* table = tabIndex == Tabs::workModeTab ? ui->workModeTableWidget : ui->calibrationTableWidget;
 
-    app::features::polling::PollingFeature::RangeContext context{
+    return app::features::polling::PollingFeature::RangeContext{
         portOpen,
         true,
         workflow,
@@ -3510,7 +3529,6 @@ void MainWindow::tickPollingForActiveTab(bool portOpen, int tabIndex)
         [this, addr]() { handleRangeOperationMode(addr); },
         [this]() { refreshActionButtonsState(); }
     };
-    pollingFeature.TickRange(context);
 }
 
 void MainWindow::aboutButton()
