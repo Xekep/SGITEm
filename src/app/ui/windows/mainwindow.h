@@ -42,6 +42,7 @@
 #include "app/ui/trend/trendwindow.h"
 #include "app/ui/systeminfo/systeminfowindow.h"
 #include "app/presentation/controllers/devicepollingcontroller.h"
+#include "app/presentation/controllers/contextmenucoordinator.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
 #include "app/presentation/controllers/rangeoperationdispatcher.h"
 #include "app/presentation/controllers/tabflowcoordinator.h"
@@ -131,6 +132,7 @@ private:
     QTimer* timer1 = nullptr;
     QTimer* timer2 = nullptr;
     app::ui::controllers::DevicePollingController pollingController;
+    app::ui::controllers::ContextMenuCoordinator contextMenuCoordinator;
     app::ui::controllers::OperationQueueController operationQueue;
     app::ui::controllers::RangeOperationDispatcher rangeOperationDispatcher;
     app::ui::controllers::TabFlowCoordinator tabFlowCoordinator;

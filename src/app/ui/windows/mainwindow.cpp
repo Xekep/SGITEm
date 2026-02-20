@@ -3,7 +3,6 @@
 #include "app/ui/windowchrome.h"
 #include "app/core/chart.h"
 #include "app/core/accesskeys.h"
-#include "app/presentation/presenters/devicecontextmenupresenter.h"
 #include "build_version.h"
 #include <QCloseEvent>
 #include <QMouseEvent>
@@ -390,7 +389,6 @@ void MainWindow::showWorkContextMenuForRow(int row, QTableWidget* table, const Q
     if (row < 0 || row >= static_cast<int>(sgitemArr.size()) || table == nullptr)
         return;
 
-    const uint addr = static_cast<uint>(row + pollBaseAddressCurrent);
     if (!sgitemArr.at(row)->GetState().Connected || excluded.contains(row))
         return;
 
@@ -398,24 +396,16 @@ void MainWindow::showWorkContextMenuForRow(int row, QTableWidget* table, const Q
     if (buff == nullptr)
         return;
 
-    app::ui::presenters::DeviceContextMenuPresenter::WorkMenuContext context;
+    app::ui::controllers::ContextMenuCoordinator::WorkContext context;
+    context.row = row;
+    context.pollBaseAddress = pollBaseAddressCurrent;
+    context.table = table;
+    context.pos = pos;
     context.serial = buff->Snum;
     context.canShowSystemInfo = activate.HasAccess(app::core::access_keys::kSystemInfo);
-
-    const auto action = app::ui::presenters::DeviceContextMenuPresenter::ShowWorkMenu(
-        this, table, pos, context);
-    if (!action.has_value())
-        return;
-
-    switch (*action)
-    {
-    case app::ui::presenters::DeviceContextMenuPresenter::WorkAction::ShowSystemInfo:
-        openSystemInfoWindowForRow(row);
-        break;
-    case app::ui::presenters::DeviceContextMenuPresenter::WorkAction::ResetDevice:
-        resetDeviceMenu(addr);
-        break;
-    }
+    context.onShowSystemInfo = [this](int targetRow) { openSystemInfoWindowForRow(targetRow); };
+    context.onResetDevice = [this](uint addr) { resetDeviceMenu(addr); };
+    contextMenuCoordinator.HandleWorkMenu(context, this);
 }
 
 void MainWindow::showCalibrationContextMenuForRow(int row, QTableWidget* table, const QPoint& pos)
@@ -425,12 +415,6 @@ void MainWindow::showCalibrationContextMenuForRow(int row, QTableWidget* table, 
     if (excluded.contains(row))
         return;
 
-    const uint addr = static_cast<uint>(row + pollBaseAddressCurrent);
-    if (!table->selectionModel()->isRowSelected(row, QModelIndex()))
-    {
-        table->clearSelection();
-        table->selectRow(row);
-    }
     if (!sgitemArr.at(row)->GetState().Connected)
         return;
 
@@ -438,41 +422,30 @@ void MainWindow::showCalibrationContextMenuForRow(int row, QTableWidget* table, 
     if (buff == nullptr)
         return;
 
-    int pgsNumber = 1;
-    if (currentGasMix == GasMixTable::GasMix2)
-        pgsNumber = 2;
-    else if (currentGasMix == GasMixTable::GasMix3)
-        pgsNumber = 3;
-
-    const bool hideCalibrateByPgs =
-        (buff->Type.SensorType == FLAG_CO_TYPE && currentGasMix == GasMixTable::GasMix3);
-
-    app::ui::presenters::DeviceContextMenuPresenter::CalibrationMenuContext context;
+    app::ui::controllers::ContextMenuCoordinator::CalibrationContext context;
+    context.row = row;
+    context.pollBaseAddress = pollBaseAddressCurrent;
+    context.table = table;
+    context.pos = pos;
     context.serial = buff->Snum;
-    context.pgsNumber = pgsNumber;
-    context.showCalibrateByPgs = !hideCalibrateByPgs;
+    context.sensorType = buff->Type.SensorType;
+    context.currentGasMix = currentGasMix;
+    context.gasMix2Value = GasMixTable::GasMix2;
+    context.gasMix3Value = GasMixTable::GasMix3;
+    context.coSensorTypeFlag = FLAG_CO_TYPE;
     context.canShowSystemInfo = activate.HasAccess(app::core::access_keys::kSystemInfo);
-
-    const auto action = app::ui::presenters::DeviceContextMenuPresenter::ShowCalibrationMenu(
-        this, table, pos, context);
-    if (!action.has_value())
-        return;
-
-    switch (*action)
-    {
-    case app::ui::presenters::DeviceContextMenuPresenter::CalibrationAction::CalibrateCurrentPgs:
-        calibrateAll();
-        break;
-    case app::ui::presenters::DeviceContextMenuPresenter::CalibrationAction::ResetCalibration:
-        resetCalibrationMenu(static_cast<uint>(row));
-        break;
-    case app::ui::presenters::DeviceContextMenuPresenter::CalibrationAction::ShowSystemInfo:
-        openSystemInfoWindowForRow(row);
-        break;
-    case app::ui::presenters::DeviceContextMenuPresenter::CalibrationAction::ResetDevice:
-        resetDeviceMenu(addr);
-        break;
-    }
+    context.onEnsureRowSelected = [table](int targetRow) {
+        if (!table->selectionModel()->isRowSelected(targetRow, QModelIndex()))
+        {
+            table->clearSelection();
+            table->selectRow(targetRow);
+        }
+    };
+    context.onCalibrateCurrentPgs = [this]() { calibrateAll(); };
+    context.onResetCalibration = [this](uint targetRow) { resetCalibrationMenu(targetRow); };
+    context.onShowSystemInfo = [this](int targetRow) { openSystemInfoWindowForRow(targetRow); };
+    context.onResetDevice = [this](uint addr) { resetDeviceMenu(addr); };
+    contextMenuCoordinator.HandleCalibrationMenu(context, this);
 }
 
 void MainWindow::initUI()
