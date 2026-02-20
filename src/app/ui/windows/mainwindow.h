@@ -16,7 +16,6 @@
 #include <QHeaderView>
 #include <QByteArray>
 #include <QMap>
-#include <QPointer>
 #include <QString>
 #include <QComboBox>
 #include <QSpinBox>
