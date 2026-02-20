@@ -2518,37 +2518,27 @@ void MainWindow::tabChanged(int index)
         sgitemArr.at(kDedicatedDeviceSessionIndex)->Disconnect();
     }
 
-    QTableWidget* table;
-    switch(index)
+    QTableWidget* table = nullptr;
+    if (index == Tabs::workModeTab)
+        table = ui->workModeTableWidget;
+    else if (index == Tabs::calibrationTab)
+        table = ui->calibrationTableWidget;
+    else
     {
-        case Tabs::workModeTab:
-            table = ui->workModeTableWidget;
-            resetTableVHeader(ui->workModeTableWidget, false);
-            if (!switchingBetweenPollingTabs)
-            {
-                workflow.currentMode = app::workflow::Mode::SendRequestData;
-                pollingController.Reset();
-            }
-            timer2->start(kPollDriverTickMs);
-            break;
-        case Tabs::calibrationTab:
-            table = ui->calibrationTableWidget;
-            resetTableVHeader(ui->calibrationTableWidget, false);
-            if (!switchingBetweenPollingTabs)
-            {
-                workflow.currentMode = app::workflow::Mode::SendRequestData;
-                pollingController.Reset();
-            }
-            timer2->start(kPollDriverTickMs);
-            break;
-        default:
-            workflow.currentMode = app::workflow::Mode::SendRequestData;
-            refreshAddressControlPanel();
-            refreshActionButtonsState();
-            lastTabIndex = index;
-            return;
-            break;
+        workflow.currentMode = app::workflow::Mode::SendRequestData;
+        refreshAddressControlPanel();
+        refreshActionButtonsState();
+        lastTabIndex = index;
+        return;
     }
+
+    resetTableVHeader(table, false);
+    if (!switchingBetweenPollingTabs)
+    {
+        workflow.currentMode = app::workflow::Mode::SendRequestData;
+        pollingController.Reset();
+    }
+    timer2->start(kPollDriverTickMs);
 
     if (!switchingBetweenPollingTabs)
     {
@@ -2560,8 +2550,7 @@ void MainWindow::tabChanged(int index)
     }
 
     pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(table));
-    if(index == Tabs::workModeTab || index == Tabs::calibrationTab)
-        syncExcludedRowInteractivity();
+    syncExcludedRowInteractivity();
     applyPolledDeviceCountToTables();
     if(index == Tabs::calibrationTab)
         gasMixRadioButtons();
