@@ -5,6 +5,7 @@
 #include <QTableWidget>
 #include <QStringList>
 
+#include "app/ui/theme.h"
 #include "device/devicesession.h"
 #include "domain/sgitemdata.h"
 
@@ -15,8 +16,15 @@ void SystemInfoTablePresenter::Clear(QTableWidget* table)
     if (table == nullptr)
         return;
 
+    const QColor normalBg = table->palette().base().color();
     for (int i = 0; i < table->rowCount(); ++i)
-        table->item(i, 0)->setText("");
+    {
+        auto* item = table->item(i, 0);
+        if (item == nullptr)
+            continue;
+        item->setText("");
+        item->setBackground(normalBg);
+    }
 }
 
 void SystemInfoTablePresenter::Populate(QTableWidget* table,
@@ -31,6 +39,22 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
     const bool hasTempComp = caps.supportsTempCompWrite;
     const bool hasTempThresholds = caps.supportsTempThresholds;
     QString str;
+    const QColor normalBg = table->palette().base().color();
+    const QColor errorBg = ::ui::theme::kError;
+
+    const auto setFixedWithParseState = [&](int row,
+                                            numeric::fixed value,
+                                            domain::SgitemData::ParseError parseError)
+    {
+        auto* item = table->item(row, 0);
+        if (item == nullptr)
+            return;
+
+        const bool hasParseError = data.HasParseError(parseError);
+        item->setText(hasParseError ? QStringLiteral("NaN")
+                                    : QString::fromStdString(value.toString(4)));
+        item->setBackground(hasParseError ? errorBg : normalBg);
+    };
 
     QString versionText;
     if (hasExtendedInfo)
@@ -42,16 +66,16 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
     table->item(0, 0)->setTextAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     table->verticalHeader()->resizeSection(0, 44);
 
-    table->item(1, 0)->setText(QString::fromStdString(data.PGS0.toString(4)));
-    table->item(2, 0)->setText(QString::fromStdString(data.uPGS0.toString(4)));
-    table->item(3, 0)->setText(QString::fromStdString(data.PGS1.toString(4)));
-    table->item(4, 0)->setText(QString::fromStdString(data.uPGS1.toString(4)));
-    table->item(5, 0)->setText(QString::fromStdString(data.PGS2.toString(4)));
-    table->item(6, 0)->setText(QString::fromStdString(data.uPGS2.toString(4)));
-    table->item(7, 0)->setText(QString::fromStdString(data.A1.toString(4)));
-    table->item(8, 0)->setText(QString::fromStdString(data.B1.toString(4)));
-    table->item(9, 0)->setText(QString::fromStdString(data.A2.toString(4)));
-    table->item(10, 0)->setText(QString::fromStdString(data.B2.toString(4)));
+    setFixedWithParseState(1, data.PGS0, domain::SgitemData::ParseErrorPGS0);
+    setFixedWithParseState(2, data.uPGS0, domain::SgitemData::ParseErrorUPGS0);
+    setFixedWithParseState(3, data.PGS1, domain::SgitemData::ParseErrorPGS1);
+    setFixedWithParseState(4, data.uPGS1, domain::SgitemData::ParseErrorUPGS1);
+    setFixedWithParseState(5, data.PGS2, domain::SgitemData::ParseErrorPGS2);
+    setFixedWithParseState(6, data.uPGS2, domain::SgitemData::ParseErrorUPGS2);
+    setFixedWithParseState(7, data.A1, domain::SgitemData::ParseErrorA1);
+    setFixedWithParseState(8, data.B1, domain::SgitemData::ParseErrorB1);
+    setFixedWithParseState(9, data.A2, domain::SgitemData::ParseErrorA2);
+    setFixedWithParseState(10, data.B2, domain::SgitemData::ParseErrorB2);
 
     const QString format = QString::fromUtf8(u8"орг.: %1, тип: %2");
     QString inf1;
@@ -199,6 +223,17 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
     table->item(27, 0)->setText(hasTempComp ? QString::number(data.tcT0) : "N/A");
     table->item(28, 0)->setText(hasTempComp ? QString::number(data.tcT1) : "N/A");
     table->item(29, 0)->setText(hasTempComp ? QString::number(data.tcT2) : "N/A");
+
+    // Re-apply NaN highlighting for values represented as text.
+    for (int row = 0; row < table->rowCount(); ++row)
+    {
+        auto* item = table->item(row, 0);
+        if (item == nullptr)
+            continue;
+        const QString text = item->text().trimmed();
+        const bool isNaN = text.compare("NaN", Qt::CaseInsensitive) == 0;
+        item->setBackground(isNaN ? errorBg : normalBg);
+    }
 }
 } // namespace app::ui::presenters
 
