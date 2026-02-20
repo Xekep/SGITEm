@@ -623,8 +623,8 @@ void MainWindow::applyPolledDeviceCountToTables()
 
     workTableResetVHeader();
     calibTableResetVHeader();
-    rowsColorRedraw(ui->workModeTableWidget);
-    rowsColorRedraw(ui->calibrationTableWidget);
+    pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->workModeTableWidget));
+    pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->calibrationTableWidget));
     syncExcludedRowInteractivity();
 }
 
@@ -1662,22 +1662,22 @@ void MainWindow::setRowExcluded(int row, bool exclude)
             excluded.append(row);
         if (row < ui->workModeTableWidget->rowCount())
         {
-            clearRow(ui->workModeTableWidget, row);
-            setRowColor(ui->workModeTableWidget, row, ::ui::theme::kDisabled);
+            pollingRowStylePresenter.ClearRow(ui->workModeTableWidget, row);
+            pollingRowStylePresenter.SetRowColor(ui->workModeTableWidget, row, ::ui::theme::kDisabled);
         }
         if (row < ui->calibrationTableWidget->rowCount())
         {
-            clearRow(ui->calibrationTableWidget, row);
-            setRowColor(ui->calibrationTableWidget, row, ::ui::theme::kDisabled);
+            pollingRowStylePresenter.ClearRow(ui->calibrationTableWidget, row);
+            pollingRowStylePresenter.SetRowColor(ui->calibrationTableWidget, row, ::ui::theme::kDisabled);
         }
     }
     else
     {
         excluded.removeAll(row);
         if (row < ui->workModeTableWidget->rowCount())
-            setRowColor(ui->workModeTableWidget, row, ::ui::theme::kNormal);
+            pollingRowStylePresenter.SetRowColor(ui->workModeTableWidget, row, ::ui::theme::kNormal);
         if (row < ui->calibrationTableWidget->rowCount())
-            setRowColor(ui->calibrationTableWidget, row, ::ui::theme::kNormal);
+            pollingRowStylePresenter.SetRowColor(ui->calibrationTableWidget, row, ::ui::theme::kNormal);
     }
 }
 
@@ -2079,9 +2079,9 @@ void MainWindow::resetWriteCalibAllState()
         excludedBackupForSelection.clear();
         selectionCalibrationInProgress = false;
         if (ui->tabWidget->currentIndex() == Tabs::workModeTab)
-            rowsColorRedraw(ui->workModeTableWidget);
+            pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->workModeTableWidget));
         else if (ui->tabWidget->currentIndex() == Tabs::calibrationTab)
-            rowsColorRedraw(ui->calibrationTableWidget);
+            pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->calibrationTableWidget));
         syncExcludedRowInteractivity();
         gasMixRadioButtons();
     }
@@ -2262,7 +2262,7 @@ MainWindow::makePollingPresenterContext(int tabIndex,
             statusBarPresenter.ClearQuery();
             setResponseNA();
         },
-        [this, table](int) { rowsColorRedraw(table); },
+        [this, table](int) { pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(table)); },
         [this](int absoluteAddr) {
             setOperationPendingStatus("Подключение к датчику " + QString::number(absoluteAddr));
         },
@@ -2275,6 +2275,18 @@ MainWindow::makePollingPresenterContext(int tabIndex,
         [this, addr, table](int index) { handlePollingNoReply(addr, table, index); },
         [this, tabIndex](int index) { handlePollingAfterResponse(tabIndex, index); }
     };
+}
+
+app::ui::presenters::PollingRowStylePresenter::RedrawContext
+MainWindow::makePollingRowStyleContext(QTableWidget* table)
+{
+    return app::ui::presenters::PollingRowStylePresenter::RedrawContext{
+        table,
+        &excluded,
+        &noReplyRows,
+        workflow.pollIndex,
+        [this](int index) { return sgitemArr.at(index)->GetState().Connected; },
+        [this](int index) { return sgitemArr.at(index)->IsDeprecatedProtocol(); }};
 }
 
 void MainWindow::handleRangeOperationMode(int addr)
@@ -2380,9 +2392,9 @@ void MainWindow::togglePollRow(int row)
 
     const int tabIndex = ui->tabWidget->currentIndex();
     if (tabIndex == Tabs::workModeTab)
-        rowsColorRedraw(ui->workModeTableWidget);
+        pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->workModeTableWidget));
     else if (tabIndex == Tabs::calibrationTab)
-        rowsColorRedraw(ui->calibrationTableWidget);
+        pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->calibrationTableWidget));
     syncExcludedRowInteractivity();
 
     if (tabIndex == Tabs::calibrationTab)
@@ -2451,9 +2463,9 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 
                 const int tabIndex = ui->tabWidget->currentIndex();
                 if (tabIndex == Tabs::workModeTab)
-                    rowsColorRedraw(ui->workModeTableWidget);
+                    pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->workModeTableWidget));
                 else if (tabIndex == Tabs::calibrationTab)
-                    rowsColorRedraw(ui->calibrationTableWidget);
+                    pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->calibrationTableWidget));
                 syncExcludedRowInteractivity();
                 if (tabIndex == Tabs::calibrationTab)
                     gasMixRadioButtons();
@@ -2514,12 +2526,12 @@ void MainWindow::tabChanged(int index)
     {
         noReplyRows.fill(false);
         for (int i = 0; i < table->rowCount(); i++)
-            clearRow(table, i);
+            pollingRowStylePresenter.ClearRow(table, i);
 
         workflow.pollIndex = 0;
     }
 
-    rowsColorRedraw(table);
+    pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(table));
     if(index == Tabs::workModeTab || index == Tabs::calibrationTab)
         syncExcludedRowInteractivity();
     applyPolledDeviceCountToTables();
@@ -3220,59 +3232,6 @@ bool MainWindow::verifyMethaneTable()
     return ok;
 }
 
-void MainWindow::clearRow(QTableWidget* table, int row)
-{
-    if (table == nullptr || row < 0 || row >= table->rowCount())
-        return;
-    for(int i = 0; i < table->columnCount(); i++)
-    {
-        auto* item = table->item(row, i);
-        if (item != nullptr)
-            item->setText("");
-    }
-}
-void MainWindow::setRowColor(QTableWidget* table, int row, QColor color)
-{
-    if (table == nullptr || row < 0 || row >= table->rowCount())
-        return;
-    for(int i = 0; i < table->columnCount(); i++)
-    {
-        auto* item = table->item(row, i);
-        if (item != nullptr)
-            item->setBackground(color);
-    }
-}
-void MainWindow::rowsColorRedraw(QTableWidget* table)
-{
-    if (table == nullptr)
-        return;
-    table->blockSignals(true);
-    for(int j = 0; j < table->rowCount(); j++)
-    {
-        auto color = excluded.contains(j) ? ::ui::theme::kDisabled : ::ui::theme::kNormal;
-        const bool noReply = (j >= 0 && j < noReplyRows.size()) ? noReplyRows[j] : false;
-        if (!excluded.contains(j) && noReply)
-            color = ::ui::theme::kNoReply;
-        else if (!excluded.contains(j) &&
-                 j < static_cast<int>(sgitemArr.size()) &&
-                 sgitemArr.at(j)->GetState().Connected &&
-                 sgitemArr.at(j)->IsDeprecatedProtocol())
-            color = ::ui::theme::kLegacyMark;
-        setRowColor(table, j, color);
-        auto* headerItem = table->verticalHeaderItem(j);
-        if (headerItem != nullptr)
-            headerItem->setBackground(QBrush());
-    }
-    if (workflow.pollIndex >= 0 &&
-        workflow.pollIndex < table->rowCount() &&
-        !excluded.contains(workflow.pollIndex))
-    {
-        auto* headerItem = table->verticalHeaderItem(workflow.pollIndex);
-        if (headerItem != nullptr)
-            headerItem->setBackground(::ui::theme::kRequest);
-    }
-    table->blockSignals(false);
-}
 void MainWindow::settingsButton()
 {
     SettingsWindow* _settings = new SettingsWindow(mySettings, this);

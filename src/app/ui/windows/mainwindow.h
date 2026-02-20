@@ -52,6 +52,7 @@
 #include "app/presentation/presenters/statusbarpresenter.h"
 #include "app/presentation/presenters/resetpresenter.h"
 #include "app/presentation/presenters/pollingviewpresenter.h"
+#include "app/presentation/presenters/pollingrowstylepresenter.h"
 #include "app/presentation/presenters/primarysettingsreadpresenter.h"
 #include "app/presentation/presenters/primarysettingswritepresenter.h"
 #include "app/presentation/presenters/primarysettingsvalidationpresenter.h"
@@ -141,6 +142,7 @@ private:
     app::ui::presenters::StatusBarPresenter statusBarPresenter;
     app::ui::presenters::ResetPresenter resetPresenter;
     app::ui::presenters::PollingViewPresenter pollingViewPresenter;
+    app::ui::presenters::PollingRowStylePresenter pollingRowStylePresenter;
     QVector<int> excluded;
     QVector<bool> noReplyRows;
     bool calibTableOk = false;
@@ -169,8 +171,6 @@ private:
     std::unique_ptr<std::vector<TableItem<T>>> getTableItems(QTableWidget* table, int row = 0);
     void initHotkeys();
     bool verifySettingsTab();
-    void setRowColor(QTableWidget* table, int row, QColor color);
-    void clearRow(QTableWidget* table, int row);
     void initUI();
     void setupAddressControlPanel();
     void refreshAddressControlPanel();
@@ -179,7 +179,6 @@ private:
     void workTableResetVHeader(bool clear = false);
     void calibTableResetVHeader(bool clear = false);
     void setEnabledGasMixAllButton(int gasMix, bool enable);
-    void rowsColorRedraw(QTableWidget* table);
     void resetWriteCalibAllState();
     void handleWriteTempDataMode(int addr);
     void handleWriteCalibMode();
@@ -215,6 +214,8 @@ private:
         QTableWidget* table,
         int activeDeviceCount,
         int activeMaxIndex);
+    app::ui::presenters::PollingRowStylePresenter::RedrawContext makePollingRowStyleContext(
+        QTableWidget* table);
     void tickSettingsPolling(bool portOpen, bool settingsTabActive, int index, int addr);
     app::features::polling::PollingFeature::SettingsContext makeSettingsTickContext(
         bool portOpen, bool settingsTabActive, int index, int addr);
