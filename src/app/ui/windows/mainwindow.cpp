@@ -3374,7 +3374,7 @@ bool MainWindow::verifyCarbonMonoxideTable()
             break;
         }
 
-        if(!range.at(i).IsRange(current.value))
+        if(!range.at(i).Contains(current.value))
             setItemColor(current.item, ::ui::theme::kWarning);
         else
             setItemColor(current.item, ::ui::theme::kNormal);
@@ -3417,7 +3417,7 @@ bool MainWindow::verifyMethaneTable()
             break;
         }
 
-        if(!range.at(i).IsRange(current.value))
+        if(!range.at(i).Contains(current.value))
             setItemColor(current.item, ::ui::theme::kWarning);
         else
             setItemColor(current.item, ::ui::theme::kNormal);

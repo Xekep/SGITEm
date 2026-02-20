@@ -70,7 +70,7 @@ private:
     T _max;
 public:
     Range(T min, T max) : _min(min), _max(max) { }
-    bool IsRange(T value)
+    bool Contains(T value) const
     {
         return (value >= _min && value <= _max);
     }
@@ -159,7 +159,6 @@ private:
     void readSettingsFile();
     void setGasMixTableItem(int type, int indexColumn, const QString& value);
     void setItemColor(QTableWidgetItem* item, QColor color);
-    bool IsRange(float value, float min, float max);
     bool verifyMethaneTable();
     bool verifyCarbonMonoxideTable();
     template<typename T>
