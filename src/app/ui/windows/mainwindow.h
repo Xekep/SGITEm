@@ -176,8 +176,7 @@ private:
     void refreshAddressControlPanel();
     int activePollDeviceCountForTab(int tabIndex) const;
     void applyPolledDeviceCountToTables();
-    void workTableResetVHeader(bool clear = false);
-    void calibTableResetVHeader(bool clear = false);
+    void resetTableVHeader(QTableWidget* table, bool clear = false);
     void setEnabledGasMixAllButton(int gasMix, bool enable);
     void resetWriteCalibAllState();
     void handleWriteTempDataMode(int addr);

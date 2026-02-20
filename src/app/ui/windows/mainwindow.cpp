@@ -621,8 +621,8 @@ void MainWindow::applyPolledDeviceCountToTables()
             noReplyRows[row] = false;
     }
 
-    workTableResetVHeader();
-    calibTableResetVHeader();
+    resetTableVHeader(ui->workModeTableWidget);
+    resetTableVHeader(ui->calibrationTableWidget);
     pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->workModeTableWidget));
     pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->calibrationTableWidget));
     syncExcludedRowInteractivity();
@@ -2495,7 +2495,7 @@ void MainWindow::tabChanged(int index)
     {
         case Tabs::workModeTab:
             table = ui->workModeTableWidget;
-            workTableResetVHeader(false);
+            resetTableVHeader(ui->workModeTableWidget, false);
             if (!switchingBetweenPollingTabs)
             {
                 workflow.currentMode = app::workflow::Mode::SendRequestData;
@@ -2505,7 +2505,7 @@ void MainWindow::tabChanged(int index)
             break;
         case Tabs::calibrationTab:
             table = ui->calibrationTableWidget;
-            calibTableResetVHeader(false);
+            resetTableVHeader(ui->calibrationTableWidget, false);
             if (!switchingBetweenPollingTabs)
             {
                 workflow.currentMode = app::workflow::Mode::SendRequestData;
@@ -2542,24 +2542,16 @@ void MainWindow::tabChanged(int index)
     lastTabIndex = index;
 }
 
-void MainWindow::workTableResetVHeader(bool clear)
+void MainWindow::resetTableVHeader(QTableWidget* table, bool clear)
 {
+    if (table == nullptr)
+        return;
+
     int row = pollBaseAddressCurrent;
-    for(int i = 0; i < ui->workModeTableWidget->rowCount(); i++)
+    for (int i = 0; i < table->rowCount(); i++)
     {
         QString str = clear ? "" : QString::number(row++);
-        auto* headerItem = ui->workModeTableWidget->verticalHeaderItem(i);
-        if (headerItem != nullptr)
-            headerItem->setText(str);
-    }
-}
-void MainWindow::calibTableResetVHeader(bool clear)
-{
-    int row = pollBaseAddressCurrent;
-    for(int i = 0; i < ui->calibrationTableWidget->rowCount(); i++)
-    {
-        QString str = clear ? "" : QString::number(row++);
-        auto* headerItem = ui->calibrationTableWidget->verticalHeaderItem(i);
+        auto* headerItem = table->verticalHeaderItem(i);
         if (headerItem != nullptr)
             headerItem->setText(str);
     }
@@ -2582,8 +2574,8 @@ void MainWindow::addrSpinChanged(int value)
 
     tabChanged(ui->tabWidget->currentIndex());
 
-    workTableResetVHeader();
-    calibTableResetVHeader();
+    resetTableVHeader(ui->workModeTableWidget);
+    resetTableVHeader(ui->calibrationTableWidget);
     refreshAddressControlPanel();
 }
 
