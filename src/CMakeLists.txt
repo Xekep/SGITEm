@@ -113,6 +113,7 @@ set(SGITEM_SOURCES
     app/presentation/controllers/worktabcontroller.cpp
     app/presentation/controllers/calibrationtabcontroller.cpp
     app/presentation/controllers/primarysettingstabcontroller.cpp
+    app/presentation/controllers/headerdragselectioncontroller.cpp
     app/presentation/controllers/contextmenucoordinator.cpp
     app/presentation/controllers/statusbarcoordinator.cpp
     app/presentation/controllers/primarysettingscoordinator.cpp
@@ -185,6 +186,7 @@ set(SGITEM_HEADERS
     app/presentation/controllers/worktabcontroller.h
     app/presentation/controllers/calibrationtabcontroller.h
     app/presentation/controllers/primarysettingstabcontroller.h
+    app/presentation/controllers/headerdragselectioncontroller.h
     app/presentation/controllers/contextmenucoordinator.h
     app/presentation/controllers/statusbarcoordinator.h
     app/presentation/controllers/primarysettingscoordinator.h

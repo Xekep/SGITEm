@@ -2388,11 +2388,8 @@ void MainWindow::handleWriteCalibAllMode(int addr)
 
 void MainWindow::togglePollRow(int row)
 {
-    if (suppressNextHeaderClick)
-    {
-        suppressNextHeaderClick = false;
+    if (headerDragSelectionController.ConsumeSuppressNextClick())
         return;
-    }
 
     const int maxRowsForTab = activePollDeviceCount();
     if (row < 0 || row >= maxRowsForTab)
@@ -2414,70 +2411,20 @@ void MainWindow::togglePollRow(int row)
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 {
-    QHeaderView* header = nullptr;
-    if (watched == ui->workModeTableWidget->verticalHeader()->viewport())
-        header = ui->workModeTableWidget->verticalHeader();
-    else if (watched == ui->calibrationTableWidget->verticalHeader()->viewport())
-        header = ui->calibrationTableWidget->verticalHeader();
-    if (header == nullptr)
-        return QMainWindow::eventFilter(watched, event);
-
-    if (event->type() == QEvent::MouseButtonPress)
-    {
-        auto* me = static_cast<QMouseEvent*>(event);
-        if (me->button() == Qt::LeftButton)
-        {
-            const int row = header->logicalIndexAt(me->position().toPoint());
-            const int maxRowsForHeader = activePollDeviceCount();
-            if (row >= 0 && row < maxRowsForHeader)
-            {
-                // Drop stale suppression state when a new explicit header click starts.
-                suppressNextHeaderClick = false;
-                headerDragSelectionActive = true;
-                headerDragStartRow = row;
-                headerDragEndRow = row;
-                activeHeaderForDrag = header;
-            }
-        }
-    }
-    else if (event->type() == QEvent::MouseMove)
-    {
-        if (headerDragSelectionActive && activeHeaderForDrag == header)
-        {
-            auto* me = static_cast<QMouseEvent*>(event);
-            if (me->buttons() & Qt::LeftButton)
-            {
-                const int row = header->logicalIndexAt(me->position().toPoint());
-                const int maxRowsForHeader = activePollDeviceCount();
-                if (row >= 0 && row < maxRowsForHeader)
-                    headerDragEndRow = row;
-            }
-        }
-    }
-    else if (event->type() == QEvent::MouseButtonRelease)
-    {
-        auto* me = static_cast<QMouseEvent*>(event);
-        if (headerDragSelectionActive && activeHeaderForDrag == header && me->button() == Qt::LeftButton)
-        {
-            const int start = std::min(headerDragStartRow, headerDragEndRow);
-            const int end = std::max(headerDragStartRow, headerDragEndRow);
-            headerDragSelectionActive = false;
-            activeHeaderForDrag = nullptr;
-
-            if (start >= 0 && end >= 0 && end - start >= 1)
-            {
-                suppressNextHeaderClick = true;
-                for (int row = start; row <= end; ++row)
-                    setRowExcluded(row, true);
-
-                const int tabIndex = ui->tabWidget->currentIndex();
-                redrawPollingTableForTab(tabIndex);
-                syncExcludedRowInteractivity();
-                if (tabIndex == Tabs::calibrationTab)
-                    gasMixRadioButtons();
-            }
-        }
-    }
+    const app::ui::controllers::HeaderDragSelectionController::Context context{
+        ui->workModeTableWidget->verticalHeader(),
+        ui->calibrationTableWidget->verticalHeader(),
+        [this](QHeaderView*) { return activePollDeviceCount(); },
+        [this](int start, int end, QHeaderView*) {
+            for (int row = start; row <= end; ++row)
+                setRowExcluded(row, true);
+            const int tabIndex = ui->tabWidget->currentIndex();
+            redrawPollingTableForTab(tabIndex);
+            syncExcludedRowInteractivity();
+            if (tabIndex == Tabs::calibrationTab)
+                gasMixRadioButtons();
+        }};
+    headerDragSelectionController.HandleEvent(watched, event, context);
 
     return QMainWindow::eventFilter(watched, event);
 }

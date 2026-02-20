@@ -52,6 +52,7 @@
 #include "app/presentation/controllers/tabflowcoordinator.h"
 #include "app/presentation/controllers/worktabcontroller.h"
 #include "app/presentation/controllers/calibrationtabcontroller.h"
+#include "app/presentation/controllers/headerdragselectioncontroller.h"
 #include "app/presentation/presenters/settingspresenter.h"
 #include "app/presentation/presenters/pollingpresenter.h"
 #include "app/presentation/presenters/writeoperationspresenter.h"
@@ -144,6 +145,7 @@ private:
     app::ui::controllers::RangeOperationDispatcher rangeOperationDispatcher;
     app::ui::controllers::WorkTabController workTabController;
     app::ui::controllers::CalibrationTabController calibrationTabController;
+    app::ui::controllers::HeaderDragSelectionController headerDragSelectionController;
     app::ui::services::TempCompChartService tempCompChartService;
     app::ui::controllers::TabFlowCoordinator tabFlowCoordinator;
     app::features::polling::PollingFeature pollingFeature;
@@ -337,12 +339,7 @@ protected:
     void closeEvent(QCloseEvent* event) override;
 
 private:
-    bool headerDragSelectionActive = false;
-    bool suppressNextHeaderClick = false;
-    int headerDragStartRow = -1;
-    int headerDragEndRow = -1;
     int lastTabIndex = Tabs::settingsTab;
-    QPointer<QHeaderView> activeHeaderForDrag;
     int autoReconnectTicksLeft = 0;
     bool exclusiveWriteWindowActive = false;
     int exclusiveWriteWindowTarget = -1;
