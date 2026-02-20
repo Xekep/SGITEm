@@ -202,11 +202,6 @@ private:
     void handleResetLifetimeMode();
     void handleWaitWriteOkMode();
     void handleResetAllDevicesMode();
-    void populateSystemInfoTable(QTableWidget* table,
-                                 const domain::SgitemData& data,
-                                 const device::DeviceCapabilities& caps,
-                                 const QString& protocolName);
-    void clearSystemInfoTable(QTableWidget* table);
     void handleSettingsTabFlow(int index, int addr);
     void openTrendWindowForRow(int row);
     void appendTrendSample(int absoluteAddr, const domain::SgitemData& data);

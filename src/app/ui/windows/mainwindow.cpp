@@ -1783,7 +1783,7 @@ void MainWindow::updateOpenSystemInfoWindow(int absoluteAddr,
         protocolName = sgitemArr.at(index)->ProtocolName();
     }
 
-    populateSystemInfoTable(table, data, caps, protocolName);
+    app::ui::presenters::SystemInfoTablePresenter::Populate(table, data, caps, protocolName);
     window->setDeviceSerial(data.Snum);
 }
 
@@ -1797,7 +1797,7 @@ void MainWindow::clearOpenSystemInfoWindow(int absoluteAddr)
     if (table == nullptr)
         return;
 
-    clearSystemInfoTable(table);
+    app::ui::presenters::SystemInfoTablePresenter::Clear(table);
 }
 
 void MainWindow::handleSystemInfoContextAction(
@@ -3686,19 +3686,6 @@ void MainWindow::timerOverflow2()
         [this]() { refreshActionButtonsState(); }
     };
     pollingEngine.TickRange(context);
-}
-
-void MainWindow::clearSystemInfoTable(QTableWidget* table)
-{
-    app::ui::presenters::SystemInfoTablePresenter::Clear(table);
-}
-
-void MainWindow::populateSystemInfoTable(QTableWidget* table,
-                                         const domain::SgitemData& data,
-                                         const device::DeviceCapabilities& caps,
-                                         const QString& protocolName)
-{
-    app::ui::presenters::SystemInfoTablePresenter::Populate(table, data, caps, protocolName);
 }
 
 void MainWindow::aboutButton()
