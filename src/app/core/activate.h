@@ -36,6 +36,7 @@ public:
     QString GetOrgName();
     int GetOrgID();
     QString GetExpireDate();
+    bool HasAccess(const QString &key);
     bool GetKeyInfo(const QString &parameter);
     bool IsExpired();
 

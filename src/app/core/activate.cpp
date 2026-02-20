@@ -1,4 +1,4 @@
-#include "app/core/activate.h"
+﻿#include "app/core/activate.h"
 
 namespace app::core
 {
@@ -206,11 +206,16 @@ QString Activate::GetOrgName()
     return keyInfo["orgname"].toString();
 }
 
-bool Activate::GetKeyInfo(const QString &parameter)
+bool Activate::HasAccess(const QString &key)
 {
     if (!registered || IsExpired()) return false;
 
-    return keyInfo[parameter].toBool();
+    return keyInfo[key].toBool();
+}
+
+bool Activate::GetKeyInfo(const QString &parameter)
+{
+    return HasAccess(parameter);
 }
 
 bool Activate::IsExpired()
@@ -223,6 +228,7 @@ bool Activate::IsExpired()
 }
 
 } // namespace app::core
+
 
 
 
