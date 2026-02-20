@@ -2660,11 +2660,11 @@ void MainWindow::handleSettingsTabWrite()
     settingsTableOk = verifySettingsTab();
     const auto primaryText = [this](int row) -> QString { return primarySettingsValueAt(row); };
     const auto writeContext = makePrimarySettingsWriteContext(primaryText);
-    app::ui::controllers::PrimarySettingsController::SettingsWriteContext context{
+    app::features::primarysettings::PrimarySettingsFeature::SettingsWriteContext context{
         settingsTableOk,
         writeContext
     };
-    const auto writeResult = primarySettingsController.BuildSettingsWriteResult(context);
+    const auto writeResult = primarySettingsFeature.BuildSettingsWriteResult(context);
     if (!writeResult.has_value())
     {
         verifyData(false);
@@ -2797,11 +2797,11 @@ void MainWindow::readSettingsButton()
 {
     int index = kDedicatedDeviceSessionIndex;
     auto snapshot = sgitemArr.at(index)->Snapshot();
-    app::ui::controllers::PrimarySettingsController::ReadContext context{
+    app::features::primarysettings::PrimarySettingsFeature::ReadContext context{
         snapshot,
         makePrimarySettingsReadContext(snapshot.isDeprecatedProtocol)
     };
-    const auto readResult = primarySettingsController.BuildReadResult(context);
+    const auto readResult = primarySettingsFeature.BuildReadResult(context);
     if (!readResult.has_value())
         return;
 
@@ -3044,7 +3044,7 @@ bool MainWindow::verifySettingsTab()
     };
     const auto context = makePrimarySettingsValidationContext(textAt, setRowColor);
 
-    const auto result = app::ui::presenters::PrimarySettingsValidationPresenter::Evaluate(context);
+    const auto result = primarySettingsFeature.Validate(context);
     tempCompTableOk = result.tempCompTableOk;
     settingsTableOk = result.settingsTableOk;
     return settingsTableOk;
@@ -3092,7 +3092,7 @@ void MainWindow::verifyTempCompTab()
     context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
     context.textAtRow = textAt;
 
-    const auto result = app::ui::presenters::PrimarySettingsTempCompPresenter::Evaluate(context);
+    const auto result = primarySettingsFeature.ValidateTempComp(context);
     setRowColor(kPrimaryRowTCompTemp1, ::ui::theme::kNormal);
     setRowColor(kPrimaryRowTCompTemp2, ::ui::theme::kNormal);
     setRowColor(kPrimaryRowTCompTemp3, ::ui::theme::kNormal);

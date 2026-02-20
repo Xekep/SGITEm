@@ -91,6 +91,7 @@ set(SGITEM_SOURCES
     app/ui/windows/activatewindow.cpp
     app/core/activate.cpp
     app/core/chart.cpp
+    app/features/primarysettings/primarysettingsfeature.cpp
     device/serialport.cpp
     device/devicesession.cpp
     device/devicebackend.cpp
@@ -145,6 +146,7 @@ set(SGITEM_HEADERS
     app/ui/windows/activatewindow.h
     app/core/activate.h
     app/core/chart.h
+    app/features/primarysettings/primarysettingsfeature.h
     device/serialport.h
     device/devicesession.h
     device/devicebackend.h
