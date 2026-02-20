@@ -1,0 +1,43 @@
+#ifndef APP_UI_CONTROLLERS_DEVICEWINDOWSCONTROLLER_H
+#define APP_UI_CONTROLLERS_DEVICEWINDOWSCONTROLLER_H
+
+#include <functional>
+
+#include <QHash>
+#include <QPointer>
+
+#include "app/ui/systeminfo/systeminfowindow.h"
+
+class QWidget;
+
+namespace app::ui::trend
+{
+class TrendWindow;
+}
+
+namespace app::ui::controllers
+{
+class DeviceWindowsController
+{
+public:
+    using SystemInfoAction = app::ui::systeminfo::SystemInfoWindow::ContextAction;
+    using SystemInfoActionHandler = std::function<void(int, SystemInfoAction, QWidget*)>;
+
+    app::ui::trend::TrendWindow* EnsureTrendWindow(int absoluteAddr, int sensorType);
+    app::ui::trend::TrendWindow* TrendWindowAt(int absoluteAddr) const;
+
+    app::ui::systeminfo::SystemInfoWindow* EnsureSystemInfoWindow(
+        int absoluteAddr,
+        QWidget* parent,
+        const SystemInfoActionHandler& onAction);
+    app::ui::systeminfo::SystemInfoWindow* SystemInfoWindowAt(int absoluteAddr) const;
+
+    void CloseAll();
+
+private:
+    QHash<int, QPointer<app::ui::trend::TrendWindow>> trendWindows_;
+    QHash<int, QPointer<app::ui::systeminfo::SystemInfoWindow>> systemInfoWindows_;
+};
+} // namespace app::ui::controllers
+
+#endif // APP_UI_CONTROLLERS_DEVICEWINDOWSCONTROLLER_H

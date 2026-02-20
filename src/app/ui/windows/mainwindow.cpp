@@ -1714,21 +1714,12 @@ void MainWindow::openTrendWindowForRow(int row)
 
     const int baseAddr = pollBaseAddressCurrent;
     const int absoluteAddr = baseAddr + row;
-    auto window = trendWindows.value(absoluteAddr);
-    if (window == nullptr)
-    {
-        int sensorType = FLAG_CH4_TYPE;
-        auto current = sgitemArr.at(row)->Result();
-        if (current != nullptr)
-            sensorType = current->Type.SensorType;
+    int sensorType = FLAG_CH4_TYPE;
+    auto current = sgitemArr.at(row)->Result();
+    if (current != nullptr)
+        sensorType = current->Type.SensorType;
 
-        window = new app::ui::trend::TrendWindow(absoluteAddr, sensorType, nullptr);
-        window->setAttribute(Qt::WA_DeleteOnClose);
-        trendWindows.insert(absoluteAddr, window);
-        connect(window, &QObject::destroyed, this, [this, absoluteAddr]() {
-            trendWindows.remove(absoluteAddr);
-        });
-    }
+    auto* window = deviceWindowsController.EnsureTrendWindow(absoluteAddr, sensorType);
 
     window->show();
     window->raise();
@@ -1745,21 +1736,12 @@ void MainWindow::openSystemInfoWindowForRow(int row)
 
     const int baseAddr = pollBaseAddressCurrent;
     const int absoluteAddr = baseAddr + row;
-    auto window = systemInfoWindows.value(absoluteAddr);
-    if (window == nullptr)
-    {
-        window = new app::ui::systeminfo::SystemInfoWindow(absoluteAddr, this);
-        window->setAttribute(Qt::WA_DeleteOnClose);
-        connect(window, &app::ui::systeminfo::SystemInfoWindow::contextActionRequested,
-                this,
-                [this, window](int requestedAbsoluteAddr, app::ui::systeminfo::SystemInfoWindow::ContextAction action) {
-                    handleSystemInfoContextAction(requestedAbsoluteAddr, action, window);
-                });
-        systemInfoWindows.insert(absoluteAddr, window);
-        connect(window, &QObject::destroyed, this, [this, absoluteAddr]() {
-            systemInfoWindows.remove(absoluteAddr);
+    auto* window = deviceWindowsController.EnsureSystemInfoWindow(
+        absoluteAddr,
+        this,
+        [this](int requestedAbsoluteAddr, app::ui::systeminfo::SystemInfoWindow::ContextAction action, QWidget* dialogParent) {
+            handleSystemInfoContextAction(requestedAbsoluteAddr, action, dialogParent);
         });
-    }
     window->setActionPermissions(
         activate.HasAccess(app::core::access_keys::kCalibration),
         activate.HasAccess(app::core::access_keys::kLifeCounter),
@@ -1784,7 +1766,7 @@ void MainWindow::updateOpenSystemInfoWindow(int absoluteAddr,
                                             const domain::SgitemData& data,
                                             const device::DeviceCapabilities& caps)
 {
-    auto window = systemInfoWindows.value(absoluteAddr);
+    auto* window = deviceWindowsController.SystemInfoWindowAt(absoluteAddr);
     if (window == nullptr)
         return;
 
@@ -1806,7 +1788,7 @@ void MainWindow::updateOpenSystemInfoWindow(int absoluteAddr,
 
 void MainWindow::clearOpenSystemInfoWindow(int absoluteAddr)
 {
-    auto window = systemInfoWindows.value(absoluteAddr);
+    auto* window = deviceWindowsController.SystemInfoWindowAt(absoluteAddr);
     if (window == nullptr)
         return;
 
@@ -1876,7 +1858,7 @@ void MainWindow::handleSystemInfoContextAction(
 
 void MainWindow::appendTrendSample(int absoluteAddr, const domain::SgitemData& data)
 {
-    auto window = trendWindows.value(absoluteAddr);
+    auto* window = deviceWindowsController.TrendWindowAt(absoluteAddr);
     if (window == nullptr)
         return;
 
@@ -3966,21 +3948,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
 
     operationQueue.Clear();
 
-    const auto trendList = trendWindows.values();
-    for (const auto& window : trendList)
-    {
-        if (window != nullptr)
-            window->close();
-    }
-    trendWindows.clear();
-
-    const auto sysInfoList = systemInfoWindows.values();
-    for (const auto& window : sysInfoList)
-    {
-        if (window != nullptr)
-            window->close();
-    }
-    systemInfoWindows.clear();
+    deviceWindowsController.CloseAll();
 
     for (auto& sgitem : sgitemArr)
         sgitem->CloseProtocol();

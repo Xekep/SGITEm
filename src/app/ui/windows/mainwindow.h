@@ -16,7 +16,6 @@
 #include <QHeaderView>
 #include <QByteArray>
 #include <QMap>
-#include <QHash>
 #include <QPointer>
 #include <QString>
 #include <QComboBox>
@@ -40,6 +39,7 @@
 #include "app/ui/trend/trendwindow.h"
 #include "app/ui/systeminfo/systeminfowindow.h"
 #include "app/presentation/controllers/devicepollingcontroller.h"
+#include "app/presentation/controllers/devicewindowscontroller.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
 #include "app/presentation/controllers/pollingenginecontroller.h"
 #include "app/presentation/presenters/settingspresenter.h"
@@ -148,8 +148,7 @@ private:
     app::workflow::WorkflowController workflow;
     domain::PrimarySettings newSettings;
     domain::TempComp newTCompSettings;
-    QHash<int, QPointer<app::ui::trend::TrendWindow>> trendWindows;
-    QHash<int, QPointer<app::ui::systeminfo::SystemInfoWindow>> systemInfoWindows;
+    app::ui::controllers::DeviceWindowsController deviceWindowsController;
     QVector<int> excludedBackupForSelection;
     QVector<int> calibrationTargetRowsInProgress;
     bool selectionCalibrationInProgress = false;
