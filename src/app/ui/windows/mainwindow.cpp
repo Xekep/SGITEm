@@ -3398,7 +3398,7 @@ void MainWindow::timerOverflow1()
     if (index < 0 || index >= static_cast<int>(sgitemArr.size()))
         return;
 
-    app::ui::controllers::PollingEngineController::SettingsContext context{
+    app::features::polling::PollingFeature::SettingsContext context{
         portOpen,
         settingsTabActive,
         index,
@@ -3411,7 +3411,7 @@ void MainWindow::timerOverflow1()
         [this](int sessionIndex, int targetAddr) { handleSettingsTabFlow(sessionIndex, targetAddr); },
         [this]() { refreshActionButtonsState(); }
     };
-    pollingEngine.TickSettings(context);
+    pollingFeature.TickSettings(context);
 }
 
 void MainWindow::handleSettingsTabFlow(int index, int addr)
@@ -3445,7 +3445,7 @@ void MainWindow::timerOverflow2()
     const bool pollingTabActive = tabIndex == Tabs::workModeTab || tabIndex == Tabs::calibrationTab;
     if (!pollingTabActive)
     {
-        app::ui::controllers::PollingEngineController::RangeContext inactiveContext{
+        app::features::polling::PollingFeature::RangeContext inactiveContext{
             portOpen,
             false,
             workflow,
@@ -3456,7 +3456,7 @@ void MainWindow::timerOverflow2()
             []() {},
             [this]() { refreshActionButtonsState(); }
         };
-        pollingEngine.TickRange(inactiveContext);
+        pollingFeature.TickRange(inactiveContext);
         return;
     }
 
@@ -3467,7 +3467,7 @@ void MainWindow::timerOverflow2()
     int addr = pollBaseAddressCurrent;
     auto* table = tabIndex == Tabs::workModeTab ? ui->workModeTableWidget : ui->calibrationTableWidget;
 
-    app::ui::controllers::PollingEngineController::RangeContext context{
+    app::features::polling::PollingFeature::RangeContext context{
         portOpen,
         true,
         workflow,
@@ -3480,7 +3480,7 @@ void MainWindow::timerOverflow2()
         [this, addr]() { handleRangeOperationMode(addr); },
         [this]() { refreshActionButtonsState(); }
     };
-    pollingEngine.TickRange(context);
+    pollingFeature.TickRange(context);
 }
 
 void MainWindow::aboutButton()

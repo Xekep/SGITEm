@@ -28,6 +28,7 @@
 #include "app/core/settings.h"
 #include "app/ui/windows/loadingwindow.h"
 #include "app/ui/windows/aboutwindow.h"
+#include "app/features/polling/pollingfeature.h"
 #include "app/features/primarysettings/primarysettingsfeature.h"
 #include "device/devicebackend.h"
 #include "device/devicesession.h"
@@ -42,7 +43,6 @@
 #include "app/presentation/controllers/devicepollingcontroller.h"
 #include "app/presentation/controllers/devicewindowscontroller.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
-#include "app/presentation/controllers/pollingenginecontroller.h"
 #include "app/presentation/presenters/settingspresenter.h"
 #include "app/presentation/presenters/pollingpresenter.h"
 #include "app/presentation/presenters/writeoperationspresenter.h"
@@ -129,7 +129,7 @@ private:
     QTimer* timer2 = nullptr;
     app::ui::controllers::DevicePollingController pollingController;
     app::ui::controllers::OperationQueueController operationQueue;
-    app::ui::controllers::PollingEngineController pollingEngine;
+    app::features::polling::PollingFeature pollingFeature;
     app::features::primarysettings::PrimarySettingsFeature primarySettingsFeature;
     app::ui::presenters::SettingsPresenter settingsPresenter;
     app::ui::presenters::PollingPresenter pollingPresenter;
