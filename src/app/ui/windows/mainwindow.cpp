@@ -5,6 +5,7 @@
 #include "app/core/accesskeys.h"
 #include "app/presentation/presenters/devicecontextmenupresenter.h"
 #include "app/presentation/presenters/primarysettingsreadpresenter.h"
+#include "app/presentation/presenters/primarysettingstempcomppresenter.h"
 #include "app/presentation/presenters/systeminfotablepresenter.h"
 #include "build_version.h"
 #include <QCloseEvent>
@@ -3216,57 +3217,29 @@ void MainWindow::verifyTempCompTab()
         if (item != nullptr)
             item->setBackground(QBrush(color));
     };
-    auto parseInt = [&](int row, bool* outOk = nullptr) -> int {
-        bool ok = false;
-        const int value = QLocale::c().toInt(textAt(row), &ok);
-        ok = ok && value >= 0 && value <= 127;
-        setRowColor(row, ok ? ::ui::theme::kNormal : ::ui::theme::kError);
-        if (outOk != nullptr)
-            *outOk = ok;
-        return value;
-    };
-    auto parseFixedPositive = [&](int row, bool* outOk = nullptr) -> numeric::fixed {
-        bool ok = true;
-        numeric::fixed value = 0;
-        try
-        {
-            value = numeric::fixed(textAt(row).toStdString());
-            ok = value > numeric::fixed(0);
-        }
-        catch(...)
-        {
-            ok = false;
-        }
-        setRowColor(row, ok ? ::ui::theme::kNormal : ::ui::theme::kError);
-        if (outOk != nullptr)
-            *outOk = ok;
-        return value;
-    };
+    app::ui::presenters::PrimarySettingsTempCompPresenter::Context context{};
+    context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
+    context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
+    context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
+    context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
+    context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
+    context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
+    context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
+    context.textAtRow = textAt;
 
-    bool okT1 = false;
-    bool okT2 = false;
-    bool okT3 = false;
-    const int t1 = parseInt(kPrimaryRowTCompTemp1, &okT1);
-    const int t2 = parseInt(kPrimaryRowTCompTemp2, &okT2);
-    const int t3 = parseInt(kPrimaryRowTCompTemp3, &okT3);
-    bool okC1 = false;
-    bool okC2 = false;
-    bool okC3 = false;
-    bool okC4 = false;
-    parseFixedPositive(kPrimaryRowTCompCoeff1, &okC1);
-    parseFixedPositive(kPrimaryRowTCompCoeff2, &okC2);
-    parseFixedPositive(kPrimaryRowTCompCoeff3, &okC3);
-    parseFixedPositive(kPrimaryRowTCompCoeff4, &okC4);
-
-    const bool tempOrderOk = okT1 && okT2 && okT3 && t1 < t2 && t2 < t3;
-    const bool coeffOk = okC1 && okC2 && okC3 && okC4;
-    if (!tempOrderOk)
-    {
-        setRowColor(kPrimaryRowTCompTemp1, ::ui::theme::kError);
-        setRowColor(kPrimaryRowTCompTemp2, ::ui::theme::kError);
-        setRowColor(kPrimaryRowTCompTemp3, ::ui::theme::kError);
-    }
-    tempCompTableOk = tempOrderOk && coeffOk;
+    const auto result = app::ui::presenters::PrimarySettingsTempCompPresenter::Evaluate(context);
+    setRowColor(kPrimaryRowTCompTemp1, ::ui::theme::kNormal);
+    setRowColor(kPrimaryRowTCompTemp2, ::ui::theme::kNormal);
+    setRowColor(kPrimaryRowTCompTemp3, ::ui::theme::kNormal);
+    setRowColor(kPrimaryRowTCompCoeff1, ::ui::theme::kNormal);
+    setRowColor(kPrimaryRowTCompCoeff2, ::ui::theme::kNormal);
+    setRowColor(kPrimaryRowTCompCoeff3, ::ui::theme::kNormal);
+    setRowColor(kPrimaryRowTCompCoeff4, ::ui::theme::kNormal);
+    for (const int row : result.invalidTempRows)
+        setRowColor(row, ::ui::theme::kError);
+    for (const int row : result.invalidCoeffRows)
+        setRowColor(row, ::ui::theme::kError);
+    tempCompTableOk = result.tempCompTableOk;
 }
 
 template <typename T>

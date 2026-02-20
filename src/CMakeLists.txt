@@ -120,6 +120,7 @@ set(SGITEM_SOURCES
     app/presentation/presenters/tablerowstatepresenter.cpp
     app/presentation/presenters/devicecontextmenupresenter.cpp
     app/presentation/presenters/devicetablepresenter.cpp
+    app/presentation/presenters/primarysettingstempcomppresenter.cpp
     app/presentation/presenters/primarysettingsreadpresenter.cpp
     protocol/protocolcodec.cpp
 )
@@ -173,6 +174,7 @@ set(SGITEM_HEADERS
     app/presentation/presenters/tablerowstatepresenter.h
     app/presentation/presenters/devicecontextmenupresenter.h
     app/presentation/presenters/devicetablepresenter.h
+    app/presentation/presenters/primarysettingstempcomppresenter.h
     app/presentation/presenters/primarysettingsreadpresenter.h
     app/ui/theme.h
     protocol/protocolcodec.h
