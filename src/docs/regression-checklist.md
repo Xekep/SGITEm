@@ -40,4 +40,6 @@ Date: 2026-02-20
 
 ## Current automated status
 - Build: PASS (`cmake --build src/build -j 8`)
-- Manual scenario execution: PENDING
+- Startup smoke (no hardware): PASS (`SGITEM.exe` started and stayed alive for 4s)
+- Revision under check: `ed40a84`
+- Manual scenario execution: PENDING (requires hardware stand)
