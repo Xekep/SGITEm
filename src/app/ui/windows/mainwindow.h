@@ -50,6 +50,7 @@
 #include "app/presentation/presenters/statusbarpresenter.h"
 #include "app/presentation/presenters/resetpresenter.h"
 #include "app/presentation/presenters/pollingviewpresenter.h"
+#include "app/presentation/presenters/primarysettingsreadpresenter.h"
 
 enum GasType                    { Methane, CarbonMonoxide };
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
@@ -214,6 +215,10 @@ private:
     void setupCalibrationTabLayout();
     void applyTableTypography();
     void buildPrimarySettingsUnifiedTable();
+    app::ui::presenters::PrimarySettingsReadPresenter::Context makePrimarySettingsReadContext(
+        bool disableTempComp) const;
+    void applyPrimarySettingsReadResult(
+        const app::ui::presenters::PrimarySettingsReadPresenter::Result& result);
     void applyPrimarySensorVisuals();
     void syncPrimarySettingsUnifiedFromLegacy();
     void syncPrimarySettingsLegacyFromUnified(int row);

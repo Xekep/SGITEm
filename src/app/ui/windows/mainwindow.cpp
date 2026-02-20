@@ -1059,6 +1059,65 @@ void MainWindow::applyPrimarySensorVisuals()
         sensorValueItem->setBackground(QBrush(currentColor));
 }
 
+app::ui::presenters::PrimarySettingsReadPresenter::Context
+MainWindow::makePrimarySettingsReadContext(bool disableTempComp) const
+{
+    app::ui::presenters::PrimarySettingsReadPresenter::Context context{};
+    context.rowVersion = kPrimaryRowVersion;
+    context.rowAddress = kPrimaryRowAddress;
+    context.rowSerial = kPrimaryRowSerial;
+    context.rowThreshold1 = kPrimaryRowThreshold1;
+    context.rowThreshold2 = kPrimaryRowThreshold2;
+    context.rowOverload = kPrimaryRowOverload;
+    context.rowTempThreshold1 = kPrimaryRowTempThreshold1;
+    context.rowTempThreshold2 = kPrimaryRowTempThreshold2;
+    context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
+    context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
+    context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
+    context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
+    context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
+    context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
+    context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
+    context.defaultTempThreshold1 = 40;
+    context.defaultTempThreshold2 = 70;
+    context.defaultTCompTemp1 = kDefaultTCompTemp1;
+    context.defaultTCompTemp2 = kDefaultTCompTemp2;
+    context.defaultTCompTemp3 = kDefaultTCompTemp3;
+    context.defaultTCompCoeff1 = kDefaultTCompCoeff1;
+    context.defaultTCompCoeff2 = kDefaultTCompCoeff2;
+    context.defaultTCompCoeff3 = kDefaultTCompCoeff3;
+    context.defaultTCompCoeff4 = kDefaultTCompCoeff4;
+    context.hasValveCombo = (primaryValveCombo != nullptr);
+    context.hasClassCombo = (primaryClassCombo != nullptr);
+    context.hasSensorCombo = (primarySensorCombo != nullptr);
+    context.disableTempComp = disableTempComp;
+    return context;
+}
+
+void MainWindow::applyPrimarySettingsReadResult(
+    const app::ui::presenters::PrimarySettingsReadPresenter::Result& result)
+{
+    auto setPrimary = [this](int row, const QString& value) {
+        if (primarySettingsUnifiedTable == nullptr)
+            return;
+        auto* item = primarySettingsUnifiedTable->item(row, 1);
+        if (item != nullptr)
+            item->setText(value);
+    };
+
+    primaryVersionText = result.versionText;
+    for (const auto& rowValue : result.values)
+        setPrimary(rowValue.row, rowValue.value);
+    if (result.lifeCounter.has_value())
+        ui->lifeCounterSpinBox->setValue(*result.lifeCounter);
+    if (primaryValveCombo != nullptr && result.valveIndex >= 0)
+        primaryValveCombo->setCurrentIndex(result.valveIndex);
+    if (primaryClassCombo != nullptr && result.classIndex >= 0)
+        primaryClassCombo->setCurrentIndex(result.classIndex);
+    if (primarySensorCombo != nullptr && result.sensorIndex >= 0)
+        primarySensorCombo->setCurrentIndex(result.sensorIndex);
+}
+
 void MainWindow::syncPrimarySettingsUnifiedFromLegacy()
 {
     if (primarySettingsUnifiedTable == nullptr)
@@ -2731,43 +2790,7 @@ void MainWindow::readSettingsButton()
         return;
 
     const auto& buff = snapshot.data;
-    app::ui::presenters::PrimarySettingsReadPresenter::Context context{};
-    context.rowVersion = kPrimaryRowVersion;
-    context.rowAddress = kPrimaryRowAddress;
-    context.rowSerial = kPrimaryRowSerial;
-    context.rowThreshold1 = kPrimaryRowThreshold1;
-    context.rowThreshold2 = kPrimaryRowThreshold2;
-    context.rowOverload = kPrimaryRowOverload;
-    context.rowTempThreshold1 = kPrimaryRowTempThreshold1;
-    context.rowTempThreshold2 = kPrimaryRowTempThreshold2;
-    context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
-    context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
-    context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
-    context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
-    context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
-    context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
-    context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
-    context.defaultTempThreshold1 = 40;
-    context.defaultTempThreshold2 = 70;
-    context.defaultTCompTemp1 = kDefaultTCompTemp1;
-    context.defaultTCompTemp2 = kDefaultTCompTemp2;
-    context.defaultTCompTemp3 = kDefaultTCompTemp3;
-    context.defaultTCompCoeff1 = kDefaultTCompCoeff1;
-    context.defaultTCompCoeff2 = kDefaultTCompCoeff2;
-    context.defaultTCompCoeff3 = kDefaultTCompCoeff3;
-    context.defaultTCompCoeff4 = kDefaultTCompCoeff4;
-    context.hasValveCombo = (primaryValveCombo != nullptr);
-    context.hasClassCombo = (primaryClassCombo != nullptr);
-    context.hasSensorCombo = (primarySensorCombo != nullptr);
-    context.disableTempComp = snapshot.isDeprecatedProtocol;
-
-    auto setPrimary = [this](int row, const QString& value) {
-        if (primarySettingsUnifiedTable == nullptr)
-            return;
-        auto* item = primarySettingsUnifiedTable->item(row, 1);
-        if (item != nullptr)
-            item->setText(value);
-    };
+    const auto context = makePrimarySettingsReadContext(snapshot.isDeprecatedProtocol);
 
     app::ui::presenters::PrimarySettingsReadPresenter::Result readResult{};
     if (buff != nullptr)
@@ -2780,18 +2803,7 @@ void MainWindow::readSettingsButton()
         readResult = app::ui::presenters::PrimarySettingsReadPresenter::BuildNoData(context);
     }
 
-    primaryVersionText = readResult.versionText;
-    for (const auto& rowValue : readResult.values)
-        setPrimary(rowValue.row, rowValue.value);
-    if (readResult.lifeCounter.has_value())
-        ui->lifeCounterSpinBox->setValue(*readResult.lifeCounter);
-    if (primaryValveCombo != nullptr && readResult.valveIndex >= 0)
-        primaryValveCombo->setCurrentIndex(readResult.valveIndex);
-    if (primaryClassCombo != nullptr && readResult.classIndex >= 0)
-        primaryClassCombo->setCurrentIndex(readResult.classIndex);
-    if (primarySensorCombo != nullptr && readResult.sensorIndex >= 0)
-        primarySensorCombo->setCurrentIndex(readResult.sensorIndex);
-
+    applyPrimarySettingsReadResult(readResult);
     syncPrimarySettingsUnifiedFromLegacy();
     verifyTempCompTab();
     settingsTabChanged();
