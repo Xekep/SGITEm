@@ -2609,12 +2609,7 @@ void MainWindow::writeButton()
 void MainWindow::handleSettingsTabWrite()
 {
     settingsTableOk = verifySettingsTab();
-    const auto primaryText = [this](int row) -> QString {
-        if (primarySettingsUnifiedTable == nullptr)
-            return {};
-        auto* item = primarySettingsUnifiedTable->item(row, 1);
-        return item == nullptr ? QString() : item->text().trimmed();
-    };
+    const auto primaryText = [this](int row) -> QString { return primarySettingsValueAt(row); };
     const auto writeContext = makePrimarySettingsWriteContext(primaryText);
     app::ui::controllers::PrimarySettingsController::SettingsWriteContext context{
         settingsTableOk,
@@ -2637,6 +2632,14 @@ void MainWindow::handleSettingsTabWrite()
 void MainWindow::handleCalibrationTabWrite()
 {
     enqueueOperation(app::workflow::Mode::WriteCalib, sender()->property("row").toUInt());
+}
+
+QString MainWindow::primarySettingsValueAt(int row) const
+{
+    if (primarySettingsUnifiedTable == nullptr)
+        return {};
+    auto* item = primarySettingsUnifiedTable->item(row, 1);
+    return item == nullptr ? QString() : item->text().trimmed();
 }
 
 void MainWindow::enqueueOperation(app::workflow::Mode mode, std::optional<uint32_t> deviceAddr)
@@ -2754,9 +2757,14 @@ void MainWindow::readSettingsButton()
         return;
 
     applyPrimarySettingsReadResult(*readResult);
+    finalizePrimarySettingsRead();
+}
+
+void MainWindow::finalizePrimarySettingsRead()
+{
     syncPrimarySettingsUnifiedFromLegacy();
     verifyTempCompTab();
-    settingsTabChanged();
+    refreshSettingsWriteAvailability();
 }
 
 void MainWindow::initHotkeys()
@@ -2951,6 +2959,11 @@ void MainWindow::setItemColor(QTableWidgetItem* item, QColor color)
 }
 
 void MainWindow::settingsTabChanged()
+{
+    refreshSettingsWriteAvailability();
+}
+
+void MainWindow::refreshSettingsWriteAvailability()
 {
     ui->writeSettingsButton->setEnabled(verifySettingsTab());
 }

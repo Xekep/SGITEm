@@ -183,6 +183,9 @@ private:
     void handleWriteCalibAllMode(int addr);
     void handleSettingsTabWrite();
     void handleCalibrationTabWrite();
+    QString primarySettingsValueAt(int row) const;
+    void finalizePrimarySettingsRead();
+    void refreshSettingsWriteAvailability();
     bool prepareSingleDeviceWrite(bool requireExclusiveWindow);
     std::vector<numeric::fixed> gasMixValuesForSensor(int sensorType);
     app::ui::presenters::WriteOperationsPresenter::SingleDeviceWriteContext
