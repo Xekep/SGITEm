@@ -213,11 +213,6 @@ bool Activate::HasAccess(const QString &key)
     return keyInfo[key].toBool();
 }
 
-bool Activate::GetKeyInfo(const QString &parameter)
-{
-    return HasAccess(parameter);
-}
-
 bool Activate::IsExpired()
 {
     QString date = keyInfo["expiredate"].toString();
