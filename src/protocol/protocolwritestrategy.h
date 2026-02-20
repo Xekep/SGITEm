@@ -16,11 +16,6 @@ public:
     {
     }
 
-    void BindRegistry(const ProtocolRegistry* value)
-    {
-        registry = value;
-    }
-
     TransportChannel Resolve(const IProtocolCodec* activeCodec,
                              bool modernConnected,
                              bool legacyConnected) const;
@@ -31,4 +26,3 @@ private:
 } // namespace protocol
 
 #endif // PROTOCOLWRITESTRATEGY_H
-
