@@ -1,15 +1,12 @@
 ﻿#include "app/ui/windows/mainwindow.h"
 #include "ui_mainwindow.h"
 #include "app/ui/windowchrome.h"
-#include "app/core/chart.h"
 #include "app/core/accesskeys.h"
 #include "build_version.h"
 #include <QCloseEvent>
 #include <QMouseEvent>
 #include <QFontMetrics>
 #include <QStatusBar>
-#include <QDialog>
-#include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QStyledItemDelegate>
 #include <algorithm>
@@ -386,66 +383,65 @@ std::optional<int> MainWindow::resolveTableRowFromContextMenuPos(QTableWidget* t
 
 void MainWindow::showWorkContextMenuForRow(int row, QTableWidget* table, const QPoint& pos)
 {
-    if (row < 0 || row >= static_cast<int>(sgitemArr.size()) || table == nullptr)
-        return;
-
-    if (!sgitemArr.at(row)->GetState().Connected || excluded.contains(row))
-        return;
-
-    auto buff = sgitemArr.at(row)->Result();
-    if (buff == nullptr)
-        return;
-
-    app::ui::controllers::ContextMenuCoordinator::WorkContext context;
+    app::ui::controllers::WorkTabController::Context context;
     context.row = row;
     context.pollBaseAddress = pollBaseAddressCurrent;
     context.table = table;
     context.pos = pos;
-    context.serial = buff->Snum;
+    context.parent = this;
     context.canShowSystemInfo = activate.HasAccess(app::core::access_keys::kSystemInfo);
+    context.isExcluded = [this](int index) { return excluded.contains(index); };
+    context.isConnected = [this](int index) { return sgitemArr.at(index)->GetState().Connected; };
+    context.serialAt = [this](int index) -> std::optional<uint> {
+        auto data = sgitemArr.at(index)->Result();
+        if (data == nullptr)
+            return std::nullopt;
+        return data->Snum;
+    };
     context.onShowSystemInfo = [this](int targetRow) { openSystemInfoWindowForRow(targetRow); };
     context.onResetDevice = [this](uint addr) { resetDeviceMenu(addr); };
-    contextMenuCoordinator.HandleWorkMenu(context, this);
+    workTabController.HandleContextMenu(context);
 }
 
 void MainWindow::showCalibrationContextMenuForRow(int row, QTableWidget* table, const QPoint& pos)
 {
-    if (row < 0 || row >= static_cast<int>(sgitemArr.size()) || table == nullptr)
-        return;
-    if (excluded.contains(row))
-        return;
-
-    if (!sgitemArr.at(row)->GetState().Connected)
-        return;
-
-    auto buff = sgitemArr.at(row)->Result();
-    if (buff == nullptr)
-        return;
-
-    app::ui::controllers::ContextMenuCoordinator::CalibrationContext context;
+    app::ui::controllers::CalibrationTabController::Context context;
     context.row = row;
     context.pollBaseAddress = pollBaseAddressCurrent;
     context.table = table;
     context.pos = pos;
-    context.serial = buff->Snum;
-    context.sensorType = buff->Type.SensorType;
+    context.parent = this;
     context.currentGasMix = currentGasMix;
     context.gasMix2Value = GasMixTable::GasMix2;
     context.gasMix3Value = GasMixTable::GasMix3;
     context.coSensorTypeFlag = FLAG_CO_TYPE;
     context.canShowSystemInfo = activate.HasAccess(app::core::access_keys::kSystemInfo);
-    context.onEnsureRowSelected = [table](int targetRow) {
+    context.isExcluded = [this](int index) { return excluded.contains(index); };
+    context.isConnected = [this](int index) { return sgitemArr.at(index)->GetState().Connected; };
+    context.ensureRowSelected = [table](int targetRow) {
         if (!table->selectionModel()->isRowSelected(targetRow, QModelIndex()))
         {
             table->clearSelection();
             table->selectRow(targetRow);
         }
     };
+    context.serialAt = [this](int index) -> std::optional<uint> {
+        auto data = sgitemArr.at(index)->Result();
+        if (data == nullptr)
+            return std::nullopt;
+        return data->Snum;
+    };
+    context.sensorTypeAt = [this](int index) -> std::optional<int> {
+        auto data = sgitemArr.at(index)->Result();
+        if (data == nullptr)
+            return std::nullopt;
+        return static_cast<int>(data->Type.SensorType);
+    };
     context.onCalibrateCurrentPgs = [this]() { calibrateAll(); };
     context.onResetCalibration = [this](uint targetRow) { resetCalibrationMenu(targetRow); };
     context.onShowSystemInfo = [this](int targetRow) { openSystemInfoWindowForRow(targetRow); };
     context.onResetDevice = [this](uint addr) { resetDeviceMenu(addr); };
-    contextMenuCoordinator.HandleCalibrationMenu(context, this);
+    calibrationTabController.HandleContextMenu(context);
 }
 
 void MainWindow::initUI()
@@ -2654,7 +2650,7 @@ void MainWindow::handleSettingsTabWrite()
     };
     context.onVerifyData = [this](bool success) { verifyData(success); };
     context.enqueueWriteSettings = [this]() { enqueueOperation(app::workflow::Mode::WriteSettings); };
-    primarySettingsCoordinator.HandleWrite(context);
+    primarySettingsTabController.HandleWrite(context);
 }
 
 void MainWindow::handleCalibrationTabWrite()
@@ -2677,99 +2673,16 @@ void MainWindow::enqueueOperation(app::workflow::Mode mode, std::optional<uint32
 
 void MainWindow::showTempCompChartFromContext()
 {
-    if (!deviceBackend->IsPortOpen())
-    {
-        QMessageBox::information(this, nullptr, "Порт не открыт. Запустите опрос.");
-        return;
-    }
-
     const int index = kDedicatedDeviceSessionIndex;
     const auto state = sgitemArr.at(index)->GetState();
-    auto buff = sgitemArr.at(index)->Result();
-    if (!state.Connected || buff == nullptr)
-    {
-        QMessageBox::information(this, nullptr, "Нет данных для построения графика ТК. Сначала прочитайте настройки.");
-        return;
-    }
-
-    const auto caps = sgitemArr.at(index)->Capabilities();
-    const bool hasTempComp = caps.supportsTempCompWrite;
-    const bool ch4 = buff->Type.SensorType == FLAG_CH4_TYPE;
-    const bool noErr = buff->PGS0 != 0 && buff->PGS1 != 0;
-
-    std::vector<app::core::points_arr> arr;
-    if (hasTempComp && ch4 && noErr)
-    {
-        app::core::points_arr points;
-        points.points << QPointF(-buff->B1 / buff->A1, 0);
-        points.points << QPointF(buff->uPGS0, buff->PGS0);
-        points.points << QPointF(buff->uPGS1, buff->PGS1);
-        points.points << QPointF(buff->uPGS2, buff->PGS2);
-        points.color = Qt::black;
-        points.name = "CH4";
-        arr.push_back(points);
-    }
-    else if (noErr)
-    {
-        app::core::points_arr points;
-        points.points << QPointF(-buff->B1 / buff->A1, 0);
-        points.points << QPointF(buff->uPGS0, buff->PGS0);
-        points.points << QPointF(buff->uPGS1, buff->PGS1);
-        points.color = Qt::black;
-        points.name = "CO";
-        arr.push_back(points);
-    }
-
-    if (arr.empty())
-    {
-        QMessageBox::information(this, nullptr, "Недостаточно данных для построения графика ТК.");
-        return;
-    }
-
-    auto* dialog = new QDialog(this);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
-    windowchrome::applyNoMaximizeButtons(dialog, false);
-    dialog->setWindowTitle("График ТК");
-    dialog->resize(640, 420);
-
-    auto* layout = new QVBoxLayout(dialog);
-    layout->setContentsMargins(8, 8, 8, 8);
-    layout->setSpacing(6);
-
-    auto* axesLabel = new QLabel("Ось X: Напряжение U (В), ось Y: Концентрация C", dialog);
-    axesLabel->setStyleSheet("color: #444;");
-    layout->addWidget(axesLabel);
-
-    QString coeffText;
-    if (ch4 && hasTempComp)
-    {
-        coeffText = QString("Коэфф.: A1=%1, B1=%2, A2=%3, B2=%4")
-                        .arg(QString::fromStdString(buff->A1.toString(4)))
-                        .arg(QString::fromStdString(buff->B1.toString(4)))
-                        .arg(QString::fromStdString(buff->A2.toString(4)))
-                        .arg(QString::fromStdString(buff->B2.toString(4)));
-    }
-    else
-    {
-        coeffText = QString("Коэфф.: A1=%1, B1=%2")
-                        .arg(QString::fromStdString(buff->A1.toString(4)))
-                        .arg(QString::fromStdString(buff->B1.toString(4)));
-    }
-    auto* coeffLabel = new QLabel(coeffText, dialog);
-    coeffLabel->setStyleSheet("color: #444;");
-    layout->addWidget(coeffLabel);
-
-    auto* plotHost = new QWidget(dialog);
-    layout->addWidget(plotHost, 1);
-
-    auto* popupChart = new app::core::Chart(plotHost);
-    popupChart->Clear();
-    for (const auto& points : arr)
-        popupChart->AddLine(points);
-    popupChart->SetToolTip(ch4 ? "Характеристика Метан" : "Характеристика Монооксид углерода");
-    popupChart->SetVisible(true);
-
-    dialog->show();
+    auto data = sgitemArr.at(index)->Result();
+    app::ui::services::TempCompChartService::Context context;
+    context.parent = this;
+    context.portOpen = deviceBackend->IsPortOpen();
+    context.connected = state.Connected;
+    context.data = data.get();
+    context.capabilities = sgitemArr.at(index)->Capabilities();
+    tempCompChartService.ShowFromContext(context);
 }
 
 void MainWindow::readSettingsButton()
@@ -2785,7 +2698,7 @@ void MainWindow::readSettingsButton()
         applyPrimarySettingsReadResult(result);
     };
     context.onFinalizeRead = [this]() { finalizePrimarySettingsRead(); };
-    primarySettingsCoordinator.HandleRead(context);
+    primarySettingsTabController.HandleRead(context);
 }
 
 void MainWindow::finalizePrimarySettingsRead()
@@ -2794,7 +2707,7 @@ void MainWindow::finalizePrimarySettingsRead()
     context.syncUnifiedFromLegacy = [this]() { syncPrimarySettingsUnifiedFromLegacy(); };
     context.verifyTempComp = [this]() { verifyTempCompTab(); };
     context.refreshWriteAvailability = [this]() { refreshSettingsWriteAvailability(); };
-    primarySettingsCoordinator.FinalizeRead(context);
+    primarySettingsTabController.FinalizeRead(context);
 }
 
 void MainWindow::initHotkeys()

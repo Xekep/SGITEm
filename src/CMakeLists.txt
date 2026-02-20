@@ -107,8 +107,12 @@ set(SGITEM_SOURCES
     app/ui/windows/aboutwindow.cpp
     app/ui/trend/trendwindow.cpp
     app/ui/systeminfo/systeminfowindow.cpp
+    app/ui/services/tempcompchartservice.cpp
     app/presentation/controllers/devicepollingcontroller.cpp
     app/presentation/controllers/commandpipelinecontroller.cpp
+    app/presentation/controllers/worktabcontroller.cpp
+    app/presentation/controllers/calibrationtabcontroller.cpp
+    app/presentation/controllers/primarysettingstabcontroller.cpp
     app/presentation/controllers/contextmenucoordinator.cpp
     app/presentation/controllers/statusbarcoordinator.cpp
     app/presentation/controllers/primarysettingscoordinator.cpp
@@ -175,8 +179,12 @@ set(SGITEM_HEADERS
     app/ui/windows/aboutwindow.h
     app/ui/trend/trendwindow.h
     app/ui/systeminfo/systeminfowindow.h
+    app/ui/services/tempcompchartservice.h
     app/presentation/controllers/devicepollingcontroller.h
     app/presentation/controllers/commandpipelinecontroller.h
+    app/presentation/controllers/worktabcontroller.h
+    app/presentation/controllers/calibrationtabcontroller.h
+    app/presentation/controllers/primarysettingstabcontroller.h
     app/presentation/controllers/contextmenucoordinator.h
     app/presentation/controllers/statusbarcoordinator.h
     app/presentation/controllers/primarysettingscoordinator.h
