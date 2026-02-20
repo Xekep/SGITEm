@@ -10,6 +10,9 @@
   - UI orchestration and routing:
     - `TabFlowCoordinator`
     - `ContextMenuCoordinator`
+    - `WorkTabController`
+    - `CalibrationTabController`
+    - `PrimarySettingsTabController`
     - `StatusBarCoordinator`
     - `PrimarySettingsCoordinator`
     - `PollingOrchestrationController`
@@ -46,6 +49,13 @@
 - Initializes UI and composes dependencies.
 - Owns Qt signal/slot bindings.
 - Delegates major flows to coordinators and presenters.
+
+## Tab split status
+
+- Work tab actions are routed via `WorkTabController`.
+- Calibration tab actions are routed via `CalibrationTabController`.
+- Primary settings read/write/finalize flow is routed via `PrimarySettingsTabController`.
+- Temp compensation chart dialog creation is moved to `TempCompChartService`.
 
 ## Next decomposition candidates
 
