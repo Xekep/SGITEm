@@ -179,6 +179,8 @@ private:
     void handleWriteTempDataMode(int addr);
     void handleWriteCalibMode();
     void handleWriteCalibAllMode(int addr);
+    bool prepareSingleDeviceWrite(bool requireExclusiveWindow);
+    std::vector<numeric::fixed> gasMixValuesForSensor(int sensorType);
     app::ui::presenters::WriteOperationsPresenter::SingleDeviceWriteContext
     makeSingleDeviceWriteContext();
     void handleResetDeviceMode(int baseAddr);

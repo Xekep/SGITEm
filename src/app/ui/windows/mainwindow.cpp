@@ -1658,6 +1658,38 @@ MainWindow::makeSingleDeviceWriteContext()
     };
 }
 
+bool MainWindow::prepareSingleDeviceWrite(bool requireExclusiveWindow)
+{
+    if (workflow.deviceAddr >= static_cast<uint32_t>(sgitemArr.size()))
+    {
+        verifyData(false);
+        releaseExclusiveWriteWindow();
+        workflow.currentMode = app::workflow::Mode::SendRequestData;
+        workflow.pollIndex = 0;
+        return false;
+    }
+
+    if (requireExclusiveWindow && !ensureExclusiveWriteWindow(static_cast<int>(workflow.deviceAddr)))
+    {
+        refreshActionButtonsState();
+        return false;
+    }
+
+    return true;
+}
+
+std::vector<numeric::fixed> MainWindow::gasMixValuesForSensor(int sensorType)
+{
+    auto items = getTableItems<numeric::fixed>(
+        sensorType == FLAG_CO_TYPE ? ui->carbonMonoxideTableWidget : ui->methaneTableWidget);
+
+    std::vector<numeric::fixed> values;
+    values.reserve(items->size());
+    for (const auto& it : *items)
+        values.push_back(it.value);
+    return values;
+}
+
 void MainWindow::resetAllDevicesButton()
 {
     if (!deviceBackend->IsPortOpen())
@@ -1995,20 +2027,9 @@ void MainWindow::handleResetCalibrationMode()
 
 void MainWindow::handleResetCountersMode()
 {
-    if (workflow.deviceAddr >= static_cast<uint32_t>(sgitemArr.size()))
-    {
-        verifyData(false);
-        releaseExclusiveWriteWindow();
-        workflow.currentMode = app::workflow::Mode::SendRequestData;
-        workflow.pollIndex = 0;
+    if (!prepareSingleDeviceWrite(true))
         return;
-    }
 
-    if (!ensureExclusiveWriteWindow(static_cast<int>(workflow.deviceAddr)))
-    {
-        refreshActionButtonsState();
-        return;
-    }
     auto context = makeSingleDeviceWriteContext();
     context.resetCounters = [this](int index) { sgitemArr.at(index)->ResetCounters(); };
     writeOperationsPresenter.TickResetCounters(context);
@@ -2016,20 +2037,9 @@ void MainWindow::handleResetCountersMode()
 
 void MainWindow::handleResetLifetimeMode()
 {
-    if (workflow.deviceAddr >= static_cast<uint32_t>(sgitemArr.size()))
-    {
-        verifyData(false);
-        releaseExclusiveWriteWindow();
-        workflow.currentMode = app::workflow::Mode::SendRequestData;
-        workflow.pollIndex = 0;
+    if (!prepareSingleDeviceWrite(true))
         return;
-    }
 
-    if (!ensureExclusiveWriteWindow(static_cast<int>(workflow.deviceAddr)))
-    {
-        refreshActionButtonsState();
-        return;
-    }
     auto context = makeSingleDeviceWriteContext();
     context.setPrimarySettings = [this](int index, const domain::PrimarySettings& settings) {
         sgitemArr.at(index)->SetPrimarySettings(settings);
@@ -2039,14 +2049,8 @@ void MainWindow::handleResetLifetimeMode()
 
 void MainWindow::handleWaitWriteOkMode()
 {
-    if (workflow.deviceAddr >= static_cast<uint32_t>(sgitemArr.size()))
-    {
-        verifyData(false);
-        releaseExclusiveWriteWindow();
-        workflow.currentMode = app::workflow::Mode::SendRequestData;
-        workflow.pollIndex = 0;
+    if (!prepareSingleDeviceWrite(false))
         return;
-    }
 
     auto context = makeSingleDeviceWriteContext();
     writeOperationsPresenter.TickWaitWriteOk(context);
@@ -2186,15 +2190,7 @@ void MainWindow::handleWriteCalibMode()
         [this](int index) { return sgitemArr.at(index)->GetState(); },
         [this](int index) { sgitemArr.at(index)->GetData(); },
         [this](int index) { return sgitemArr.at(index)->Result(); },
-        [this](int sensorType) {
-            auto items = getTableItems<numeric::fixed>(
-                sensorType == FLAG_CO_TYPE ? ui->carbonMonoxideTableWidget : ui->methaneTableWidget);
-            std::vector<numeric::fixed> values;
-            values.reserve(items->size());
-            for (const auto& it : *items)
-                values.push_back(it.value);
-            return values;
-        },
+        [this](int sensorType) { return gasMixValuesForSensor(sensorType); },
         [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings1(value, orgId); },
         [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings2(value, orgId); },
         [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings3(value, orgId); },
@@ -2218,15 +2214,7 @@ void MainWindow::handleWriteCalibAllMode(int addr)
         [this](int index) { return sgitemArr.at(index)->GetState(); },
         [this](int index) { sgitemArr.at(index)->GetData(); },
         [this](int index) { return sgitemArr.at(index)->Result(); },
-        [this](int sensorType) {
-            auto items = getTableItems<numeric::fixed>(
-                sensorType == FLAG_CO_TYPE ? ui->carbonMonoxideTableWidget : ui->methaneTableWidget);
-            std::vector<numeric::fixed> values;
-            values.reserve(items->size());
-            for (const auto& it : *items)
-                values.push_back(it.value);
-            return values;
-        },
+        [this](int sensorType) { return gasMixValuesForSensor(sensorType); },
         [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings1(value, orgId); },
         [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings2(value, orgId); },
         [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings3(value, orgId); },
