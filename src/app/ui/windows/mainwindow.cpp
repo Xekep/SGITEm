@@ -3324,16 +3324,21 @@ void MainWindow::tryAutoReconnectPort()
 
 
 void MainWindow::timerOverflow1()
-{    
+{
     tryAutoReconnectPort();
-    const bool portOpen = deviceBackend->IsPortOpen();
-    const bool settingsTabActive = ui->tabWidget->currentIndex() == Tabs::settingsTab;
-    const int addr = settingsAddressCurrent;
-    const int index = kDedicatedDeviceSessionIndex;
-    if (index < 0 || index >= static_cast<int>(sgitemArr.size()))
+    const int sessionIndex = kDedicatedDeviceSessionIndex;
+    if (sessionIndex < 0 || sessionIndex >= static_cast<int>(sgitemArr.size()))
         return;
 
-    tickSettingsPolling(portOpen, settingsTabActive, index, addr);
+    app::ui::controllers::PollingOrchestrationController::SettingsContext context{
+        deviceBackend->IsPortOpen(),
+        ui->tabWidget->currentIndex() == Tabs::settingsTab,
+        sessionIndex,
+        settingsAddressCurrent,
+        [this](bool portOpen, bool settingsTabActive, int index, int addr) {
+            tickSettingsPolling(portOpen, settingsTabActive, index, addr);
+        }};
+    pollingOrchestrationController.HandleSettings(context);
 }
 
 void MainWindow::tickSettingsPolling(bool portOpen, bool settingsTabActive, int index, int addr)
@@ -3392,16 +3397,14 @@ MainWindow::makeSettingsPresenterContext(int index, int addr)
 void MainWindow::timerOverflow2()
 {
     tryAutoReconnectPort();
-    const bool portOpen = deviceBackend->IsPortOpen();
-    const int tabIndex = ui->tabWidget->currentIndex();
-    const bool pollingTabActive = tabIndex == Tabs::workModeTab || tabIndex == Tabs::calibrationTab;
-    if (!pollingTabActive)
-    {
-        tickPollingForInactiveTabs(portOpen);
-        return;
-    }
-
-    tickPollingForActiveTab(portOpen, tabIndex);
+    app::ui::controllers::PollingOrchestrationController::RangeContext context{
+        deviceBackend->IsPortOpen(),
+        ui->tabWidget->currentIndex(),
+        Tabs::workModeTab,
+        Tabs::calibrationTab,
+        [this](bool portOpen) { tickPollingForInactiveTabs(portOpen); },
+        [this](bool portOpen, int tabIndex) { tickPollingForActiveTab(portOpen, tabIndex); }};
+    pollingOrchestrationController.HandleRange(context);
 }
 
 void MainWindow::tickPollingForInactiveTabs(bool portOpen)

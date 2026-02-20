@@ -44,6 +44,7 @@
 #include "app/presentation/controllers/devicepollingcontroller.h"
 #include "app/presentation/controllers/contextmenucoordinator.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
+#include "app/presentation/controllers/pollingorchestrationcontroller.h"
 #include "app/presentation/controllers/primarysettingscoordinator.h"
 #include "app/presentation/controllers/rangeoperationdispatcher.h"
 #include "app/presentation/controllers/statusbarcoordinator.h"
@@ -135,6 +136,7 @@ private:
     app::ui::controllers::DevicePollingController pollingController;
     app::ui::controllers::ContextMenuCoordinator contextMenuCoordinator;
     app::ui::controllers::OperationQueueController operationQueue;
+    app::ui::controllers::PollingOrchestrationController pollingOrchestrationController;
     app::ui::controllers::PrimarySettingsCoordinator primarySettingsCoordinator;
     app::ui::controllers::RangeOperationDispatcher rangeOperationDispatcher;
     app::ui::controllers::TabFlowCoordinator tabFlowCoordinator;
