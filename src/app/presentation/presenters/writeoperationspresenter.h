@@ -46,6 +46,7 @@ public:
         std::function<void(bool)> verifyData;
         std::function<void()> releaseExclusiveWriteWindow;
         std::function<void(const QString&)> setPendingStatus;
+        std::function<bool()> isBusIdle;
     };
 
     void TickTempWrite(TempWriteContext& context) const;

@@ -1793,7 +1793,8 @@ MainWindow::makeSingleDeviceWriteContext()
         [](int, const domain::PrimarySettings&) {},
         [this](bool success) { verifyData(success); },
         [this]() { releaseExclusiveWriteWindow(); },
-        [this](const QString& text) { setOperationPendingStatus(text); }
+        [this](const QString& text) { setOperationPendingStatus(text); },
+        [this]() { return isBusIdle(); }
     };
 }
 
@@ -2746,7 +2747,7 @@ bool MainWindow::isBusIdle()
 {
     if (deviceBackend == nullptr)
         return true;
-    return !deviceBackend->IsAnySessionBusy(static_cast<int>(sgitemArr.size()));
+    return deviceBackend->IsTransportIdle(static_cast<int>(sgitemArr.size()));
 }
 
 bool MainWindow::ensureExclusiveWriteWindow(int targetIndex)

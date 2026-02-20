@@ -396,9 +396,13 @@ void DeviceBackend::InvokeAsync(std::function<void()> fn)
         return;
     }
 
-    QMetaObject::invokeMethod(worker, [call = std::move(fn)]() mutable {
+    pendingAsyncOps.fetch_add(1, std::memory_order_acq_rel);
+    const bool invoked = QMetaObject::invokeMethod(worker, [this, call = std::move(fn)]() mutable {
         call();
+        pendingAsyncOps.fetch_sub(1, std::memory_order_acq_rel);
     }, Qt::QueuedConnection);
+    if (!invoked)
+        pendingAsyncOps.fetch_sub(1, std::memory_order_acq_rel);
 }
 
 bool DeviceBackend::OpenPort(const QString& portName, uint baudRate)
@@ -614,6 +618,13 @@ DeviceSnapshot DeviceBackend::Snapshot(int index)
 bool DeviceBackend::IsAnySessionBusy(int sessionCount)
 {
     return Invoke([this, sessionCount]() { return Impl(worker)->IsAnySessionBusy(sessionCount); });
+}
+
+bool DeviceBackend::IsTransportIdle(int sessionCount)
+{
+    if (pendingAsyncOps.load(std::memory_order_acquire) != 0)
+        return false;
+    return !IsAnySessionBusy(sessionCount);
 }
 
 void DeviceBackend::ResetDeviceBroadcast()

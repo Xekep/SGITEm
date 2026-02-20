@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <functional>
+#include <atomic>
 #include <mutex>
 #include <vector>
 #include <QString>
@@ -53,6 +54,7 @@ public:
     DeviceCapabilities Capabilities(int index);
     DeviceSnapshot Snapshot(int index);
     bool IsAnySessionBusy(int sessionCount);
+    bool IsTransportIdle(int sessionCount);
 
     void ResetDeviceBroadcast();
 
@@ -74,6 +76,7 @@ private:
 
     QThread workerThread;
     QObject* worker = nullptr;
+    std::atomic<int> pendingAsyncOps{0};
 };
 } // namespace device
 

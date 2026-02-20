@@ -143,6 +143,9 @@ void WriteOperationsPresenter::TickResetLifetime(SingleDeviceWriteContext& conte
 
 void WriteOperationsPresenter::TickWaitWriteOk(SingleDeviceWriteContext& context) const
 {
+    if (context.isBusIdle && !context.isBusIdle())
+        return;
+
     const int index = static_cast<int>(context.deviceAddr);
     const auto state = context.getState(index);
     if (state.Busy)
