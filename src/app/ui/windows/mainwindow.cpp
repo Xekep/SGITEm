@@ -2275,16 +2275,28 @@ MainWindow::makePollingRowStyleContext(QTableWidget* table)
 {
     return app::ui::presenters::PollingRowStylePresenter::RedrawContext{
         table,
-        &excluded,
-        &noReplyRows,
         workflow.pollIndex,
-        [this](int index) { return sgitemArr.at(index)->GetState().Connected; },
-        [this](int index) { return sgitemArr.at(index)->IsDeprecatedProtocol(); }};
+        [this](int index) {
+            app::ui::models::DeviceUiState state;
+            if (index < 0)
+                return state;
+            state.excluded = excluded.contains(index);
+            state.noReply = (index < noReplyRows.size()) ? noReplyRows[index] : false;
+            if (index < static_cast<int>(sgitemArr.size()))
+            {
+                state.connected = sgitemArr.at(index)->GetState().Connected;
+                state.deprecatedProtocol = sgitemArr.at(index)->IsDeprecatedProtocol();
+            }
+            return state;
+        }};
 }
 
 void MainWindow::redrawPollingTableForTab(int tabIndex)
 {
-    redrawPollingTableForTab(tabIndex);
+    if (tabIndex == Tabs::workModeTab)
+        pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->workModeTableWidget));
+    else if (tabIndex == Tabs::calibrationTab)
+        pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->calibrationTableWidget));
 }
 
 void MainWindow::redrawAllPollingTables()

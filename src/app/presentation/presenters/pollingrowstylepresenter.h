@@ -4,7 +4,8 @@
 #include <functional>
 #include <QColor>
 #include <QTableWidget>
-#include <QVector>
+
+#include "app/presentation/models/deviceuistate.h"
 
 namespace app::ui::presenters
 {
@@ -14,11 +15,8 @@ public:
     struct RedrawContext
     {
         QTableWidget* table = nullptr;
-        const QVector<int>* excludedRows = nullptr;
-        const QVector<bool>* noReplyRows = nullptr;
         int activePollIndex = -1;
-        std::function<bool(int)> isConnected;
-        std::function<bool(int)> isDeprecatedProtocol;
+        std::function<app::ui::models::DeviceUiState(int)> deviceStateAt;
     };
 
     void ClearRow(QTableWidget* table, int row) const;

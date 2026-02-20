@@ -200,6 +200,7 @@ set(SGITEM_HEADERS
     app/presentation/presenters/primarysettingsvalidationpresenter.h
     app/presentation/presenters/primarysettingsreadpresenter.h
     app/presentation/presenters/pollingrowstylepresenter.h
+    app/presentation/models/deviceuistate.h
     app/ui/theme.h
     protocol/protocolcodec.h
 )

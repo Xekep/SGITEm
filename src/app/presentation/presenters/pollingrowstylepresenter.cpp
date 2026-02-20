@@ -34,21 +34,18 @@ void PollingRowStylePresenter::SetRowColor(QTableWidget* table, int row, const Q
 
 void PollingRowStylePresenter::RedrawRows(const RedrawContext& context) const
 {
-    if (context.table == nullptr || context.excludedRows == nullptr || context.noReplyRows == nullptr)
+    if (context.table == nullptr)
         return;
 
     context.table->blockSignals(true);
     for (int row = 0; row < context.table->rowCount(); ++row)
     {
-        QColor color = context.excludedRows->contains(row) ? ::ui::theme::kDisabled : ::ui::theme::kNormal;
-        const bool noReply = (row >= 0 && row < context.noReplyRows->size()) ? context.noReplyRows->at(row) : false;
-        if (!context.excludedRows->contains(row) && noReply)
+        const app::ui::models::DeviceUiState state =
+            context.deviceStateAt ? context.deviceStateAt(row) : app::ui::models::DeviceUiState{};
+        QColor color = state.excluded ? ::ui::theme::kDisabled : ::ui::theme::kNormal;
+        if (!state.excluded && state.noReply)
             color = ::ui::theme::kNoReply;
-        else if (!context.excludedRows->contains(row) &&
-                 context.isConnected &&
-                 context.isDeprecatedProtocol &&
-                 context.isConnected(row) &&
-                 context.isDeprecatedProtocol(row))
+        else if (!state.excluded && state.connected && state.deprecatedProtocol)
             color = ::ui::theme::kLegacyMark;
 
         SetRowColor(context.table, row, color);
@@ -59,7 +56,7 @@ void PollingRowStylePresenter::RedrawRows(const RedrawContext& context) const
 
     if (context.activePollIndex >= 0 &&
         context.activePollIndex < context.table->rowCount() &&
-        !context.excludedRows->contains(context.activePollIndex))
+        !(context.deviceStateAt ? context.deviceStateAt(context.activePollIndex).excluded : false))
     {
         auto* headerItem = context.table->verticalHeaderItem(context.activePollIndex);
         if (headerItem != nullptr)
