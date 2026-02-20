@@ -207,6 +207,12 @@ private:
                                     QTableWidget* table,
                                     int activeDeviceCount,
                                     int activeMaxIndex);
+    app::ui::presenters::PollingPresenter::Context makePollingPresenterContext(
+        int tabIndex,
+        int addr,
+        QTableWidget* table,
+        int activeDeviceCount,
+        int activeMaxIndex);
     void tickSettingsPolling(bool portOpen, bool settingsTabActive, int index, int addr);
     void tickPollingForInactiveTabs(bool portOpen);
     void tickPollingForActiveTab(bool portOpen, int tabIndex);
@@ -216,6 +222,7 @@ private:
     void handleWaitWriteOkMode();
     void handleResetAllDevicesMode();
     void handleSettingsTabFlow(int index, int addr);
+    app::ui::presenters::SettingsPresenter::Context makeSettingsPresenterContext(int index, int addr);
     void openTrendWindowForRow(int row);
     void appendTrendSample(int absoluteAddr, const domain::SgitemData& data);
     void setResponseOk();

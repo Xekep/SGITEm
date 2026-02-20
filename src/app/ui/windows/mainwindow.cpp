@@ -2233,7 +2233,18 @@ void MainWindow::runPollingFlowForActiveTab(int tabIndex,
                                             int activeDeviceCount,
                                             int activeMaxIndex)
 {
-    app::ui::presenters::PollingPresenter::Context flowContext{
+    auto flowContext = makePollingPresenterContext(tabIndex, addr, table, activeDeviceCount, activeMaxIndex);
+    pollingPresenter.Tick(flowContext);
+}
+
+app::ui::presenters::PollingPresenter::Context
+MainWindow::makePollingPresenterContext(int tabIndex,
+                                        int addr,
+                                        QTableWidget* table,
+                                        int activeDeviceCount,
+                                        int activeMaxIndex)
+{
+    return app::ui::presenters::PollingPresenter::Context{
         workflow,
         pollingController,
         excluded,
@@ -2264,7 +2275,6 @@ void MainWindow::runPollingFlowForActiveTab(int tabIndex,
         [this, addr, table](int index) { handlePollingNoReply(addr, table, index); },
         [this, tabIndex](int index) { handlePollingAfterResponse(tabIndex, index); }
     };
-    pollingPresenter.Tick(flowContext);
 }
 
 void MainWindow::handleRangeOperationMode(int addr)
@@ -3423,7 +3433,14 @@ void MainWindow::handleSettingsTabFlow(int index, int addr)
     if (index < 0 || index >= static_cast<int>(sgitemArr.size()))
         return;
 
-    app::ui::presenters::SettingsPresenter::Context context{
+    auto context = makeSettingsPresenterContext(index, addr);
+    settingsPresenter.Tick(context);
+}
+
+app::ui::presenters::SettingsPresenter::Context
+MainWindow::makeSettingsPresenterContext(int index, int addr)
+{
+    return app::ui::presenters::SettingsPresenter::Context{
         *sgitemArr.at(index),
         workflow,
         newSettings,
@@ -3438,7 +3455,6 @@ void MainWindow::handleSettingsTabFlow(int index, int addr)
         [](int) {},
         [this](const QString& text) { queryStatus->setText(text); }
     };
-    settingsPresenter.Tick(context);
 }
 
 void MainWindow::timerOverflow2()
