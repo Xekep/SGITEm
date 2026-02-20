@@ -1,6 +1,6 @@
 # Refactor Freeze Notes
 
-Date: 2026-02-20
+Date: 2026-02-20 (updated)
 
 ## Scope completed (without unit tests)
 
@@ -35,3 +35,9 @@ Date: 2026-02-20
 - Build: PASS (`cmake --build src/build -j 8`).
 - Working tree: clean at freeze point.
 - Manual hardware regression: pending via `docs/regression-checklist.md`.
+
+## Additional follow-up
+
+- Business justification for unifying 2.0 + 3.0 recorded in `docs/version-4-business-justification.md`.
+- Operations runbook added in `docs/RUNBOOK.md`.
+- Automated startup smoke report recorded in `docs/regression-smoke-2026-02-20.md`.
