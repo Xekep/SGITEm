@@ -10,6 +10,7 @@
 #include "protocol/modbusprotocol.h"
 #include "protocol/legacyprotocol.h"
 #include "protocol/protocolcodec.h"
+#include "protocol/protocolprobechain.h"
 #include "domain/sgitem.h"
 
 namespace protocol
@@ -77,6 +78,7 @@ private:
     ModernProtocolCodec modernCodec;
     LegacyProtocolCodec legacyCodec;
     const IProtocolCodec* codec = &modernCodec;
+    ProtocolProbeChain probeChain;
 
     bool BeginOperation();
     void EndOperation();

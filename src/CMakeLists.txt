@@ -100,6 +100,7 @@ set(SGITEM_SOURCES
     protocol/modbusencrypt.cpp
     protocol/modbusprotocol.cpp
     protocol/legacyprotocol.cpp
+    protocol/protocolprobechain.cpp
     app/ui/windows/aboutwindow.cpp
     app/ui/trend/trendwindow.cpp
     app/ui/systeminfo/systeminfowindow.cpp
@@ -151,6 +152,7 @@ set(SGITEM_HEADERS
     protocol/modbusencrypt.h
     protocol/modbusprotocol.h
     protocol/legacyprotocol.h
+    protocol/protocolprobechain.h
     app/ui/windows/aboutwindow.h
     app/ui/trend/trendwindow.h
     app/ui/systeminfo/systeminfowindow.h

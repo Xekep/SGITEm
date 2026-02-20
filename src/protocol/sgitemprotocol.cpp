@@ -125,29 +125,22 @@ void SgitemProtocol::StartReadLegacy()
 void SgitemProtocol::BuildReadProbeOrder()
 {
     readProbeCount = 0;
-    const ReadProbe modernProbe{&modernCodec, false, &SgitemProtocol::StartReadModern};
-    const ReadProbe legacyProbe{&legacyCodec, true, &SgitemProtocol::StartReadLegacy};
+    const bool preferLegacy = legacyConnected || (codec == &legacyCodec && !modernConnected);
+    const auto descriptors = probeChain.BuildReadChain(
+        preferLegacy, legacyFallbackEnabled, &modernCodec, &legacyCodec);
 
-    // Sticky probing order: prefer protocol that succeeded recently.
-    // This avoids paying modern timeout on every cycle for legacy-only devices.
-    const bool preferLegacy =
-        legacyConnected || (codec == &legacyCodec && !modernConnected);
+    for (const auto& descriptor : descriptors)
+    {
+        if (readProbeCount >= static_cast<int>(readProbeOrder.size()))
+            break;
 
-    auto appendProbe = [this](const ReadProbe& probe) {
-        if (probe.deprecated && !legacyFallbackEnabled)
-            return;
+        ReadProbe probe;
+        probe.codec = descriptor.codec;
+        probe.deprecated = descriptor.deprecated;
+        probe.startRead = (descriptor.codec != nullptr && descriptor.codec->IsModern())
+            ? &SgitemProtocol::StartReadModern
+            : &SgitemProtocol::StartReadLegacy;
         readProbeOrder[readProbeCount++] = probe;
-    };
-
-    if (preferLegacy)
-    {
-        appendProbe(legacyProbe);
-        appendProbe(modernProbe);
-    }
-    else
-    {
-        appendProbe(modernProbe);
-        appendProbe(legacyProbe);
     }
 }
 
