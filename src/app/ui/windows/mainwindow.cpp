@@ -2506,57 +2506,48 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 
 void MainWindow::tabChanged(int index)
 {
-    const bool previousWasPollingTab =
-        (lastTabIndex == Tabs::workModeTab || lastTabIndex == Tabs::calibrationTab);
-    const bool currentIsPollingTab =
-        (index == Tabs::workModeTab || index == Tabs::calibrationTab);
-    const bool switchingBetweenPollingTabs =
-        previousWasPollingTab && currentIsPollingTab && lastTabIndex != index;
-
-    if(index == Tabs::workModeTab || index == Tabs::calibrationTab)
-    {
-        sgitemArr.at(kDedicatedDeviceSessionIndex)->Disconnect();
-    }
-
-    QTableWidget* table = nullptr;
-    if (index == Tabs::workModeTab)
-        table = ui->workModeTableWidget;
-    else if (index == Tabs::calibrationTab)
-        table = ui->calibrationTableWidget;
-    else
-    {
-        workflow.currentMode = app::workflow::Mode::SendRequestData;
-        refreshAddressControlPanel();
-        refreshActionButtonsState();
-        lastTabIndex = index;
-        return;
-    }
-
-    resetTableVHeader(table, false);
-    if (!switchingBetweenPollingTabs)
-    {
-        workflow.currentMode = app::workflow::Mode::SendRequestData;
-        pollingController.Reset();
-    }
-    timer2->start(kPollDriverTickMs);
-
-    if (!switchingBetweenPollingTabs)
-    {
-        noReplyRows.fill(false);
-        for (int i = 0; i < table->rowCount(); i++)
-            pollingRowStylePresenter.ClearRow(table, i);
-
-        workflow.pollIndex = 0;
-    }
-
-    pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(table));
-    syncExcludedRowInteractivity();
-    applyPolledDeviceCountToTables();
-    if(index == Tabs::calibrationTab)
-        gasMixRadioButtons();
-    refreshAddressControlPanel();
-    refreshActionButtonsState();
-    lastTabIndex = index;
+    app::ui::controllers::TabFlowCoordinator::Context context{
+        index,
+        lastTabIndex,
+        Tabs::workModeTab,
+        Tabs::calibrationTab,
+        kDedicatedDeviceSessionIndex,
+        kPollDriverTickMs,
+        workflow.pollIndex,
+        noReplyRows,
+        [this](int sessionIndex) {
+            if (sessionIndex >= 0 && sessionIndex < static_cast<int>(sgitemArr.size()))
+                sgitemArr.at(sessionIndex)->Disconnect();
+        },
+        [this](int tabIndex) -> QTableWidget* {
+            if (tabIndex == Tabs::workModeTab)
+                return ui->workModeTableWidget;
+            if (tabIndex == Tabs::calibrationTab)
+                return ui->calibrationTableWidget;
+            return nullptr;
+        },
+        [this](QTableWidget* table, bool clear) { resetTableVHeader(table, clear); },
+        [this]() { pollingController.Reset(); },
+        [this]() { workflow.currentMode = app::workflow::Mode::SendRequestData; },
+        [this](int intervalMs) { timer2->start(intervalMs); },
+        [this](QTableWidget* table) {
+            for (int row = 0; row < table->rowCount(); ++row)
+                pollingRowStylePresenter.ClearRow(table, row);
+        },
+        [this](int tabIndex, QTableWidget* table) {
+            pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(table));
+            syncExcludedRowInteractivity();
+            applyPolledDeviceCountToTables();
+            if (tabIndex == Tabs::calibrationTab)
+                gasMixRadioButtons();
+            refreshAddressControlPanel();
+            refreshActionButtonsState();
+        },
+        [this](int) {
+            refreshAddressControlPanel();
+            refreshActionButtonsState();
+        }};
+    tabFlowCoordinator.HandleTabChanged(context);
 }
 
 void MainWindow::resetTableVHeader(QTableWidget* table, bool clear)
