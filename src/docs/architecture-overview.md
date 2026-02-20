@@ -13,6 +13,7 @@
     - `WorkTabController`
     - `CalibrationTabController`
     - `PrimarySettingsTabController`
+    - `HeaderDragSelectionController`
     - `StatusBarCoordinator`
     - `PrimarySettingsCoordinator`
     - `PollingOrchestrationController`
