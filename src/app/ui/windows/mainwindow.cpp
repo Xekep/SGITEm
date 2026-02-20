@@ -2628,25 +2628,24 @@ void MainWindow::writeButton()
 
 void MainWindow::handleSettingsTabWrite()
 {
-    settingsTableOk = verifySettingsTab();
-    const auto primaryText = [this](int row) -> QString { return primarySettingsValueAt(row); };
-    const auto writeContext = makePrimarySettingsWriteContext(primaryText);
-    app::features::primarysettings::PrimarySettingsFeature::SettingsWriteContext context{
-        settingsTableOk,
-        writeContext
+    app::ui::controllers::PrimarySettingsCoordinator::WriteContext context;
+    context.feature = &primarySettingsFeature;
+    context.verifySettings = [this]() {
+        settingsTableOk = verifySettingsTab();
+        return settingsTableOk;
     };
-    const auto writeResult = primarySettingsFeature.BuildSettingsWriteResult(context);
-    if (!writeResult.has_value())
-    {
-        verifyData(false);
-        return;
-    }
-
-    newSettings = writeResult->primarySettings;
-    newTCompSettings = writeResult->tempComp;
-    writeTempCompAfterPrimary = writeResult->writeTempCompAfterPrimary;
-
-    enqueueOperation(app::workflow::Mode::WriteSettings);
+    context.textAtRow = [this](int row) { return primarySettingsValueAt(row); };
+    context.makeWriteContext = [this](const std::function<QString(int)>& textAtRow) {
+        return makePrimarySettingsWriteContext(textAtRow);
+    };
+    context.onWriteResult = [this](const app::features::primarysettings::PrimarySettingsFeature::WriteResult& result) {
+        newSettings = result.primarySettings;
+        newTCompSettings = result.tempComp;
+        writeTempCompAfterPrimary = result.writeTempCompAfterPrimary;
+    };
+    context.onVerifyData = [this](bool success) { verifyData(success); };
+    context.enqueueWriteSettings = [this]() { enqueueOperation(app::workflow::Mode::WriteSettings); };
+    primarySettingsCoordinator.HandleWrite(context);
 }
 
 void MainWindow::handleCalibrationTabWrite()
@@ -2767,24 +2766,26 @@ void MainWindow::showTempCompChartFromContext()
 void MainWindow::readSettingsButton()
 {
     int index = kDedicatedDeviceSessionIndex;
-    auto snapshot = sgitemArr.at(index)->Snapshot();
-    app::features::primarysettings::PrimarySettingsFeature::ReadContext context{
-        snapshot,
-        makePrimarySettingsReadContext(snapshot.isDeprecatedProtocol)
+    app::ui::controllers::PrimarySettingsCoordinator::ReadContext context;
+    context.feature = &primarySettingsFeature;
+    context.snapshot = sgitemArr.at(index)->Snapshot();
+    context.makeReadContext = [this](bool isDeprecated) {
+        return makePrimarySettingsReadContext(isDeprecated);
     };
-    const auto readResult = primarySettingsFeature.BuildReadResult(context);
-    if (!readResult.has_value())
-        return;
-
-    applyPrimarySettingsReadResult(*readResult);
-    finalizePrimarySettingsRead();
+    context.onReadResult = [this](const app::features::primarysettings::PrimarySettingsFeature::ReadResult& result) {
+        applyPrimarySettingsReadResult(result);
+    };
+    context.onFinalizeRead = [this]() { finalizePrimarySettingsRead(); };
+    primarySettingsCoordinator.HandleRead(context);
 }
 
 void MainWindow::finalizePrimarySettingsRead()
 {
-    syncPrimarySettingsUnifiedFromLegacy();
-    verifyTempCompTab();
-    refreshSettingsWriteAvailability();
+    app::ui::controllers::PrimarySettingsCoordinator::FinalizeReadContext context;
+    context.syncUnifiedFromLegacy = [this]() { syncPrimarySettingsUnifiedFromLegacy(); };
+    context.verifyTempComp = [this]() { verifyTempCompTab(); };
+    context.refreshWriteAvailability = [this]() { refreshSettingsWriteAvailability(); };
+    primarySettingsCoordinator.FinalizeRead(context);
 }
 
 void MainWindow::initHotkeys()
