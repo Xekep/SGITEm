@@ -1838,7 +1838,7 @@ void MainWindow::resetAllDevicesButton()
     }
 
     // Broadcast reset must be immediate even while polling is in WaitConnect/WaitResponse.
-    commandPipelineController.Clear(operationQueue);
+    operationQueue.Clear();
     workflow.currentMode = app::workflow::Mode::SendRequestData;
     workflow.state.waitConnectTicks = 0;
     pollingController.Reset();
@@ -2597,7 +2597,7 @@ void MainWindow::handleSettingsTabWrite()
     };
     context.onVerifyData = [this](bool success) { verifyData(success); };
     context.enqueueWriteSettings = [this]() { enqueueOperation(app::workflow::Mode::WriteSettings); };
-    primarySettingsTabController.HandleWrite(context);
+    primarySettingsCoordinator.HandleWrite(context);
 }
 
 void MainWindow::handleCalibrationTabWrite()
@@ -2615,7 +2615,7 @@ QString MainWindow::primarySettingsValueAt(int row) const
 
 void MainWindow::enqueueOperation(app::workflow::Mode mode, std::optional<uint32_t> deviceAddr)
 {
-    commandPipelineController.Enqueue(operationQueue, mode, deviceAddr);
+    operationQueue.Enqueue({mode, deviceAddr});
 }
 
 void MainWindow::showTempCompChartFromContext()
@@ -2645,7 +2645,7 @@ void MainWindow::readSettingsButton()
         applyPrimarySettingsReadResult(result);
     };
     context.onFinalizeRead = [this]() { finalizePrimarySettingsRead(); };
-    primarySettingsTabController.HandleRead(context);
+    primarySettingsCoordinator.HandleRead(context);
 }
 
 void MainWindow::finalizePrimarySettingsRead()
@@ -2654,7 +2654,7 @@ void MainWindow::finalizePrimarySettingsRead()
     context.syncUnifiedFromLegacy = [this]() { syncPrimarySettingsUnifiedFromLegacy(); };
     context.verifyTempComp = [this]() { verifyTempCompTab(); };
     context.refreshWriteAvailability = [this]() { refreshSettingsWriteAvailability(); };
-    primarySettingsTabController.FinalizeRead(context);
+    primarySettingsCoordinator.FinalizeRead(context);
 }
 
 void MainWindow::initHotkeys()
@@ -3086,7 +3086,7 @@ void MainWindow::startButton()
 {    
     if (ui->actionStart->isChecked())
     {
-        commandPipelineController.Clear(operationQueue);
+        operationQueue.Clear();
         autoReconnectTicksLeft = 0;
         if (deviceBackend->OpenPort(mySettings->PortName))
         {
@@ -3125,7 +3125,7 @@ void MainWindow::startButton()
     }
     else
     {  
-        commandPipelineController.Clear(operationQueue);
+        operationQueue.Clear();
         autoReconnectTicksLeft = 0;
         ui->actionStart->setToolTip("Запустить");
         for (auto& sgitem : sgitemArr)
@@ -3351,7 +3351,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
     if (timer2 != nullptr)
         timer2->stop();
 
-    commandPipelineController.Clear(operationQueue);
+    operationQueue.Clear();
 
     deviceWindowsFeature.CloseAll();
 
@@ -3363,6 +3363,8 @@ void MainWindow::closeEvent(QCloseEvent* event)
     QMainWindow::closeEvent(event);
 }
 } // namespace app::ui
+
+
 
 
 

@@ -43,10 +43,9 @@
 #include "app/ui/systeminfo/systeminfowindow.h"
 #include "app/ui/services/tempcompchartservice.h"
 #include "app/presentation/controllers/devicepollingcontroller.h"
-#include "app/presentation/controllers/commandpipelinecontroller.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
 #include "app/presentation/controllers/pollingorchestrationcontroller.h"
-#include "app/presentation/controllers/primarysettingstabcontroller.h"
+#include "app/presentation/controllers/primarysettingscoordinator.h"
 #include "app/presentation/controllers/rangeoperationdispatcher.h"
 #include "app/presentation/controllers/statusbarcoordinator.h"
 #include "app/presentation/controllers/tabflowcoordinator.h"
@@ -138,10 +137,9 @@ private:
     QTimer* timer1 = nullptr;
     QTimer* timer2 = nullptr;
     app::ui::controllers::DevicePollingController pollingController;
-    app::ui::controllers::CommandPipelineController commandPipelineController;
     app::ui::controllers::OperationQueueController operationQueue;
     app::ui::controllers::PollingOrchestrationController pollingOrchestrationController;
-    app::ui::controllers::PrimarySettingsTabController primarySettingsTabController;
+    app::ui::controllers::PrimarySettingsCoordinator primarySettingsCoordinator;
     app::ui::controllers::RangeOperationDispatcher rangeOperationDispatcher;
     app::ui::controllers::WorkTabController workTabController;
     app::ui::controllers::CalibrationTabController calibrationTabController;

@@ -12,12 +12,10 @@
     - `ContextMenuCoordinator`
     - `WorkTabController`
     - `CalibrationTabController`
-    - `PrimarySettingsTabController`
     - `HeaderDragSelectionController`
     - `StatusBarCoordinator`
     - `PrimarySettingsCoordinator`
     - `PollingOrchestrationController`
-    - `CommandPipelineController`
     - `OperationQueueController`
 
 - `app/presentation/presenters`
@@ -42,7 +40,7 @@
 
 ## Operation pipeline
 
-- All queued operations are enqueued through `CommandPipelineController` into `OperationQueueController`.
+- Queued operations are handled by `OperationQueueController` and consumed through polling/workflow contexts.
 - Polling ticks consume queue requests through `PollingFeature` contexts.
 
 ## MainWindow role (current)
@@ -55,7 +53,7 @@
 
 - Work tab actions are routed via `WorkTabController`.
 - Calibration tab actions are routed via `CalibrationTabController`.
-- Primary settings read/write/finalize flow is routed via `PrimarySettingsTabController`.
+- Primary settings read/write/finalize flow is routed via `PrimarySettingsCoordinator`.
 - Temp compensation chart dialog creation is moved to `TempCompChartService`.
 
 ## Next decomposition candidates

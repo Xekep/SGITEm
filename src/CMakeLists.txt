@@ -109,10 +109,8 @@ set(SGITEM_SOURCES
     app/ui/systeminfo/systeminfowindow.cpp
     app/ui/services/tempcompchartservice.cpp
     app/presentation/controllers/devicepollingcontroller.cpp
-    app/presentation/controllers/commandpipelinecontroller.cpp
     app/presentation/controllers/worktabcontroller.cpp
     app/presentation/controllers/calibrationtabcontroller.cpp
-    app/presentation/controllers/primarysettingstabcontroller.cpp
     app/presentation/controllers/headerdragselectioncontroller.cpp
     app/presentation/controllers/contextmenucoordinator.cpp
     app/presentation/controllers/statusbarcoordinator.cpp
@@ -182,10 +180,8 @@ set(SGITEM_HEADERS
     app/ui/systeminfo/systeminfowindow.h
     app/ui/services/tempcompchartservice.h
     app/presentation/controllers/devicepollingcontroller.h
-    app/presentation/controllers/commandpipelinecontroller.h
     app/presentation/controllers/worktabcontroller.h
     app/presentation/controllers/calibrationtabcontroller.h
-    app/presentation/controllers/primarysettingstabcontroller.h
     app/presentation/controllers/headerdragselectioncontroller.h
     app/presentation/controllers/contextmenucoordinator.h
     app/presentation/controllers/statusbarcoordinator.h
