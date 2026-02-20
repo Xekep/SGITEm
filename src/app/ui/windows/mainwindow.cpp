@@ -1,4 +1,4 @@
-п»ї#include "app/ui/windows/mainwindow.h"
+#include "app/ui/windows/mainwindow.h"
 #include "ui_mainwindow.h"
 #include "app/ui/windowchrome.h"
 #include "app/core/chart.h"
@@ -84,7 +84,7 @@ UiValveMode valveModeFromCombo(const QComboBox* combo)
 
 QString toLabel(UiDeviceClass value)
 {
-    return value == UiDeviceClass::Industrial ? "РџСЂРѕРјС‹С€Р»РµРЅРЅС‹Р№" : "Р‘С‹С‚РѕРІРѕР№";
+    return value == UiDeviceClass::Industrial ? "Промышленный" : "Бытовой";
 }
 
 QString toLabel(UiSensorType value)
@@ -94,7 +94,7 @@ QString toLabel(UiSensorType value)
 
 QString toLabel(UiValveMode value)
 {
-    return value == UiValveMode::WithoutValve ? "Р‘РµР· РєР»Р°РїР°РЅР°" : "РЎ РєР»Р°РїР°РЅРѕРј";
+    return value == UiValveMode::WithoutValve ? "Без клапана" : "С клапаном";
 }
 
 uint8_t toProtocolSensorType(UiSensorType value)
@@ -182,7 +182,7 @@ MainWindow::MainWindow(QWidget *parent) :
     {
         ui->calibrationTableWidget->setColumnCount(6);
         ui->calibrationTableWidget->setHorizontalHeaderLabels(
-            QStringList() << "РўРёРї" << "Р—Р°РІРѕРґСЃРєРѕР№ N" << "РќР°РїСЂСЏР¶РµРЅРёРµ" << "РљРѕРЅС†РµРЅС‚СЂР°С†РёСЏ" << "РўРµРјРї." << "РџРѕСЂРѕРіРё");
+            QStringList() << "Тип" << "Заводской N" << "Напряжение" << "Концентрация" << "Темп." << "Пороги");
     }
 
     auto ensureDeviceTableShape = [](QTableWidget* table, int rowCount) {
@@ -278,14 +278,14 @@ MainWindow::MainWindow(QWidget *parent) :
     connect(ui->workModeTableWidget->verticalHeader(), SIGNAL(sectionClicked(int)), SLOT(togglePollRow(int)));
     ui->workModeTableWidget->verticalHeader()->viewport()->installEventFilter(this);
     ui->workModeTableWidget->verticalHeader()->setToolTip(
-        "РљР»РёРє: РІРєР»СЋС‡РёС‚СЊ/РёСЃРєР»СЋС‡РёС‚СЊ СЃС‚СЂРѕРєСѓ РёР· РѕРїСЂРѕСЃР°. РџСЂРѕС‚СЏР¶РєР° РјС‹С€СЊСЋ РїРѕ РЅРѕРјРµСЂР°Рј: РёСЃРєР»СЋС‡РёС‚СЊ РґРёР°РїР°Р·РѕРЅ.");
+        "Клик: включить/исключить строку из опроса. Протяжка мышью по номерам: исключить диапазон.");
     connect(ui->workModeTableWidget, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
     ui->calibrationTableWidget->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(ui->calibrationTableWidget, SIGNAL(customContextMenuRequested(QPoint)), SLOT(calibrationTableMenu(QPoint)));
     connect(ui->calibrationTableWidget->verticalHeader(), SIGNAL(sectionClicked(int)), SLOT(togglePollRow(int)));
     ui->calibrationTableWidget->verticalHeader()->viewport()->installEventFilter(this);
     ui->calibrationTableWidget->verticalHeader()->setToolTip(
-        "РљР»РёРє: РІРєР»СЋС‡РёС‚СЊ/РёСЃРєР»СЋС‡РёС‚СЊ СЃС‚СЂРѕРєСѓ РёР· РѕРїСЂРѕСЃР°. РџСЂРѕС‚СЏР¶РєР° РјС‹С€СЊСЋ РїРѕ РЅРѕРјРµСЂР°Рј: РёСЃРєР»СЋС‡РёС‚СЊ РґРёР°РїР°Р·РѕРЅ.");
+        "Клик: включить/исключить строку из опроса. Протяжка мышью по номерам: исключить диапазон.");
     connect(ui->calibrationTableWidget, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
 
     settTab = ui->tabWidget->widget(0);
@@ -298,8 +298,8 @@ MainWindow::MainWindow(QWidget *parent) :
     initUI();
     readSettingsFile();
     initHotkeys();
-    ui->calibrateSelectedButton->setText("Р“СЂР°РґСѓРёСЂРѕРІР°С‚СЊ");
-    ui->calibrateSelectedButton->setToolTip("Р“СЂР°РґСѓРёСЂРѕРІР°С‚СЊ РґР°С‚С‡РёРєРё С‚РµРєСѓС‰РёРј РџР“РЎ");
+    ui->calibrateSelectedButton->setText("Градуировать");
+    ui->calibrateSelectedButton->setToolTip("Градуировать датчики текущим ПГС");
     ui->calibrateSelectedButton->setStyleSheet(QString());
     ui->calibrateSelectedButton->setProperty("gas_enabled", false);
     ui->calibrationTableWidget->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -323,10 +323,10 @@ void MainWindow::registered()
 {
     ui->tabWidget->blockSignals(true);
     ui->tabWidget->clear();
-    ui->tabWidget->insertTab(Tabs::workModeTab, workTab, "Р Р°Р±РѕС‡РёР№ СЂРµР¶РёРј");
-    ui->tabWidget->insertTab(Tabs::settingsTab, settTab, "РџРµСЂРІРёС‡РЅС‹Рµ РЅР°СЃС‚СЂРѕР№РєРё");
+    ui->tabWidget->insertTab(Tabs::workModeTab, workTab, "Рабочий режим");
+    ui->tabWidget->insertTab(Tabs::settingsTab, settTab, "Первичные настройки");
     ui->tabWidget->insertTab(Tabs::calibrationTab,
-                            activate.HasAccess(app::core::access_keys::kCalibration) ? calibTab : new QWidget(), "Р“СЂР°РґСѓРёСЂРѕРІРєР°");
+                            activate.HasAccess(app::core::access_keys::kCalibration) ? calibTab : new QWidget(), "Градуировка");
     ui->tabWidget->setTabEnabled(Tabs::calibrationTab, activate.HasAccess(app::core::access_keys::kCalibration));
 
     const bool registeredUser = activate.IsRegistered();
@@ -455,27 +455,27 @@ void MainWindow::initUI()
 
     ui->toolBar->toggleViewAction()->setEnabled(false);
     ui->statusBar->setSizeGripEnabled(false);
-    this->setWindowTitle(QString("РќР°СЃС‚СЂРѕР№РєР° Рё РіСЂР°РґСѓРёСЂРѕРІРєР° РЎР“РРўР­Рј - [Р’РµСЂСЃРёСЏ %1.%2.%3 РЎР±РѕСЂРєР° %4]")
+    this->setWindowTitle(QString("Настройка и градуировка СГИТЭм - [Версия %1.%2.%3 Сборка %4]")
                          .arg(VERSION_MAJOR)
                          .arg(VERSION_MINOR)
                          .arg(VERSION_MICRO)
                          .arg(VERSION_BUILD));
 
-    queryStatus = new QLabel();
-    queryStatus->setMinimumWidth(220);
-    responseStatus = new QLabel();
-    responseStatus->setMinimumWidth(85);
-    currPort = new QLabel();
-    currPort->setMinimumWidth(80);
+    statusQueryLabel = new QLabel();
+    statusQueryLabel->setMinimumWidth(220);
+    statusResponseLabel = new QLabel();
+    statusResponseLabel->setMinimumWidth(85);
+    statusPortLabel = new QLabel();
+    statusPortLabel->setMinimumWidth(80);
     QWidget * widget = new QWidget();
     QHBoxLayout* layout = new QHBoxLayout(widget);
     layout->setContentsMargins(4, 0, 4, 0);
     layout->setSpacing(8);
-    layout->addWidget(queryStatus, 0, Qt::AlignCenter);
-    layout->addWidget(responseStatus, 0, Qt::AlignCenter);
-    layout->addWidget(currPort, 0, Qt::AlignCenter);
+    layout->addWidget(statusQueryLabel, 0, Qt::AlignCenter);
+    layout->addWidget(statusResponseLabel, 0, Qt::AlignCenter);
+    layout->addWidget(statusPortLabel, 0, Qt::AlignCenter);
     ui->statusBar->addWidget(widget, 1);
-    statusBarCoordinator.Bind(queryStatus, responseStatus, currPort);
+    statusBarCoordinator.Bind(statusQueryLabel, statusResponseLabel, statusPortLabel);
     setResponseNA();
 
     ui->workModeTableWidget->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
@@ -517,7 +517,7 @@ void MainWindow::setupAddressControlPanel()
     auto* settingsLayout = new QHBoxLayout(settingsPage);
     settingsLayout->setContentsMargins(0, 0, 0, 0);
     settingsLayout->setSpacing(6);
-    addressControlSettingsLabel = new QLabel("РђРґСЂРµСЃ РЅР°СЃС‚СЂР°РёРІР°РµРјРѕРіРѕ РїСЂРёР±РѕСЂР°:", settingsPage);
+    addressControlSettingsLabel = new QLabel("Адрес настраиваемого прибора:", settingsPage);
     addressControlSettingsSpin = new QSpinBox(settingsPage);
     addressControlSettingsSpin->setRange(0, 247);
     addressControlSettingsSpin->setMinimumWidth(74);
@@ -530,12 +530,12 @@ void MainWindow::setupAddressControlPanel()
     auto* pollLayout = new QHBoxLayout(pollPage);
     pollLayout->setContentsMargins(0, 0, 0, 0);
     pollLayout->setSpacing(6);
-    addressControlPollLabel = new QLabel("РљРѕР»-РІРѕ РѕРїСЂР°С€РёРІР°РµРјС‹С…:", pollPage);
+    addressControlPollLabel = new QLabel("Кол-во опрашиваемых:", pollPage);
     addressControlPollSpin = new QSpinBox(pollPage);
     addressControlPollSpin->setRange(1, 247);
     addressControlPollSpin->setMinimumWidth(74);
     addressControlPollSpin->setToolTip(QString());
-    addressControlRangeLabel = new QLabel("Р”РёР°РїР°Р·РѕРЅ РѕРїСЂРѕСЃР°: 1-12", pollPage);
+    addressControlRangeLabel = new QLabel("Диапазон опроса: 1-12", pollPage);
     addressControlLeftButton = new QPushButton("<", pollPage);
     addressControlRightButton = new QPushButton(">", pollPage);
     addressControlLeftButton->setFixedWidth(28);
@@ -642,9 +642,9 @@ void MainWindow::refreshAddressControlPanel()
     const bool settingsMode = tabIndex == Tabs::settingsTab;
     addressControlStack->setCurrentIndex(settingsMode ? 0 : 1);
     if (addressControlSettingsLabel != nullptr)
-        addressControlSettingsLabel->setText("РђРґСЂРµСЃ РЅР°СЃС‚СЂР°РёРІР°РµРјРѕРіРѕ РїСЂРёР±РѕСЂР°:");
+        addressControlSettingsLabel->setText("Адрес настраиваемого прибора:");
     if (addressControlPollLabel != nullptr)
-        addressControlPollLabel->setText("РљРѕР»-РІРѕ РѕРїСЂР°С€РёРІР°РµРјС‹С…:");
+        addressControlPollLabel->setText("Кол-во опрашиваемых:");
 
     addressControlSettingsSpin->setRange(0, 247);
     addressControlSettingsSpin->setValue(settingsAddressCurrent);
@@ -656,10 +656,10 @@ void MainWindow::refreshAddressControlPanel()
     addressControlPollSpin->setValue(activeCount);
     pollBaseAddressCurrent = std::clamp(pollBaseAddressCurrent, 1, maxBase);
     const int pollEnd = pollBaseAddressCurrent + activeCount - 1;
-    addressControlRangeLabel->setText(QString("Р”РёР°РїР°Р·РѕРЅ РѕРїСЂРѕСЃР°: %1-%2")
+    addressControlRangeLabel->setText(QString("Диапазон опроса: %1-%2")
                                           .arg(pollBaseAddressCurrent)
                                           .arg(pollEnd));
-    addressControlRangeLabel->setToolTip(QString("РўРµРєСѓС‰РёР№ РґРёР°РїР°Р·РѕРЅ: %1-%2")
+    addressControlRangeLabel->setToolTip(QString("Текущий диапазон: %1-%2")
                                              .arg(pollBaseAddressCurrent)
                                              .arg(pollEnd));
 
@@ -677,7 +677,7 @@ void MainWindow::setupWorkModeTabLayout()
     tabLayout->setContentsMargins(6, 6, 6, 6);
     tabLayout->setSpacing(4);
 
-    auto* workGroup = new QGroupBox("Р Р°Р±РѕС‡РёР№ СЂРµР¶РёРј", ui->workModeTab);
+    auto* workGroup = new QGroupBox("Рабочий режим", ui->workModeTab);
     auto* workGroupLayout = new QVBoxLayout(workGroup);
     workGroupLayout->setContentsMargins(6, 6, 6, 6);
     workGroupLayout->setSpacing(4);
@@ -704,7 +704,7 @@ void MainWindow::setupPrimarySettingsTabLayout()
     tabLayout->setContentsMargins(6, 6, 6, 6);
     tabLayout->setSpacing(4);
 
-    auto* primaryGroup = new QGroupBox("РџРµСЂРІРёС‡РЅС‹Рµ РЅР°СЃС‚СЂРѕР№РєРё", ui->primarySettingsTab);
+    auto* primaryGroup = new QGroupBox("Первичные настройки", ui->primarySettingsTab);
     auto* primaryGroupLayout = new QVBoxLayout(primaryGroup);
     primaryGroupLayout->setContentsMargins(6, 6, 6, 6);
     primaryGroupLayout->setSpacing(4);
@@ -760,27 +760,27 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
     primarySettingsUnifiedTable->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     primarySettingsUnifiedTable->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     primarySettingsUnifiedTable->verticalHeader()->setDefaultSectionSize(29);
-    primarySettingsUnifiedTable->setHorizontalHeaderLabels(QStringList() << "РџР°СЂР°РјРµС‚СЂ" << "Р—РЅР°С‡РµРЅРёРµ");
+    primarySettingsUnifiedTable->setHorizontalHeaderLabels(QStringList() << "Параметр" << "Значение");
 
     const QStringList labels = {
-        "Р’РµСЂСЃРёСЏ РџРћ",
-        "РЎРµС‚РµРІРѕР№ РЅРѕРјРµСЂ",
-        "Р—Р°РІРѕРґСЃРєРѕР№ РЅРѕРјРµСЂ",
-        "РџРѕСЂРѕРі 1",
-        "РџРѕСЂРѕРі 2",
-        "РџРµСЂРµРіСЂСѓР·РєР°",
-        "РљР»Р°СЃСЃ РїСЂРёР±РѕСЂР°",
-        "РўРёРї РїСЂРёР±РѕСЂР°",
-        "Р Р°Р±РѕС‚Р° СЃ РєР»Р°РїР°РЅРѕРј",
-        "РўРµРјРї. РїРѕСЂРѕРі 1",
-        "РўРµРјРї. РїРѕСЂРѕРі 2",
-        "РўРљ С‚РµРјРї. 1",
-        "РўРљ С‚РµРјРї. 2",
-        "РўРљ С‚РµРјРї. 3",
-        "РўРљ РєРѕСЌС„С„. 1",
-        "РўРљ РєРѕСЌС„С„. 2",
-        "РўРљ РєРѕСЌС„С„. 3",
-        "РўРљ РєРѕСЌС„С„. 4"
+        "Версия ПО",
+        "Сетевой номер",
+        "Заводской номер",
+        "Порог 1",
+        "Порог 2",
+        "Перегрузка",
+        "Класс прибора",
+        "Тип прибора",
+        "Работа с клапаном",
+        "Темп. порог 1",
+        "Темп. порог 2",
+        "ТК темп. 1",
+        "ТК темп. 2",
+        "ТК темп. 3",
+        "ТК коэфф. 1",
+        "ТК коэфф. 2",
+        "ТК коэфф. 3",
+        "ТК коэфф. 4"
     };
 
     for (int row = 0; row < labels.size(); ++row)
@@ -872,8 +872,8 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
     });
 
     primaryClassCombo = new QComboBox(primarySettingsUnifiedTable);
-    primaryClassCombo->addItem("Р‘С‹С‚РѕРІРѕР№", static_cast<int>(UiDeviceClass::Domestic));
-    primaryClassCombo->addItem("РџСЂРѕРјС‹С€Р»РµРЅРЅС‹Р№", static_cast<int>(UiDeviceClass::Industrial));
+    primaryClassCombo->addItem("Бытовой", static_cast<int>(UiDeviceClass::Domestic));
+    primaryClassCombo->addItem("Промышленный", static_cast<int>(UiDeviceClass::Industrial));
     primaryClassCombo->setMinimumWidth(170);
     primarySettingsUnifiedTable->setCellWidget(kPrimaryRowDeviceClass, 1, primaryClassCombo);
     connect(primaryClassCombo, &QComboBox::currentIndexChanged, this, [this](int index) {
@@ -900,8 +900,8 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
     });
 
     primaryValveCombo = new QComboBox(primarySettingsUnifiedTable);
-    primaryValveCombo->addItem("РЎ РєР»Р°РїР°РЅРѕРј", static_cast<int>(UiValveMode::WithValve));
-    primaryValveCombo->addItem("Р‘РµР· РєР»Р°РїР°РЅР°", static_cast<int>(UiValveMode::WithoutValve));
+    primaryValveCombo->addItem("С клапаном", static_cast<int>(UiValveMode::WithValve));
+    primaryValveCombo->addItem("Без клапана", static_cast<int>(UiValveMode::WithoutValve));
     primaryValveCombo->setMinimumWidth(170);
     primarySettingsUnifiedTable->setCellWidget(kPrimaryRowValveMode, 1, primaryValveCombo);
     connect(primaryValveCombo, &QComboBox::currentIndexChanged, this, [this](int index) {
@@ -1007,7 +1007,7 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
             return;
 
         QMenu menu(primarySettingsUnifiedTable);
-        QAction* showChartAction = menu.addAction("РџРѕРєР°Р·Р°С‚СЊ РіСЂР°С„РёРє РўРљ");
+        QAction* showChartAction = menu.addAction("Показать график ТК");
         QAction* selectedAction = menu.exec(primarySettingsUnifiedTable->viewport()->mapToGlobal(pos));
         if (selectedAction == showChartAction)
             showTempCompChartFromContext();
@@ -1443,7 +1443,7 @@ void MainWindow::setupCalibrationTabLayout()
     tabLayout->setContentsMargins(6, 6, 6, 6);
     tabLayout->setSpacing(4);
 
-    auto* calibGroup = new QGroupBox("Р“СЂР°РґСѓРёСЂРѕРІРєР°", ui->calibrationTab);
+    auto* calibGroup = new QGroupBox("Градуировка", ui->calibrationTab);
     auto* calibGroupLayout = new QVBoxLayout(calibGroup);
     calibGroupLayout->setContentsMargins(6, 6, 6, 6);
     calibGroupLayout->setSpacing(4);
@@ -1473,9 +1473,9 @@ void MainWindow::setupCalibrationTabLayout()
         }
         ui->gasMixButtonsLayout->setSpacing(4);
     }
-    ui->setGasMix1RadioButton->setText("РџР“РЎ 1");
-    ui->setGasMix2RadioButton->setText("РџР“РЎ 2");
-    ui->setGasMix3RadioButton->setText("РџР“РЎ 3");
+    ui->setGasMix1RadioButton->setText("ПГС 1");
+    ui->setGasMix2RadioButton->setText("ПГС 2");
+    ui->setGasMix3RadioButton->setText("ПГС 3");
     const QString pgsButtonStyle =
         "QRadioButton { padding: 3px 8px; border: 1px solid #9A9A9A; background: #F3F3F3; border-radius: 3px; }"
         "QRadioButton:hover { background: #FFFFFF; }"
@@ -1488,7 +1488,7 @@ void MainWindow::setupCalibrationTabLayout()
     ui->setGasMix2RadioButton->setMinimumWidth(58);
     ui->setGasMix3RadioButton->setMinimumWidth(58);
 
-    currentGasMixLabel = new QLabel("РўРµРєСѓС‰РёР№ РџР“РЎ: РџР“РЎ 1", pgsPanel);
+    currentGasMixLabel = new QLabel("Текущий ПГС: ПГС 1", pgsPanel);
     currentGasMixLabel->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
     QFont currentGasMixFont = currentGasMixLabel->font();
     currentGasMixFont.setBold(true);
@@ -1734,29 +1734,29 @@ void MainWindow::refreshActionButtonsState()
 
     const bool useSelectedRows = selectedRowsCount > 1;
     ui->calibrateSelectedButton->setText(useSelectedRows
-                                         ? "Р“СЂР°РґСѓРёСЂРѕРІР°С‚СЊ РІС‹Р±СЂР°РЅРЅС‹Рµ"
-                                         : "Р“СЂР°РґСѓРёСЂРѕРІР°С‚СЊ РѕРїСЂР°С€РёРІР°РµРјС‹Рµ");
+                                         ? "Градуировать выбранные"
+                                         : "Градуировать опрашиваемые");
 
     const int targetCount = useSelectedRows ? eligibleSelectedCount : polledEligibleCount;
     const bool enabled = calibTableOk && enabledByGas && targetCount > 0;
     ui->calibrateSelectedButton->setEnabled(enabled);
 
     if (!calibTableOk)
-        ui->calibrateSelectedButton->setToolTip("РџСЂРѕРІРµСЂСЊС‚Рµ Р·РЅР°С‡РµРЅРёСЏ РџР“РЎ РІ С‚Р°Р±Р»РёС†Р°С…: РµСЃС‚СЊ РѕС€РёР±РєРё РІРІРѕРґР°.");
+        ui->calibrateSelectedButton->setToolTip("Проверьте значения ПГС в таблицах: есть ошибки ввода.");
     else if (!hasConnectedPolled)
-        ui->calibrateSelectedButton->setToolTip("РќРµС‚ РѕРїСЂР°С€РёРІР°РµРјС‹С… РґР°С‚С‡РёРєРѕРІ РґР»СЏ РіСЂР°РґСѓРёСЂРѕРІРєРё.");
+        ui->calibrateSelectedButton->setToolTip("Нет опрашиваемых датчиков для градуировки.");
     else
     {
-        QString pgs = "РџР“РЎ 1";
+        QString pgs = "ПГС 1";
         if (currentGasMix == GasMixTable::GasMix2)
-            pgs = "РџР“РЎ 2";
+            pgs = "ПГС 2";
         else if (currentGasMix == GasMixTable::GasMix3)
-            pgs = "РџР“РЎ 3";
+            pgs = "ПГС 3";
 
         if (useSelectedRows)
-            ui->calibrateSelectedButton->setToolTip("Р“СЂР°РґСѓРёСЂРѕРІР°С‚СЊ РІС‹Р±СЂР°РЅРЅС‹Рµ РґР°С‚С‡РёРєРё " + pgs);
+            ui->calibrateSelectedButton->setToolTip("Градуировать выбранные датчики " + pgs);
         else
-            ui->calibrateSelectedButton->setToolTip("Р“СЂР°РґСѓРёСЂРѕРІР°С‚СЊ РѕРїСЂР°С€РёРІР°РµРјС‹Рµ РґР°С‚С‡РёРєРё " + pgs);
+            ui->calibrateSelectedButton->setToolTip("Градуировать опрашиваемые датчики " + pgs);
     }
 }
 
@@ -1838,7 +1838,7 @@ void MainWindow::resetAllDevicesButton()
 {
     if (!deviceBackend->IsPortOpen())
     {
-        dataSent("РћС€РёР±РєР°: COM-РїРѕСЂС‚ Р·Р°РєСЂС‹С‚", false);
+        dataSent("Ошибка: COM-порт закрыт", false);
         return;
     }
 
@@ -1951,7 +1951,7 @@ void MainWindow::handleSystemInfoContextAction(
     const int index = requestedAbsoluteAddr - baseAddr;
     if (index < 0 || index >= kWorkDeviceCount)
     {
-        dataSent("РђРґСЂРµСЃ РґР°С‚С‡РёРєР° РІРЅРµ РґРёР°РїР°Р·РѕРЅР° С‚РµРєСѓС‰РµРіРѕ РѕРїСЂРѕСЃР°", false);
+        dataSent("Адрес датчика вне диапазона текущего опроса", false);
         return;
     }
 
@@ -1963,14 +1963,14 @@ void MainWindow::handleSystemInfoContextAction(
     auto currentData = sgitemArr.at(index)->Result();
     const uint serial = currentData != nullptr ? currentData->Snum : 0;
     const QString deviceLabel = serial != 0
-        ? QString("РїСЂРёР±РѕСЂР° в„– %1 (SN %2)").arg(requestedAbsoluteAddr).arg(serial)
-        : QString("РїСЂРёР±РѕСЂР° в„– %1").arg(requestedAbsoluteAddr);
+        ? QString("прибора № %1 (SN %2)").arg(requestedAbsoluteAddr).arg(serial)
+        : QString("прибора № %1").arg(requestedAbsoluteAddr);
 
     if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetCalibration)
     {
         if (!activate.HasAccess(app::core::access_keys::kCalibration))
             return;
-        if (!askConfirm("РЎР±СЂРѕСЃРёС‚СЊ РіСЂР°РґСѓРёСЂРѕРІРєСѓ " + deviceLabel + "?"))
+        if (!askConfirm("Сбросить градуировку " + deviceLabel + "?"))
             return;
         enqueueOperation(app::workflow::Mode::ResetCalibration, static_cast<uint32_t>(index));
     }
@@ -1978,7 +1978,7 @@ void MainWindow::handleSystemInfoContextAction(
     {
         if (!activate.HasAccess(app::core::access_keys::kLifeCounter))
             return;
-        if (!askConfirm("РЎР±СЂРѕСЃРёС‚СЊ СЃС‡РµС‚С‡РёРєРё " + deviceLabel + "?"))
+        if (!askConfirm("Сбросить счетчики " + deviceLabel + "?"))
             return;
         enqueueOperation(app::workflow::Mode::ResetCounters, static_cast<uint32_t>(index));
     }
@@ -1986,7 +1986,7 @@ void MainWindow::handleSystemInfoContextAction(
     {
         if (!activate.HasAccess(app::core::access_keys::kLifeCounter))
             return;
-        if (!askConfirm("РЎР±СЂРѕСЃРёС‚СЊ РІСЂРµРјСЏ Р¶РёР·РЅРё " + deviceLabel + "?"))
+        if (!askConfirm("Сбросить время жизни " + deviceLabel + "?"))
             return;
         enqueueOperation(app::workflow::Mode::ResetTempData, static_cast<uint32_t>(index));
     }
@@ -2024,7 +2024,7 @@ void MainWindow::workOrCalibTableDoubleClicked(int row, int column)
 void MainWindow::resetDeviceMenu(uint addr)
 {
     enqueueOperation(app::workflow::Mode::ResetDevice, addr);
-    progresswindow* _loading = new progresswindow("РЎР±СЂРѕСЃ РґР°С‚С‡РёРєРѕРІ", 1,this);
+    progresswindow* _loading = new progresswindow("Сброс датчиков", 1,this);
     _loading->show();
 }
 
@@ -2034,7 +2034,7 @@ void MainWindow::resetCalibrationMenu(uint addr)
 
     if(buff == nullptr) return;
 
-    QString text = "Р’С‹ СѓРІРµСЂРµРЅС‹, С‡С‚Рѕ С…РѕС‚РёС‚Рµ СЃР±СЂРѕСЃРёС‚СЊ РіСЂР°РґСѓРёСЂРѕРІРєСѓ РїСЂРёР±РѕСЂР° в„– %1?";
+    QString text = "Вы уверены, что хотите сбросить градуировку прибора № %1?";
 
     int r = QMessageBox::question(this, nullptr, text.arg(buff->Snum),
                                   QMessageBox::Ok, QMessageBox::Cancel);
@@ -2058,7 +2058,7 @@ void MainWindow::tempCorrButton()
     {
         enqueueOperation(app::workflow::Mode::WriteTempData);
         progresswindow* _loading = new progresswindow(
-            "РљРѕСЂСЂРµРєС‚РёСЂРѕРІРєР° С‚РµРјРїРµСЂР°С‚СѓСЂС‹",
+            "Корректировка температуры",
             kCalibrationDeviceCount - excludedInCalibrationRange,
             this);
         _loading->show();
@@ -2182,12 +2182,12 @@ void MainWindow::handleWaitWriteOkMode()
 void MainWindow::handleResetAllDevicesMode()
 {
     workflow.currentMode = app::workflow::Mode::SendRequestData;
-    statusBarCoordinator.SetQuery("РЁРёСЂРѕРєРѕРІРµС‰Р°С‚РµР»СЊРЅС‹Р№ СЃР±СЂРѕСЃ РґР°С‚С‡РёРєРѕРІ");
+    statusBarCoordinator.SetQuery("Широковещательный сброс датчиков");
     deviceBackend->ResetDeviceBroadcast();
     for (auto& sgitem : sgitemArr)
         sgitem->Disconnect();
     noReplyRows.fill(false);
-    dataSent("РЁРёСЂРѕРєРѕРІРµС‰Р°С‚РµР»СЊРЅС‹Р№ СЃР±СЂРѕСЃ РІСЃРµС… РґР°С‚С‡РёРєРѕРІ", true);
+    dataSent("Широковещательный сброс всех датчиков", true);
     emit endDataSending();
 }
 
@@ -2257,10 +2257,10 @@ MainWindow::makePollingPresenterContext(int tabIndex,
         },
         [this, table](int) { pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(table)); },
         [this](int absoluteAddr) {
-            setOperationPendingStatus("РџРѕРґРєР»СЋС‡РµРЅРёРµ Рє РґР°С‚С‡РёРєСѓ " + QString::number(absoluteAddr));
+            setOperationPendingStatus("Подключение к датчику " + QString::number(absoluteAddr));
         },
         [this](int absoluteAddr) {
-            setOperationPendingStatus("Р—Р°РїСЂРѕСЃ РѕС‚РїСЂР°РІР»РµРЅ Рє РґР°С‚С‡РёРєСѓ " + QString::number(absoluteAddr));
+            setOperationPendingStatus("Запрос отправлен к датчику " + QString::number(absoluteAddr));
         },
         [this, tabIndex, addr, table](int index, const domain::SgitemData& data, const device::DeviceCapabilities& caps, bool deprecated) {
             handlePollingDataSuccess(tabIndex, addr, table, index, data, caps, deprecated);
@@ -2622,7 +2622,7 @@ void MainWindow::calibrateAll()
             excluded.append(i);
     }
 
-    progresswindow* _loading = new progresswindow("Р“СЂР°РґСѓРёСЂРѕРІРєР° РґР°С‚С‡РёРєРѕРІ", targetRows.count(), this);
+    progresswindow* _loading = new progresswindow("Градуировка датчиков", targetRows.count(), this);
     _loading->show();
     resetWriteCalibAllState();
     enqueueOperation(app::workflow::Mode::WriteCalibAll);
@@ -2682,7 +2682,7 @@ void MainWindow::showTempCompChartFromContext()
 {
     if (!deviceBackend->IsPortOpen())
     {
-        QMessageBox::information(this, nullptr, "РџРѕСЂС‚ РЅРµ РѕС‚РєСЂС‹С‚. Р—Р°РїСѓСЃС‚РёС‚Рµ РѕРїСЂРѕСЃ.");
+        QMessageBox::information(this, nullptr, "Порт не открыт. Запустите опрос.");
         return;
     }
 
@@ -2691,7 +2691,7 @@ void MainWindow::showTempCompChartFromContext()
     auto buff = sgitemArr.at(index)->Result();
     if (!state.Connected || buff == nullptr)
     {
-        QMessageBox::information(this, nullptr, "РќРµС‚ РґР°РЅРЅС‹С… РґР»СЏ РїРѕСЃС‚СЂРѕРµРЅРёСЏ РіСЂР°С„РёРєР° РўРљ. РЎРЅР°С‡Р°Р»Р° РїСЂРѕС‡РёС‚Р°Р№С‚Рµ РЅР°СЃС‚СЂРѕР№РєРё.");
+        QMessageBox::information(this, nullptr, "Нет данных для построения графика ТК. Сначала прочитайте настройки.");
         return;
     }
 
@@ -2725,28 +2725,28 @@ void MainWindow::showTempCompChartFromContext()
 
     if (arr.empty())
     {
-        QMessageBox::information(this, nullptr, "РќРµРґРѕСЃС‚Р°С‚РѕС‡РЅРѕ РґР°РЅРЅС‹С… РґР»СЏ РїРѕСЃС‚СЂРѕРµРЅРёСЏ РіСЂР°С„РёРєР° РўРљ.");
+        QMessageBox::information(this, nullptr, "Недостаточно данных для построения графика ТК.");
         return;
     }
 
     auto* dialog = new QDialog(this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     windowchrome::applyNoMaximizeButtons(dialog, false);
-    dialog->setWindowTitle("Р“СЂР°С„РёРє РўРљ");
+    dialog->setWindowTitle("График ТК");
     dialog->resize(640, 420);
 
     auto* layout = new QVBoxLayout(dialog);
     layout->setContentsMargins(8, 8, 8, 8);
     layout->setSpacing(6);
 
-    auto* axesLabel = new QLabel("РћСЃСЊ X: РќР°РїСЂСЏР¶РµРЅРёРµ U (Р’), РѕСЃСЊ Y: РљРѕРЅС†РµРЅС‚СЂР°С†РёСЏ C", dialog);
+    auto* axesLabel = new QLabel("Ось X: Напряжение U (В), ось Y: Концентрация C", dialog);
     axesLabel->setStyleSheet("color: #444;");
     layout->addWidget(axesLabel);
 
     QString coeffText;
     if (ch4 && hasTempComp)
     {
-        coeffText = QString("РљРѕСЌС„С„.: A1=%1, B1=%2, A2=%3, B2=%4")
+        coeffText = QString("Коэфф.: A1=%1, B1=%2, A2=%3, B2=%4")
                         .arg(QString::fromStdString(buff->A1.toString(4)))
                         .arg(QString::fromStdString(buff->B1.toString(4)))
                         .arg(QString::fromStdString(buff->A2.toString(4)))
@@ -2754,7 +2754,7 @@ void MainWindow::showTempCompChartFromContext()
     }
     else
     {
-        coeffText = QString("РљРѕСЌС„С„.: A1=%1, B1=%2")
+        coeffText = QString("Коэфф.: A1=%1, B1=%2")
                         .arg(QString::fromStdString(buff->A1.toString(4)))
                         .arg(QString::fromStdString(buff->B1.toString(4)));
     }
@@ -2769,7 +2769,7 @@ void MainWindow::showTempCompChartFromContext()
     popupChart->Clear();
     for (const auto& points : arr)
         popupChart->AddLine(points);
-    popupChart->SetToolTip(ch4 ? "РҐР°СЂР°РєС‚РµСЂРёСЃС‚РёРєР° РњРµС‚Р°РЅ" : "РҐР°СЂР°РєС‚РµСЂРёСЃС‚РёРєР° РњРѕРЅРѕРѕРєСЃРёРґ СѓРіР»РµСЂРѕРґР°");
+    popupChart->SetToolTip(ch4 ? "Характеристика Метан" : "Характеристика Монооксид углерода");
     popupChart->SetVisible(true);
 
     dialog->show();
@@ -2866,21 +2866,21 @@ void MainWindow::updateCurrentGasMixLabel(int gasMix)
     if (currentGasMixLabel == nullptr)
         return;
 
-    QString pgs = "РџР“РЎ 1";
+    QString pgs = "ПГС 1";
     if (gasMix == GasMixTable::GasMix2)
-        pgs = "РџР“РЎ 2";
+        pgs = "ПГС 2";
     else if (gasMix == GasMixTable::GasMix3)
-        pgs = "РџР“РЎ 3";
+        pgs = "ПГС 3";
 
-    currentGasMixLabel->setText("РўРµРєСѓС‰РёР№ РџР“РЎ: " + pgs);
+    currentGasMixLabel->setText("Текущий ПГС: " + pgs);
 }
 
 void MainWindow::showActionResultToast(const QString& text, bool success)
 {
-    if (responseStatus == nullptr)
+    if (statusResponseLabel == nullptr)
         return;
     Q_UNUSED(success)
-    if (queryStatus != nullptr)
+    if (statusQueryLabel != nullptr)
         statusBarCoordinator.SetQuery(text);
     QToolTip::showText(mapToGlobal(rect().center()), text, this, rect(), 1400);
 }
@@ -3144,7 +3144,7 @@ bool MainWindow::verifyCarbonMonoxideTable()
         Range<fixed>(CarbonMonoxideGasMix2Min, CarbonMonoxideGasMix2Max)
     };
 
-    // РџСЂРѕРІРµСЂРєР° РІРѕР·СЂР°СЃС‚Р°СЋС‰РµР№ РїРѕСЃР»РµРґРѕРІР°С‚РµР»СЊРЅРѕСЃС‚Рё
+    // Проверка возрастающей последовательности
     for(int i = 0; i < (int)items->size(); i++){
 
         auto& current = items->at(i);
@@ -3188,7 +3188,7 @@ bool MainWindow::verifyMethaneTable()
         Range<fixed>(MethaneGasMix3Min, MethaneGasMix3Max),
     };
 
-    // РџСЂРѕРІРµСЂРєР° РІРѕР·СЂР°СЃС‚Р°СЋС‰РµР№ РїРѕСЃР»РµРґРѕРІР°С‚РµР»СЊРЅРѕСЃС‚Рё
+    // Проверка возрастающей последовательности
     for(int i = 0; i < (int)items->size(); i++){
         auto& current = items->at(i);
         auto& preview = items->at(i ? i - 1 : i);
@@ -3233,7 +3233,7 @@ void MainWindow::startButton()
         autoReconnectTicksLeft = 0;
         if (deviceBackend->OpenPort(mySettings->PortName))
         {
-            ui->actionStart->setToolTip("РћСЃС‚Р°РЅРѕРІРёС‚СЊ");
+            ui->actionStart->setToolTip("Остановить");
             for (auto& sgitem : sgitemArr)
             {
                 sgitem->OpenProtocol(nullptr, false);
@@ -3262,15 +3262,15 @@ void MainWindow::startButton()
         else
         {
             ui->actionStart->setChecked(false);
-            statusBarCoordinator.SetQuery("РћС€РёР±РєР° РѕС‚РєСЂС‹С‚РёСЏ РїРѕСЂС‚Р°");
-            QMessageBox::critical(this, nullptr, "РћС€РёР±РєР° РѕС‚РєСЂС‹С‚РёСЏ РїРѕСЂС‚Р°", QMessageBox::Ok);
+            statusBarCoordinator.SetQuery("Ошибка открытия порта");
+            QMessageBox::critical(this, nullptr, "Ошибка открытия порта", QMessageBox::Ok);
         }
     }
     else
     {  
         commandPipelineController.Clear(operationQueue);
         autoReconnectTicksLeft = 0;
-        ui->actionStart->setToolTip("Р—Р°РїСѓСЃС‚РёС‚СЊ");
+        ui->actionStart->setToolTip("Запустить");
         for (auto& sgitem : sgitemArr)
             sgitem->CloseProtocol();
 
@@ -3307,7 +3307,7 @@ void MainWindow::tryAutoReconnectPort()
 
     if (!deviceBackend->OpenPort(mySettings->PortName))
     {
-        statusBarCoordinator.SetQuery("РћР¶РёРґР°РЅРёРµ COM-РїРѕСЂС‚Р° " + mySettings->PortName);
+        statusBarCoordinator.SetQuery("Ожидание COM-порта " + mySettings->PortName);
         return;
     }
 
@@ -3319,7 +3319,7 @@ void MainWindow::tryAutoReconnectPort()
     }
     workflow.currentMode = app::workflow::Mode::SendRequestData;
     pollingController.Reset();
-    statusBarCoordinator.SetQuery("COM-РїРѕСЂС‚ РІРѕСЃСЃС‚Р°РЅРѕРІР»РµРЅ: " + mySettings->PortName);
+    statusBarCoordinator.SetQuery("COM-порт восстановлен: " + mySettings->PortName);
 }
 
 

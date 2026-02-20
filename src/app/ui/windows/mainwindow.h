@@ -103,9 +103,9 @@ public:
 
 private:
     Ui::MainWindow *ui;
-    QLabel* queryStatus;
-    QLabel* responseStatus;
-    QLabel* currPort;
+    QLabel* statusQueryLabel;
+    QLabel* statusResponseLabel;
+    QLabel* statusPortLabel;
     QLabel* currentGasMixLabel = nullptr;
     QTableWidget* primarySettingsUnifiedTable = nullptr;
     QSpinBox* primaryAddrSpin = nullptr;
