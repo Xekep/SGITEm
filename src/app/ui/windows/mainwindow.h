@@ -184,7 +184,7 @@ private:
     void initUI();
     void setupAddressControlPanel();
     void refreshAddressControlPanel();
-    int activePollDeviceCountForTab(int tabIndex) const;
+    int activePollDeviceCount() const;
     void applyPolledDeviceCountToTables();
     void resetTableVHeader(QTableWidget* table, bool clear = false);
     void setEnabledGasMixAllButton(int gasMix, bool enable);
