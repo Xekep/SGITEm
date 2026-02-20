@@ -336,6 +336,47 @@ void WriteOperationsPresenter::TickCalibAllWrite(CalibAllWriteContext& context) 
         context.onDataSent("Ошибка подтверждения от датчика " + QString::number(context.baseAddr + deviceIndex), false);
     state = 0;
 }
+
+void WriteOperationsPresenter::TickResetCounters(SingleDeviceWriteContext& context) const
+{
+    const int index = static_cast<int>(context.deviceAddr);
+    const auto state = context.getState(index);
+    if (state.Busy)
+        return;
+
+    context.setPendingStatus("Сброс счетчиков датчика " + QString::number(context.deviceAddr));
+    context.resetCounters(index);
+    context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+}
+
+void WriteOperationsPresenter::TickResetLifetime(SingleDeviceWriteContext& context) const
+{
+    const int index = static_cast<int>(context.deviceAddr);
+    const auto state = context.getState(index);
+    if (state.Busy)
+        return;
+
+    context.setPendingStatus("Сброс времени жизни датчика " + QString::number(context.deviceAddr));
+    domain::PrimarySettings settings{};
+    settings.Livecnt = context.defaultLife;
+    settings.flags.LiveCounter = true;
+    context.setPrimarySettings(index, settings);
+    context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+}
+
+void WriteOperationsPresenter::TickWaitWriteOk(SingleDeviceWriteContext& context) const
+{
+    const int index = static_cast<int>(context.deviceAddr);
+    const auto state = context.getState(index);
+    if (state.Busy)
+        return;
+
+    const bool legacyWriteAccepted = context.isDeprecated(index) && state.Connected;
+    context.verifyData(state.NoError || legacyWriteAccepted);
+    context.releaseExclusiveWriteWindow();
+    context.workflow.currentMode = app::workflow::Mode::SendRequestData;
+    context.workflow.pollIndex = 0;
+}
 } // namespace app::ui::presenters
 
 

@@ -1,0 +1,78 @@
+#include "app/presentation/presenters/pollingviewpresenter.h"
+
+#include "app/presentation/presenters/devicetablepresenter.h"
+
+namespace app::ui::presenters
+{
+void PollingViewPresenter::ApplySuccess(const SuccessContext& context) const
+{
+    const int absoluteAddr = context.baseAddr + context.index;
+    context.setNoReplyFlag(context.index, false);
+    context.onExternalData(absoluteAddr, context.data, context.capabilities);
+
+    const bool markTempCompInvalid =
+        context.isCalibrationTab &&
+        !context.deprecatedProtocol &&
+        context.data.Type.SensorType == FLAG_CH4_TYPE &&
+        context.hasTempCompAccess &&
+        !context.tempCompTableOk;
+
+    app::ui::presenters::DeviceTablePresenter::ApplyPollingSuccess(
+        context.activeTable,
+        context.index,
+        absoluteAddr,
+        context.data,
+        context.deprecatedProtocol,
+        markTempCompInvalid,
+        context.isWorkTab);
+
+    auto* otherTable = (context.activeTable == context.workTable) ? context.calibrationTable : context.workTable;
+    if (otherTable != nullptr)
+    {
+        const bool otherIsWork = otherTable == context.workTable;
+        const bool otherMarkTempCompInvalid =
+            !otherIsWork &&
+            !context.deprecatedProtocol &&
+            context.data.Type.SensorType == FLAG_CH4_TYPE &&
+            context.hasTempCompAccess &&
+            !context.tempCompTableOk;
+
+        app::ui::presenters::DeviceTablePresenter::ApplyPollingSuccess(
+            otherTable,
+            context.index,
+            absoluteAddr,
+            context.data,
+            context.deprecatedProtocol,
+            otherMarkTempCompInvalid,
+            otherIsWork);
+    }
+
+    context.onResponseOk();
+}
+
+void PollingViewPresenter::ApplyNoReply(const NoReplyContext& context) const
+{
+    const int absoluteAddr = context.baseAddr + context.index;
+    context.setNoReplyFlag(context.index, true);
+    context.onClearExternalData(absoluteAddr);
+
+    app::ui::presenters::DeviceTablePresenter::ApplyPollingNoReply(
+        context.activeTable, context.index, absoluteAddr);
+
+    auto* otherTable = (context.activeTable == context.workTable) ? context.calibrationTable : context.workTable;
+    if (otherTable != nullptr)
+    {
+        app::ui::presenters::DeviceTablePresenter::ApplyPollingNoReply(
+            otherTable, context.index, absoluteAddr);
+    }
+
+    context.onResponseNoReply();
+}
+
+void PollingViewPresenter::ApplyAfterResponse(const AfterResponseContext& context) const
+{
+    if (context.isCalibrationTab)
+        context.onCalibrationRefresh();
+    context.onClearQueryStatus();
+}
+} // namespace app::ui::presenters

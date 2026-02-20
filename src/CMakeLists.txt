@@ -105,10 +105,15 @@ set(SGITEM_SOURCES
     app/ui/systeminfo/systeminfowindow.cpp
     app/presentation/controllers/devicepollingcontroller.cpp
     app/presentation/controllers/operationqueuecontroller.cpp
+    app/presentation/controllers/pollingenginecontroller.cpp
+    app/presentation/controllers/rangeoperationcontroller.cpp
     app/presentation/presenters/settingspresenter.cpp
     app/presentation/presenters/pollingpresenter.cpp
     app/presentation/presenters/writeoperationspresenter.cpp
     app/presentation/presenters/operationqueuepresenter.cpp
+    app/presentation/presenters/statusbarpresenter.cpp
+    app/presentation/presenters/resetpresenter.cpp
+    app/presentation/presenters/pollingviewpresenter.cpp
     app/presentation/presenters/systeminfotablepresenter.cpp
     app/presentation/presenters/tablerowstatepresenter.cpp
     app/presentation/presenters/devicecontextmenupresenter.cpp
@@ -151,10 +156,15 @@ set(SGITEM_HEADERS
     app/ui/systeminfo/systeminfowindow.h
     app/presentation/controllers/devicepollingcontroller.h
     app/presentation/controllers/operationqueuecontroller.h
+    app/presentation/controllers/pollingenginecontroller.h
+    app/presentation/controllers/rangeoperationcontroller.h
     app/presentation/presenters/settingspresenter.h
     app/presentation/presenters/pollingpresenter.h
     app/presentation/presenters/writeoperationspresenter.h
     app/presentation/presenters/operationqueuepresenter.h
+    app/presentation/presenters/statusbarpresenter.h
+    app/presentation/presenters/resetpresenter.h
+    app/presentation/presenters/pollingviewpresenter.h
     app/presentation/presenters/systeminfotablepresenter.h
     app/presentation/presenters/tablerowstatepresenter.h
     app/presentation/presenters/devicecontextmenupresenter.h

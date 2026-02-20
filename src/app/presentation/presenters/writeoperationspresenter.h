@@ -71,9 +71,26 @@ public:
         std::function<void()> onEndSending;
     };
 
+    struct SingleDeviceWriteContext
+    {
+        app::workflow::WorkflowController& workflow;
+        uint32_t deviceAddr = 0;
+        int defaultLife = 0;
+        std::function<domain::DeviceState(int)> getState;
+        std::function<bool(int)> isDeprecated;
+        std::function<void(int)> resetCounters;
+        std::function<void(int, const domain::PrimarySettings&)> setPrimarySettings;
+        std::function<void(bool)> verifyData;
+        std::function<void()> releaseExclusiveWriteWindow;
+        std::function<void(const QString&)> setPendingStatus;
+    };
+
     void TickTempWrite(TempWriteContext& context) const;
     void TickCalibWrite(CalibWriteContext& context) const;
     void TickCalibAllWrite(CalibAllWriteContext& context) const;
+    void TickResetCounters(SingleDeviceWriteContext& context) const;
+    void TickResetLifetime(SingleDeviceWriteContext& context) const;
+    void TickWaitWriteOk(SingleDeviceWriteContext& context) const;
 };
 } // namespace app::ui::presenters
 

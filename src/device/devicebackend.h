@@ -52,6 +52,7 @@ public:
     bool IsDeprecatedProtocol(int index);
     DeviceCapabilities Capabilities(int index);
     DeviceSnapshot Snapshot(int index);
+    bool IsAnySessionBusy(int sessionCount);
 
     void ResetDeviceBroadcast();
 

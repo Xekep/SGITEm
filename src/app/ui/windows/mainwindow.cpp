@@ -3,7 +3,6 @@
 #include "app/ui/windowchrome.h"
 #include "app/core/chart.h"
 #include "app/presentation/presenters/devicecontextmenupresenter.h"
-#include "app/presentation/presenters/devicetablepresenter.h"
 #include "build_version.h"
 #include <QCloseEvent>
 #include <QMouseEvent>
@@ -117,7 +116,7 @@ constexpr int kWorkDeviceCount = 16;
 constexpr int kCalibrationDeviceCount = 16;
 constexpr int kDedicatedDeviceSessionIndex = kWorkDeviceCount;
 constexpr int kDeviceSessionCount = kDedicatedDeviceSessionIndex + 1;
-constexpr int kSettingsTimerIntervalMs = 850;
+constexpr int kSettingsTimerIntervalMs = 15;
 constexpr int kPollDriverTickMs = 15;
 constexpr int kAutoReconnectIntervalTicks = 67;
 constexpr int kPrimaryRowVersion = 0;
@@ -147,6 +146,7 @@ constexpr double kDefaultTCompCoeff2 = 0.915;
 constexpr double kDefaultTCompCoeff3 = 0.9;
 constexpr double kDefaultTCompCoeff4 = 1.075;
 constexpr int kResetDeviceTimeoutTicks = 200;
+constexpr int kResetCalibrationDrainTicks = 80;
 } // namespace
 
 MainWindow::MainWindow(QWidget *parent) :
@@ -304,11 +304,7 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->calibrateSelectedButton->setProperty("gas_enabled", false);
     ui->calibrationTableWidget->setSelectionBehavior(QAbstractItemView::SelectRows);
     ui->calibrationTableWidget->setSelectionMode(QAbstractItemView::ExtendedSelection);
-    if (excluded.isEmpty())
-    {
-        for (int row = 6; row <= 9 && row < kWorkDeviceCount; ++row)
-            excluded.append(row);
-    }
+    // By default all active rows are included in polling.
     connect(ui->calibrationTableWidget->selectionModel(), &QItemSelectionModel::selectionChanged,
             this, [this]() { updateCalibrateSelectedActionState(); });
     applyPolledDeviceCountToTables();
@@ -457,6 +453,7 @@ void MainWindow::calibrationTableMenu(QPoint pos)
 void MainWindow::initUI()
 {
     ui->tabWidget->setVisible(false);
+    ui->actionResetDevices->setVisible(false);
 
     ui->toolBar->toggleViewAction()->setEnabled(false);
     ui->statusBar->setSizeGripEnabled(false);
@@ -480,6 +477,7 @@ void MainWindow::initUI()
     layout->addWidget(responseStatus, 0, Qt::AlignCenter);
     layout->addWidget(currPort, 0, Qt::AlignCenter);
     ui->statusBar->addWidget(widget, 1);
+    statusBarPresenter.Bind(queryStatus, responseStatus);
     setResponseNA();
 
     ui->workModeTableWidget->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
@@ -539,7 +537,7 @@ void MainWindow::setupAddressControlPanel()
     addressControlPollSpin->setRange(1, 247);
     addressControlPollSpin->setMinimumWidth(74);
     addressControlPollSpin->setToolTip(QString());
-    addressControlRangeLabel = new QLabel("Диапазон опроса: 1-10", pollPage);
+    addressControlRangeLabel = new QLabel("Диапазон опроса: 1-12", pollPage);
     addressControlLeftButton = new QPushButton("<", pollPage);
     addressControlRightButton = new QPushButton(">", pollPage);
     addressControlLeftButton->setFixedWidth(28);
@@ -1625,30 +1623,39 @@ void MainWindow::updateCalibrateSelectedActionState()
 
 void MainWindow::setResponseOk()
 {
-    responseStatus->setText("ОК");
-    responseStatus->setStyleSheet(QString());
-    QFont f = responseStatus->font();
-    f.setBold(true);
-    responseStatus->setFont(f);
+    statusBarPresenter.SetOk();
 }
 
 void MainWindow::setResponseNoReply()
 {
-    responseStatus->setText("ОБРЫВ");
-    responseStatus->setStyleSheet(QString());
-    QFont f = responseStatus->font();
-    f.setBold(true);
-    responseStatus->setFont(f);
+    statusBarPresenter.SetNoReply();
 }
 
 void MainWindow::setResponseNA()
 {
-    // Keep last definitive status (OK/ОБРЫВ) to avoid misleading transient N/A.
+    statusBarPresenter.SetNA();
 }
 
-void MainWindow::updateProtocolStatus(int index)
+void MainWindow::setOperationPendingStatus(const QString& text)
 {
-    Q_UNUSED(index);
+    statusBarPresenter.SetPending(text);
+}
+
+app::ui::presenters::WriteOperationsPresenter::SingleDeviceWriteContext
+MainWindow::makeSingleDeviceWriteContext()
+{
+    return app::ui::presenters::WriteOperationsPresenter::SingleDeviceWriteContext{
+        workflow,
+        workflow.deviceAddr,
+        ::ui::theme::kDefaultLife,
+        [this](int index) { return sgitemArr.at(index)->GetState(); },
+        [this](int index) { return sgitemArr.at(index)->IsDeprecatedProtocol(); },
+        [](int) {},
+        [](int, const domain::PrimarySettings&) {},
+        [this](bool success) { verifyData(success); },
+        [this]() { releaseExclusiveWriteWindow(); },
+        [this](const QString& text) { setOperationPendingStatus(text); }
+    };
 }
 
 void MainWindow::resetAllDevicesButton()
@@ -1920,66 +1927,18 @@ void MainWindow::resetWriteCalibAllState()
 
 void MainWindow::handleResetDeviceMode(int baseAddr)
 {
-    const int index = static_cast<int>(workflow.deviceAddr) - baseAddr;
-    if (index < 0 || index >= static_cast<int>(sgitemArr.size()))
-    {
-        dataSent("Ошибка сброса датчика " + QString::number(workflow.deviceAddr), false);
-        emit endDataSending();
-        workflow.state.resetDeviceState = 0;
-        workflow.state.resetDeviceWaitTicks = 0;
-        workflow.currentMode = app::workflow::Mode::SendRequestData;
-        workflow.pollIndex = 0;
-        return;
-    }
-
-    auto& resetState = workflow.state.resetDeviceState;
-    auto& waitTicks = workflow.state.resetDeviceWaitTicks;
-    const auto state = sgitemArr.at(index)->GetState();
-
-    if (resetState == 0)
-    {
-        if (state.Busy)
-        {
-            if (++waitTicks > kResetDeviceTimeoutTicks)
-            {
-                dataSent("Ошибка сброса датчика " + QString::number(workflow.deviceAddr), false);
-                emit endDataSending();
-                resetState = 0;
-                waitTicks = 0;
-                workflow.currentMode = app::workflow::Mode::SendRequestData;
-                workflow.pollIndex = 0;
-            }
-            return;
-        }
-
-        sgitemArr.at(index)->ResetDevice();
-        resetState = 1;
-        waitTicks = 0;
-        setResponseNA();
-        queryStatus->setText("Адресный сброс датчика " + QString::number(workflow.deviceAddr));
-        return;
-    }
-
-    if (state.Busy)
-    {
-        if (++waitTicks > kResetDeviceTimeoutTicks)
-        {
-            dataSent("Ошибка сброса датчика " + QString::number(workflow.deviceAddr), false);
-            emit endDataSending();
-            resetState = 0;
-            waitTicks = 0;
-            workflow.currentMode = app::workflow::Mode::SendRequestData;
-            workflow.pollIndex = 0;
-        }
-        return;
-    }
-
-    dataSent("Сброс датчика " + QString::number(workflow.deviceAddr), true);
-    emit endDataSending();
-    resetState = 0;
-    waitTicks = 0;
-    workflow.currentMode = app::workflow::Mode::SendRequestData;
-    workflow.pollIndex = 0;
+    app::ui::presenters::ResetPresenter::ResetDeviceContext context{
+        workflow,
+        baseAddr,
+        static_cast<int>(sgitemArr.size()),
+        kResetDeviceTimeoutTicks,
+        [this](int index) { return sgitemArr.at(index)->GetState(); },
+        [this](int index) { sgitemArr.at(index)->ResetDevice(); },
+        [this](const QString& text, bool success) { dataSent(text, success); },
+        [this]() { emit endDataSending(); },
+        [this](const QString& text) { setOperationPendingStatus(text); }
+    };
+    resetPresenter.TickResetDevice(context);
 }
 
 void MainWindow::handlePollingDataSuccess(int tabIndex,
@@ -1990,73 +1949,48 @@ void MainWindow::handlePollingDataSuccess(int tabIndex,
                                           const device::DeviceCapabilities& caps,
                                           bool deprecatedProtocol)
 {
-    const int absoluteAddr = baseAddr + index;
-    if (index >= 0 && index < noReplyRows.size())
-        noReplyRows[index] = false;
-
-    appendTrendSample(absoluteAddr, data);
-    updateOpenSystemInfoWindow(absoluteAddr, data, caps);
-
-    const bool markTempCompInvalid =
-        tabIndex == Tabs::calibrationTab &&
-        !deprecatedProtocol &&
-        data.Type.SensorType == FLAG_CH4_TYPE &&
-        activate.GetKeyInfo("tcomp") &&
-        !tempCompTableOk;
-
-    app::ui::presenters::DeviceTablePresenter::ApplyPollingSuccess(
-        table,
-        index,
-        absoluteAddr,
-        data,
+    app::ui::presenters::PollingViewPresenter::SuccessContext context{
+        tabIndex == Tabs::workModeTab,
+        tabIndex == Tabs::calibrationTab,
+        activate.GetKeyInfo("tcomp"),
+        tempCompTableOk,
         deprecatedProtocol,
-        markTempCompInvalid,
-        tabIndex == Tabs::workModeTab);
-
-    auto* otherTable = (table == ui->workModeTableWidget) ? ui->calibrationTableWidget : ui->workModeTableWidget;
-    if (otherTable != nullptr)
-    {
-        const bool otherIsWork = otherTable == ui->workModeTableWidget;
-        const bool otherMarkTempCompInvalid =
-            !otherIsWork &&
-            !deprecatedProtocol &&
-            data.Type.SensorType == FLAG_CH4_TYPE &&
-            activate.GetKeyInfo("tcomp") &&
-            !tempCompTableOk;
-
-        app::ui::presenters::DeviceTablePresenter::ApplyPollingSuccess(
-            otherTable,
-            index,
-            absoluteAddr,
-            data,
-            deprecatedProtocol,
-            otherMarkTempCompInvalid,
-            otherIsWork);
-    }
-    setResponseOk();
+        baseAddr,
+        index,
+        table,
+        ui->workModeTableWidget,
+        ui->calibrationTableWidget,
+        data,
+        caps,
+        [this](int row, bool noReply) {
+            if (row >= 0 && row < noReplyRows.size())
+                noReplyRows[row] = noReply;
+        },
+        [this](int absoluteAddr, const domain::SgitemData& rowData, const device::DeviceCapabilities& rowCaps) {
+            appendTrendSample(absoluteAddr, rowData);
+            updateOpenSystemInfoWindow(absoluteAddr, rowData, rowCaps);
+        },
+        [this]() { setResponseOk(); }
+    };
+    pollingViewPresenter.ApplySuccess(context);
 }
 
 void MainWindow::handleResetCalibrationMode()
 {
-    if (workflow.deviceAddr >= static_cast<uint32_t>(sgitemArr.size()))
-    {
-        verifyData(false);
-        workflow.currentMode = app::workflow::Mode::SendRequestData;
-        workflow.pollIndex = 0;
-        return;
-    }
-
-    const auto state = sgitemArr.at(workflow.deviceAddr)->GetState();
-    if (state.Busy)
-    {
-        refreshActionButtonsState();
-        return;
-    }
-
-    setResponseNA();
-    queryStatus->setText("Сброс градуировки датчика " + QString::number(workflow.deviceAddr));
-    sgitemArr.at(workflow.deviceAddr)->ResetCalibration();
-    workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+    app::ui::presenters::ResetPresenter::ResetCalibrationContext context{
+        workflow,
+        static_cast<int>(sgitemArr.size()),
+        kResetCalibrationDrainTicks,
+        [this](int index) { return sgitemArr.at(index)->GetState(); },
+        [this](int index) { sgitemArr.at(index)->Disconnect(); },
+        [this]() { return isBusIdle(); },
+        [this](int index) { sgitemArr.at(index)->ResetCalibration(); },
+        [this](bool success) { verifyData(success); },
+        [this]() { releaseExclusiveWriteWindow(); },
+        [this]() { refreshActionButtonsState(); },
+        [this](const QString& text) { setOperationPendingStatus(text); }
+    };
+    resetPresenter.TickResetCalibration(context);
 }
 
 void MainWindow::handleResetCountersMode()
@@ -2064,22 +1998,20 @@ void MainWindow::handleResetCountersMode()
     if (workflow.deviceAddr >= static_cast<uint32_t>(sgitemArr.size()))
     {
         verifyData(false);
+        releaseExclusiveWriteWindow();
         workflow.currentMode = app::workflow::Mode::SendRequestData;
         workflow.pollIndex = 0;
         return;
     }
 
-    const auto state = sgitemArr.at(workflow.deviceAddr)->GetState();
-    if (state.Busy)
+    if (!ensureExclusiveWriteWindow(static_cast<int>(workflow.deviceAddr)))
     {
         refreshActionButtonsState();
         return;
     }
-
-    setResponseNA();
-    queryStatus->setText("Сброс счетчиков датчика " + QString::number(workflow.deviceAddr));
-    sgitemArr.at(workflow.deviceAddr)->ResetCounters();
-    workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+    auto context = makeSingleDeviceWriteContext();
+    context.resetCounters = [this](int index) { sgitemArr.at(index)->ResetCounters(); };
+    writeOperationsPresenter.TickResetCounters(context);
 }
 
 void MainWindow::handleResetLifetimeMode()
@@ -2087,25 +2019,22 @@ void MainWindow::handleResetLifetimeMode()
     if (workflow.deviceAddr >= static_cast<uint32_t>(sgitemArr.size()))
     {
         verifyData(false);
+        releaseExclusiveWriteWindow();
         workflow.currentMode = app::workflow::Mode::SendRequestData;
         workflow.pollIndex = 0;
         return;
     }
 
-    const auto state = sgitemArr.at(workflow.deviceAddr)->GetState();
-    if (state.Busy)
+    if (!ensureExclusiveWriteWindow(static_cast<int>(workflow.deviceAddr)))
     {
         refreshActionButtonsState();
         return;
     }
-
-    setResponseNA();
-    queryStatus->setText("Сброс времени жизни датчика " + QString::number(workflow.deviceAddr));
-    domain::PrimarySettings settings{};
-    settings.Livecnt = ::ui::theme::kDefaultLife;
-    settings.flags.LiveCounter = true;
-    sgitemArr.at(workflow.deviceAddr)->SetPrimarySettings(settings);
-    workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+    auto context = makeSingleDeviceWriteContext();
+    context.setPrimarySettings = [this](int index, const domain::PrimarySettings& settings) {
+        sgitemArr.at(index)->SetPrimarySettings(settings);
+    };
+    writeOperationsPresenter.TickResetLifetime(context);
 }
 
 void MainWindow::handleWaitWriteOkMode()
@@ -2113,27 +2042,14 @@ void MainWindow::handleWaitWriteOkMode()
     if (workflow.deviceAddr >= static_cast<uint32_t>(sgitemArr.size()))
     {
         verifyData(false);
+        releaseExclusiveWriteWindow();
         workflow.currentMode = app::workflow::Mode::SendRequestData;
         workflow.pollIndex = 0;
         return;
     }
 
-    const auto state = sgitemArr.at(workflow.deviceAddr)->GetState();
-    if (state.Busy)
-    {
-        refreshActionButtonsState();
-        return;
-    }
-
-    const bool legacyWriteAccepted =
-        sgitemArr.at(workflow.deviceAddr)->IsDeprecatedProtocol() && state.Connected;
-
-    if (state.NoError || legacyWriteAccepted)
-        verifyData(true);
-    else
-        verifyData(false);
-    workflow.currentMode = app::workflow::Mode::SendRequestData;
-    workflow.pollIndex = 0;
+    auto context = makeSingleDeviceWriteContext();
+    writeOperationsPresenter.TickWaitWriteOk(context);
 }
 
 void MainWindow::handleResetAllDevicesMode()
@@ -2150,24 +2066,89 @@ void MainWindow::handleResetAllDevicesMode()
 
 void MainWindow::handlePollingNoReply(int baseAddr, QTableWidget* table, int index)
 {
-    const int absoluteAddr = baseAddr + index;
-    if (index >= 0 && index < noReplyRows.size())
-        noReplyRows[index] = true;
-
-    clearOpenSystemInfoWindow(absoluteAddr);
-    app::ui::presenters::DeviceTablePresenter::ApplyPollingNoReply(table, index, absoluteAddr);
-    auto* otherTable = (table == ui->workModeTableWidget) ? ui->calibrationTableWidget : ui->workModeTableWidget;
-    if (otherTable != nullptr)
-        app::ui::presenters::DeviceTablePresenter::ApplyPollingNoReply(otherTable, index, absoluteAddr);
-    setResponseNoReply();
+    app::ui::presenters::PollingViewPresenter::NoReplyContext context{
+        baseAddr,
+        index,
+        table,
+        ui->workModeTableWidget,
+        ui->calibrationTableWidget,
+        [this](int row, bool noReply) {
+            if (row >= 0 && row < noReplyRows.size())
+                noReplyRows[row] = noReply;
+        },
+        [this](int absoluteAddr) { clearOpenSystemInfoWindow(absoluteAddr); },
+        [this]() { setResponseNoReply(); }
+    };
+    pollingViewPresenter.ApplyNoReply(context);
 }
 
 void MainWindow::handlePollingAfterResponse(int tabIndex, int index)
 {
-    updateProtocolStatus(index);
-    if (tabIndex == Tabs::calibrationTab)
-        gasMixRadioButtons();
-    queryStatus->clear();
+    Q_UNUSED(index);
+    app::ui::presenters::PollingViewPresenter::AfterResponseContext context{
+        tabIndex == Tabs::calibrationTab,
+        [this]() { gasMixRadioButtons(); },
+        [this]() { statusBarPresenter.ClearQuery(); }
+    };
+    pollingViewPresenter.ApplyAfterResponse(context);
+}
+
+void MainWindow::runPollingFlowForActiveTab(int tabIndex,
+                                            int addr,
+                                            QTableWidget* table,
+                                            int activeDeviceCount,
+                                            int activeMaxIndex)
+{
+    app::ui::presenters::PollingPresenter::Context flowContext{
+        workflow,
+        pollingController,
+        excluded,
+        activeDeviceCount,
+        activeMaxIndex,
+        addr,
+        [this](int index) { return sgitemArr.at(index)->GetState(); },
+        [this, addr](int index) { sgitemArr.at(index)->Connect(addr + index); },
+        [this](int index) { sgitemArr.at(index)->GetData(); },
+        [this](int index) { return sgitemArr.at(index)->Result(); },
+        [this](int index) { return sgitemArr.at(index)->Capabilities(); },
+        [this](int index) { return sgitemArr.at(index)->IsDeprecatedProtocol(); },
+        [this]() { refreshActionButtonsState(); },
+        [this]() {
+            statusBarPresenter.ClearQuery();
+            setResponseNA();
+        },
+        [this, table](int) { rowsColorRedraw(table); },
+        [this](int absoluteAddr) {
+            setOperationPendingStatus("Подключение к датчику " + QString::number(absoluteAddr));
+        },
+        [this](int absoluteAddr) {
+            setOperationPendingStatus("Запрос отправлен к датчику " + QString::number(absoluteAddr));
+        },
+        [this, tabIndex, addr, table](int index, const domain::SgitemData& data, const device::DeviceCapabilities& caps, bool deprecated) {
+            handlePollingDataSuccess(tabIndex, addr, table, index, data, caps, deprecated);
+        },
+        [this, addr, table](int index) { handlePollingNoReply(addr, table, index); },
+        [this, tabIndex](int index) { handlePollingAfterResponse(tabIndex, index); }
+    };
+    pollingPresenter.Tick(flowContext);
+}
+
+void MainWindow::handleRangeOperationMode(int addr)
+{
+    const app::ui::controllers::RangeOperationController::Context context{
+        workflow.currentMode,
+        addr,
+        [this](int targetAddr) { handleResetDeviceMode(targetAddr); },
+        [this](int targetAddr) { handleWriteTempDataMode(targetAddr); },
+        [this]() { handleResetCalibrationMode(); },
+        [this]() { handleResetCountersMode(); },
+        [this]() { handleResetLifetimeMode(); },
+        [this]() { handleWaitWriteOkMode(); },
+        [this]() { handleWriteCalibMode(); },
+        [this](int targetAddr) { handleWriteCalibAllMode(targetAddr); },
+        [this]() { handleResetAllDevicesMode(); }
+    };
+    rangeOperationController.Dispatch(context);
 }
 
 void MainWindow::handleWriteTempDataMode(int addr)
@@ -2192,6 +2173,12 @@ void MainWindow::handleWriteTempDataMode(int addr)
 
 void MainWindow::handleWriteCalibMode()
 {
+    if (!ensureExclusiveWriteWindow(static_cast<int>(workflow.deviceAddr)))
+    {
+        refreshActionButtonsState();
+        return;
+    }
+
     app::ui::presenters::WriteOperationsPresenter::CalibWriteContext context{
         workflow,
         currentGasMix,
@@ -2214,6 +2201,8 @@ void MainWindow::handleWriteCalibMode()
         [this](bool success) { verifyData(success); }
     };
     writeOperationsPresenter.TickCalibWrite(context);
+    if (workflow.currentMode == app::workflow::Mode::SendRequestData)
+        releaseExclusiveWriteWindow();
 }
 
 void MainWindow::handleWriteCalibAllMode(int addr)
@@ -2368,7 +2357,6 @@ void MainWindow::tabChanged(int index)
         case Tabs::workModeTab:
             table = ui->workModeTableWidget;
             workTableResetVHeader(false);
-            ui->actionResetDevices->setVisible(true);
             if (!switchingBetweenPollingTabs)
             {
                 workflow.currentMode = app::workflow::Mode::SendRequestData;
@@ -2379,7 +2367,6 @@ void MainWindow::tabChanged(int index)
         case Tabs::calibrationTab:
             table = ui->calibrationTableWidget;
             calibTableResetVHeader(false);
-            ui->actionResetDevices->setVisible(true);
             if (!switchingBetweenPollingTabs)
             {
                 workflow.currentMode = app::workflow::Mode::SendRequestData;
@@ -2388,7 +2375,6 @@ void MainWindow::tabChanged(int index)
             timer2->start(kPollDriverTickMs);
             break;
         default:
-            ui->actionResetDevices->setVisible(false);
             workflow.currentMode = app::workflow::Mode::SendRequestData;
             refreshAddressControlPanel();
             refreshActionButtonsState();
@@ -2942,6 +2928,50 @@ void MainWindow::showActionResultToast(const QString& text, bool success)
         queryStatus->setText(text);
     QToolTip::showText(mapToGlobal(rect().center()), text, this, rect(), 1400);
 }
+
+bool MainWindow::isBusIdle()
+{
+    if (deviceBackend == nullptr)
+        return true;
+    return !deviceBackend->IsAnySessionBusy(static_cast<int>(sgitemArr.size()));
+}
+
+bool MainWindow::ensureExclusiveWriteWindow(int targetIndex)
+{
+    if (targetIndex < 0 || targetIndex >= static_cast<int>(sgitemArr.size()))
+        return false;
+
+    if (!exclusiveWriteWindowActive || exclusiveWriteWindowTarget != targetIndex)
+    {
+        for (int i = 0; i < static_cast<int>(sgitemArr.size()); ++i)
+        {
+            if (i == targetIndex)
+                continue;
+            sgitemArr.at(i)->Disconnect();
+        }
+        exclusiveWriteWindowActive = true;
+        exclusiveWriteWindowTarget = targetIndex;
+        workflow.state.waitConnectTicks = 0;
+        return false;
+    }
+
+    if (!isBusIdle())
+    {
+        ++workflow.state.waitConnectTicks;
+        return false;
+    }
+
+    workflow.state.waitConnectTicks = 0;
+    return true;
+}
+
+void MainWindow::releaseExclusiveWriteWindow()
+{
+    exclusiveWriteWindowActive = false;
+    exclusiveWriteWindowTarget = -1;
+    workflow.state.waitConnectTicks = 0;
+}
+
 void MainWindow::typeGasDetector()
 {
     if (primarySettingsUnifiedTable == nullptr)
@@ -3492,12 +3522,13 @@ void MainWindow::startButton()
 
             workflow.currentMode = app::workflow::Mode::SendRequestData;
             pollingController.Reset();
+            ui->actionResetDevices->setVisible(true);
             ui->actionSettings->setEnabled(false);
             ui->actionLicenseKey->setEnabled(false);
             currPort->setText(mySettings->PortName);
 
             settingsAddressCurrent = 0;
-            pollDeviceCountCurrent = 10;
+            pollDeviceCountCurrent = 12;
             pollBaseAddressCurrent = 1;
             ui->tabWidget->setCurrentIndex(Tabs::settingsTab);
             ui->tabWidget->setVisible(true);
@@ -3528,9 +3559,9 @@ void MainWindow::startButton()
         ui->actionSettings->setEnabled(true);
         ui->actionLicenseKey->setEnabled(true);
         currPort->clear();
-        queryStatus->clear();
-        setResponseNA();
+        statusBarPresenter.ClearAll();
         pollingController.Reset();
+        releaseExclusiveWriteWindow();
         deviceBackend->ClosePort();
         refreshActionButtonsState();
     }
@@ -3575,21 +3606,27 @@ void MainWindow::tryAutoReconnectPort()
 void MainWindow::timerOverflow1()
 {    
     tryAutoReconnectPort();
-    if(!deviceBackend->IsPortOpen()) return;
-    if(ui->tabWidget->currentIndex() != Tabs::settingsTab) return;
-
-    app::ui::presenters::OperationQueuePresenter::Context queueContext{
-        workflow,
-        operationQueue,
-        true
-    };
-    operationQueuePresenter.TryStart(queueContext);
-
-    int addr = settingsAddressCurrent;
-    int index = kDedicatedDeviceSessionIndex;
+    const bool portOpen = deviceBackend->IsPortOpen();
+    const bool settingsTabActive = ui->tabWidget->currentIndex() == Tabs::settingsTab;
+    const int addr = settingsAddressCurrent;
+    const int index = kDedicatedDeviceSessionIndex;
     if (index < 0 || index >= static_cast<int>(sgitemArr.size()))
         return;
-    handleSettingsTabFlow(index, addr);
+
+    app::ui::controllers::PollingEngineController::SettingsContext context{
+        portOpen,
+        settingsTabActive,
+        index,
+        addr,
+        workflow,
+        operationQueue,
+        operationQueuePresenter,
+        [this](int targetIndex) { return ensureExclusiveWriteWindow(targetIndex); },
+        [this]() { releaseExclusiveWriteWindow(); },
+        [this](int sessionIndex, int targetAddr) { handleSettingsTabFlow(sessionIndex, targetAddr); },
+        [this]() { refreshActionButtonsState(); }
+    };
+    pollingEngine.TickSettings(context);
 }
 
 void MainWindow::handleSettingsTabFlow(int index, int addr)
@@ -3609,7 +3646,7 @@ void MainWindow::handleSettingsTabFlow(int index, int addr)
         [this]() { setResponseOk(); },
         [this]() { setResponseNoReply(); },
         [this]() { setResponseNA(); },
-        [this](int idx) { updateProtocolStatus(idx); },
+        [](int) {},
         [this](const QString& text) { queryStatus->setText(text); }
     };
     settingsPresenter.Tick(context);
@@ -3618,126 +3655,47 @@ void MainWindow::handleSettingsTabFlow(int index, int addr)
 void MainWindow::timerOverflow2()
 {
     tryAutoReconnectPort();
-    if(!deviceBackend->IsPortOpen())
-    {
-        refreshActionButtonsState();
-        return;
-    }
+    const bool portOpen = deviceBackend->IsPortOpen();
     int tabIndex = ui->tabWidget->currentIndex();
-    if(tabIndex != Tabs::workModeTab && tabIndex != Tabs::calibrationTab)
+    const bool pollingTabActive = tabIndex == Tabs::workModeTab || tabIndex == Tabs::calibrationTab;
+    if (!pollingTabActive)
     {
-        refreshActionButtonsState();
+        app::ui::controllers::PollingEngineController::RangeContext inactiveContext{
+            portOpen,
+            false,
+            workflow,
+            operationQueue,
+            operationQueuePresenter,
+            pollingController,
+            []() {},
+            []() {},
+            [this]() { refreshActionButtonsState(); }
+        };
+        pollingEngine.TickRange(inactiveContext);
         return;
     }
+
     const int activeDeviceCount = activePollDeviceCountForTab(tabIndex);
     const int activeMaxIndex = activeDeviceCount - 1;
     if (workflow.pollIndex < 0 || workflow.pollIndex > activeMaxIndex)
         workflow.pollIndex = 0;
-
-    int excludedInActiveRange = 0;
-    for (int i = 0; i < activeDeviceCount; ++i)
-    {
-        if (excluded.contains(i))
-            ++excludedInActiveRange;
-    }
     int addr = pollBaseAddressCurrent;
     auto* table = tabIndex == Tabs::workModeTab ? ui->workModeTableWidget : ui->calibrationTableWidget;
 
-    app::ui::presenters::OperationQueuePresenter::Context queueContext{
+    app::ui::controllers::PollingEngineController::RangeContext context{
+        portOpen,
+        true,
         workflow,
         operationQueue,
-        false
+        operationQueuePresenter,
+        pollingController,
+        [this, tabIndex, addr, table, activeDeviceCount, activeMaxIndex]() {
+            runPollingFlowForActiveTab(tabIndex, addr, table, activeDeviceCount, activeMaxIndex);
+        },
+        [this, addr]() { handleRangeOperationMode(addr); },
+        [this]() { refreshActionButtonsState(); }
     };
-    operationQueuePresenter.TryStart(queueContext);
-
-    if (workflow.currentMode == app::workflow::Mode::SendRequestData && !pollingController.IsDue())
-    {
-        refreshActionButtonsState();
-        return;
-    }
-
-    const bool pollingFlowMode =
-        workflow.currentMode == app::workflow::Mode::WaitConnect ||
-        workflow.currentMode == app::workflow::Mode::NOP ||
-        workflow.currentMode == app::workflow::Mode::SendRequestData ||
-        workflow.currentMode == app::workflow::Mode::WaitResponse;
-
-    if (pollingFlowMode)
-    {
-        app::ui::presenters::PollingPresenter::Context context{
-            workflow,
-            pollingController,
-            excluded,
-            activeDeviceCount,
-            activeMaxIndex,
-            addr,
-            [this](int index) { return sgitemArr.at(index)->GetState(); },
-            [this, addr](int index) { sgitemArr.at(index)->Connect(addr + index); },
-            [this](int index) { sgitemArr.at(index)->GetData(); },
-            [this](int index) { return sgitemArr.at(index)->Result(); },
-            [this](int index) { return sgitemArr.at(index)->Capabilities(); },
-            [this](int index) { return sgitemArr.at(index)->IsDeprecatedProtocol(); },
-            [this]() { refreshActionButtonsState(); },
-            [this]() {
-                queryStatus->clear();
-                setResponseNA();
-            },
-            [this, table](int) { rowsColorRedraw(table); },
-            [this](int absoluteAddr) {
-                queryStatus->setText("Подключение к датчику " + QString::number(absoluteAddr));
-                setResponseNA();
-            },
-            [this](int absoluteAddr) {
-                queryStatus->setText("Запрос отправлен к датчику " + QString::number(absoluteAddr));
-                setResponseNA();
-            },
-            [this, tabIndex, addr, table](int index, const domain::SgitemData& data, const device::DeviceCapabilities& caps, bool deprecated) {
-                handlePollingDataSuccess(tabIndex, addr, table, index, data, caps, deprecated);
-            },
-            [this, addr, table](int index) { handlePollingNoReply(addr, table, index); },
-            [this, tabIndex](int index) { handlePollingAfterResponse(tabIndex, index); }
-        };
-
-        pollingPresenter.Tick(context);
-    }
-    else if(workflow.currentMode == app::workflow::Mode::ResetDevice)
-    {
-        handleResetDeviceMode(addr);
-    }
-    else if(workflow.currentMode == app::workflow::Mode::WriteTempData)
-    {
-        handleWriteTempDataMode(addr);
-    }
-    else if(workflow.currentMode == app::workflow::Mode::ResetCalibration)
-    {
-        handleResetCalibrationMode();
-    }
-    else if(workflow.currentMode == app::workflow::Mode::ResetCounters)
-    {
-        handleResetCountersMode();
-    }
-    else if(workflow.currentMode == app::workflow::Mode::ResetTempData)
-    {
-        handleResetLifetimeMode();
-    }
-    else if(workflow.currentMode == app::workflow::Mode::WaitWriteOk)
-    {
-        handleWaitWriteOkMode();
-    }
-    else if(workflow.currentMode == app::workflow::Mode::WriteCalib)
-    {
-        handleWriteCalibMode();
-    }
-    else if(workflow.currentMode == app::workflow::Mode::WriteCalibAll)
-    {
-        handleWriteCalibAllMode(addr);
-    }
-    else if(workflow.currentMode == app::workflow::Mode::ResetAllDevices)
-    {
-        handleResetAllDevicesMode();
-    }
-
-    refreshActionButtonsState();
+    pollingEngine.TickRange(context);
 }
 
 void MainWindow::clearSystemInfoTable(QTableWidget* table)

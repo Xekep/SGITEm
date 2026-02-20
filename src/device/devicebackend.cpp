@@ -222,6 +222,19 @@ public:
         return DeviceCapabilities{};
     }
 
+    bool IsAnySessionBusy(int sessionCount)
+    {
+        EnsureInitialized(sessionCount);
+        const int count = std::min(sessionCount, static_cast<int>(sessions.size()));
+        for (int i = 0; i < count; ++i)
+        {
+            if (sessions[static_cast<size_t>(i)] != nullptr &&
+                sessions[static_cast<size_t>(i)]->GetState().Busy)
+                return true;
+        }
+        return false;
+    }
+
     void ResetDeviceBroadcast()
     {
         if (serial && serial->IsOpen())
@@ -596,6 +609,11 @@ DeviceSnapshot DeviceBackend::Snapshot(int index)
     if (dataSnapshot[i] != nullptr)
         snapshot.data = dataSnapshot[i];
     return snapshot;
+}
+
+bool DeviceBackend::IsAnySessionBusy(int sessionCount)
+{
+    return Invoke([this, sessionCount]() { return Impl(worker)->IsAnySessionBusy(sessionCount); });
 }
 
 void DeviceBackend::ResetDeviceBroadcast()

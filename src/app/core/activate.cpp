@@ -31,10 +31,13 @@ bool Activate::ActivateKeyFile()
 bool Activate::ParseKey(const QString &activateKey)
 {
     QSettings settings(QSettings::IniFormat, QSettings::UserScope, "sgitem", "activation");
-    QVariant value = settings.value("lastest", QVariant(QDate::currentDate()));
+    QVariant value = settings.value("latest");
+    if (!value.isValid())
+        value = settings.value("lastest", QVariant(QDate::currentDate()));
     if (value.toDate() <= QDate::currentDate())
     {
-        settings.setValue("lastest", QDate::currentDate());
+        settings.setValue("latest", QDate::currentDate());
+        settings.remove("lastest");
         expired = false;
     }
     else

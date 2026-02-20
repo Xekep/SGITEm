@@ -41,10 +41,15 @@
 #include "app/ui/systeminfo/systeminfowindow.h"
 #include "app/presentation/controllers/devicepollingcontroller.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
+#include "app/presentation/controllers/pollingenginecontroller.h"
+#include "app/presentation/controllers/rangeoperationcontroller.h"
 #include "app/presentation/presenters/settingspresenter.h"
 #include "app/presentation/presenters/pollingpresenter.h"
 #include "app/presentation/presenters/writeoperationspresenter.h"
 #include "app/presentation/presenters/operationqueuepresenter.h"
+#include "app/presentation/presenters/statusbarpresenter.h"
+#include "app/presentation/presenters/resetpresenter.h"
+#include "app/presentation/presenters/pollingviewpresenter.h"
 
 enum GasType                    { Methane, CarbonMonoxide };
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
@@ -109,7 +114,7 @@ private:
     bool addressControlSyncInProgress = false;
     int settingsAddressCurrent = 0;
     int pollBaseAddressCurrent = 1;
-    int pollDeviceCountCurrent = 10;
+    int pollDeviceCountCurrent = 12;
     QString primaryVersionText = "n/a";
     bool primarySettingsSyncInProgress = false;
     bool primarySpinPairSyncInProgress = false;
@@ -120,10 +125,15 @@ private:
     QTimer* timer2 = nullptr;
     app::ui::controllers::DevicePollingController pollingController;
     app::ui::controllers::OperationQueueController operationQueue;
+    app::ui::controllers::PollingEngineController pollingEngine;
+    app::ui::controllers::RangeOperationController rangeOperationController;
     app::ui::presenters::SettingsPresenter settingsPresenter;
     app::ui::presenters::PollingPresenter pollingPresenter;
     app::ui::presenters::WriteOperationsPresenter writeOperationsPresenter;
     app::ui::presenters::OperationQueuePresenter operationQueuePresenter;
+    app::ui::presenters::StatusBarPresenter statusBarPresenter;
+    app::ui::presenters::ResetPresenter resetPresenter;
+    app::ui::presenters::PollingViewPresenter pollingViewPresenter;
     QVector<int> excluded;
     QVector<bool> noReplyRows;
     bool calibTableOk = false;
@@ -161,8 +171,6 @@ private:
     void refreshAddressControlPanel();
     int activePollDeviceCountForTab(int tabIndex) const;
     void applyPolledDeviceCountToTables();
-    void incWork();
-    void incCalib();
     void workTableResetVHeader(bool clear = false);
     void calibTableResetVHeader(bool clear = false);
     void setEnabledGasMixAllButton(int gasMix, bool enable);
@@ -171,6 +179,8 @@ private:
     void handleWriteTempDataMode(int addr);
     void handleWriteCalibMode();
     void handleWriteCalibAllMode(int addr);
+    app::ui::presenters::WriteOperationsPresenter::SingleDeviceWriteContext
+    makeSingleDeviceWriteContext();
     void handleResetDeviceMode(int baseAddr);
     void handlePollingDataSuccess(int tabIndex,
                                   int baseAddr,
@@ -181,6 +191,12 @@ private:
                                   bool deprecatedProtocol);
     void handlePollingNoReply(int baseAddr, QTableWidget* table, int index);
     void handlePollingAfterResponse(int tabIndex, int index);
+    void handleRangeOperationMode(int addr);
+    void runPollingFlowForActiveTab(int tabIndex,
+                                    int addr,
+                                    QTableWidget* table,
+                                    int activeDeviceCount,
+                                    int activeMaxIndex);
     void handleResetCalibrationMode();
     void handleResetCountersMode();
     void handleResetLifetimeMode();
@@ -197,7 +213,7 @@ private:
     void setResponseOk();
     void setResponseNoReply();
     void setResponseNA();
-    void updateProtocolStatus(int index);
+    void setOperationPendingStatus(const QString& text);
     void setupPrimarySettingsTabLayout();
     void setupWorkModeTabLayout();
     void setupCalibrationTabLayout();
@@ -216,6 +232,9 @@ private:
     void updateCurrentGasMixLabel(int gasMix);
     void showActionResultToast(const QString& text, bool success);
     void showTempCompChartFromContext();
+    bool isBusIdle();
+    bool ensureExclusiveWriteWindow(int targetIndex);
+    void releaseExclusiveWriteWindow();
     void openSystemInfoWindowForRow(int row);
     void updateOpenSystemInfoWindow(int absoluteAddr,
                                     const domain::SgitemData& data,
@@ -274,6 +293,8 @@ private:
     int lastTabIndex = Tabs::settingsTab;
     QPointer<QHeaderView> activeHeaderForDrag;
     int autoReconnectTicksLeft = 0;
+    bool exclusiveWriteWindowActive = false;
+    int exclusiveWriteWindowTarget = -1;
 };
 } // namespace app::ui
 

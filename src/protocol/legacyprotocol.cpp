@@ -1,4 +1,12 @@
 #include "protocol/legacyprotocol.h"
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QMutex>
+#include <QMutexLocker>
+#include <QStandardPaths>
+#include <QTextStream>
 #include <QDebug>
 
 namespace protocol
@@ -13,6 +21,27 @@ constexpr uint8_t kLegacyPayloadSize = 90;
 QString toHex(const QByteArray& data)
 {
     return QString::fromLatin1(data.toHex(' ').toUpper());
+}
+
+void traceLog(const QString& line)
+{
+    static QMutex mutex;
+    QMutexLocker lock(&mutex);
+
+    QString logDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    if (logDir.isEmpty())
+        logDir = QCoreApplication::applicationDirPath();
+    if (!QDir(logDir).exists())
+        QDir().mkpath(logDir);
+
+    const QString path = logDir + "/sgitem-trace.log";
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text))
+        return;
+
+    QTextStream out(&file);
+    out << QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss.zzz")
+        << " [legacy] " << line << '\n';
 }
 }
 
@@ -45,6 +74,8 @@ void LegacyProtocol::CloseProtocol()
     resultBuffer.clear();
     request.clear();
     currentRetry = 0;
+    writeMode = false;
+    writeOpName = "none";
 }
 
 bool LegacyProtocol::IsOpen() const
@@ -87,6 +118,7 @@ void LegacyProtocol::ReadAllData(uint8_t slaveAddr)
     request.append(static_cast<char>(0x00));
     request.append(static_cast<char>(kLegacyPayloadSize));
 
+    traceLog(QString("queue read addr=%1 req=%2").arg(requestedAddr).arg(toHex(request)));
     SendRequest();
 }
 
@@ -119,6 +151,7 @@ void LegacyProtocol::WriteAllData(uint8_t slaveAddr, const QByteArray& payload)
     request.append(static_cast<char>(kLegacyPayloadSize));
     request.append(writePayload);
 
+    traceLog(QString("queue write_all_data addr=%1 req=%2").arg(requestedAddr).arg(toHex(request)));
     SendRequest();
 }
 
@@ -149,6 +182,10 @@ void LegacyProtocol::WriteTempCorr(uint8_t slaveAddr, int8_t temp)
     request.append(static_cast<char>(0xCC));
     request.append(static_cast<char>(0xFF));
 
+    traceLog(QString("queue write_temp_corr addr=%1 temp=%2 req=%3")
+                 .arg(slaveAddr)
+                 .arg(static_cast<int>(temp))
+                 .arg(toHex(request)));
     SendRequest();
 }
 
@@ -178,6 +215,7 @@ void LegacyProtocol::ResetCalibration(uint8_t slaveAddr)
     request.append(static_cast<char>(40));
     request.append(QByteArray(40, '\0'));
 
+    traceLog(QString("queue reset_calibration addr=%1 req=%2").arg(requestedAddr).arg(toHex(request)));
     SendRequest();
 }
 
@@ -186,12 +224,24 @@ void LegacyProtocol::SendRequest()
     if (!IsOpen())
         return;
 
+    // Drop stale bytes left from previous transactions on shared bus.
+    // This reduces false-positive ACK detection (FE FE) on mixed traffic.
+    while (!port->ReadAll().isEmpty())
+    {
+    }
+
     currentRetry++;
     timerCounter = 0;
     errCode = LegacyNoError;
     responseBuffer.clear();
     resultBuffer.clear();
     port->Send(request);
+    traceLog(QString("tx op=%1 addr=%2 retry=%3 req=%4")
+                 .arg(writeOpName)
+                 .arg(requestedAddr)
+                 .arg(currentRetry)
+                 .arg(toHex(request)));
+
     if (writeMode)
         qInfo().noquote() << "[legacy tx]" << writeOpName << "addr" << requestedAddr << "data" << toHex(request);
     timer.start();
@@ -237,6 +287,7 @@ bool LegacyProtocol::TryParseWriteAck()
             static_cast<uint8_t>(responseBuffer.at(i + 1)) == 0xFE)
         {
             errCode = LegacyNoError;
+            traceLog(QString("ack op=%1 addr=%2 rx=%3").arg(writeOpName).arg(requestedAddr).arg(toHex(responseBuffer)));
             qInfo().noquote() << "[legacy ack]" << writeOpName << "addr" << requestedAddr << "rx" << toHex(responseBuffer);
             return true;
         }
@@ -253,11 +304,15 @@ void LegacyProtocol::ReadyRead()
     const QByteArray chunk = port->ReadAll();
     responseBuffer.append(chunk);
     if (writeMode && !chunk.isEmpty())
+    {
+        traceLog(QString("rx op=%1 addr=%2 chunk=%3").arg(writeOpName).arg(requestedAddr).arg(toHex(chunk)));
         qInfo().noquote() << "[legacy rx]" << writeOpName << "addr" << requestedAddr << "chunk" << toHex(chunk);
+    }
 
     if ((!writeMode && TryParseFrame()) || (writeMode && TryParseWriteAck()))
     {
         timer.stop();
+        traceLog(QString("finish op=%1 addr=%2 success=1").arg(writeOpName).arg(requestedAddr));
         if (writeMode)
             emit WriteFinished(true);
         else
@@ -293,6 +348,11 @@ void LegacyProtocol::Timeout()
     errCode = LegacyTimeoutError;
     if (writeMode)
         qWarning().noquote() << "[legacy timeout]" << writeOpName << "addr" << requestedAddr << "rx" << toHex(responseBuffer);
+    traceLog(QString("timeout op=%1 addr=%2 retries=%3 rx=%4")
+                 .arg(writeOpName)
+                 .arg(requestedAddr)
+                 .arg(currentRetry)
+                 .arg(toHex(responseBuffer)));
     if (writeMode)
         emit WriteFinished(false);
     else

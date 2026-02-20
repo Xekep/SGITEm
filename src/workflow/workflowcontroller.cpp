@@ -26,6 +26,8 @@ void WorkflowController::resetWorkflowState()
     resetWriteCalibAllState();
     state.resetDeviceState = 0;
     state.resetDeviceWaitTicks = 0;
+    state.resetCalibrationState = 0;
+    state.resetCalibrationWaitTicks = 0;
 }
 
 void WorkflowController::advancePollIndex(const QVector<int>& excluded, int maxIndex)

@@ -1,0 +1,27 @@
+#ifndef APP_UI_PRESENTERS_STATUSBARPRESENTER_H
+#define APP_UI_PRESENTERS_STATUSBARPRESENTER_H
+
+#include <QString>
+
+class QLabel;
+
+namespace app::ui::presenters
+{
+class StatusBarPresenter
+{
+public:
+    void Bind(QLabel* queryLabel, QLabel* responseLabel);
+    void SetOk() const;
+    void SetNoReply() const;
+    void SetNA() const;
+    void SetPending(const QString& text) const;
+    void ClearQuery() const;
+    void ClearAll() const;
+
+private:
+    QLabel* queryStatus = nullptr;
+    QLabel* responseStatus = nullptr;
+};
+} // namespace app::ui::presenters
+
+#endif // APP_UI_PRESENTERS_STATUSBARPRESENTER_H

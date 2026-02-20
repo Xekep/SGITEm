@@ -179,7 +179,10 @@ protected:
         const int averageWindow = visibleRange.averageWindow;
         const int firstIdx = visibleRange.firstIdx;
         const int lastIdx = visibleRange.lastIdx;
-        const QVector<QPair<qint64, double>> plottedSeries = BuildPlottedSeries(samples, visibleRange);
+        const QVector<QPair<qint64, double>> plottedSeries =
+            BuildPlottedSeries(samples, visibleRange, [](const TrendSample& sample) {
+                return sample.concentration;
+            });
         const QVector<QPair<qint64, double>> pathSeries =
             DecimateSeriesForPath(plottedSeries, plot, visibleRange.visibleSpanMs);
         QPainterPath path;
@@ -267,24 +270,18 @@ protected:
                 return {x, y};
             };
 
+            const QVector<QPair<qint64, double>> plottedVoltageSeries =
+                BuildPlottedSeries(samples, visibleRange, [](const TrendSample& sample) {
+                    return sample.voltage;
+                });
+            const QVector<QPair<qint64, double>> voltagePathSeries =
+                DecimateSeriesForPath(plottedVoltageSeries, plot, visibleRange.visibleSpanMs);
+
             QPainterPath voltagePath;
             bool hasVoltagePoint = false;
-            for(const auto& point : pathSeries)
+            for(const auto& point : voltagePathSeries)
             {
-                const qint64 tMs = point.first;
-                int sampleIdx = -1;
-                for(int i = firstIdx; i >= 0 && i <= lastIdx; ++i)
-                {
-                    if(samples.at(i).time.toMSecsSinceEpoch() == tMs)
-                    {
-                        sampleIdx = i;
-                        break;
-                    }
-                }
-                if(sampleIdx < 0)
-                    continue;
-
-                const QPointF pt = toVoltagePoint(tMs, samples.at(sampleIdx).voltage);
+                const QPointF pt = toVoltagePoint(point.first, point.second);
                 if(!hasVoltagePoint)
                 {
                     voltagePath.moveTo(pt);
@@ -870,8 +867,10 @@ private:
         return range;
     }
 
-    QVector<QPair<qint64, double>> BuildPlottedSeries(const QVector<TrendSample>& samples,
-                                                      const VisibleSampleRange& range) const
+    QVector<QPair<qint64, double>> BuildPlottedSeries(
+        const QVector<TrendSample>& samples,
+        const VisibleSampleRange& range,
+        const std::function<double(const TrendSample&)>& selector) const
     {
         std::deque<double> averageBuf;
         double averageSum = 0.0;
@@ -880,11 +879,12 @@ private:
         for(int i = range.firstIdx; i >= 0 && i <= range.lastIdx; ++i)
         {
             const auto& sample = samples.at(i);
-            double yValue = sample.concentration;
+            const double sourceValue = selector(sample);
+            double yValue = sourceValue;
             if(range.useMovingAverage)
             {
-                averageBuf.push_back(sample.concentration);
-                averageSum += sample.concentration;
+                averageBuf.push_back(sourceValue);
+                averageSum += sourceValue;
                 if(static_cast<int>(averageBuf.size()) > range.averageWindow)
                 {
                     averageSum -= averageBuf.front();
