@@ -18,6 +18,9 @@ constexpr int kWriteBarrierReleaseIdleChecks = 3;
 constexpr int kWriteBarrierDrainStepMs = 20;
 constexpr int kWriteBarrierQuietWindowMs = 120;
 constexpr int kWriteBarrierDrainMaxMs = 1200;
+constexpr int kBroadcastResetRepeats = 3;
+constexpr int kBroadcastResetGapMs = 40;
+constexpr int kBroadcastWriteFlushMs = 120;
 
 class DeviceBackendWorker final : public QObject
 {
@@ -290,8 +293,25 @@ public:
     void ResetDeviceBroadcast()
     {
         UpdateWriteBarrier();
+        EnsureInitialized();
+
+        for (auto& session : sessions)
+        {
+            if (session != nullptr)
+                session->Disconnect();
+        }
+        DrainTransportQuietWindow();
+
         if (serial && serial->IsOpen())
-            DeviceSession::ResetDeviceBroadcast(*serial);
+        {
+            for (int i = 0; i < kBroadcastResetRepeats; ++i)
+            {
+                DeviceSession::ResetDeviceBroadcast(*serial);
+                serial->WaitForBytesWritten(kBroadcastWriteFlushMs);
+                if (i + 1 < kBroadcastResetRepeats)
+                    QThread::msleep(kBroadcastResetGapMs);
+            }
+        }
     }
 
     void Shutdown()
@@ -313,6 +333,33 @@ public:
     }
 
 private:
+    void DrainTransportQuietWindow()
+    {
+        if (serial == nullptr || !serial->IsOpen())
+            return;
+
+        int quietElapsed = 0;
+        int totalElapsed = 0;
+        while (totalElapsed < kWriteBarrierDrainMaxMs)
+        {
+            const QByteArray pending = serial->ReadAll();
+            if (pending.isEmpty())
+                quietElapsed += kWriteBarrierDrainStepMs;
+            else
+                quietElapsed = 0;
+
+            if (quietElapsed >= kWriteBarrierQuietWindowMs)
+                break;
+
+            QThread::msleep(kWriteBarrierDrainStepMs);
+            totalElapsed += kWriteBarrierDrainStepMs;
+        }
+
+        while (!serial->ReadAll().isEmpty())
+        {
+        }
+    }
+
     bool IsWriteBarrierBlocking(int index) const
     {
         return writeBarrierActive && index != writeBarrierOwner;
@@ -345,30 +392,7 @@ private:
 
         // Shared half-duplex line: after forcing disconnects, give bus a short
         // quiet window and drain pending bytes before write command.
-        if (serial != nullptr && serial->IsOpen())
-        {
-            int quietElapsed = 0;
-            int totalElapsed = 0;
-            while (totalElapsed < kWriteBarrierDrainMaxMs)
-            {
-                const QByteArray pending = serial->ReadAll();
-                if (pending.isEmpty())
-                    quietElapsed += kWriteBarrierDrainStepMs;
-                else
-                    quietElapsed = 0;
-
-                if (quietElapsed >= kWriteBarrierQuietWindowMs)
-                    break;
-
-                QThread::msleep(kWriteBarrierDrainStepMs);
-                totalElapsed += kWriteBarrierDrainStepMs;
-            }
-
-            // Final drain right before first write command.
-            while (!serial->ReadAll().isEmpty())
-            {
-            }
-        }
+        DrainTransportQuietWindow();
     }
 
     void UpdateWriteBarrier()
@@ -788,7 +812,7 @@ bool DeviceBackend::IsTransportIdle(int sessionCount)
 
 void DeviceBackend::ResetDeviceBroadcast()
 {
-    InvokeAsync([this]() { Impl(worker)->ResetDeviceBroadcast(); });
+    Invoke([this]() { Impl(worker)->ResetDeviceBroadcast(); });
 }
 } // namespace device
 

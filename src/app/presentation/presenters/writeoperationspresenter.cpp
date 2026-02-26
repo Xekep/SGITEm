@@ -5,12 +5,14 @@ namespace app::ui::presenters
 namespace
 {
 constexpr int kWaitWriteOkMaxTicks = 400;
+constexpr int kTempConnectRetryAttempts = 1;
 }
 
 void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 {
     auto finishAll = [&context]() {
         context.workflow.resetWriteTempState();
+        context.workflow.state.waitConnectTicks = 0;
         context.workflow.currentMode = app::workflow::Mode::SendRequestData;
         context.workflow.pollIndex = 0;
         context.onEndSending();
@@ -45,6 +47,15 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
         while (index < context.calibrationDeviceCount)
         {
+            if (context.getGasType && context.getGasType(index) == FLAG_CO_TYPE)
+            {
+                context.onDataSent(QString("CO датчик %1: температурная правка пропущена (запись не выполнялась)")
+                                       .arg(context.baseAddr + index),
+                                   true);
+                ++index;
+                continue;
+            }
+
             if (context.isConnected(index))
             {
                 context.requestData(index);
@@ -52,8 +63,15 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
                 return;
             }
 
-            if (!context.excluded.contains(index))
-                context.onDataSent(QString("Датчик %1 не найден").arg(context.baseAddr + index), false);
+            if (context.connectDevice)
+            {
+                context.workflow.state.waitConnectTicks = 0;
+                context.connectDevice(index, context.baseAddr + index);
+                state = 3;
+                return;
+            }
+
+            context.onDataSent(QString("Датчик %1 не найден").arg(context.baseAddr + index), false);
             ++index;
         }
 
@@ -85,9 +103,9 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
         if (data->Type.SensorType == FLAG_CO_TYPE)
         {
-            context.onDataSent(QString("Темп. правка для CO датчика %1 не поддерживается")
+            context.onDataSent(QString("CO датчик %1: температурная правка пропущена (запись не выполнялась)")
                                    .arg(context.baseAddr + index),
-                               false);
+                               true);
             state = 0;
             ++index;
             return;
@@ -95,6 +113,45 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
         context.setTempCorr(index, static_cast<int8_t>(context.tempValue));
         state = 2;
+        return;
+    }
+
+    if (state == 3)
+    {
+        if (context.getGasType && context.getGasType(index) == FLAG_CO_TYPE)
+        {
+            context.workflow.state.waitConnectTicks = 0;
+            context.onDataSent(QString("CO датчик %1: температурная правка пропущена (запись не выполнялась)")
+                                   .arg(context.baseAddr + index),
+                               true);
+            state = 0;
+            ++index;
+            return;
+        }
+
+        const auto deviceState = context.getState(index);
+        if (deviceState.Busy)
+            return;
+
+        if (deviceState.Connected)
+        {
+            context.workflow.state.waitConnectTicks = 0;
+            context.requestData(index);
+            state = 1;
+            return;
+        }
+
+        if (context.workflow.state.waitConnectTicks < kTempConnectRetryAttempts && context.connectDevice)
+        {
+            ++context.workflow.state.waitConnectTicks;
+            context.connectDevice(index, context.baseAddr + index);
+            return;
+        }
+
+        context.workflow.state.waitConnectTicks = 0;
+        context.onDataSent(QString("Датчик %1 не найден").arg(context.baseAddr + index), false);
+        state = 0;
+        ++index;
         return;
     }
 

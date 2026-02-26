@@ -53,10 +53,9 @@ QByteArray SerialPort::ReadAll()
 {
     return serial.readAll();
 }
-/*
+
 bool SerialPort::WaitForBytesWritten(int msecs)
 {
-    return serial.waitForReadyRead(msecs);
+    return serial.waitForBytesWritten(msecs);
 }
-*/
 } // namespace device

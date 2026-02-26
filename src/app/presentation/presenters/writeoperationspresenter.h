@@ -25,6 +25,8 @@ public:
         int tempValue = 0;
 
         std::function<bool(int)> isConnected;
+        std::function<int(int)> getGasType;
+        std::function<void(int, int)> connectDevice;
         std::function<domain::DeviceState(int)> getState;
         std::function<void(int)> requestData;
         std::function<std::unique_ptr<domain::SgitemData>(int)> getResult;

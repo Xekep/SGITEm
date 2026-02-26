@@ -114,7 +114,10 @@ int main(int argc, char* argv[])
         (argc > 2) ? std::optional<int>(QString::fromLocal8Bit(argv[2]).toInt()) : std::nullopt;
     const std::optional<int> forcedLegacyAddr =
         (argc > 3) ? std::optional<int>(QString::fromLocal8Bit(argv[3]).toInt()) : std::nullopt;
+    const QStringList args = QCoreApplication::arguments();
+    const bool destructive = args.contains("--destructive");
     logInfo(QString("%1 Starting smoke test on %2").arg(nowTs(), portName));
+    logInfo(QString("%1 Mode: %2").arg(nowTs(), destructive ? "destructive" : "read-only"));
 
     device::DeviceBackend backend;
     if (!backend.OpenPort(portName))
@@ -212,7 +215,7 @@ int main(int argc, char* argv[])
                     .arg(static_cast<double>(legacyBeforeData->B1.toFloat()), 0, 'f', 4));
     }
 
-    if (legacyBeforeData != nullptr)
+    if (legacyBeforeData != nullptr && destructive)
     {
         domain::PrimarySettings ps{};
         ps.Nnum = static_cast<uint8_t>(*legacyAddr);
@@ -253,27 +256,30 @@ int main(int argc, char* argv[])
         }
     }
 
-    logInfo(QString("%1 Issuing ResetCalibration to legacy session...").arg(nowTs()));
-    if (!concurrentModernPoll.isActive())
+    if (destructive)
     {
-        concurrentModernPoll.start();
-        logInfo(QString("%1 Started concurrent modern polling while writing legacy...")
-                    .arg(nowTs()));
-    }
-    backend.ResetCalibration(1);
-    const bool writeDone = waitNotBusy(backend, 1, 5000);
-    const auto writeState = backend.GetState(1);
-    logInfo(QString("%1 ResetCalibration done=%2 connected=%3 noError=%4 writeResult=%5")
-                .arg(nowTs())
-                .arg(writeDone)
-                .arg(writeState.Connected)
-                .arg(writeState.NoError)
-                .arg(static_cast<int>(writeState.lastWriteResult)));
+        logInfo(QString("%1 Issuing ResetCalibration to legacy session...").arg(nowTs()));
+        if (!concurrentModernPoll.isActive())
+        {
+            concurrentModernPoll.start();
+            logInfo(QString("%1 Started concurrent modern polling while writing legacy...")
+                        .arg(nowTs()));
+        }
+        backend.ResetCalibration(1);
+        const bool writeDone = waitNotBusy(backend, 1, 5000);
+        const auto writeState = backend.GetState(1);
+        logInfo(QString("%1 ResetCalibration done=%2 connected=%3 noError=%4 writeResult=%5")
+                    .arg(nowTs())
+                    .arg(writeDone)
+                    .arg(writeState.Connected)
+                    .arg(writeState.NoError)
+                    .arg(static_cast<int>(writeState.lastWriteResult)));
 
-    concurrentModernPoll.stop();
-    logInfo(QString("%1 Concurrent modern poll ticks during writes=%2")
-                .arg(nowTs())
-                .arg(concurrentModernPollTicks));
+        concurrentModernPoll.stop();
+        logInfo(QString("%1 Concurrent modern poll ticks during writes=%2")
+                    .arg(nowTs())
+                    .arg(concurrentModernPollTicks));
+    }
 
     pumpEvents(250);
     backend.GetData(1);

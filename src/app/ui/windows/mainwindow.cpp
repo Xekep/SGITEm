@@ -10,6 +10,8 @@
 #include <QHBoxLayout>
 #include <QStyledItemDelegate>
 #include <QStyle>
+#include <QElapsedTimer>
+#include <QThread>
 #include <algorithm>
 #include <QSignalBlocker>
 #include <QScopedValueRollback>
@@ -2235,14 +2237,44 @@ void MainWindow::handleWaitWriteOkMode()
 
 void MainWindow::handleResetAllDevicesMode()
 {
+    const bool timer1WasActive = (timer1 != nullptr && timer1->isActive());
+    const bool timer2WasActive = (timer2 != nullptr && timer2->isActive());
+    if (timer1WasActive)
+        timer1->stop();
+    if (timer2WasActive)
+        timer2->stop();
+
+    operationQueue.Clear();
+    pollingController.Reset();
     workflow.currentMode = app::workflow::Mode::SendRequestData;
+    workflow.pollIndex = 0;
+    workflow.state.waitConnectTicks = 0;
     statusBarCoordinator.SetQuery("Широковещательный сброс датчиков");
+
+    for (auto& sgitem : sgitemArr)
+        sgitem->Disconnect();
+
     deviceBackend->ResetDeviceBroadcast();
     for (auto& sgitem : sgitemArr)
         sgitem->Disconnect();
+
+    QElapsedTimer idleWait;
+    idleWait.start();
+    while (!deviceBackend->IsTransportIdle(kDeviceSessionCount) &&
+           idleWait.elapsed() < 1500)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+        QThread::msleep(10);
+    }
+
     noReplyRows.fill(false);
     dataSent("Широковещательный сброс всех датчиков", true);
     emit endDataSending();
+
+    if (timer1WasActive)
+        timer1->start(kSettingsTimerIntervalMs);
+    if (timer2WasActive)
+        timer2->start(kPollDriverTickMs);
 }
 
 void MainWindow::handlePollingNoReply(int baseAddr, QTableWidget* table, int index)
@@ -2385,6 +2417,12 @@ void MainWindow::handleWriteTempDataMode(int addr)
         addr,
         ui->TempSpinBox->value(),
         [this](int index) { return sgitemArr.at(index)->GetState().Connected; },
+        [this](int index) { return sgitemArr.at(index)->GetGasType(); },
+        [this](int index, int absoluteAddr) {
+            if (absoluteAddr < 0 || absoluteAddr > 255)
+                return;
+            sgitemArr.at(index)->Connect(static_cast<uint8_t>(absoluteAddr));
+        },
         [this](int index) { return sgitemArr.at(index)->GetState(); },
         [this](int index) { sgitemArr.at(index)->GetData(); },
         [this](int index) { return sgitemArr.at(index)->Result(); },
