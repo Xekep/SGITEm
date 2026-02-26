@@ -278,6 +278,8 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->workModeTableWidget->verticalHeader()->setToolTip(
         "Клик: включить/исключить строку из опроса. Протяжка мышью по номерам: исключить диапазон.");
     connect(ui->workModeTableWidget, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
+    connect(ui->workModeTableWidget->horizontalHeader(), &QHeaderView::sectionDoubleClicked,
+            this, [this](int) { toggleHideExcludedRowsInTables(); });
     ui->calibrationTableWidget->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(ui->calibrationTableWidget, SIGNAL(customContextMenuRequested(QPoint)), SLOT(calibrationTableMenu(QPoint)));
     connect(ui->calibrationTableWidget->verticalHeader(), SIGNAL(sectionClicked(int)), SLOT(togglePollRow(int)));
@@ -285,6 +287,13 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->calibrationTableWidget->verticalHeader()->setToolTip(
         "Клик: включить/исключить строку из опроса. Протяжка мышью по номерам: исключить диапазон.");
     connect(ui->calibrationTableWidget, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
+    connect(ui->calibrationTableWidget->horizontalHeader(), &QHeaderView::sectionDoubleClicked,
+            this, [this](int) { toggleHideExcludedRowsInTables(); });
+
+    const QString hideExcludedHint =
+        "Двойной клик по заголовку: скрыть/показать неопросные строки.";
+    ui->workModeTableWidget->horizontalHeader()->setToolTip(hideExcludedHint);
+    ui->calibrationTableWidget->horizontalHeader()->setToolTip(hideExcludedHint);
 
     settTab = ui->tabWidget->widget(0);
     workTab = ui->tabWidget->widget(1);
@@ -615,10 +624,6 @@ void MainWindow::applyPolledDeviceCountToTables()
     for (int row = 0; row < kWorkDeviceCount; ++row)
     {
         const bool active = row < count;
-        ui->workModeTableWidget->setRowHidden(row, !active);
-        if (row < ui->calibrationTableWidget->rowCount())
-            ui->calibrationTableWidget->setRowHidden(row, !active);
-
         if (!active && !excluded.contains(row))
             excluded.append(row);
 
@@ -626,10 +631,41 @@ void MainWindow::applyPolledDeviceCountToTables()
             noReplyRows[row] = false;
     }
 
+    applyPollingRowVisibility();
     resetTableVHeader(ui->workModeTableWidget);
     resetTableVHeader(ui->calibrationTableWidget);
     redrawAllPollingTables();
     syncExcludedRowInteractivity();
+}
+
+void MainWindow::applyPollingRowVisibility()
+{
+    const int activeCount = activePollDeviceCount();
+    const auto applyFor = [this, activeCount](QTableWidget* table) {
+        if (table == nullptr)
+            return;
+
+        for (int row = 0; row < table->rowCount(); ++row)
+        {
+            const bool hiddenByRange = row >= activeCount;
+            const bool hiddenByExcluded = hideExcludedRowsInTables && row < activeCount && excluded.contains(row);
+            table->setRowHidden(row, hiddenByRange || hiddenByExcluded);
+        }
+    };
+
+    applyFor(ui->workModeTableWidget);
+    applyFor(ui->calibrationTableWidget);
+}
+
+void MainWindow::toggleHideExcludedRowsInTables()
+{
+    hideExcludedRowsInTables = !hideExcludedRowsInTables;
+    applyPollingRowVisibility();
+
+    statusBarCoordinator.SetQuery(
+        hideExcludedRowsInTables
+            ? "Неопросные строки скрыты"
+            : "Неопросные строки показаны");
 }
 
 void MainWindow::refreshAddressControlPanel()
@@ -1683,6 +1719,8 @@ void MainWindow::setRowExcluded(int row, bool exclude)
         if (row < ui->calibrationTableWidget->rowCount())
             pollingRowStylePresenter.SetRowColor(ui->calibrationTableWidget, row, ::ui::theme::kNormal);
     }
+
+    applyPollingRowVisibility();
 }
 
 bool MainWindow::hasAnyPolledConnectedDevice()
@@ -2086,6 +2124,7 @@ void MainWindow::resetWriteCalibAllState()
         excluded = excludedBackupForSelection;
         excludedBackupForSelection.clear();
         selectionCalibrationInProgress = false;
+        applyPollingRowVisibility();
         redrawPollingTableForTab(ui->tabWidget->currentIndex());
         syncExcludedRowInteractivity();
         gasMixRadioButtons();
@@ -2583,6 +2622,9 @@ void MainWindow::calibrateAll()
         if (!targetRows.contains(i))
             excluded.append(i);
     }
+    applyPollingRowVisibility();
+    redrawPollingTableForTab(ui->tabWidget->currentIndex());
+    syncExcludedRowInteractivity();
 
     progresswindow* _loading = new progresswindow("Градуировка датчиков", targetRows.count(), this);
     _loading->show();

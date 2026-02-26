@@ -190,6 +190,8 @@ private:
     void refreshAddressControlPanel();
     int activePollDeviceCount() const;
     void applyPolledDeviceCountToTables();
+    void applyPollingRowVisibility();
+    void toggleHideExcludedRowsInTables();
     void resetTableVHeader(QTableWidget* table, bool clear = false);
     void setEnabledGasMixAllButton(int gasMix, bool enable);
     void resetWriteCalibAllState();
@@ -341,6 +343,7 @@ private:
     int autoReconnectTicksLeft = 0;
     bool exclusiveWriteWindowActive = false;
     int exclusiveWriteWindowTarget = -1;
+    bool hideExcludedRowsInTables = false;
 };
 } // namespace app::ui
 
