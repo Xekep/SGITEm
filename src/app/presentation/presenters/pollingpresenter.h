@@ -32,10 +32,13 @@ public:
 
         std::function<void()> onBusy;
         std::function<void()> onAllExcluded;
+        std::function<bool(int)> shouldDeferPoll;
+        std::function<void(int)> onPollDeferred;
         std::function<void(int)> onBeforeSend;
         std::function<void(int)> onConnectIssued;
         std::function<void(int)> onRequestIssued;
         std::function<void(int, const domain::SgitemData&, const device::DeviceCapabilities&, bool)> onDataSuccess;
+        std::function<void(int)> onTransientNoReply;
         std::function<void(int)> onNoReply;
         std::function<void(int)> onAfterResponse;
     };

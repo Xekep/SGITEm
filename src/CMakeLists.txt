@@ -85,6 +85,7 @@ set(SGITEM_SOURCES
     app/ui/windows/mainwindow.cpp
     app/ui/windows/settingswindow.cpp
     app/core/settings.cpp
+    app/core/pollsignalstats.cpp
     app/ui/windows/loadingwindow.cpp
     app/ui/windows/progresswindow.cpp
     app/ui/windows/enteringkeycode.cpp
@@ -117,6 +118,8 @@ set(SGITEM_SOURCES
     app/presentation/controllers/statusbarcoordinator.cpp
     app/presentation/controllers/primarysettingscoordinator.cpp
     app/presentation/controllers/pollingorchestrationcontroller.cpp
+    app/presentation/controllers/pollingfacade.cpp
+    app/presentation/controllers/broadcastresetcontroller.cpp
     app/presentation/controllers/devicewindowscontroller.cpp
     app/presentation/controllers/operationqueuecontroller.cpp
     app/presentation/controllers/pollingenginecontroller.cpp
@@ -153,6 +156,7 @@ set(SGITEM_HEADERS
     app/ui/windows/mainwindow.h
     app/ui/windows/settingswindow.h
     app/core/settings.h
+    app/core/pollsignalstats.h
     app/core/accesskeys.h
     app/ui/windows/loadingwindow.h
     app/ui/windows/progresswindow.h
@@ -160,6 +164,7 @@ set(SGITEM_HEADERS
     app/ui/windows/activatewindow.h
     app/core/activate.h
     app/core/chart.h
+    app/core/ledindicator.h
     app/features/devicewindows/devicewindowsfeature.h
     app/features/polling/pollingfeature.h
     app/features/primarysettings/primarysettingsfeature.h
@@ -189,6 +194,8 @@ set(SGITEM_HEADERS
     app/presentation/controllers/statusbarcoordinator.h
     app/presentation/controllers/primarysettingscoordinator.h
     app/presentation/controllers/pollingorchestrationcontroller.h
+    app/presentation/controllers/pollingfacade.h
+    app/presentation/controllers/broadcastresetcontroller.h
     app/presentation/controllers/devicewindowscontroller.h
     app/presentation/controllers/operationqueuecontroller.h
     app/presentation/controllers/pollingenginecontroller.h

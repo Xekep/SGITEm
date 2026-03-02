@@ -65,7 +65,7 @@ void SettingsPresenter::Tick(Context& context) const
 
         if (state.Connected && state.NoError)
         {
-            context.workflow.state.waitWriteOkTicks = 0;
+            context.workflow.resetWaitWriteState();
             context.session.SetPrimarySettings(context.newSettings);
             context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
         }
@@ -98,13 +98,13 @@ void SettingsPresenter::Tick(Context& context) const
             {
                 context.writeTempCompAfterPrimary = false;
                 context.verifyData(false);
-                context.workflow.state.waitWriteOkTicks = 0;
+                context.workflow.resetWaitWriteState();
                 context.workflow.currentMode = app::workflow::Mode::SendRequestData;
             }
             return;
         }
 
-        context.workflow.state.waitWriteOkTicks = 0;
+        context.workflow.resetWaitWriteState();
         if (state.lastWriteResult == domain::DeviceOpResult::Success)
         {
             if (context.writeTempCompAfterPrimary)
@@ -118,7 +118,7 @@ void SettingsPresenter::Tick(Context& context) const
                 context.writeTempCompAfterPrimary = false;
                 if (canWriteTempComp)
                 {
-                    context.workflow.state.waitWriteOkTicks = 0;
+                    context.workflow.resetWaitWriteState();
                     context.session.SetTempComp(context.newTCompSettings);
                     context.setQueryStatus("Запись ТК датчику " + QString::number(context.addr));
                     context.setResponseNA();

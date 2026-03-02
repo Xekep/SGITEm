@@ -4,8 +4,21 @@ namespace app::ui::presenters
 {
 namespace
 {
-constexpr int kWaitConnectGraceTicks = 3;
-constexpr int kLegacyReadRetryCount = 1;
+// Keep connect wait short for polling speed; if connect did not finalize in
+// this window, we do one read probe before declaring no-reply.
+constexpr int kWaitConnectGraceTicks = 8;
+constexpr int kReadRetryCount = 2;
+
+void dispatchNoReply(PollingPresenter::Context& context, int index)
+{
+    if (context.workflow.state.transientNoReplyBudget > 0)
+    {
+        --context.workflow.state.transientNoReplyBudget;
+        context.onTransientNoReply(index);
+        return;
+    }
+    context.onNoReply(index);
+}
 }
 
 bool PollingPresenter::Tick(Context& context) const
@@ -42,13 +55,28 @@ void PollingPresenter::HandleWaitConnect(Context& context) const
 
     if (!state.Connected)
     {
+        const int absoluteAddr = context.baseAddr + context.workflow.pollIndex;
         ++context.workflow.state.waitConnectTicks;
         if (context.workflow.state.waitConnectTicks < kWaitConnectGraceTicks)
             return;
 
         context.workflow.state.waitConnectTicks = 0;
+        if (context.workflow.state.waitConnectProbeState == 0 &&
+            context.workflow.state.connectProbeBudget > 0)
+        {
+            // Some devices may answer read right after reboot before explicit
+            // "connected" state settles; probe once before marking no-reply.
+            --context.workflow.state.connectProbeBudget;
+            context.workflow.state.waitConnectProbeState = 1;
+            context.requestData(context.workflow.pollIndex);
+            context.onRequestIssued(absoluteAddr);
+            context.workflow.currentMode = app::workflow::Mode::WaitResponse;
+            return;
+        }
+
+        context.workflow.state.waitConnectProbeState = 0;
         if (!context.excluded.contains(context.workflow.pollIndex))
-            context.onNoReply(context.workflow.pollIndex);
+            dispatchNoReply(context, context.workflow.pollIndex);
 
         context.pollingController.CompleteCycle(false);
         context.workflow.advancePollIndex(context.excluded, context.activeMaxIndex);
@@ -57,6 +85,7 @@ void PollingPresenter::HandleWaitConnect(Context& context) const
     else
     {
         context.workflow.state.waitConnectTicks = 0;
+        context.workflow.state.waitConnectProbeState = 0;
         context.workflow.currentMode = app::workflow::Mode::SendRequestData;
     }
 }
@@ -77,8 +106,20 @@ void PollingPresenter::HandleSendRequestData(Context& context) const
         return;
     }
 
-    if (context.excluded.contains(context.workflow.pollIndex))
+    int guard = 0;
+    while (guard++ <= context.activeMaxIndex + 1 &&
+           context.excluded.contains(context.workflow.pollIndex))
         context.workflow.advancePollIndex(context.excluded, context.activeMaxIndex);
+
+    guard = 0;
+    while (guard++ <= context.activeMaxIndex + 1 &&
+           context.shouldDeferPoll &&
+           context.shouldDeferPoll(context.workflow.pollIndex))
+    {
+        if (context.onPollDeferred)
+            context.onPollDeferred(context.workflow.pollIndex);
+        context.workflow.advancePollIndex(context.excluded, context.activeMaxIndex);
+    }
 
     context.onBeforeSend(context.workflow.pollIndex);
     context.pollingController.BeginCycle();
@@ -87,12 +128,14 @@ void PollingPresenter::HandleSendRequestData(Context& context) const
     if (!context.getState(context.workflow.pollIndex).Connected)
     {
         context.workflow.state.waitConnectTicks = 0;
+        context.workflow.state.waitConnectProbeState = 0;
         context.connectDevice(context.workflow.pollIndex);
         context.onConnectIssued(absoluteAddr);
         context.workflow.currentMode = app::workflow::Mode::WaitConnect;
     }
     else
     {
+        context.workflow.state.waitConnectProbeState = 0;
         context.requestData(context.workflow.pollIndex);
         context.onRequestIssued(absoluteAddr);
         context.workflow.currentMode = app::workflow::Mode::WaitResponse;
@@ -126,17 +169,16 @@ void PollingPresenter::HandleWaitResponse(Context& context) const
             }
             else
             {
-                context.onNoReply(context.workflow.pollIndex);
+                dispatchNoReply(context, context.workflow.pollIndex);
             }
         }
         else
         {
-            const bool legacyConnectedRetry =
+            const bool connectedReadRetry =
                 state.Connected &&
-                context.isDeprecatedProtocol(context.workflow.pollIndex) &&
-                context.workflow.state.waitConnectTicks < kLegacyReadRetryCount;
+                context.workflow.state.waitConnectTicks < kReadRetryCount;
 
-            if (legacyConnectedRetry)
+            if (connectedReadRetry)
             {
                 ++context.workflow.state.waitConnectTicks;
                 context.requestData(context.workflow.pollIndex);
@@ -145,13 +187,14 @@ void PollingPresenter::HandleWaitResponse(Context& context) const
             }
 
             context.workflow.state.waitConnectTicks = 0;
-            context.onNoReply(context.workflow.pollIndex);
+            dispatchNoReply(context, context.workflow.pollIndex);
         }
 
         context.onAfterResponse(context.workflow.pollIndex);
     }
 
     context.pollingController.CompleteCycle(cycleSuccess);
+    context.workflow.state.waitConnectProbeState = 0;
     context.workflow.currentMode = app::workflow::Mode::SendRequestData;
     context.workflow.advancePollIndex(context.excluded, context.activeMaxIndex);
 }

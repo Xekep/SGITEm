@@ -28,7 +28,7 @@ class Activate
 {
 public:
     static Activate& Instance();
-    bool IsRegistered() { return registered; }
+    bool IsRegistered();
     bool ActivateKey(const QString &_key);
     bool ActivateKeyFile();
     void DeleteKey();

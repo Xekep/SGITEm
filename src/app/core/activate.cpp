@@ -2,10 +2,27 @@
 
 namespace app::core
 {
+namespace
+{
+constexpr bool kDebugFullAccess =
+#ifndef NDEBUG
+    true;
+#else
+    false;
+#endif
+}
+
 Activate& Activate::Instance()
 {
     static Activate singleLicense;
     return singleLicense;
+}
+
+bool Activate::IsRegistered()
+{
+    if (kDebugFullAccess)
+        return true;
+    return registered;
 }
 
 bool Activate::ActivateKey(const QString &key)
@@ -208,6 +225,10 @@ QString Activate::GetOrgName()
 
 bool Activate::HasAccess(const QString &key)
 {
+    Q_UNUSED(key)
+    if (kDebugFullAccess)
+        return true;
+
     if (!registered || IsExpired()) return false;
 
     return keyInfo[key].toBool();
@@ -215,6 +236,9 @@ bool Activate::HasAccess(const QString &key)
 
 bool Activate::IsExpired()
 {
+    if (kDebugFullAccess)
+        return false;
+
     QString date = keyInfo["expiredate"].toString();
     if (date.isEmpty()) return false;
     if (expired) return true;

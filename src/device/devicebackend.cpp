@@ -89,188 +89,137 @@ public:
 
     void GetData(int index)
     {
-        UpdateWriteBarrier();
-        if (IsWriteBarrierBlocking(index))
-            return;
-
-        if (auto* session = SessionAt(index))
-            session->GetData();
+        InvokeSessionRead(index, true, [](DeviceSession& session) { session.GetData(); });
     }
 
     void SendData(int index, const domain::SgitemData& data)
     {
-        UpdateWriteBarrier();
-        BeginWriteBarrier(index);
-        if (auto* session = SessionAt(index))
-            session->SendData(data);
+        InvokeSessionWrite(index, [&data](DeviceSession& session) { session.SendData(data); });
     }
 
     void ConnectDevice(int index, uint8_t slaveAddr)
     {
-        UpdateWriteBarrier();
-        if (IsWriteBarrierBlocking(index))
-            return;
-
-        if (auto* session = SessionAt(index))
-            session->Connect(slaveAddr);
+        InvokeSessionRead(index, true, [slaveAddr](DeviceSession& session) { session.Connect(slaveAddr); });
     }
 
     void DisconnectDevice(int index)
     {
-        UpdateWriteBarrier();
-        if (auto* session = SessionAt(index))
-            session->Disconnect();
+        InvokeSessionRead(index, false, [](DeviceSession& session) { session.Disconnect(); });
     }
 
     void SetGasMixSettings1(int index, numeric::fixed gasMix, uint orgID)
     {
-        UpdateWriteBarrier();
-        BeginWriteBarrier(index);
-        if (auto* session = SessionAt(index))
-            session->SetGasMixSettings1(gasMix, orgID);
+        InvokeSessionWrite(index, [gasMix, orgID](DeviceSession& session) {
+            session.SetGasMixSettings1(gasMix, orgID);
+        });
     }
 
     void SetGasMixSettings2(int index, numeric::fixed gasMix, uint orgID)
     {
-        UpdateWriteBarrier();
-        BeginWriteBarrier(index);
-        if (auto* session = SessionAt(index))
-            session->SetGasMixSettings2(gasMix, orgID);
+        InvokeSessionWrite(index, [gasMix, orgID](DeviceSession& session) {
+            session.SetGasMixSettings2(gasMix, orgID);
+        });
     }
 
     void SetGasMixSettings3(int index, numeric::fixed gasMix, uint orgID)
     {
-        UpdateWriteBarrier();
-        BeginWriteBarrier(index);
-        if (auto* session = SessionAt(index))
-            session->SetGasMixSettings3(gasMix, orgID);
+        InvokeSessionWrite(index, [gasMix, orgID](DeviceSession& session) {
+            session.SetGasMixSettings3(gasMix, orgID);
+        });
     }
 
     void SetPrimarySettings(int index, const domain::PrimarySettings& settings)
     {
-        UpdateWriteBarrier();
-        BeginWriteBarrier(index);
-        if (auto* session = SessionAt(index))
-            session->SetPrimarySettings(settings);
+        InvokeSessionWrite(index, [&settings](DeviceSession& session) { session.SetPrimarySettings(settings); });
     }
 
     void SetTempCorr(int index, int8_t temp)
     {
-        UpdateWriteBarrier();
-        BeginWriteBarrier(index);
-        if (auto* session = SessionAt(index))
-            session->SetTempCorr(temp);
+        InvokeSessionWrite(index, [temp](DeviceSession& session) { session.SetTempCorr(temp); });
     }
 
     void SetTempComp(int index, const domain::TempComp& tempComp)
     {
-        UpdateWriteBarrier();
-        BeginWriteBarrier(index);
-        if (auto* session = SessionAt(index))
-            session->SetTempComp(tempComp);
+        InvokeSessionWrite(index, [&tempComp](DeviceSession& session) { session.SetTempComp(tempComp); });
     }
 
     int GetGasType(int index)
     {
-        UpdateWriteBarrier();
-        if (auto* session = SessionAt(index))
-            return session->GetGasType();
-        return 0;
+        return QuerySession(index, 0, [](DeviceSession& session) { return session.GetGasType(); });
     }
 
     void ResetDevice(int index)
     {
-        UpdateWriteBarrier();
-        BeginWriteBarrier(index);
-        if (auto* session = SessionAt(index))
-            session->ResetDevice();
+        InvokeSessionWrite(index, [](DeviceSession& session) { session.ResetDevice(); });
     }
 
     void ResetCalibration(int index)
     {
-        UpdateWriteBarrier();
-        BeginWriteBarrier(index);
-        if (auto* session = SessionAt(index))
-            session->ResetCalibration();
+        InvokeSessionWrite(index, [](DeviceSession& session) { session.ResetCalibration(); });
     }
 
     domain::DeviceState GetState(int index)
     {
-        UpdateWriteBarrier();
-        if (auto* session = SessionAt(index))
-            return session->GetState();
-        return domain::DeviceState{};
+        return QuerySession(index,
+                            domain::DeviceState{},
+                            [](DeviceSession& session) { return session.GetState(); });
     }
 
     std::unique_ptr<domain::SgitemData> Result(int index)
     {
-        UpdateWriteBarrier();
-        if (auto* session = SessionAt(index))
-            return session->Result();
-        return nullptr;
+        return QuerySession(index,
+                            std::unique_ptr<domain::SgitemData>{},
+                            [](DeviceSession& session) { return session.Result(); });
     }
 
     bool IsConnected(int index)
     {
-        UpdateWriteBarrier();
-        if (auto* session = SessionAt(index))
-            return session->IsConnected();
-        return false;
+        return QuerySession(index, false, [](DeviceSession& session) { return session.IsConnected(); });
     }
 
     void ResetCounters(int index)
     {
-        UpdateWriteBarrier();
-        BeginWriteBarrier(index);
-        if (auto* session = SessionAt(index))
-            session->ResetCounters();
+        InvokeSessionWrite(index, [](DeviceSession& session) { session.ResetCounters(); });
     }
 
     void ResetTempCorr(int index)
     {
-        UpdateWriteBarrier();
-        BeginWriteBarrier(index);
-        if (auto* session = SessionAt(index))
-            session->ResetTempCorr();
+        InvokeSessionWrite(index, [](DeviceSession& session) { session.ResetTempCorr(); });
     }
 
     void SetLegacyFallbackEnabled(int index, bool enabled)
     {
-        UpdateWriteBarrier();
-        if (auto* session = SessionAt(index))
-            session->SetLegacyFallbackEnabled(enabled);
+        InvokeSessionRead(index, false, [enabled](DeviceSession& session) {
+            session.SetLegacyFallbackEnabled(enabled);
+        });
     }
 
     ActiveProtocol Protocol(int index)
     {
-        UpdateWriteBarrier();
-        if (auto* session = SessionAt(index))
-            return session->Protocol();
-        return ActiveProtocol::Unknown;
+        return QuerySession(index,
+                            ActiveProtocol::Unknown,
+                            [](DeviceSession& session) { return session.Protocol(); });
     }
 
     QString ProtocolName(int index)
     {
-        UpdateWriteBarrier();
-        if (auto* session = SessionAt(index))
-            return session->ProtocolName();
-        return "UNKNOWN";
+        return QuerySession(index, QString("UNKNOWN"), [](DeviceSession& session) {
+            return session.ProtocolName();
+        });
     }
 
     bool IsDeprecatedProtocol(int index)
     {
-        UpdateWriteBarrier();
-        if (auto* session = SessionAt(index))
-            return session->IsDeprecatedProtocol();
-        return false;
+        return QuerySession(index, false, [](DeviceSession& session) {
+            return session.IsDeprecatedProtocol();
+        });
     }
 
     DeviceCapabilities Capabilities(int index)
     {
-        UpdateWriteBarrier();
-        if (auto* session = SessionAt(index))
-            return session->Capabilities();
-        return DeviceCapabilities{};
+        return QuerySession(index,
+                            DeviceCapabilities{},
+                            [](DeviceSession& session) { return session.Capabilities(); });
     }
 
     bool IsAnySessionBusy(int sessionCount)
@@ -333,6 +282,34 @@ public:
     }
 
 private:
+    template <typename F>
+    void InvokeSessionRead(int index, bool obeyWriteBarrier, F&& fn)
+    {
+        UpdateWriteBarrier();
+        if (obeyWriteBarrier && IsWriteBarrierBlocking(index))
+            return;
+        if (auto* session = SessionAt(index))
+            fn(*session);
+    }
+
+    template <typename F>
+    void InvokeSessionWrite(int index, F&& fn)
+    {
+        UpdateWriteBarrier();
+        BeginWriteBarrier(index);
+        if (auto* session = SessionAt(index))
+            fn(*session);
+    }
+
+    template <typename T, typename F>
+    T QuerySession(int index, T fallback, F&& fn)
+    {
+        UpdateWriteBarrier();
+        if (auto* session = SessionAt(index))
+            return fn(*session);
+        return fallback;
+    }
+
     void DrainTransportQuietWindow()
     {
         if (serial == nullptr || !serial->IsOpen())
@@ -497,6 +474,22 @@ void DeviceBackend::MarkBusy(int index)
     stateSnapshot[static_cast<size_t>(index)].Busy = true;
 }
 
+void DeviceBackend::MarkDisconnected(int index)
+{
+    if (index < 0)
+        return;
+
+    std::lock_guard<std::mutex> lock(snapshotMutex);
+    EnsureSnapshotIndex(index);
+    const auto i = static_cast<size_t>(index);
+    stateSnapshot[i] = domain::DeviceState{};
+    dataSnapshot[i].reset();
+    protocolSnapshot[i] = ActiveProtocol::Unknown;
+    protocolNameSnapshot[i] = "UNKNOWN";
+    deprecatedProtocolSnapshot[i] = false;
+    capabilitiesSnapshot[i] = DeviceCapabilities{};
+}
+
 void DeviceBackend::ScheduleSnapshotRefresh(int index, int remainingAttempts)
 {
     if (index < 0)
@@ -641,6 +634,7 @@ void DeviceBackend::ConnectDevice(int index, uint8_t slaveAddr)
 
 void DeviceBackend::DisconnectDevice(int index)
 {
+    MarkDisconnected(index);
     InvokeAsync([this, index]() { Impl(worker)->DisconnectDevice(index); });
 }
 

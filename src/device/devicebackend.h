@@ -64,6 +64,7 @@ private:
     void InvokeAsync(std::function<void()> fn);
     void EnsureSnapshotIndex(int index);
     void MarkBusy(int index);
+    void MarkDisconnected(int index);
     void ScheduleSnapshotRefresh(int index, int remainingAttempts = 8);
 
     mutable std::mutex snapshotMutex;

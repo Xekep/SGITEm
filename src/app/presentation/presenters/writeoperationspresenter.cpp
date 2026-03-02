@@ -12,7 +12,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 {
     auto finishAll = [&context]() {
         context.workflow.resetWriteTempState();
-        context.workflow.state.waitConnectTicks = 0;
+        context.workflow.resetWaitConnectState();
         context.workflow.currentMode = app::workflow::Mode::SendRequestData;
         context.workflow.pollIndex = 0;
         context.onEndSending();
@@ -47,6 +47,12 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
         while (index < context.calibrationDeviceCount)
         {
+            if (context.excluded.contains(index))
+            {
+                ++index;
+                continue;
+            }
+
             if (context.getGasType && context.getGasType(index) == FLAG_CO_TYPE)
             {
                 context.onDataSent(QString("CO датчик %1: температурная правка пропущена (запись не выполнялась)")
@@ -65,7 +71,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
             if (context.connectDevice)
             {
-                context.workflow.state.waitConnectTicks = 0;
+                context.workflow.resetWaitConnectState();
                 context.connectDevice(index, context.baseAddr + index);
                 state = 3;
                 return;
@@ -120,7 +126,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
     {
         if (context.getGasType && context.getGasType(index) == FLAG_CO_TYPE)
         {
-            context.workflow.state.waitConnectTicks = 0;
+            context.workflow.resetWaitConnectState();
             context.onDataSent(QString("CO датчик %1: температурная правка пропущена (запись не выполнялась)")
                                    .arg(context.baseAddr + index),
                                true);
@@ -135,7 +141,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
         if (deviceState.Connected)
         {
-            context.workflow.state.waitConnectTicks = 0;
+            context.workflow.resetWaitConnectState();
             context.requestData(index);
             state = 1;
             return;
@@ -148,7 +154,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
             return;
         }
 
-        context.workflow.state.waitConnectTicks = 0;
+        context.workflow.resetWaitConnectState();
         context.onDataSent(QString("Датчик %1 не найден").arg(context.baseAddr + index), false);
         state = 0;
         ++index;
@@ -182,7 +188,7 @@ void WriteOperationsPresenter::TickResetCounters(SingleDeviceWriteContext& conte
 
     context.setPendingStatus("Сброс счетчиков датчика " + QString::number(context.deviceAddr));
     context.resetCounters(index);
-    context.workflow.state.waitWriteOkTicks = 0;
+    context.workflow.resetWaitWriteState();
     context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
 }
 
@@ -198,7 +204,7 @@ void WriteOperationsPresenter::TickResetLifetime(SingleDeviceWriteContext& conte
     settings.Livecnt = context.defaultLife;
     settings.flags.LiveCounter = true;
     context.setPrimarySettings(index, settings);
-    context.workflow.state.waitWriteOkTicks = 0;
+    context.workflow.resetWaitWriteState();
     context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
 }
 
@@ -215,14 +221,14 @@ void WriteOperationsPresenter::TickWaitWriteOk(SingleDeviceWriteContext& context
         {
             context.verifyData(false);
             context.releaseExclusiveWriteWindow();
-            context.workflow.state.waitWriteOkTicks = 0;
+            context.workflow.resetWaitWriteState();
             context.workflow.currentMode = app::workflow::Mode::SendRequestData;
             context.workflow.pollIndex = 0;
         }
         return;
     }
 
-    context.workflow.state.waitWriteOkTicks = 0;
+    context.workflow.resetWaitWriteState();
     context.verifyData(state.lastWriteResult == domain::DeviceOpResult::Success);
     context.releaseExclusiveWriteWindow();
     context.workflow.currentMode = app::workflow::Mode::SendRequestData;

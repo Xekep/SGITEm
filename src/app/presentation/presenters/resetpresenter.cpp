@@ -8,8 +8,7 @@ void ResetPresenter::TickResetDevice(ResetDeviceContext& context) const
     auto failAndFinish = [&]() {
         context.onDataSent("Ошибка сброса датчика " + QString::number(context.workflow.deviceAddr), false);
         context.onEndSending();
-        context.workflow.state.resetDeviceState = 0;
-        context.workflow.state.resetDeviceWaitTicks = 0;
+        context.workflow.resetResetStates();
         context.workflow.currentMode = app::workflow::Mode::SendRequestData;
         context.workflow.pollIndex = 0;
     };
@@ -49,8 +48,7 @@ void ResetPresenter::TickResetDevice(ResetDeviceContext& context) const
 
     context.onDataSent("Сброс датчика " + QString::number(context.workflow.deviceAddr), true);
     context.onEndSending();
-    resetState = 0;
-    waitTicks = 0;
+    context.workflow.resetResetStates();
     context.workflow.currentMode = app::workflow::Mode::SendRequestData;
     context.workflow.pollIndex = 0;
 }
@@ -61,8 +59,7 @@ void ResetPresenter::TickResetCalibration(ResetCalibrationContext& context) cons
     {
         context.verifyData(false);
         context.releaseExclusiveWriteWindow();
-        context.workflow.state.resetCalibrationState = 0;
-        context.workflow.state.resetCalibrationWaitTicks = 0;
+        context.workflow.resetResetStates();
         context.workflow.currentMode = app::workflow::Mode::SendRequestData;
         context.workflow.pollIndex = 0;
         return;
@@ -95,8 +92,7 @@ void ResetPresenter::TickResetCalibration(ResetCalibrationContext& context) cons
             {
                 context.verifyData(false);
                 context.releaseExclusiveWriteWindow();
-                resetState = 0;
-                waitTicks = 0;
+                context.workflow.resetResetStates();
                 context.workflow.currentMode = app::workflow::Mode::SendRequestData;
                 context.workflow.pollIndex = 0;
             }
@@ -106,7 +102,7 @@ void ResetPresenter::TickResetCalibration(ResetCalibrationContext& context) cons
 
         resetState = 0;
         waitTicks = 0;
-        context.workflow.state.waitWriteOkTicks = 0;
+        context.workflow.resetWaitWriteState();
         context.setPendingStatus("Сброс градуировки датчика " + QString::number(context.workflow.deviceAddr));
         context.resetCalibration(targetIndex);
         context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;

@@ -18,6 +18,14 @@ public:
     void resetWriteTempState();
     void resetWriteCalibState();
     void resetWriteCalibAllState();
+    void resetWaitConnectState();
+    void resetResetStates();
+    void resetWaitWriteState();
+    void primePollingWarmupBudgets(int activeDeviceCount,
+                                   int transientMultiplier = 2,
+                                   int transientBudgetCap = 6,
+                                   int probeMultiplier = 2,
+                                   int probeBudgetCap = 6);
     void resetWorkflowState();
     void advancePollIndex(const QVector<int>& excluded, int maxIndex);
 };

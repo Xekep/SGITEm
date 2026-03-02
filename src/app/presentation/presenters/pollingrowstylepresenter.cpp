@@ -6,6 +6,29 @@
 
 namespace app::ui::presenters
 {
+namespace
+{
+bool hasRowBackground(QTableWidget* table, int row, const QColor& color)
+{
+    if (table == nullptr || row < 0 || row >= table->rowCount())
+        return false;
+
+    const int columnCount = table->columnCount();
+    if (columnCount <= 0)
+        return false;
+
+    for (int column = 0; column < columnCount; ++column)
+    {
+        auto* item = table->item(row, column);
+        if (item == nullptr)
+            continue;
+        if (item->background().color() != color)
+            return false;
+    }
+    return true;
+}
+} // namespace
+
 void PollingRowStylePresenter::ClearRow(QTableWidget* table, int row) const
 {
     if (table == nullptr || row < 0 || row >= table->rowCount())
@@ -38,6 +61,11 @@ void PollingRowStylePresenter::RedrawRows(const RedrawContext& context) const
         return;
 
     context.table->blockSignals(true);
+    const bool hasActive =
+        context.activePollIndex >= 0 &&
+        context.activePollIndex < context.table->rowCount() &&
+        !(context.deviceStateAt ? context.deviceStateAt(context.activePollIndex).excluded : false);
+
     for (int row = 0; row < context.table->rowCount(); ++row)
     {
         const app::ui::models::DeviceUiState state =
@@ -48,19 +76,17 @@ void PollingRowStylePresenter::RedrawRows(const RedrawContext& context) const
         else if (!state.excluded && state.connected && state.deprecatedProtocol)
             color = ::ui::theme::kLegacyMark;
 
-        SetRowColor(context.table, row, color);
+        if (!hasRowBackground(context.table, row, color))
+            SetRowColor(context.table, row, color);
+
         auto* headerItem = context.table->verticalHeaderItem(row);
         if (headerItem != nullptr)
-            headerItem->setBackground(QBrush());
-    }
-
-    if (context.activePollIndex >= 0 &&
-        context.activePollIndex < context.table->rowCount() &&
-        !(context.deviceStateAt ? context.deviceStateAt(context.activePollIndex).excluded : false))
-    {
-        auto* headerItem = context.table->verticalHeaderItem(context.activePollIndex);
-        if (headerItem != nullptr)
-            headerItem->setBackground(::ui::theme::kRequest);
+        {
+            const bool shouldHighlight = hasActive && row == context.activePollIndex;
+            const QBrush target = shouldHighlight ? QBrush(::ui::theme::kRequest) : QBrush();
+            if (headerItem->background() != target)
+                headerItem->setBackground(target);
+        }
     }
     context.table->blockSignals(false);
 }

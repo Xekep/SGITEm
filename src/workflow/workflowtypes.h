@@ -38,6 +38,9 @@ struct WorkflowState
     int resetCalibrationState = 0;
     int resetCalibrationWaitTicks = 0;
     int waitConnectTicks = 0;
+    int waitConnectProbeState = 0;
+    int connectProbeBudget = 0;
+    int transientNoReplyBudget = 0;
     int waitWriteOkTicks = 0;
 };
 } // namespace app::workflow

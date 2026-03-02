@@ -37,8 +37,7 @@ bool OperationQueuePresenter::TryStart(Context& context) const
 
     if (request.mode == app::workflow::Mode::ResetDevice)
     {
-        context.workflow.state.resetDeviceState = 0;
-        context.workflow.state.resetDeviceWaitTicks = 0;
+        context.workflow.resetResetStates();
     }
     else if (request.mode == app::workflow::Mode::WriteTempData)
     {

@@ -2,8 +2,10 @@
 #include <QDateTime>
 #include <QThread>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 #include <optional>
+#include <vector>
 #include <cstdio>
 
 #include "device/devicebackend.h"
@@ -60,6 +62,30 @@ struct ProbeResult
     std::optional<domain::SgitemData> data;
 };
 
+struct PollQuality
+{
+    bool connected = false;
+    bool noError = false;
+    bool sensorBroken = false;
+    bool valveBroken = false;
+    bool valveDisabled = false;
+    bool suspiciousValveBroken = false;
+};
+
+struct ConnectDeadlineResult
+{
+    bool connectedWithinDeadline = false;
+    bool connectedEventually = false;
+    qint64 firstConnectMs = -1;
+};
+
+struct SweepTarget
+{
+    QString name;
+    int sessionIndex = 0;
+    int addr = 0;
+};
+
 ProbeResult probeAddress(device::DeviceBackend& backend, int sessionIndex, int addr, bool legacyEnabled)
 {
     backend.SetLegacyFallbackEnabled(sessionIndex, legacyEnabled);
@@ -103,6 +129,384 @@ void printProbe(int addr, const ProbeResult& r)
                 .arg(r.data.has_value() ? QString::number(r.data->Nnum) : "n/a")
                 .arg(r.data.has_value() ? QString::number(r.data->Snum) : "n/a"));
 }
+
+PollQuality pollQuality(device::DeviceBackend& backend, int sessionIndex, int addr, bool legacyEnabled)
+{
+    backend.SetLegacyFallbackEnabled(sessionIndex, legacyEnabled);
+    backend.DisconnectDevice(sessionIndex);
+    pumpEvents(30);
+
+    backend.ConnectDevice(sessionIndex, static_cast<uint8_t>(addr));
+    waitNotBusy(backend, sessionIndex, 2200);
+    backend.GetData(sessionIndex);
+    waitNotBusy(backend, sessionIndex, 2200);
+
+    PollQuality q;
+    const auto st = backend.GetState(sessionIndex);
+    q.connected = st.Connected;
+    q.noError = st.NoError;
+
+    const auto data = backend.Result(sessionIndex);
+    if (data != nullptr)
+    {
+        q.sensorBroken = data->iFlags.SensorBroken;
+        q.valveBroken = data->iFlags.ValveBroken;
+        q.valveDisabled = (data->Valv == 0);
+        q.suspiciousValveBroken = q.valveBroken && q.valveDisabled;
+    }
+
+    return q;
+}
+
+bool runBroadcastSweep(device::DeviceBackend& backend,
+                       const std::vector<SweepTarget>& targets,
+                       int iterationsPerDelay)
+{
+    const std::vector<int> delaysMs = {0, 250, 500, 750, 1000, 1250, 1500, 2000, 2500, 3000, 3500, 4000};
+    logInfo(QString("%1 Broadcast reset sweep started: iterations per delay=%2")
+                .arg(nowTs())
+                .arg(iterationsPerDelay));
+
+    if (targets.empty())
+    {
+        logErr(QString("%1 Broadcast sweep failed: no targets configured").arg(nowTs()));
+        return false;
+    }
+
+    int recommendedDelay = -1;
+    for (const int delayMs : delaysMs)
+    {
+        int failures = 0;
+        int suspiciousValveIterations = 0;
+        int sensorBrokenIterations = 0;
+
+        for (int i = 0; i < iterationsPerDelay; ++i)
+        {
+            backend.ResetDeviceBroadcast();
+            pumpEvents(20);
+            if (delayMs > 0)
+                pumpEvents(delayMs);
+
+            bool okAll = true;
+            bool suspiciousAny = false;
+            bool sensorAny = false;
+            QStringList perTarget;
+            for (const auto& target : targets)
+            {
+                const auto q = pollQuality(backend, target.sessionIndex, target.addr, true);
+                const bool ok = q.connected && q.noError;
+                okAll = okAll && ok;
+                suspiciousAny = suspiciousAny || q.suspiciousValveBroken;
+                sensorAny = sensorAny || q.sensorBroken;
+                perTarget << QString("%1(ok=%2 conn=%3 noErr=%4 sb=%5 vb=%6 vd=%7)")
+                                 .arg(target.name)
+                                 .arg(ok)
+                                 .arg(q.connected)
+                                 .arg(q.noError)
+                                 .arg(q.sensorBroken)
+                                 .arg(q.valveBroken)
+                                 .arg(q.valveDisabled);
+            }
+
+            if (!okAll || suspiciousAny || sensorAny)
+                ++failures;
+            if (suspiciousAny)
+                ++suspiciousValveIterations;
+            if (sensorAny)
+                ++sensorBrokenIterations;
+
+            logInfo(QString("%1 delay=%2ms iter=%3 %4")
+                        .arg(nowTs())
+                        .arg(delayMs)
+                        .arg(i + 1)
+                        .arg(perTarget.join(" ")));
+            pumpEvents(100);
+        }
+
+        logInfo(QString("%1 delay=%2ms summary: failures=%3/%4 suspiciousValveIters=%5 sensorBrokenIters=%6")
+                    .arg(nowTs())
+                    .arg(delayMs)
+                    .arg(failures)
+                    .arg(iterationsPerDelay)
+                    .arg(suspiciousValveIterations)
+                    .arg(sensorBrokenIterations));
+
+        if (recommendedDelay < 0 && failures == 0)
+            recommendedDelay = delayMs;
+    }
+
+    if (recommendedDelay >= 0)
+    {
+        logInfo(QString("%1 Recommended minimal stable delay=%2ms")
+                    .arg(nowTs())
+                    .arg(recommendedDelay));
+        return true;
+    }
+
+    logErr(QString("%1 No fully stable delay found in tested range").arg(nowTs()));
+    return false;
+}
+
+ConnectDeadlineResult probeConnectDeadline(device::DeviceBackend& backend,
+                                           int sessionIndex,
+                                           int addr,
+                                           int deadlineMs)
+{
+    backend.SetLegacyFallbackEnabled(sessionIndex, true);
+    backend.DisconnectDevice(sessionIndex);
+    pumpEvents(20);
+
+    const qint64 started = QDateTime::currentMSecsSinceEpoch();
+    backend.ConnectDevice(sessionIndex, static_cast<uint8_t>(addr));
+
+    ConnectDeadlineResult result;
+    const qint64 deadlineAt = started + deadlineMs;
+    while (QDateTime::currentMSecsSinceEpoch() <= deadlineAt)
+    {
+        const auto st = backend.GetState(sessionIndex);
+        if (st.Connected)
+        {
+            result.connectedWithinDeadline = true;
+            result.connectedEventually = true;
+            result.firstConnectMs = QDateTime::currentMSecsSinceEpoch() - started;
+            break;
+        }
+        pumpEvents(5);
+    }
+
+    waitNotBusy(backend, sessionIndex, 5000);
+    const qint64 settleEnd = QDateTime::currentMSecsSinceEpoch() + 1500;
+    while (QDateTime::currentMSecsSinceEpoch() < settleEnd)
+    {
+        const auto settled = backend.GetState(sessionIndex);
+        if (settled.Connected)
+        {
+            if (!result.connectedEventually)
+            {
+                result.connectedEventually = true;
+                result.firstConnectMs = QDateTime::currentMSecsSinceEpoch() - started;
+            }
+            break;
+        }
+        pumpEvents(10);
+    }
+    return result;
+}
+
+bool runGraceSweep(device::DeviceBackend& backend,
+                   const std::vector<SweepTarget>& targets,
+                   int iterationsPerGrace,
+                   int pollTickMs)
+{
+    const std::vector<int> graceTicks = {3, 5, 8, 10, 12, 15, 18, 20, 24, 30};
+    logInfo(QString("%1 Grace sweep started: iterations=%2 tick=%3ms")
+                .arg(nowTs())
+                .arg(iterationsPerGrace)
+                .arg(pollTickMs));
+
+    if (targets.empty())
+    {
+        logErr(QString("%1 Grace sweep failed: no targets configured").arg(nowTs()));
+        return false;
+    }
+
+    int recommendedTicks = -1;
+    for (const int ticks : graceTicks)
+    {
+        const int deadlineMs = ticks * pollTickMs;
+        std::vector<int> failCounts(targets.size(), 0);
+        std::vector<qint64> worstConnectMs(targets.size(), 0);
+
+        for (int i = 0; i < iterationsPerGrace; ++i)
+        {
+            backend.ResetDeviceBroadcast();
+            pumpEvents(20);
+
+            QStringList perTarget;
+            for (std::size_t ti = 0; ti < targets.size(); ++ti)
+            {
+                const auto& target = targets[ti];
+                const auto result = probeConnectDeadline(backend,
+                                                         target.sessionIndex,
+                                                         target.addr,
+                                                         deadlineMs);
+                if (!result.connectedWithinDeadline)
+                    ++failCounts[ti];
+
+                if (result.firstConnectMs > worstConnectMs[ti])
+                    worstConnectMs[ti] = result.firstConnectMs;
+
+                perTarget << QString("%1(in=%2 ev=%3 t=%4ms)")
+                                 .arg(target.name)
+                                 .arg(result.connectedWithinDeadline)
+                                 .arg(result.connectedEventually)
+                                 .arg(result.firstConnectMs);
+            }
+
+            logInfo(QString("%1 grace=%2t(%3ms) iter=%4 %5")
+                        .arg(nowTs())
+                        .arg(ticks)
+                        .arg(deadlineMs)
+                        .arg(i + 1)
+                        .arg(perTarget.join(" ")));
+        }
+
+        int totalFails = 0;
+        QStringList summaryParts;
+        for (std::size_t ti = 0; ti < targets.size(); ++ti)
+        {
+            totalFails += failCounts[ti];
+            summaryParts << QString("%1(fail=%2/%3 worst=%4ms)")
+                                .arg(targets[ti].name)
+                                .arg(failCounts[ti])
+                                .arg(iterationsPerGrace)
+                                .arg(worstConnectMs[ti]);
+        }
+
+        logInfo(QString("%1 grace=%2t summary: %3")
+                    .arg(nowTs())
+                    .arg(ticks)
+                    .arg(summaryParts.join(" ")));
+
+        if (recommendedTicks < 0 && totalFails == 0)
+            recommendedTicks = ticks;
+    }
+
+    if (recommendedTicks >= 0)
+    {
+        logInfo(QString("%1 Recommended minimal stable grace=%2 ticks (%3 ms)")
+                    .arg(nowTs())
+                    .arg(recommendedTicks)
+                    .arg(recommendedTicks * pollTickMs));
+        return true;
+    }
+
+    logErr(QString("%1 No stable grace found in tested range").arg(nowTs()));
+    return false;
+}
+
+bool runWaitConnectCycle(device::DeviceBackend& backend,
+                         int sessionIndex,
+                         int addr,
+                         int graceTicks,
+                         int pollTickMs)
+{
+    backend.SetLegacyFallbackEnabled(sessionIndex, true);
+    backend.DisconnectDevice(sessionIndex);
+    pumpEvents(20);
+
+    backend.ConnectDevice(sessionIndex, static_cast<uint8_t>(addr));
+
+    int waitConnectTicks = 0;
+    int probeState = 0;
+    int safetySteps = 0;
+    while (safetySteps++ < 500)
+    {
+        const auto state = backend.GetState(sessionIndex);
+        if (state.Busy)
+        {
+            pumpEvents(pollTickMs);
+            continue;
+        }
+
+        if (state.Connected)
+            return true;
+
+        ++waitConnectTicks;
+        if (waitConnectTicks < graceTicks)
+        {
+            pumpEvents(pollTickMs);
+            continue;
+        }
+
+        waitConnectTicks = 0;
+        if (probeState == 0)
+        {
+            probeState = 1;
+            backend.GetData(sessionIndex);
+            waitNotBusy(backend, sessionIndex, 2500);
+            const auto postProbeState = backend.GetState(sessionIndex);
+            const auto postProbeData = backend.Result(sessionIndex);
+            if (postProbeState.NoError && postProbeData != nullptr)
+                return true;
+            pumpEvents(pollTickMs);
+            continue;
+        }
+
+        return false;
+    }
+
+    return false;
+}
+
+bool runWaitConnectSmoke(device::DeviceBackend& backend,
+                         const std::vector<SweepTarget>& targets,
+                         int iterations,
+                         int graceTicks,
+                         int pollTickMs,
+                         int postResetDelayMs)
+{
+    logInfo(QString("%1 WaitConnect smoke started: iterations=%2 grace=%3t(%4ms) tick=%5ms resetDelay=%6ms")
+                .arg(nowTs())
+                .arg(iterations)
+                .arg(graceTicks)
+                .arg(graceTicks * pollTickMs)
+                .arg(pollTickMs)
+                .arg(postResetDelayMs));
+
+    if (targets.empty())
+    {
+        logErr(QString("%1 WaitConnect smoke failed: no targets configured").arg(nowTs()));
+        return false;
+    }
+
+    std::vector<int> failCounts(targets.size(), 0);
+    for (int i = 0; i < iterations; ++i)
+    {
+        backend.ResetDeviceBroadcast();
+        pumpEvents(20);
+        if (postResetDelayMs > 0)
+            pumpEvents(postResetDelayMs);
+
+        QStringList perTarget;
+        for (std::size_t ti = 0; ti < targets.size(); ++ti)
+        {
+            const auto& target = targets[ti];
+            const bool ok = runWaitConnectCycle(backend,
+                                                target.sessionIndex,
+                                                target.addr,
+                                                graceTicks,
+                                                pollTickMs);
+            if (!ok)
+                ++failCounts[ti];
+            perTarget << QString("%1(ok=%2)")
+                             .arg(target.name)
+                             .arg(ok);
+        }
+
+        logInfo(QString("%1 iter=%2 %3")
+                    .arg(nowTs())
+                    .arg(i + 1)
+                    .arg(perTarget.join(" ")));
+    }
+
+    int totalFails = 0;
+    QStringList summaryParts;
+    for (std::size_t ti = 0; ti < targets.size(); ++ti)
+    {
+        totalFails += failCounts[ti];
+        summaryParts << QString("%1(fail=%2/%3)")
+                            .arg(targets[ti].name)
+                            .arg(failCounts[ti])
+                            .arg(iterations);
+    }
+
+    logInfo(QString("%1 WaitConnect smoke summary: %2")
+                .arg(nowTs())
+                .arg(summaryParts.join(" ")));
+
+    return totalFails == 0;
+}
 } // namespace
 
 int main(int argc, char* argv[])
@@ -116,8 +520,76 @@ int main(int argc, char* argv[])
         (argc > 3) ? std::optional<int>(QString::fromLocal8Bit(argv[3]).toInt()) : std::nullopt;
     const QStringList args = QCoreApplication::arguments();
     const bool destructive = args.contains("--destructive");
+    const bool broadcastSweep = args.contains("--broadcast-sweep");
+    const bool graceSweep = args.contains("--grace-sweep");
+    const bool waitConnectSmoke = args.contains("--waitconnect-smoke");
+    int iterationsPerDelay = 10;
+    const int sweepArgIndex = args.indexOf("--sweep-iterations");
+    if (sweepArgIndex >= 0 && (sweepArgIndex + 1) < args.size())
+    {
+        bool ok = false;
+        const int parsed = args.at(sweepArgIndex + 1).toInt(&ok);
+        if (ok && parsed > 0)
+            iterationsPerDelay = parsed;
+    }
+
+    int graceIterations = 8;
+    const int graceIterArgIndex = args.indexOf("--grace-iterations");
+    if (graceIterArgIndex >= 0 && (graceIterArgIndex + 1) < args.size())
+    {
+        bool ok = false;
+        const int parsed = args.at(graceIterArgIndex + 1).toInt(&ok);
+        if (ok && parsed > 0)
+            graceIterations = parsed;
+    }
+
+    int pollTickMs = 15;
+    const int tickArgIndex = args.indexOf("--poll-tick-ms");
+    if (tickArgIndex >= 0 && (tickArgIndex + 1) < args.size())
+    {
+        bool ok = false;
+        const int parsed = args.at(tickArgIndex + 1).toInt(&ok);
+        if (ok && parsed > 0)
+            pollTickMs = parsed;
+    }
+
+    int waitConnectGraceTicks = 6;
+    const int graceTicksArgIndex = args.indexOf("--grace-ticks");
+    if (graceTicksArgIndex >= 0 && (graceTicksArgIndex + 1) < args.size())
+    {
+        bool ok = false;
+        const int parsed = args.at(graceTicksArgIndex + 1).toInt(&ok);
+        if (ok && parsed > 0)
+            waitConnectGraceTicks = parsed;
+    }
+
+    int smokeIterations = 30;
+    const int smokeIterArgIndex = args.indexOf("--iterations");
+    if (smokeIterArgIndex >= 0 && (smokeIterArgIndex + 1) < args.size())
+    {
+        bool ok = false;
+        const int parsed = args.at(smokeIterArgIndex + 1).toInt(&ok);
+        if (ok && parsed > 0)
+            smokeIterations = parsed;
+    }
+
+    int postResetDelayMs = 0;
+    const int resetDelayArgIndex = args.indexOf("--post-reset-delay-ms");
+    if (resetDelayArgIndex >= 0 && (resetDelayArgIndex + 1) < args.size())
+    {
+        bool ok = false;
+        const int parsed = args.at(resetDelayArgIndex + 1).toInt(&ok);
+        if (ok && parsed >= 0)
+            postResetDelayMs = parsed;
+    }
     logInfo(QString("%1 Starting smoke test on %2").arg(nowTs(), portName));
     logInfo(QString("%1 Mode: %2").arg(nowTs(), destructive ? "destructive" : "read-only"));
+    if (broadcastSweep)
+        logInfo(QString("%1 Broadcast sweep mode enabled").arg(nowTs()));
+    if (graceSweep)
+        logInfo(QString("%1 Grace sweep mode enabled").arg(nowTs()));
+    if (waitConnectSmoke)
+        logInfo(QString("%1 WaitConnect smoke mode enabled").arg(nowTs()));
 
     device::DeviceBackend backend;
     if (!backend.OpenPort(portName))
@@ -171,37 +643,86 @@ int main(int argc, char* argv[])
 
     logInfo(QString("%1 Detected modern addr=%2 legacy addr=%3").arg(nowTs()).arg(*modernAddr).arg(*legacyAddr));
 
-    backend.ConnectDevice(0, static_cast<uint8_t>(*modernAddr));
-    backend.ConnectDevice(1, static_cast<uint8_t>(*legacyAddr));
-    waitNotBusy(backend, 0, 2200);
-    waitNotBusy(backend, 1, 2200);
+    const std::vector<SweepTarget> sweepTargets = {
+        {QString("session0@%1").arg(*modernAddr), 0, *modernAddr},
+        {QString("session1@%1").arg(*legacyAddr), 1, *legacyAddr}
+    };
+    const SweepTarget pollTarget = sweepTargets.front();
+    const SweepTarget writeTarget = sweepTargets.back();
+
+    if (broadcastSweep)
+    {
+        if (!destructive)
+        {
+            logErr(QString("%1 --broadcast-sweep requires --destructive").arg(nowTs()));
+            return 7;
+        }
+
+        const bool ok = runBroadcastSweep(backend, sweepTargets, iterationsPerDelay);
+        return ok ? 0 : 8;
+    }
+
+    if (graceSweep)
+    {
+        if (!destructive)
+        {
+            logErr(QString("%1 --grace-sweep requires --destructive").arg(nowTs()));
+            return 9;
+        }
+
+        const bool ok = runGraceSweep(backend, sweepTargets, graceIterations, pollTickMs);
+        return ok ? 0 : 10;
+    }
+
+    if (waitConnectSmoke)
+    {
+        if (!destructive)
+        {
+            logErr(QString("%1 --waitconnect-smoke requires --destructive").arg(nowTs()));
+            return 11;
+        }
+
+        const bool ok = runWaitConnectSmoke(backend,
+                                            sweepTargets,
+                                            smokeIterations,
+                                            waitConnectGraceTicks,
+                                            pollTickMs,
+                                            postResetDelayMs);
+        return ok ? 0 : 12;
+    }
+
+    backend.ConnectDevice(pollTarget.sessionIndex, static_cast<uint8_t>(pollTarget.addr));
+    backend.ConnectDevice(writeTarget.sessionIndex, static_cast<uint8_t>(writeTarget.addr));
+    waitNotBusy(backend, pollTarget.sessionIndex, 2200);
+    waitNotBusy(backend, writeTarget.sessionIndex, 2200);
 
     logInfo(QString("%1 Warmup mixed polling...").arg(nowTs()));
     for (int i = 0; i < 25; ++i)
     {
-        backend.GetData(0);
-        backend.GetData(1);
-        waitNotBusy(backend, 0, 1800);
-        waitNotBusy(backend, 1, 1800);
+        backend.GetData(pollTarget.sessionIndex);
+        backend.GetData(writeTarget.sessionIndex);
+        waitNotBusy(backend, pollTarget.sessionIndex, 1800);
+        waitNotBusy(backend, writeTarget.sessionIndex, 1800);
         pumpEvents(10);
     }
 
-    int concurrentModernPollTicks = 0;
-    QTimer concurrentModernPoll;
-    concurrentModernPoll.setInterval(15);
-    QObject::connect(&concurrentModernPoll, &QTimer::timeout, [&]() {
-        const auto s0 = backend.GetState(0);
-        if (!s0.Busy)
-            backend.GetData(0);
-        ++concurrentModernPollTicks;
+    int concurrentPollTicks = 0;
+    QTimer concurrentPeerPoll;
+    concurrentPeerPoll.setInterval(15);
+    QObject::connect(&concurrentPeerPoll, &QTimer::timeout, [&]() {
+        const auto peerState = backend.GetState(pollTarget.sessionIndex);
+        if (!peerState.Busy)
+            backend.GetData(pollTarget.sessionIndex);
+        ++concurrentPollTicks;
     });
 
-    backend.GetData(1);
-    waitNotBusy(backend, 1, 2200);
-    auto legacyBeforeData = backend.Result(1);
-    const auto legacyBeforeState = backend.GetState(1);
-    logInfo(QString("%1 Legacy before write: connected=%2 noError=%3")
+    backend.GetData(writeTarget.sessionIndex);
+    waitNotBusy(backend, writeTarget.sessionIndex, 2200);
+    auto legacyBeforeData = backend.Result(writeTarget.sessionIndex);
+    const auto legacyBeforeState = backend.GetState(writeTarget.sessionIndex);
+    logInfo(QString("%1 %2 before write: connected=%3 noError=%4")
                 .arg(nowTs())
+                .arg(writeTarget.name)
                 .arg(legacyBeforeState.Connected)
                 .arg(legacyBeforeState.NoError));
     if (legacyBeforeData != nullptr)
@@ -218,22 +739,25 @@ int main(int argc, char* argv[])
     if (legacyBeforeData != nullptr && destructive)
     {
         domain::PrimarySettings ps{};
-        ps.Nnum = static_cast<uint8_t>(*legacyAddr);
+        ps.Nnum = static_cast<uint8_t>(writeTarget.addr);
         ps.Valv = legacyBeforeData->Valv ? 0 : 1;
         ps.flags.Valve = 1;
 
-        logInfo(QString("%1 Issuing SetPrimarySettings(Valve=%2) to legacy...")
+        logInfo(QString("%1 Issuing SetPrimarySettings(Valve=%2) to %3...")
                     .arg(nowTs())
-                    .arg(ps.Valv));
-        if (!concurrentModernPoll.isActive())
+                    .arg(ps.Valv)
+                    .arg(writeTarget.name));
+        if (!concurrentPeerPoll.isActive())
         {
-            concurrentModernPoll.start();
-            logInfo(QString("%1 Started concurrent modern polling while writing legacy...")
-                        .arg(nowTs()));
+            concurrentPeerPoll.start();
+            logInfo(QString("%1 Started concurrent polling on %2 while writing %3...")
+                        .arg(nowTs())
+                        .arg(pollTarget.name)
+                        .arg(writeTarget.name));
         }
-        backend.SetPrimarySettings(1, ps);
-        const bool settingsDone = waitNotBusy(backend, 1, 5000);
-        const auto settingsState = backend.GetState(1);
+        backend.SetPrimarySettings(writeTarget.sessionIndex, ps);
+        const bool settingsDone = waitNotBusy(backend, writeTarget.sessionIndex, 5000);
+        const auto settingsState = backend.GetState(writeTarget.sessionIndex);
         logInfo(QString("%1 SetPrimarySettings done=%2 connected=%3 noError=%4 writeResult=%5")
                     .arg(nowTs())
                     .arg(settingsDone)
@@ -241,9 +765,9 @@ int main(int argc, char* argv[])
                     .arg(settingsState.NoError)
                     .arg(static_cast<int>(settingsState.lastWriteResult)));
 
-        backend.GetData(1);
-        waitNotBusy(backend, 1, 2200);
-        auto afterSettingsData = backend.Result(1);
+        backend.GetData(writeTarget.sessionIndex);
+        waitNotBusy(backend, writeTarget.sessionIndex, 2200);
+        auto afterSettingsData = backend.Result(writeTarget.sessionIndex);
         if (afterSettingsData != nullptr)
         {
             logInfo(QString("%1 Legacy after settings: net=%2 sn=%3 valve=%4 A1=%5 B1=%6")
@@ -258,16 +782,18 @@ int main(int argc, char* argv[])
 
     if (destructive)
     {
-        logInfo(QString("%1 Issuing ResetCalibration to legacy session...").arg(nowTs()));
-        if (!concurrentModernPoll.isActive())
+        logInfo(QString("%1 Issuing ResetCalibration to %2...").arg(nowTs(), writeTarget.name));
+        if (!concurrentPeerPoll.isActive())
         {
-            concurrentModernPoll.start();
-            logInfo(QString("%1 Started concurrent modern polling while writing legacy...")
-                        .arg(nowTs()));
+            concurrentPeerPoll.start();
+            logInfo(QString("%1 Started concurrent polling on %2 while writing %3...")
+                        .arg(nowTs())
+                        .arg(pollTarget.name)
+                        .arg(writeTarget.name));
         }
-        backend.ResetCalibration(1);
-        const bool writeDone = waitNotBusy(backend, 1, 5000);
-        const auto writeState = backend.GetState(1);
+        backend.ResetCalibration(writeTarget.sessionIndex);
+        const bool writeDone = waitNotBusy(backend, writeTarget.sessionIndex, 5000);
+        const auto writeState = backend.GetState(writeTarget.sessionIndex);
         logInfo(QString("%1 ResetCalibration done=%2 connected=%3 noError=%4 writeResult=%5")
                     .arg(nowTs())
                     .arg(writeDone)
@@ -275,19 +801,21 @@ int main(int argc, char* argv[])
                     .arg(writeState.NoError)
                     .arg(static_cast<int>(writeState.lastWriteResult)));
 
-        concurrentModernPoll.stop();
-        logInfo(QString("%1 Concurrent modern poll ticks during writes=%2")
+        concurrentPeerPoll.stop();
+        logInfo(QString("%1 Concurrent %2 poll ticks during writes=%3")
                     .arg(nowTs())
-                    .arg(concurrentModernPollTicks));
+                    .arg(pollTarget.name)
+                    .arg(concurrentPollTicks));
     }
 
     pumpEvents(250);
-    backend.GetData(1);
-    waitNotBusy(backend, 1, 2200);
-    auto afterSameData = backend.Result(1);
-    const auto afterSameState = backend.GetState(1);
-    logInfo(QString("%1 Legacy after reset (same addr): connected=%2 noError=%3")
+    backend.GetData(writeTarget.sessionIndex);
+    waitNotBusy(backend, writeTarget.sessionIndex, 2200);
+    auto afterSameData = backend.Result(writeTarget.sessionIndex);
+    const auto afterSameState = backend.GetState(writeTarget.sessionIndex);
+    logInfo(QString("%1 %2 after reset (same addr): connected=%3 noError=%4")
                 .arg(nowTs())
+                .arg(writeTarget.name)
                 .arg(afterSameState.Connected)
                 .arg(afterSameState.NoError));
     if (afterSameData != nullptr)
@@ -306,7 +834,7 @@ int main(int argc, char* argv[])
     {
         for (int addr = 1; addr <= 247; ++addr)
         {
-            if (addr == *legacyAddr)
+            if (addr == writeTarget.addr)
                 continue;
             const auto r = probeAddress(backend, 3, addr, true);
             if (r.connected && r.deprecated)
@@ -321,13 +849,19 @@ int main(int argc, char* argv[])
 
     if (movedAddr.has_value())
     {
-        logErr(QString("%1 FAIL: legacy address changed from %2 to %3").arg(nowTs()).arg(*legacyAddr).arg(*movedAddr));
+        logErr(QString("%1 FAIL: %2 address changed from %3 to %4")
+                   .arg(nowTs())
+                   .arg(writeTarget.name)
+                   .arg(writeTarget.addr)
+                   .arg(*movedAddr));
         return 5;
     }
 
     if (!afterSameState.Connected)
     {
-        logErr(QString("%1 FAIL: legacy not reachable at original address after write").arg(nowTs()));
+        logErr(QString("%1 FAIL: %2 not reachable at original address after write")
+                   .arg(nowTs())
+                   .arg(writeTarget.name));
         return 6;
     }
 

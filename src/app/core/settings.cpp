@@ -48,6 +48,7 @@ bool Settings::loadSettings()
     settings.beginGroup("MAIN");
     PortName = settings.value("PortName").toString();
     LegacyProtocolEnabled = settings.value("LegacyProtocolEnabled", true).toBool();
+    SignalStatsEnabled = settings.value("SignalStatsEnabled", true).toBool();
     settings.endGroup();
 
     const bool result = (settings.allKeys().count() == 0);
@@ -74,6 +75,7 @@ void Settings::saveSettings()
     settings.beginGroup("MAIN");
     settings.setValue("PortName", PortName);
     settings.setValue("LegacyProtocolEnabled", LegacyProtocolEnabled);
+    settings.setValue("SignalStatsEnabled", SignalStatsEnabled);
     settings.endGroup();
     settings.sync();
 }

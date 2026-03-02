@@ -41,6 +41,7 @@ public:
     float CarbonMonoxideGasMix2;
     QString PortName;
     bool LegacyProtocolEnabled = true;
+    bool SignalStatsEnabled = true;
 
     Settings();
     bool loadSettings();

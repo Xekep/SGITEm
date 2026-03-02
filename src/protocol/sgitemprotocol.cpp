@@ -266,6 +266,27 @@ bool SgitemProtocol::RequiresModernForWrite()
     return false;
 }
 
+bool SgitemProtocol::BeginWriteOperation()
+{
+    if (!BeginOperation())
+    {
+        lastWriteResult = domain::DeviceOpResult::Busy;
+        return false;
+    }
+    lastWriteResult = domain::DeviceOpResult::Unknown;
+    return true;
+}
+
+bool SgitemProtocol::EnsureConnectedForWrite()
+{
+    if (!GetState().NoError || !GetState().Connected)
+    {
+        ModbusWriteFinished(false);
+        return false;
+    }
+    return true;
+}
+
 bool SgitemProtocol::EnsureLegacyWriteDataReady()
 {
     if (!hasFreshReadData || freshReadCodec != &legacyCodec)
@@ -302,6 +323,25 @@ bool SgitemProtocol::EnsureLegacyWriteDataReady()
     }
 
     return true;
+}
+
+void SgitemProtocol::StartLegacyWriteAllData(std::optional<uint8_t> forcedNetAddr)
+{
+    if (!EnsureLegacyWriteDataReady())
+        return;
+
+    modbus.Abort();
+    legacy.Abort();
+    pendingLegacyWriteOp = LegacyWriteOp::WriteAllData;
+    legacy.WriteAllData(slaveAddr, BuildLegacyPayload(forcedNetAddr));
+}
+
+void SgitemProtocol::StartLegacyTempCorrWrite()
+{
+    modbus.Abort();
+    legacy.Abort();
+    pendingLegacyWriteOp = LegacyWriteOp::TempCorr;
+    legacy.WriteTempCorr(slaveAddr, static_cast<int8_t>(data.dT));
 }
 
 void SgitemProtocol::EmitWriteFailure()
@@ -611,12 +651,8 @@ void SgitemProtocol::ResetDeviceBroadcast(device::Port& port)
 
 void SgitemProtocol::ResetCalibration()
 {
-   if (!BeginOperation())
-   {
-       lastWriteResult = domain::DeviceOpResult::Busy;
+   if (!BeginWriteOperation())
        return;
-   }
-   lastWriteResult = domain::DeviceOpResult::Unknown;
 
    if (ShouldUseModernWrite())
    {
@@ -638,18 +674,10 @@ void SgitemProtocol::ResetCalibration()
 
 void SgitemProtocol::ResetCounters()
 {
-    if (!BeginOperation())
-    {
-        lastWriteResult = domain::DeviceOpResult::Busy;
+    if (!BeginWriteOperation())
         return;
-    }
-    lastWriteResult = domain::DeviceOpResult::Unknown;
-
-    if (!GetState().NoError || !GetState().Connected)
-    {
-        ModbusWriteFinished(false);
+    if (!EnsureConnectedForWrite())
         return;
-    }
 
     data.P1cnt = 0;
     data.P2cnt = 0;
@@ -664,48 +692,26 @@ void SgitemProtocol::ResetCounters()
         modbus.WriteMultiple(1534, buff);
     }
     else
-    {
-        if (!EnsureLegacyWriteDataReady()) return;
-        modbus.Abort();
-        legacy.Abort();
-        pendingLegacyWriteOp = LegacyWriteOp::WriteAllData;
-        legacy.WriteAllData(slaveAddr, BuildLegacyPayload(slaveAddr));
-    }
+        StartLegacyWriteAllData(slaveAddr);
 }
 
 void SgitemProtocol::ResetTempCorr()
 {
-    if (!BeginOperation())
-    {
-        lastWriteResult = domain::DeviceOpResult::Busy;
+    if (!BeginWriteOperation())
         return;
-    }
-    lastWriteResult = domain::DeviceOpResult::Unknown;
     if (!RequiresModernForWrite()) return;
-
-    if (!GetState().NoError || !GetState().Connected)
-    {
-        ModbusWriteFinished(false);
+    if (!EnsureConnectedForWrite())
         return;
-    }
     std::vector<uint16_t> buff = {0};
     modbus.WriteMultiple(1521, buff);
 }
 
 void SgitemProtocol::SetTempCorr(int8_t temp)
 {
-    if (!BeginOperation())
-    {
-        lastWriteResult = domain::DeviceOpResult::Busy;
+    if (!BeginWriteOperation())
         return;
-    }
-    lastWriteResult = domain::DeviceOpResult::Unknown;
-
-    if (!GetState().NoError || !GetState().Connected)
-    {
-        ModbusWriteFinished(false);
+    if (!EnsureConnectedForWrite())
         return;
-    }
 
     if (data.Type.SensorType == FLAG_CO_TYPE)
     {
@@ -720,28 +726,15 @@ void SgitemProtocol::SetTempCorr(int8_t temp)
     if (ShouldUseModernWrite())
         modbus.WriteMultiple(1521, buff);
     else
-    {
-        modbus.Abort();
-        legacy.Abort();
-        pendingLegacyWriteOp = LegacyWriteOp::TempCorr;
-        legacy.WriteTempCorr(slaveAddr, static_cast<int8_t>(data.dT));
-    }
+        StartLegacyTempCorrWrite();
 }
 
 void SgitemProtocol::SetGasMixSettings1(numeric::fixed gasMix, uint orgID)
 {
-    if (!BeginOperation())
-    {
-        lastWriteResult = domain::DeviceOpResult::Busy;
+    if (!BeginWriteOperation())
         return;
-    }
-    lastWriteResult = domain::DeviceOpResult::Unknown;
-
-    if (!GetState().NoError || !GetState().Connected)
-    {
-        ModbusWriteFinished(false);
+    if (!EnsureConnectedForWrite())
         return;
-    }
 
     QDate date = QDate::currentDate();
 
@@ -765,29 +758,15 @@ void SgitemProtocol::SetGasMixSettings1(numeric::fixed gasMix, uint orgID)
     if (ShouldUseModernWrite())
         modbus.WriteMultiple(1540, data.toVector(40, 10));
     else
-    {
-        if (!EnsureLegacyWriteDataReady()) return;
-        modbus.Abort();
-        legacy.Abort();
-        pendingLegacyWriteOp = LegacyWriteOp::WriteAllData;
-        legacy.WriteAllData(slaveAddr, BuildLegacyPayload(slaveAddr));
-    }
+        StartLegacyWriteAllData(slaveAddr);
 }
 
 void SgitemProtocol::SetGasMixSettings2(numeric::fixed gasMix, uint orgID)
 {
-    if (!BeginOperation())
-    {
-        lastWriteResult = domain::DeviceOpResult::Busy;
+    if (!BeginWriteOperation())
         return;
-    }
-    lastWriteResult = domain::DeviceOpResult::Unknown;
-
-    if (!GetState().NoError || !GetState().Connected)
-    {
-        ModbusWriteFinished(false);
+    if (!EnsureConnectedForWrite())
         return;
-    }
 
     QDate date = QDate::currentDate();
 
@@ -821,29 +800,15 @@ void SgitemProtocol::SetGasMixSettings2(numeric::fixed gasMix, uint orgID)
             modbus.WriteMultiple(1546, data.toVector(46, 10));
     }
     else
-    {
-        if (!EnsureLegacyWriteDataReady()) return;
-        modbus.Abort();
-        legacy.Abort();
-        pendingLegacyWriteOp = LegacyWriteOp::WriteAllData;
-        legacy.WriteAllData(slaveAddr, BuildLegacyPayload(slaveAddr));
-    }
+        StartLegacyWriteAllData(slaveAddr);
 }
 
 void SgitemProtocol::SetGasMixSettings3(numeric::fixed gasMix, uint orgID)
 {
-    if (!BeginOperation())
-    {
-        lastWriteResult = domain::DeviceOpResult::Busy;
+    if (!BeginWriteOperation())
         return;
-    }
-    lastWriteResult = domain::DeviceOpResult::Unknown;
-
-    if (!GetState().NoError || !GetState().Connected)
-    {
-        ModbusWriteFinished(false);
+    if (!EnsureConnectedForWrite())
         return;
-    }
 
     if (data.Type.SensorType == FLAG_CO_TYPE)
     {
@@ -873,30 +838,16 @@ void SgitemProtocol::SetGasMixSettings3(numeric::fixed gasMix, uint orgID)
     if (ShouldUseModernWrite())
         modbus.WriteMultiple(1556, data.toVector(56, 10));
     else
-    {
-        if (!EnsureLegacyWriteDataReady()) return;
-        modbus.Abort();
-        legacy.Abort();
-        pendingLegacyWriteOp = LegacyWriteOp::WriteAllData;
-        legacy.WriteAllData(slaveAddr, BuildLegacyPayload(slaveAddr));
-    }
+        StartLegacyWriteAllData(slaveAddr);
 }
 
 void SgitemProtocol::SetTempComp(const domain::TempComp& tempComp)
 {
-    if (!BeginOperation())
-    {
-        lastWriteResult = domain::DeviceOpResult::Busy;
+    if (!BeginWriteOperation())
         return;
-    }
-    lastWriteResult = domain::DeviceOpResult::Unknown;
     if (!RequiresModernForWrite()) return;
-
-    if (!GetState().NoError || !GetState().Connected)
-    {
-        ModbusWriteFinished(false);
+    if (!EnsureConnectedForWrite())
         return;
-    }
 
     if (data.Type.SensorType == FLAG_CO_TYPE)
     {
@@ -919,18 +870,10 @@ void SgitemProtocol::SetTempComp(const domain::TempComp& tempComp)
 
 void SgitemProtocol::SetPrimarySettings(const domain::PrimarySettings& settings)
 {
-    if (!BeginOperation())
-    {
-        lastWriteResult = domain::DeviceOpResult::Busy;
+    if (!BeginWriteOperation())
         return;
-    }
-    lastWriteResult = domain::DeviceOpResult::Unknown;
-
-    if (!GetState().NoError || !GetState().Connected)
-    {
-        ModbusWriteFinished(false);
+    if (!EnsureConnectedForWrite())
         return;
-    }
 
     if (settings.flags.Thresholds)
     {
@@ -1008,13 +951,7 @@ void SgitemProtocol::SetPrimarySettings(const domain::PrimarySettings& settings)
     if (ShouldUseModernWrite())
         modbus.WriteMultiple(1514, buff);
     else
-    {
-        if (!EnsureLegacyWriteDataReady()) return;
-        modbus.Abort();
-        legacy.Abort();
-        pendingLegacyWriteOp = LegacyWriteOp::WriteAllData;
-        legacy.WriteAllData(slaveAddr, BuildLegacyPayload());
-    }
+        StartLegacyWriteAllData(std::nullopt);
 }
 
 void SgitemProtocol::Connect(uint8_t slaveAddr)
@@ -1055,23 +992,13 @@ void SgitemProtocol::GetData()
 
 void SgitemProtocol::SendData(const domain::SgitemData& data)
 {
-    if (!BeginOperation())
-    {
-        lastWriteResult = domain::DeviceOpResult::Busy;
+    if (!BeginWriteOperation())
         return;
-    }
-    lastWriteResult = domain::DeviceOpResult::Unknown;
 
     if (ShouldUseModernWrite())
         modbus.WriteMultiple(1514, data.toVector());
     else
-    {
-        if (!EnsureLegacyWriteDataReady()) return;
-        modbus.Abort();
-        legacy.Abort();
-        pendingLegacyWriteOp = LegacyWriteOp::WriteAllData;
-        legacy.WriteAllData(slaveAddr, BuildLegacyPayload(slaveAddr));
-    }
+        StartLegacyWriteAllData(slaveAddr);
 }
 
 domain::DeviceState SgitemProtocol::GetState()

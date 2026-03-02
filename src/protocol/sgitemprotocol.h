@@ -113,7 +113,11 @@ private:
     TransportChannel ResolveWriteChannel() const;
     bool ShouldUseModernWrite() const;
     bool RequiresModernForWrite();
+    bool BeginWriteOperation();
+    bool EnsureConnectedForWrite();
     bool EnsureLegacyWriteDataReady();
+    void StartLegacyWriteAllData(std::optional<uint8_t> forcedNetAddr);
+    void StartLegacyTempCorrWrite();
     QByteArray BuildLegacyPayload(std::optional<uint8_t> forcedNetAddr = std::nullopt) const;
     void EmitWriteFailure();
 

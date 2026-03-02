@@ -1,4 +1,5 @@
 #include "workflowcontroller.h"
+#include <algorithm>
 
 namespace app::workflow
 {
@@ -19,16 +20,48 @@ void WorkflowController::resetWriteCalibAllState()
     state.writeCalibAllState = 0;
 }
 
+void WorkflowController::resetWaitConnectState()
+{
+    state.waitConnectTicks = 0;
+    state.waitConnectProbeState = 0;
+}
+
+void WorkflowController::resetResetStates()
+{
+    state.resetDeviceState = 0;
+    state.resetDeviceWaitTicks = 0;
+    state.resetCalibrationState = 0;
+    state.resetCalibrationWaitTicks = 0;
+}
+
+void WorkflowController::resetWaitWriteState()
+{
+    state.waitWriteOkTicks = 0;
+}
+
+void WorkflowController::primePollingWarmupBudgets(int activeDeviceCount,
+                                                   int transientMultiplier,
+                                                   int transientBudgetCap,
+                                                   int probeMultiplier,
+                                                   int probeBudgetCap)
+{
+    const int active = std::max(1, activeDeviceCount);
+    const int rawTransientBudget = std::max(1, active * transientMultiplier);
+    state.transientNoReplyBudget = std::max(1, std::min(rawTransientBudget, transientBudgetCap));
+    const int rawProbeBudget = std::max(1, active * probeMultiplier);
+    state.connectProbeBudget = std::max(1, std::min(rawProbeBudget, probeBudgetCap));
+}
+
 void WorkflowController::resetWorkflowState()
 {
     resetWriteTempState();
     resetWriteCalibState();
     resetWriteCalibAllState();
-    state.resetDeviceState = 0;
-    state.resetDeviceWaitTicks = 0;
-    state.resetCalibrationState = 0;
-    state.resetCalibrationWaitTicks = 0;
-    state.waitWriteOkTicks = 0;
+    resetResetStates();
+    resetWaitWriteState();
+    resetWaitConnectState();
+    state.connectProbeBudget = 0;
+    state.transientNoReplyBudget = 0;
 }
 
 void WorkflowController::advancePollIndex(const QVector<int>& excluded, int maxIndex)
