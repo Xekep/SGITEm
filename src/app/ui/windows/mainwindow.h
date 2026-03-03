@@ -116,8 +116,10 @@ private:
     QWidget* statusIoWidget = nullptr;
     app::core::LedIndicator* statusRxIndicator = nullptr;
     app::core::LedIndicator* statusTxIndicator = nullptr;
-    QTimer* statusRxPulseOffTimer = nullptr;
-    QTimer* statusTxPulseOffTimer = nullptr;
+    QTimer* statusIoBlinkTimer = nullptr;
+    qint64 statusRxLastActivityMs = 0;
+    qint64 statusTxLastActivityMs = 0;
+    bool statusIoBlinkPhase = false;
     QLabel* currentGasMixLabel = nullptr;
     QTableWidget* primarySettingsUnifiedTable = nullptr;
     QSpinBox* primaryAddrSpin = nullptr;
@@ -185,9 +187,7 @@ private:
     domain::PrimarySettings newSettings;
     domain::TempComp newTCompSettings;
     app::features::devicewindows::DeviceWindowsFeature deviceWindowsFeature;
-    QVector<int> excludedBackupForSelection;
     QVector<int> calibrationTargetRowsInProgress;
-    bool selectionCalibrationInProgress = false;
     bool forceUseSelectedRowsForCalibrationOnce = false;
 
     void readSettingsFile();
@@ -232,26 +232,13 @@ private:
     void handlePollingNoReply(int baseAddr, QTableWidget* table, int index);
     void handlePollingAfterResponse(int tabIndex, int index);
     void handleRangeOperationMode(int addr);
-    void runPollingFlowForActiveTab(int tabIndex,
-                                    int addr,
-                                    QTableWidget* table,
-                                    int activeDeviceCount,
-                                    int activeMaxIndex);
-    app::ui::presenters::PollingPresenter::Context makePollingPresenterContext(
-        int tabIndex,
-        int addr,
-        QTableWidget* table,
-        int activeDeviceCount,
-        int activeMaxIndex);
     app::ui::presenters::PollingRowStylePresenter::RedrawContext makePollingRowStyleContext(
         QTableWidget* table);
     void redrawPollingTableForTab(int tabIndex);
     void redrawAllPollingTables();
     app::features::polling::PollingFeature::SettingsContext makeSettingsTickContext(
         bool portOpen, bool settingsTabActive, int index, int addr);
-    void tickPollingForInactiveTabs(bool portOpen);
     app::features::polling::PollingFeature::RangeContext makeInactiveRangeTickContext(bool portOpen);
-    void tickPollingForActiveTab(bool portOpen, int tabIndex);
     app::features::polling::PollingFeature::RangeContext makeActiveRangeTickContext(
         bool portOpen, int tabIndex);
     void handleResetCalibrationMode();
@@ -269,6 +256,7 @@ private:
     void setResponseNA();
     void pulseStatusRx();
     void pulseStatusTx();
+    void updateStatusIoIndicators();
     void setOperationPendingStatus(const QString& text);
     void setPollingExchangePendingStatus(int absoluteAddr, const QString& phase);
     void setPollingExchangeResultStatus(int absoluteAddr, bool success);
@@ -334,6 +322,7 @@ private:
                                        app::ui::systeminfo::SystemInfoWindow::ContextAction action,
                                        QWidget* dialogParent);
     void tryAutoReconnectPort();
+    void tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, int attemptsLeft);
     void enqueueOperation(app::workflow::Mode mode, std::optional<uint32_t> deviceAddr = std::nullopt);
 
 signals:
@@ -390,6 +379,7 @@ private:
     app::core::PollSignalStats pollSignalStats;
     bool pollingStatusActive = false;
     int lowPriorityDebt = 0;
+    int primaryReadRequestSeq = 0;
 };
 } // namespace app::ui
 

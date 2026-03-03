@@ -75,4 +75,16 @@ void WorkflowController::advancePollIndex(const QVector<int>& excluded, int maxI
             break;
     }
 }
+
+void WorkflowController::normalizePollIndex(int maxIndex)
+{
+    if (pollIndex < 0 || pollIndex > maxIndex)
+        pollIndex = 0;
+}
+
+void WorkflowController::resumePollingFromStart()
+{
+    currentMode = Mode::SendRequestData;
+    pollIndex = 0;
+}
 } // namespace app::workflow

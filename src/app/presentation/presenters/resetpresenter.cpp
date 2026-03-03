@@ -9,8 +9,7 @@ void ResetPresenter::TickResetDevice(ResetDeviceContext& context) const
         context.onDataSent("Ошибка сброса датчика " + QString::number(context.workflow.deviceAddr), false);
         context.onEndSending();
         context.workflow.resetResetStates();
-        context.workflow.currentMode = app::workflow::Mode::SendRequestData;
-        context.workflow.pollIndex = 0;
+        context.workflow.resumePollingFromStart();
     };
 
     if (index < 0 || index >= context.sessionCount)
@@ -49,8 +48,7 @@ void ResetPresenter::TickResetDevice(ResetDeviceContext& context) const
     context.onDataSent("Сброс датчика " + QString::number(context.workflow.deviceAddr), true);
     context.onEndSending();
     context.workflow.resetResetStates();
-    context.workflow.currentMode = app::workflow::Mode::SendRequestData;
-    context.workflow.pollIndex = 0;
+    context.workflow.resumePollingFromStart();
 }
 
 void ResetPresenter::TickResetCalibration(ResetCalibrationContext& context) const
@@ -60,8 +58,7 @@ void ResetPresenter::TickResetCalibration(ResetCalibrationContext& context) cons
         context.verifyData(false);
         context.releaseExclusiveWriteWindow();
         context.workflow.resetResetStates();
-        context.workflow.currentMode = app::workflow::Mode::SendRequestData;
-        context.workflow.pollIndex = 0;
+        context.workflow.resumePollingFromStart();
         return;
     }
 
@@ -93,8 +90,7 @@ void ResetPresenter::TickResetCalibration(ResetCalibrationContext& context) cons
                 context.verifyData(false);
                 context.releaseExclusiveWriteWindow();
                 context.workflow.resetResetStates();
-                context.workflow.currentMode = app::workflow::Mode::SendRequestData;
-                context.workflow.pollIndex = 0;
+                context.workflow.resumePollingFromStart();
             }
             context.refreshActionButtons();
             return;

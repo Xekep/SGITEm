@@ -28,6 +28,8 @@ public:
                                    int probeBudgetCap = 6);
     void resetWorkflowState();
     void advancePollIndex(const QVector<int>& excluded, int maxIndex);
+    void normalizePollIndex(int maxIndex);
+    void resumePollingFromStart();
 };
 } // namespace app::workflow
 

@@ -25,6 +25,7 @@ public:
         std::function<void()> setResponseOk;
         std::function<void()> setResponseNoReply;
         std::function<void()> setResponseNA;
+        std::function<void()> pulseTx;
         std::function<void(int)> updateProtocolStatus;
         std::function<void(const QString&)> setQueryStatus;
     };

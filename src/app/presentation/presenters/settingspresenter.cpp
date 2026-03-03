@@ -7,6 +7,15 @@ namespace app::ui::presenters
 namespace
 {
 constexpr int kWaitWriteOkMaxTicks = 400;
+
+QString makePrimaryExchangeStatusText(int addr, const QString& colorHex, const QString& suffix)
+{
+    const QString target = (addr == 0)
+        ? QString("Широковещательный запрос")
+        : QString("Запрос к датчику %1").arg(addr);
+    return QString("<span style=\"color:%1; font-weight:600;\">%2: %3</span>")
+        .arg(colorHex, target, suffix);
+}
 }
 
 bool SettingsPresenter::IsSettingsMode(app::workflow::Mode mode)
@@ -32,13 +41,26 @@ void SettingsPresenter::Tick(Context& context) const
 
     if (context.workflow.currentMode == app::workflow::Mode::WriteSettings)
     {
+        context.workflow.state.settingsWritePrepRetries = 0;
+        if (context.pulseTx)
+            context.pulseTx();
         context.session.Connect(context.addr);
+        context.setQueryStatus(makePrimaryExchangeStatusText(
+            context.addr,
+            "#b26a00",
+            "подключение"));
         context.workflow.currentMode = app::workflow::Mode::WriteSettings2;
     }
     else if (context.workflow.currentMode == app::workflow::Mode::WriteSettings2)
     {
         if (context.session.GetState().Connected)
         {
+            context.setQueryStatus(makePrimaryExchangeStatusText(
+                context.addr,
+                "#1b8f3a",
+                "подключен"));
+            if (context.pulseTx)
+                context.pulseTx();
             context.session.GetData();
             context.workflow.currentMode = app::workflow::Mode::WriteData;
         }
@@ -50,11 +72,13 @@ void SettingsPresenter::Tick(Context& context) const
     }
     else if (!context.session.GetState().Connected)
     {
+        if (context.pulseTx)
+            context.pulseTx();
         context.session.Connect(context.addr);
-        if (context.addr == 0)
-            context.setQueryStatus("Широковещательный опрос");
-        else
-            context.setQueryStatus("Подключение к датчику " + QString::number(context.addr));
+        context.setQueryStatus(makePrimaryExchangeStatusText(
+            context.addr,
+            "#b26a00",
+            "подключение"));
         context.setResponseNA();
     }
     else if (context.workflow.currentMode == app::workflow::Mode::WriteData)
@@ -65,12 +89,23 @@ void SettingsPresenter::Tick(Context& context) const
 
         if (state.Connected && state.NoError)
         {
+            context.workflow.state.settingsWritePrepRetries = 0;
             context.workflow.resetWaitWriteState();
+            if (context.pulseTx)
+                context.pulseTx();
             context.session.SetPrimarySettings(context.newSettings);
             context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
         }
+        else if (state.Connected && context.workflow.state.settingsWritePrepRetries < 1)
+        {
+            ++context.workflow.state.settingsWritePrepRetries;
+            if (context.pulseTx)
+                context.pulseTx();
+            context.session.GetData();
+        }
         else
         {
+            context.workflow.state.settingsWritePrepRetries = 0;
             context.verifyData(false);
             context.workflow.currentMode = app::workflow::Mode::SendRequestData;
         }
@@ -82,11 +117,16 @@ void SettingsPresenter::Tick(Context& context) const
             return;
 
         if (state.NoError)
+        {
             context.setResponseOk();
+            context.setQueryStatus(makePrimaryExchangeStatusText(context.addr, "#1b8f3a", "ответ получен"));
+        }
         else
+        {
             context.setResponseNoReply();
+            context.setQueryStatus(makePrimaryExchangeStatusText(context.addr, "#b42318", "обрыв"));
+        }
         context.updateProtocolStatus(context.sessionIndex);
-        context.setQueryStatus(QString());
         context.workflow.currentMode = app::workflow::Mode::SendRequestData;
     }
     else if (context.workflow.currentMode == app::workflow::Mode::WaitWriteOk)
@@ -105,6 +145,7 @@ void SettingsPresenter::Tick(Context& context) const
         }
 
         context.workflow.resetWaitWriteState();
+        context.workflow.state.settingsWritePrepRetries = 0;
         if (state.lastWriteResult == domain::DeviceOpResult::Success)
         {
             if (context.writeTempCompAfterPrimary)
@@ -119,6 +160,8 @@ void SettingsPresenter::Tick(Context& context) const
                 if (canWriteTempComp)
                 {
                     context.workflow.resetWaitWriteState();
+                    if (context.pulseTx)
+                        context.pulseTx();
                     context.session.SetTempComp(context.newTCompSettings);
                     context.setQueryStatus("Запись ТК датчику " + QString::number(context.addr));
                     context.setResponseNA();
@@ -137,12 +180,14 @@ void SettingsPresenter::Tick(Context& context) const
     }
     else if (context.workflow.currentMode == app::workflow::Mode::SendRequestData)
     {
+        context.setQueryStatus(makePrimaryExchangeStatusText(
+            context.addr,
+            "#1b8f3a",
+            "подключен"));
+        if (context.pulseTx)
+            context.pulseTx();
         context.session.GetData();
         context.workflow.currentMode = app::workflow::Mode::WaitResponse;
-        if (context.addr == 0)
-            context.setQueryStatus("Широковещательный опрос");
-        else
-            context.setQueryStatus("Запрос отправлен к датчику " + QString::number(context.addr));
         context.setResponseNA();
     }
 }

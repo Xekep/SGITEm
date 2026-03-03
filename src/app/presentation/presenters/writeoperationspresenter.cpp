@@ -13,8 +13,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
     auto finishAll = [&context]() {
         context.workflow.resetWriteTempState();
         context.workflow.resetWaitConnectState();
-        context.workflow.currentMode = app::workflow::Mode::SendRequestData;
-        context.workflow.pollIndex = 0;
+        context.workflow.resumePollingFromStart();
         context.onEndSending();
     };
 
@@ -222,8 +221,7 @@ void WriteOperationsPresenter::TickWaitWriteOk(SingleDeviceWriteContext& context
             context.verifyData(false);
             context.releaseExclusiveWriteWindow();
             context.workflow.resetWaitWriteState();
-            context.workflow.currentMode = app::workflow::Mode::SendRequestData;
-            context.workflow.pollIndex = 0;
+            context.workflow.resumePollingFromStart();
         }
         return;
     }
@@ -231,8 +229,7 @@ void WriteOperationsPresenter::TickWaitWriteOk(SingleDeviceWriteContext& context
     context.workflow.resetWaitWriteState();
     context.verifyData(state.lastWriteResult == domain::DeviceOpResult::Success);
     context.releaseExclusiveWriteWindow();
-    context.workflow.currentMode = app::workflow::Mode::SendRequestData;
-    context.workflow.pollIndex = 0;
+    context.workflow.resumePollingFromStart();
 }
 } // namespace app::ui::presenters
 

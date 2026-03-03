@@ -42,6 +42,7 @@ struct WorkflowState
     int connectProbeBudget = 0;
     int transientNoReplyBudget = 0;
     int waitWriteOkTicks = 0;
+    int settingsWritePrepRetries = 0;
 };
 } // namespace app::workflow
 

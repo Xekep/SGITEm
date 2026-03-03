@@ -49,8 +49,7 @@ void CalibrationWritePresenter::TickSingle(SingleCalibrationContext& context) co
     {
         context.verifyData(false);
         context.workflow.resetWriteCalibState();
-        context.workflow.currentMode = app::workflow::Mode::SendRequestData;
-        context.workflow.pollIndex = 0;
+        context.workflow.resumePollingFromStart();
         return;
     }
 
@@ -87,15 +86,13 @@ void CalibrationWritePresenter::TickSingle(SingleCalibrationContext& context) co
         else
         {
             context.verifyData(false);
-            context.workflow.currentMode = app::workflow::Mode::SendRequestData;
-            context.workflow.pollIndex = 0;
+            context.workflow.resumePollingFromStart();
         }
     }
     else
     {
         context.verifyData(false);
-        context.workflow.currentMode = app::workflow::Mode::SendRequestData;
-        context.workflow.pollIndex = 0;
+        context.workflow.resumePollingFromStart();
     }
 }
 
@@ -130,8 +127,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         if (!hasExplicitTargets && excludedInCalibrationRange == context.calibrationDeviceCount)
         {
             context.workflow.resetWriteCalibAllState();
-            context.workflow.currentMode = app::workflow::Mode::SendRequestData;
-            context.workflow.pollIndex = 0;
+            context.workflow.resumePollingFromStart();
             context.onEndSending();
             return;
         }
@@ -147,8 +143,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         if (index >= maxCount)
         {
             context.workflow.resetWriteCalibAllState();
-            context.workflow.currentMode = app::workflow::Mode::SendRequestData;
-            context.workflow.pollIndex = 0;
+            context.workflow.resumePollingFromStart();
             context.onEndSending();
             return;
         }
