@@ -21,10 +21,12 @@ public:
     struct SingleCalibrationContext
     {
         app::workflow::WorkflowController& workflow;
+        int baseAddr = 0;
         int currentGasMix = 0;
         uint orgId = 0;
 
         std::function<domain::DeviceState(int)> getState;
+        std::function<void(int, int)> connectDevice;
         std::function<void(int)> requestData;
         std::function<std::unique_ptr<domain::SgitemData>(int)> getResult;
         std::function<std::vector<numeric::fixed>(int)> gasMixValuesForSensor;
@@ -45,6 +47,7 @@ public:
         uint orgId = 0;
 
         std::function<domain::DeviceState(int)> getState;
+        std::function<void(int, int)> connectDevice;
         std::function<void(int)> requestData;
         std::function<std::unique_ptr<domain::SgitemData>(int)> getResult;
         std::function<std::vector<numeric::fixed>(int)> gasMixValuesForSensor;

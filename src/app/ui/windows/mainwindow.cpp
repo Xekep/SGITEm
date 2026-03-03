@@ -2809,9 +2809,15 @@ void MainWindow::handleWriteCalibMode()
 
     app::ui::presenters::CalibrationWritePresenter::SingleCalibrationContext context{
         workflow,
+        pollBaseAddressCurrent,
         currentGasMix,
         static_cast<uint>(activate.GetOrgID()),
         [this](int index) { return sgitemArr.at(index)->GetState(); },
+        [this](int index, int absoluteAddr) {
+            if (absoluteAddr < 0 || absoluteAddr > 255)
+                return;
+            sgitemArr.at(index)->Connect(static_cast<uint8_t>(absoluteAddr));
+        },
         [this](int index) { sgitemArr.at(index)->GetData(); },
         [this](int index) { return sgitemArr.at(index)->Result(); },
         [this](int sensorType) { return gasMixValuesForSensor(sensorType); },
@@ -2836,6 +2842,11 @@ void MainWindow::handleWriteCalibAllMode(int addr)
         currentGasMix,
         static_cast<uint>(activate.GetOrgID()),
         [this](int index) { return sgitemArr.at(index)->GetState(); },
+        [this](int index, int absoluteAddr) {
+            if (absoluteAddr < 0 || absoluteAddr > 255)
+                return;
+            sgitemArr.at(index)->Connect(static_cast<uint8_t>(absoluteAddr));
+        },
         [this](int index) { sgitemArr.at(index)->GetData(); },
         [this](int index) { return sgitemArr.at(index)->Result(); },
         [this](int sensorType) { return gasMixValuesForSensor(sensorType); },
@@ -3003,12 +3014,15 @@ void MainWindow::calibrateAll()
     std::sort(selectedRowsRaw.begin(), selectedRowsRaw.end());
     std::sort(selectedRowsEligible.begin(), selectedRowsEligible.end());
 
+    const bool useSelectedRowsMode = forceUseSelectedRows || selectedRowsRaw.size() > 1;
     QVector<int> targetRows;
     calibrationTargetRowsInProgress.clear();
-    if (forceUseSelectedRows || selectedRowsRaw.size() > 1)
+    int progressTotal = 0;
+    if (useSelectedRowsMode)
     {
         targetRows = selectedRowsEligible;
         calibrationTargetRowsInProgress = targetRows;
+        progressTotal = targetRows.count();
     }
     else
     {
@@ -3017,13 +3031,15 @@ void MainWindow::calibrateAll()
         {
             if (isCalibrationEligibleRow(row))
                 targetRows.append(row);
+            if (!excluded.contains(row))
+                ++progressTotal;
         }
     }
 
-    if (targetRows.isEmpty())
+    if ((useSelectedRowsMode && targetRows.isEmpty()) || progressTotal <= 0)
         return;
 
-    progresswindow* _loading = new progresswindow("Градуировка датчиков", targetRows.count(), this);
+    progresswindow* _loading = new progresswindow("Градуировка датчиков", progressTotal, this);
     _loading->show();
     workflow.resetWriteCalibAllState();
     enqueueOperation(app::workflow::Mode::WriteCalibAll);

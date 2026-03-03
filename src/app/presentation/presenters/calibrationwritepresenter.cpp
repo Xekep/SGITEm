@@ -1,9 +1,12 @@
-#include "app/presentation/presenters/calibrationwritepresenter.h"
+﻿#include "app/presentation/presenters/calibrationwritepresenter.h"
 
 namespace app::ui::presenters
 {
 namespace
 {
+constexpr int kCalibConnectRetryAttempts = 2;
+constexpr int kCalibWriteWaitMaxTicks = 400;
+
 bool applyCalibrationByGasMix(
     int currentGasMix,
     int sensorType,
@@ -45,25 +48,65 @@ void CalibrationWritePresenter::TickSingle(SingleCalibrationContext& context) co
     const int deviceIndex = static_cast<int>(context.workflow.deviceAddr);
     const auto currentState = context.getState(deviceIndex);
 
-    if (!currentState.Connected)
+    if (state == 0)
     {
+        if (currentState.Connected)
+        {
+            context.requestData(deviceIndex);
+            state = 1;
+            return;
+        }
+
+        if (context.connectDevice)
+        {
+            context.workflow.resetWaitConnectState();
+            context.connectDevice(deviceIndex, context.baseAddr + deviceIndex);
+            state = 3;
+            return;
+        }
+
         context.verifyData(false);
         context.workflow.resetWriteCalibState();
+        context.workflow.resetWaitConnectState();
         context.workflow.resumePollingFromStart();
         return;
     }
 
-    if (state == 0)
+    if (state == 3)
     {
-        context.requestData(deviceIndex);
-        ++state;
+        if (currentState.Busy)
+            return;
+
+        if (currentState.Connected)
+        {
+            context.workflow.resetWaitConnectState();
+            context.requestData(deviceIndex);
+            state = 1;
+            return;
+        }
+
+        if (context.workflow.state.waitConnectTicks < kCalibConnectRetryAttempts && context.connectDevice)
+        {
+            ++context.workflow.state.waitConnectTicks;
+            context.connectDevice(deviceIndex, context.baseAddr + deviceIndex);
+            return;
+        }
+
+        context.verifyData(false);
+        context.workflow.resetWriteCalibState();
+        context.workflow.resetWaitConnectState();
+        context.workflow.resumePollingFromStart();
         return;
     }
+
+    if (state != 1)
+        return;
 
     if (currentState.Busy)
         return;
 
     context.workflow.resetWriteCalibState();
+    context.workflow.resetWaitConnectState();
     const bool noError = currentState.NoError;
     auto buffer = noError ? context.getResult(deviceIndex) : nullptr;
     if (buffer != nullptr)
@@ -160,7 +203,15 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
             if (context.getState(deviceIndex).Connected)
             {
                 context.requestData(deviceIndex);
-                ++state;
+                state = 1;
+                return;
+            }
+
+            if (context.connectDevice)
+            {
+                context.workflow.resetWaitConnectState();
+                context.connectDevice(deviceIndex, context.baseAddr + deviceIndex);
+                state = 3;
                 return;
             }
 
@@ -178,45 +229,91 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         return;
     }
 
-    if (state == 1)
+    if (state == 3)
     {
-        if (context.getState(deviceIndex).Busy)
+        const auto currentDeviceState = context.getState(deviceIndex);
+        if (currentDeviceState.Busy)
             return;
 
-        ++state;
-        if (context.getState(deviceIndex).NoError)
+        if (currentDeviceState.Connected)
         {
-            auto buffer = context.getResult(deviceIndex);
-            if (buffer == nullptr)
-            {
-                context.onDataSent(QString("Датчик %1 не найден ").arg(context.baseAddr + deviceIndex), false);
-            }
-            else
-            {
-                const auto gasMixValues = context.gasMixValuesForSensor(buffer->Type.SensorType);
-                const bool sent = applyCalibrationByGasMix(
-                    context.currentGasMix,
-                    buffer->Type.SensorType,
-                    gasMixValues,
-                    context.orgId,
-                    context.setGasMix1,
-                    context.setGasMix2,
-                    context.setGasMix3,
-                    deviceIndex);
-                if (!sent)
-                    context.onDataSent(QString("Невозможно градуировать датчик %1 выбранным ПГС")
-                        .arg(context.baseAddr + deviceIndex), false);
-            }
+            context.workflow.resetWaitConnectState();
+            context.requestData(deviceIndex);
+            state = 1;
+            return;
         }
-        else
+
+        if (context.workflow.state.waitConnectTicks < kCalibConnectRetryAttempts && context.connectDevice)
+        {
+            ++context.workflow.state.waitConnectTicks;
+            context.connectDevice(deviceIndex, context.baseAddr + deviceIndex);
+            return;
+        }
+
+        context.workflow.resetWaitConnectState();
+        context.onDataSent(QString("Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
+        state = 0;
+        return;
+    }
+
+    if (state == 1)
+    {
+        const auto deviceState = context.getState(deviceIndex);
+        if (deviceState.Busy)
+            return;
+
+        if (!deviceState.NoError)
         {
             context.onDataSent(QString("Датчик %1 не найден ").arg(context.baseAddr + deviceIndex), false);
+            state = 0;
+            return;
+        }
+
+        auto buffer = context.getResult(deviceIndex);
+        if (buffer == nullptr)
+        {
+            context.onDataSent(QString("Датчик %1 не найден ").arg(context.baseAddr + deviceIndex), false);
+            state = 0;
+            return;
+        }
+
+        const auto gasMixValues = context.gasMixValuesForSensor(buffer->Type.SensorType);
+        const bool sent = applyCalibrationByGasMix(
+            context.currentGasMix,
+            buffer->Type.SensorType,
+            gasMixValues,
+            context.orgId,
+            context.setGasMix1,
+            context.setGasMix2,
+            context.setGasMix3,
+            deviceIndex);
+        if (!sent)
+        {
+            context.onDataSent(QString("Невозможно градуировать датчик %1 выбранным ПГС")
+                .arg(context.baseAddr + deviceIndex), false);
+            state = 0;
+            return;
+        }
+
+        context.workflow.resetWaitWriteState();
+        state = 2;
+        return;
+    }
+
+    const auto writeState = context.getState(deviceIndex);
+    if (writeState.Busy)
+    {
+        if (++context.workflow.state.waitWriteOkTicks > kCalibWriteWaitMaxTicks)
+        {
+            context.workflow.resetWaitWriteState();
+            context.onDataSent("Ошибка подтверждения от датчика " + QString::number(context.baseAddr + deviceIndex), false);
             state = 0;
         }
         return;
     }
 
-    if (context.getState(deviceIndex).NoError)
+    context.workflow.resetWaitWriteState();
+    if (writeState.lastWriteResult == domain::DeviceOpResult::Success)
         context.onDataSent("Отградуирован датчик " + QString::number(context.baseAddr + deviceIndex), true);
     else
         context.onDataSent("Ошибка подтверждения от датчика " + QString::number(context.baseAddr + deviceIndex), false);
