@@ -178,6 +178,9 @@ set(SGITEM_HEADERS
     domain/sgitemdata.h
     protocol/sgitemprotocol.h
     protocol/modbusencrypt.h
+    protocol/crc16.h
+    protocol/diffiehellman.h
+    protocol/teacipher.h
     protocol/modbusprotocol.h
     protocol/legacyprotocol.h
     protocol/protocolregistry.h

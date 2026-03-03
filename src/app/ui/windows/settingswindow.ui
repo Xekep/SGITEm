@@ -10,7 +10,7 @@
     <x>0</x>
     <y>0</y>
     <width>280</width>
-    <height>250</height>
+    <height>220</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -65,16 +65,6 @@
          </property>
         </widget>
        </item>
-       <item>
-        <widget class="QCheckBox" name="signalStatsCheckBox">
-         <property name="text">
-          <string>Сбор статистики опроса (колонка Сигнал)</string>
-         </property>
-         <property name="checked">
-          <bool>true</bool>
-         </property>
-        </widget>
-       </item>
       </layout>
      </widget>
     </item>
@@ -104,7 +94,6 @@
  <tabstops>
   <tabstop>PortsComboBox</tabstop>
   <tabstop>legacyProtocolCheckBox</tabstop>
-  <tabstop>signalStatsCheckBox</tabstop>
  </tabstops>
  <resources/>
  <connections/>

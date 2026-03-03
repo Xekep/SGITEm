@@ -10,6 +10,7 @@
 #include <iomanip>
 #include <QtEndian>
 #include "protocol/modbusencrypt.h"
+#include "protocol/crc16.h"
 #include "device/port.h"
 
 namespace protocol
@@ -17,11 +18,11 @@ namespace protocol
 enum Err { NoError, TimeoutError, CRCError, ReadError, WriteError };
 enum State { NotConnected, HandShake1, HandShake2, NowConnected };
 
-#define WriteMultipleHoldingRegisters 0x10
-#define WriteSingleHoldingRegister 0x06
-#define ReadHoldingRegisters 0x03
-#define Exception 0x80
-#define ModbusMinFrameSize 5
+inline constexpr uint8_t kWriteMultipleHoldingRegisters = 0x10;
+inline constexpr uint8_t kWriteSingleHoldingRegister = 0x06;
+inline constexpr uint8_t kReadHoldingRegisters = 0x03;
+inline constexpr uint8_t kException = 0x80;
+inline constexpr int kModbusMinFrameSize = 5;
 
 #define MB_FLAG_NOWAITINGRESPONSE 0b1
 #define MB_FLAG_NOENCRYPTION 0b10
@@ -54,20 +55,16 @@ private:
     QByteArray resultBuffer;
     QByteArray request;
     QTimer timer;
-    QTimer timerSend;
     uint timerCounter;
     const uint timerTimeout = 100;
     uint currentTimeout;
-    uint readtimeout = 700;
-    uint writetimeout = 700; // может быть отказаться ?
+    uint requestTimeoutMs = 700;
     uint numberOfRetries = 1;
     uint errCode = NoError;
     uint currentRetry;
     ModbusEncrypt encrypt;
     uint state = NotConnected;
     uint8_t slaveAddr = 0;
-
-    uint16_t crc16(const QByteArray& buffer);
     void SendRequest(int flags = 0);
     void Handshake1();
     void Handshake2();
@@ -88,3 +85,4 @@ signals:
 } // namespace protocol
 
 #endif // MODBUSPROTOCOL_H
+
