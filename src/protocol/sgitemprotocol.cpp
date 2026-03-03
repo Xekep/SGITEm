@@ -302,12 +302,8 @@ bool SgitemProtocol::EnsureLegacyWriteDataReady()
             EmitWriteFailure();
             return false;
         }
-
-        if (data.Nnum != slaveAddr)
-        {
-            EmitWriteFailure();
-            return false;
-        }
+        // data.Nnum can intentionally differ from slaveAddr when user writes
+        // a new network address to a legacy device.
     }
 
     if (!hasFreshLegacyRawPayload || legacyRawPayload.size() != 90)
