@@ -113,27 +113,29 @@ app::core::points_arr buildCh4ModelLine(const domain::SgitemData& data)
 
 app::core::points_arr buildCh4TempCompLineRaw(const domain::SgitemData& data)
 {
-    const double t0 = data.tcT0;
-    const double t1 = data.tcT1;
-    const double t2 = data.tcT2;
-    const double t3 = std::max(t2 + 10.0, 60.0);
-    const double c0 = static_cast<float>(data.tcC0);
-    const double c1 = static_cast<float>(data.tcC1);
-    const double c2 = static_cast<float>(data.tcC2);
-    const double c3 = static_cast<float>(data.tcC3);
+    const double t1 = data.tcT0;
+    const double t2 = data.tcT1;
+    const double t3 = data.tcT2;
+    const double tMax = std::max(t3 + 10.0, 60.0);
+    const double k1 = static_cast<float>(data.tcC0);
+    const double k2 = static_cast<float>(data.tcC1);
+    const double k3 = static_cast<float>(data.tcC2);
+    const double k4 = static_cast<float>(data.tcC3);
 
     app::core::points_arr points;
     points.color = QColor(214, 48, 49);
     points.name = "Термокомпенсация";
     points.useSecondaryAxes = true;
-    points.points << QPointF(0.0, c0)
-                 << QPointF(t0, c0)
-                 << QPointF(t0, c1)
-                 << QPointF(t1, c1)
-                 << QPointF(t1, c2)
-                 << QPointF(t2, c2)
-                 << QPointF(t2, c3)
-                 << QPointF(t3, c3);
+    // Step law:
+    // K4 for T < T1; K1 for T >= T1; K2 for T >= T2; K3 for T >= T3.
+    points.points << QPointF(0.0, k4)
+                 << QPointF(t1, k4)
+                 << QPointF(t1, k1)
+                 << QPointF(t2, k1)
+                 << QPointF(t2, k2)
+                 << QPointF(t3, k2)
+                 << QPointF(t3, k3)
+                 << QPointF(tMax, k3);
     points.markerOffset = 1;
     const int markerCount = static_cast<int>(points.points.size()) - 2;
     points.markerCount = std::max(0, markerCount);
