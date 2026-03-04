@@ -115,11 +115,10 @@ void PlotWidget::paintEvent(QPaintEvent* event)
 
     p.setPen(QPen(Qt::black, 1));
     p.drawLine(QPointF(axisXPos, area.top()), QPointF(axisXPos, area.bottom()));
-    p.drawLine(QPointF(area.left(), axisYPos), QPointF(area.right(), axisYPos));
 
     p.setPen(Qt::black);
     p.drawText(QRectF(area.left(), area.bottom() + 12, area.width(), 16), Qt::AlignCenter, axisXLabel);
-    p.drawText(QRectF(4, area.top() - 2, 34, 16), Qt::AlignLeft, axisYLabel);
+    p.drawText(QRectF(2, area.top(), 38, area.height()), Qt::AlignCenter, axisYLabel);
 
     if (secondaryAxesEnabled)
     {
@@ -128,12 +127,9 @@ void PlotWidget::paintEvent(QPaintEvent* event)
         p.drawLine(QPointF(area.right(), area.top()), QPointF(area.right(), area.bottom()));
 
         p.drawText(QRectF(area.left(), 4, area.width(), 14), Qt::AlignCenter, secondaryXLabel);
-        p.drawText(QRectF(area.right() + 8, area.top() - 2, 30, 16), Qt::AlignLeft, secondaryYLabel);
+        p.drawText(QRectF(area.right() + 8, area.top(), 36, area.height()), Qt::AlignCenter, secondaryYLabel);
 
-        p.drawText(QPointF(area.left() + 2, area.top() - 6), QString::number(secondaryXMin, 'f', 1));
-        p.drawText(QPointF(area.right() - 34, area.top() - 6), QString::number(secondaryXMax, 'f', 1));
-        p.drawText(QPointF(area.right() + 8, area.bottom() + 4), QString::number(secondaryYMin, 'f', 3));
-        p.drawText(QPointF(area.right() + 8, area.top() + 10), QString::number(secondaryYMax, 'f', 3));
+        // Do not show axis min/max values when there are no actual points at those bounds.
     }
 
     for (const points_arr& line : lines)

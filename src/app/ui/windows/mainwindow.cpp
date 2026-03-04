@@ -2598,6 +2598,15 @@ void MainWindow::handlePollingDataSuccess(int tabIndex,
         [this](int absoluteAddr, const domain::SgitemData& rowData, const device::DeviceCapabilities& rowCaps) {
             appendTrendSample(absoluteAddr, rowData);
             updateOpenSystemInfoWindow(absoluteAddr, rowData, rowCaps);
+            app::ui::services::TempCompChartService::Context chartContext;
+            chartContext.parent = this;
+            chartContext.absoluteAddr = absoluteAddr;
+            chartContext.portOpen = deviceBackend->IsPortOpen();
+            chartContext.connected = true;
+            chartContext.data = &rowData;
+            chartContext.capabilities = rowCaps;
+            chartContext.createIfMissing = false;
+            tempCompChartService.ShowFromContext(chartContext);
         },
         [this]() { setResponseOk(); }
     };
@@ -3124,14 +3133,17 @@ void MainWindow::showTempCompChartForRow(int row)
     if (row < 0 || row >= kWorkDeviceCount || row >= static_cast<int>(sgitemArr.size()))
         return;
 
+    const int absoluteAddr = pollBaseAddressCurrent + row;
     const auto state = sgitemArr.at(row)->GetState();
     auto data = sgitemArr.at(row)->Result();
     app::ui::services::TempCompChartService::Context context;
     context.parent = this;
+    context.absoluteAddr = absoluteAddr;
     context.portOpen = deviceBackend->IsPortOpen();
     context.connected = state.Connected;
     context.data = data.get();
     context.capabilities = sgitemArr.at(row)->Capabilities();
+    context.createIfMissing = true;
     tempCompChartService.ShowFromContext(context);
 }
 

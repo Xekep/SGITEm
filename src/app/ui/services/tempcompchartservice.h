@@ -4,7 +4,17 @@
 #include "device/devicesession.h"
 #include "domain/sgitemdata.h"
 
+#include <unordered_map>
+
+class QDialog;
+class QLabel;
+class QVBoxLayout;
 class QWidget;
+
+namespace app::core
+{
+class Chart;
+}
 
 namespace app::ui::services
 {
@@ -14,13 +24,35 @@ public:
     struct Context
     {
         QWidget* parent = nullptr;
+        int absoluteAddr = -1;
         bool portOpen = false;
         bool connected = false;
         const domain::SgitemData* data = nullptr;
         device::DeviceCapabilities capabilities;
+        bool createIfMissing = true;
     };
 
-    void ShowFromContext(const Context& context) const;
+    void ShowFromContext(const Context& context);
+
+private:
+    struct WindowState
+    {
+        QDialog* dialog = nullptr;
+        QLabel* title = nullptr;
+        QLabel* legend = nullptr;
+        QLabel* modelCoeff = nullptr;
+        QLabel* tempCoeff = nullptr;
+        QWidget* chartHost = nullptr;
+        app::core::Chart* chart = nullptr;
+    };
+
+    WindowState* ensureWindow(const Context& context, bool isCh4);
+    void rebuildChart(WindowState& windowState,
+                      const domain::SgitemData& data,
+                      bool isCh4,
+                      const device::DeviceCapabilities& caps) const;
+
+    std::unordered_map<int, WindowState> windows_;
 };
 } // namespace app::ui::services
 

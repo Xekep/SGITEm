@@ -126,7 +126,6 @@ app::core::points_arr buildCh4TempCompLineRaw(const domain::SgitemData& data)
     points.color = QColor(214, 48, 49);
     points.name = "Термокомпенсация";
     points.useSecondaryAxes = true;
-    // Step characteristic K(T): horizontal segments with vertical jumps at T0/T1/T2.
     points.points << QPointF(0.0, c0)
                  << QPointF(t0, c0)
                  << QPointF(t0, c1)
@@ -135,7 +134,6 @@ app::core::points_arr buildCh4TempCompLineRaw(const domain::SgitemData& data)
                  << QPointF(t2, c2)
                  << QPointF(t2, c3)
                  << QPointF(t3, c3);
-    // Hide extrapolated edge points on K(T) axes: first (T=0) and last (T=t3).
     points.markerOffset = 1;
     const int markerCount = static_cast<int>(points.points.size()) - 2;
     points.markerCount = std::max(0, markerCount);
@@ -173,93 +171,120 @@ app::core::points_arr mapSecondaryLineToPrimary(
 }
 } // namespace
 
-void TempCompChartService::ShowFromContext(const Context& context) const
+TempCompChartService::WindowState* TempCompChartService::ensureWindow(const Context& context, bool isCh4)
 {
-    if (!context.portOpen)
-    {
-        QMessageBox::information(context.parent, nullptr, "Порт не открыт. Запустите опрос.");
-        return;
-    }
-    if (!context.connected || context.data == nullptr)
-    {
-        QMessageBox::information(context.parent, nullptr,
-                                 "Нет данных для построения характеристики. Сначала прочитайте настройки.");
-        return;
-    }
+    if (context.absoluteAddr < 0)
+        return nullptr;
 
-    const auto& data = *context.data;
-    const bool isCh4 = data.Type.SensorType == FLAG_CH4_TYPE;
-    const bool hasModel = (data.PGS0 != 0 || data.PGS1 != 0 || data.PGS2 != 0);
+    auto it = windows_.find(context.absoluteAddr);
+    if (it != windows_.end() && it->second.dialog != nullptr)
+        return &it->second;
 
-    app::core::points_arr modelLine = isCh4 ? buildCh4ModelLine(data) : buildCoModelLine(data);
-    if (!hasModel || modelLine.points.size() < 2)
-    {
-        QMessageBox::information(context.parent, nullptr, "Недостаточно данных для построения характеристики.");
-        return;
-    }
+    if (!context.createIfMissing)
+        return nullptr;
 
-    auto* dialog = new QDialog(context.parent);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
-    windowchrome::applyNoMaximizeButtons(dialog, false);
-    dialog->setWindowTitle("Характеристика");
-    dialog->resize(860, 520);
+    WindowState state;
+    state.dialog = new QDialog(context.parent);
+    state.dialog->setAttribute(Qt::WA_DeleteOnClose);
+    windowchrome::applyNoMaximizeButtons(state.dialog, false);
+    state.dialog->resize(860, 520);
 
-    auto* layout = new QVBoxLayout(dialog);
+    auto* layout = new QVBoxLayout(state.dialog);
     layout->setContentsMargins(8, 8, 8, 8);
     layout->setSpacing(6);
 
-    auto* title = new QLabel(isCh4 ? "Характеристика CH4" : "Характеристика CO", dialog);
-    layout->addWidget(title);
+    state.title = new QLabel(isCh4 ? "Характеристика CH4" : "Характеристика CO", state.dialog);
+    layout->addWidget(state.title);
 
-    auto* legend = new QLabel(dialog);
-    if (isCh4)
+    state.legend = new QLabel(state.dialog);
+    layout->addWidget(state.legend);
+
+    state.modelCoeff = new QLabel(state.dialog);
+    layout->addWidget(state.modelCoeff);
+
+    state.tempCoeff = new QLabel(state.dialog);
+    layout->addWidget(state.tempCoeff);
+
+    state.chartHost = new QWidget(state.dialog);
+    layout->addWidget(state.chartHost, 1);
+
+    state.chart = new app::core::Chart(state.chartHost);
+
+    windows_[context.absoluteAddr] = state;
+    QObject::connect(state.dialog, &QObject::destroyed, [this, key = context.absoluteAddr]() {
+        windows_.erase(key);
+    });
+
+    return &windows_[context.absoluteAddr];
+}
+
+void TempCompChartService::rebuildChart(WindowState& windowState,
+                                        const domain::SgitemData& data,
+                                        bool isCh4,
+                                        const device::DeviceCapabilities&) const
+{
+    if (windowState.dialog == nullptr || windowState.chart == nullptr)
+        return;
+
+    windowState.dialog->setWindowTitle(
+        QString("Характеристика - датчик %1 (SN %2)")
+            .arg(data.Nnum)
+            .arg(data.Snum));
+
+    if (windowState.title != nullptr)
+        windowState.title->setText(isCh4 ? "Характеристика CH4" : "Характеристика CO");
+
+    if (windowState.legend != nullptr)
     {
-        legend->setText("<span style='color:#1f618d;'>■ Модель C(U)</span>   "
-                        "<span style='color:#d63031;'>■ Термокомпенсация K(T)</span>");
+        if (isCh4)
+        {
+            windowState.legend->setText("<span style='color:#1f618d;'>■ Модель C(U)</span>   "
+                                        "<span style='color:#d63031;'>■ Термокомпенсация K(T)</span>");
+        }
+        else
+        {
+            windowState.legend->setText("<span style='color:#1f618d;'>■ Модель C(U)</span>");
+        }
     }
-    else
+
+    if (windowState.modelCoeff != nullptr)
     {
-        legend->setText("<span style='color:#1f618d;'>■ Модель C(U)</span>");
+        windowState.modelCoeff->setText(
+            isCh4 ? QString("Коэффициенты модели: A1=%1, B1=%2, A2=%3, B2=%4")
+                         .arg(fixedToString(data.A1))
+                         .arg(fixedToString(data.B1))
+                         .arg(fixedToString(data.A2))
+                         .arg(fixedToString(data.B2))
+                  : QString("Коэффициенты модели: A1=%1, B1=%2")
+                        .arg(fixedToString(data.A1))
+                        .arg(fixedToString(data.B1)));
     }
-    layout->addWidget(legend);
 
-    auto* modelCoeff = new QLabel(
-        isCh4 ? QString("Коэффициенты модели: A1=%1, B1=%2, A2=%3, B2=%4")
-                     .arg(fixedToString(data.A1))
-                     .arg(fixedToString(data.B1))
-                     .arg(fixedToString(data.A2))
-                     .arg(fixedToString(data.B2))
-              : QString("Коэффициенты модели: A1=%1, B1=%2")
-                    .arg(fixedToString(data.A1))
-                    .arg(fixedToString(data.B1)),
-        dialog);
-    layout->addWidget(modelCoeff);
-
-    if (isCh4)
+    if (windowState.tempCoeff != nullptr)
     {
-        auto* tempCoeff = new QLabel(
-            QString("Коэффициенты термокомпенсации: C0=%1, C1=%2, C2=%3, C3=%4; T0=%5, T1=%6, T2=%7")
-                .arg(fixedToString(data.tcC0))
-                .arg(fixedToString(data.tcC1))
-                .arg(fixedToString(data.tcC2))
-                .arg(fixedToString(data.tcC3))
-                .arg(data.tcT0)
-                .arg(data.tcT1)
-                .arg(data.tcT2),
-            dialog);
-        layout->addWidget(tempCoeff);
+        windowState.tempCoeff->setVisible(isCh4);
+        if (isCh4)
+        {
+            windowState.tempCoeff->setText(
+                QString("Коэффициенты термокомпенсации: C0=%1, C1=%2, C2=%3, C3=%4; T0=%5, T1=%6, T2=%7")
+                    .arg(fixedToString(data.tcC0))
+                    .arg(fixedToString(data.tcC1))
+                    .arg(fixedToString(data.tcC2))
+                    .arg(fixedToString(data.tcC3))
+                    .arg(data.tcT0)
+                    .arg(data.tcT1)
+                    .arg(data.tcT2));
+        }
     }
 
-    auto* chartHost = new QWidget(dialog);
-    layout->addWidget(chartHost, 1);
+    app::core::points_arr modelLine = isCh4 ? buildCh4ModelLine(data) : buildCoModelLine(data);
 
-    auto* chart = new app::core::Chart(chartHost);
-    chart->Clear();
-    chart->SetAxesOnMax(false);
-    chart->SetAxisLabels("U, В", "C");
-    chart->SetShowPointLabels(true);
-    chart->SetSecondaryAxes(false, "", "", 0.0, 1.0, 0.0, 1.0);
-    chart->AddLine(modelLine);
+    windowState.chart->Clear();
+    windowState.chart->SetAxesOnMax(false);
+    windowState.chart->SetAxisLabels("U, В", isCh4 ? "C, об.%" : "C, ppm");
+    windowState.chart->SetShowPointLabels(true);
+    windowState.chart->SetSecondaryAxes(false, "", "", 0.0, 1.0, 0.0, 1.0);
+    windowState.chart->AddLine(modelLine);
 
     if (isCh4)
     {
@@ -268,16 +293,54 @@ void TempCompChartService::ShowFromContext(const Context& context) const
         const PlotRange tempRange = withYPadding(computeRange(tempRaw.points));
         const app::core::points_arr tempMapped = mapSecondaryLineToPrimary(tempRaw, tempRange, modelRange);
 
-        chart->AddLine(tempMapped);
-        chart->SetSecondaryAxes(true, "T, °C", "K", tempRange.minX, tempRange.maxX, tempRange.minY, tempRange.maxY);
-        chart->SetToolTip("Синий: модель C(U). Красный: термокомпенсация K(T). Оси K(T): справа/сверху.");
+        windowState.chart->AddLine(tempMapped);
+        windowState.chart->SetSecondaryAxes(true, "T, °C", "K", tempRange.minX, tempRange.maxX, tempRange.minY, tempRange.maxY);
+        windowState.chart->SetToolTip("Синий: модель C(U). Красный: термокомпенсация K(T). Оси K(T): справа/сверху.");
     }
     else
     {
-        chart->SetToolTip("Модельная характеристика CO: C(U)");
+        windowState.chart->SetToolTip("Модельная характеристика CO: C(U)");
     }
 
-    chart->SetVisible(true);
-    dialog->show();
+    windowState.chart->SetVisible(true);
+}
+
+void TempCompChartService::ShowFromContext(const Context& context)
+{
+    if (!context.portOpen)
+    {
+        if (context.createIfMissing)
+            QMessageBox::information(context.parent, nullptr, "Порт не открыт. Запустите опрос.");
+        return;
+    }
+    if (!context.connected || context.data == nullptr)
+    {
+        if (context.createIfMissing)
+            QMessageBox::information(context.parent, nullptr,
+                                     "Нет данных для построения характеристики. Сначала прочитайте настройки.");
+        return;
+    }
+
+    const auto& data = *context.data;
+    const bool isCh4 = data.Type.SensorType == FLAG_CH4_TYPE;
+    const bool hasModel = (data.PGS0 != 0 || data.PGS1 != 0 || data.PGS2 != 0);
+    if (!hasModel)
+    {
+        if (context.createIfMissing)
+            QMessageBox::information(context.parent, nullptr, "Недостаточно данных для построения характеристики.");
+        return;
+    }
+
+    WindowState* windowState = ensureWindow(context, isCh4);
+    if (windowState == nullptr)
+        return;
+
+    rebuildChart(*windowState, data, isCh4, context.capabilities);
+    if (windowState->dialog != nullptr && context.createIfMissing)
+    {
+        windowState->dialog->show();
+        windowState->dialog->raise();
+        windowState->dialog->activateWindow();
+    }
 }
 } // namespace app::ui::services
