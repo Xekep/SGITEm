@@ -42,7 +42,7 @@ private:
     QByteArray request;
     uint errCode = LegacyNoError;
     uint readTimeout = 700;
-    uint numberOfRetries = 0;
+    uint numberOfRetries = 1;
     uint currentRetry = 0;
     uint timerCounter = 0;
     const uint timerStep = 100;

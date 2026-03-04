@@ -6,6 +6,7 @@ bool SerialPort::Open(const QString comPort, uint baudRate)
 {
     serial.setPortName(comPort);
     serial.setBaudRate(baudRate);
+    serial.setDataBits(QSerialPort::Data8);
     serial.setStopBits(QSerialPort::OneStop);
     serial.setParity(QSerialPort::EvenParity);
     if(serial.open(QIODevice::ReadWrite))

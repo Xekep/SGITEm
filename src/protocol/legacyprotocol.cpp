@@ -50,6 +50,15 @@ QString toHex(const QByteArray& data)
     return QString::fromLatin1(data.toHex(' ').toUpper());
 }
 
+QString toHexPreview(const QByteArray& data, int maxBytes = 64)
+{
+    if (data.isEmpty())
+        return QString();
+    if (data.size() <= maxBytes)
+        return toHex(data);
+    return toHex(data.left(maxBytes)) + QString(" ...(+%1b)").arg(data.size() - maxBytes);
+}
+
 void traceLog(const QString& line)
 {
     static QMutex mutex;
@@ -289,12 +298,27 @@ void LegacyProtocol::SendRequest()
 
 bool LegacyProtocol::TryParseFrame()
 {
+    enum class ParseTryResult
+    {
+        Accepted,
+        NeedMore,
+        Rejected
+    };
+
     while (true)
     {
+        int droppedNoise = 0;
         while (!responseBuffer.isEmpty() &&
                static_cast<uint8_t>(responseBuffer.at(0)) != kMagicNumber)
         {
             responseBuffer.remove(0, 1);
+            ++droppedNoise;
+        }
+        if (droppedNoise > 0)
+        {
+            traceLog(QString("parse read: dropped_noise=%1 remain=%2")
+                         .arg(droppedNoise)
+                         .arg(toHexPreview(responseBuffer)));
         }
 
         if (responseBuffer.size() < 4)
@@ -307,37 +331,93 @@ bool LegacyProtocol::TryParseFrame()
         const bool addressMatches = (requestedAddr == 0) || (addr == requestedAddr) || (addr == 0);
         if (!addressMatches)
         {
+            traceLog(QString("parse read reject: addr mismatch requested=%1 frameAddr=%2 frame=%3")
+                         .arg(requestedAddr)
+                         .arg(addr)
+                         .arg(toHexPreview(responseBuffer)));
             responseBuffer.remove(0, 1);
             continue;
         }
 
-        auto tryParseWith = [this, addr](int headerSize, uint8_t len) -> bool
+        auto tryParseWith = [this, addr](int headerSize, uint8_t len, QString& rejectReason) -> ParseTryResult
         {
             if (len < kLegacyReadPayloadMin || len > kLegacyReadPayloadMax)
-                return false;
+            {
+                rejectReason = QString("len out of range len=%1 header=%2").arg(len).arg(headerSize);
+                return ParseTryResult::Rejected;
+            }
             const int frameSize = headerSize + static_cast<int>(len);
             if (responseBuffer.size() < frameSize)
-                return false;
+            {
+                rejectReason = QString("need more bytes len=%1 header=%2 have=%3 need=%4")
+                                   .arg(len)
+                                   .arg(headerSize)
+                                   .arg(responseBuffer.size())
+                                   .arg(frameSize);
+                return ParseTryResult::NeedMore;
+            }
 
             const QByteArray payload = responseBuffer.mid(headerSize, len);
             if (!isLikelyLegacyPayload(payload, requestedAddr, addr))
-                return false;
+            {
+                const int netAddr = (payload.size() > 80) ? static_cast<uint8_t>(payload.at(80)) : -1;
+                rejectReason = QString("payload check failed req=%1 frameAddr=%2 payloadNet=%3 payload=%4")
+                                   .arg(requestedAddr)
+                                   .arg(addr)
+                                   .arg(netAddr)
+                                   .arg(toHexPreview(payload));
+                return ParseTryResult::Rejected;
+            }
 
             resultBuffer = payload;
             responseBuffer.remove(0, frameSize);
             errCode = LegacyNoError;
-            return true;
+            traceLog(QString("parse read ok: header=%1 len=%2 payloadNet=%3")
+                         .arg(headerSize)
+                         .arg(len)
+                         .arg((payload.size() > 80) ? static_cast<uint8_t>(payload.at(80)) : -1));
+            return ParseTryResult::Accepted;
         };
 
         const uint8_t lenShort = static_cast<uint8_t>(responseBuffer.at(3));
-        if (tryParseWith(4, lenShort))
+        QString shortReject;
+        const ParseTryResult shortResult = tryParseWith(4, lenShort, shortReject);
+        if (shortResult == ParseTryResult::Accepted)
             return true;
 
+        ParseTryResult extResult = ParseTryResult::Rejected;
+        QString extReject;
         if (responseBuffer.size() >= 5)
         {
             const uint8_t lenExtended = static_cast<uint8_t>(responseBuffer.at(4));
-            if (tryParseWith(5, lenExtended))
+            extResult = tryParseWith(5, lenExtended, extReject);
+            if (extResult == ParseTryResult::Accepted)
                 return true;
+        }
+
+        // Key for fragmented converters: do not shift frame start when we only
+        // miss tail bytes of an otherwise valid frame. Wait for next readyRead.
+        if (shortResult == ParseTryResult::NeedMore || extResult == ParseTryResult::NeedMore)
+        {
+            traceLog(QString("parse read reject: short=[%1], extended=[%2], frame=%3")
+                         .arg(shortReject)
+                         .arg(extReject)
+                         .arg(toHexPreview(responseBuffer)));
+            return false;
+        }
+
+        if (responseBuffer.size() >= 5)
+        {
+            traceLog(QString("parse read reject: short=[%1], extended=[%2], frame=%3")
+                         .arg(shortReject)
+                         .arg(extReject)
+                         .arg(toHexPreview(responseBuffer)));
+        }
+        else
+        {
+            traceLog(QString("parse read reject: short=[%1], frame=%2")
+                         .arg(shortReject)
+                         .arg(toHexPreview(responseBuffer)));
         }
 
         responseBuffer.remove(0, 1);
@@ -381,10 +461,15 @@ void LegacyProtocol::ReadyRead()
 
     const QByteArray chunk = port->ReadAll();
     responseBuffer.append(chunk);
-    if (writeMode && !chunk.isEmpty())
+    if (!chunk.isEmpty())
     {
-        traceLog(QString("rx op=%1 addr=%2 chunk=%3").arg(writeOpName).arg(requestedAddr).arg(toHex(chunk)));
-        qInfo().noquote() << "[legacy rx]" << writeOpName << "addr" << requestedAddr << "chunk" << toHex(chunk);
+        traceLog(QString("rx op=%1 addr=%2 bytes=%3 chunk=%4")
+                     .arg(writeOpName)
+                     .arg(requestedAddr)
+                     .arg(chunk.size())
+                     .arg(toHexPreview(chunk)));
+        if (writeMode)
+            qInfo().noquote() << "[legacy rx]" << writeOpName << "addr" << requestedAddr << "chunk" << toHex(chunk);
     }
 
     if ((!writeMode && TryParseFrame()) || (writeMode && TryParseWriteAck()))
@@ -430,7 +515,7 @@ void LegacyProtocol::Timeout()
                  .arg(writeOpName)
                  .arg(requestedAddr)
                  .arg(currentRetry)
-                 .arg(toHex(responseBuffer)));
+                 .arg(toHexPreview(responseBuffer)));
     if (writeMode)
         emit WriteFinished(false);
     else
