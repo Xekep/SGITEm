@@ -18,7 +18,9 @@ public:
         QTableWidget* table = nullptr;
         QPoint pos;
         uint serial = 0;
+        bool canShowTempCompChart = false;
         bool canShowSystemInfo = false;
+        std::function<void(int)> onShowTempCompChart;
         std::function<void(int)> onShowSystemInfo;
         std::function<void(uint)> onResetDevice;
     };

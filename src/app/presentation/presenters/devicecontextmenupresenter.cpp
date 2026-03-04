@@ -22,12 +22,17 @@ std::optional<DeviceContextMenuPresenter::WorkAction> DeviceContextMenuPresenter
     title->setEnabled(false);
     menu.addSeparator();
 
+    QAction* showTempCompChart = nullptr;
+    if (context.canShowTempCompChart)
+        showTempCompChart = menu.addAction("Характеристика");
     QAction* showSystemInfo = nullptr;
     if (context.canShowSystemInfo)
         showSystemInfo = menu.addAction("Системная информация");
     QAction* resetDevice = menu.addAction("Сброс");
 
     QAction* selected = menu.exec(table->viewport()->mapToGlobal(localPos));
+    if (showTempCompChart != nullptr && selected == showTempCompChart)
+        return WorkAction::ShowTempCompChart;
     if (showSystemInfo != nullptr && selected == showSystemInfo)
         return WorkAction::ShowSystemInfo;
     if (selected == resetDevice)

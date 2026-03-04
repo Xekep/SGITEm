@@ -16,19 +16,20 @@ class LoadingWindow : public QDialog
     Q_OBJECT
 
 public:
-    explicit LoadingWindow(QWidget *parent = 0);
+    explicit LoadingWindow(int operationId, QWidget *parent = 0);
     ~LoadingWindow();
 
 private:
     Ui::LoadingWindow *ui;
     QMovie* movie;
+    int operationId = 0;
     void reject();
     bool canClose = false;
     uint countdown = 3;
     void timerEvent(QTimerEvent *e);
 
 public slots:
-    void verifyData(bool success);
+    void verifyData(int signalOperationId, bool success);
 };
 } // namespace app::ui
 

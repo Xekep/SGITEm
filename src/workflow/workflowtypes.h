@@ -28,6 +28,7 @@ enum Mode
 
 struct WorkflowState
 {
+    int uiOperationId = 0;
     int writeTempCount = 0;
     int writeTempState = 0;
     uint32_t writeCalibState = 0;

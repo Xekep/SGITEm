@@ -12,6 +12,7 @@ struct OperationRequest
 {
     app::workflow::Mode mode = app::workflow::Mode::SendRequestData;
     std::optional<uint32_t> deviceAddr;
+    int uiOperationId = 0;
 };
 
 class OperationQueueController

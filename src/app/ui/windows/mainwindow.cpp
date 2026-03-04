@@ -11,7 +11,6 @@
 #include <QStyledItemDelegate>
 #include <QStyle>
 #include <QDateTime>
-#include <QThread>
 #include <algorithm>
 #include <QSignalBlocker>
 #include <QScopedValueRollback>
@@ -165,8 +164,7 @@ constexpr int kStatusIndicatorOffGray = 78;
 
 MainWindow::MainWindow(QWidget *parent) :
     QMainWindow(parent),
-    ui(new Ui::MainWindow),
-    pollingFacade(pollingOrchestrationController)
+    ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
     lastTabIndex = ui->tabWidget->currentIndex();
@@ -335,7 +333,10 @@ MainWindow::MainWindow(QWidget *parent) :
     applyPolledDeviceCountToTables();
     syncExcludedRowInteractivity();
     updateCalibrateSelectedActionState();
-    connect(this, &MainWindow::dataSent, this, &MainWindow::showActionResultToast);
+    connect(this,
+            &MainWindow::dataSent,
+            this,
+            [this](int, const QString& text, bool success) { showActionResultToast(text, success); });
 
     if (primarySensorCombo != nullptr && primarySensorCombo->currentIndex() < 0)
         primarySensorCombo->setCurrentIndex(0);
@@ -417,6 +418,7 @@ void MainWindow::showWorkContextMenuForRow(int row, QTableWidget* table, const Q
     context.table = table;
     context.pos = pos;
     context.parent = this;
+    context.canShowTempCompChart = activate.HasAccess(app::core::access_keys::kTempComp);
     context.canShowSystemInfo = activate.HasAccess(app::core::access_keys::kSystemInfo);
     context.isExcluded = [this](int index) { return excluded.contains(index); };
     context.isConnected = [this](int index) { return sgitemArr.at(index)->GetState().Connected; };
@@ -426,6 +428,7 @@ void MainWindow::showWorkContextMenuForRow(int row, QTableWidget* table, const Q
             return std::nullopt;
         return data->Snum;
     };
+    context.onShowTempCompChart = [this](int targetRow) { showTempCompChartForRow(targetRow); };
     context.onShowSystemInfo = [this](int targetRow) { openSystemInfoWindowForRow(targetRow); };
     context.onResetDevice = [this](uint addr) { resetDeviceMenu(addr); };
     workTabController.HandleContextMenu(context);
@@ -470,9 +473,10 @@ void MainWindow::showCalibrationContextMenuForRow(int row, QTableWidget* table, 
             return;
         if (!isCalibrationEligibleRow(row))
             return;
+        const int operationId = allocateUiOperationId();
         workflow.resetWriteCalibState();
-        enqueueOperation(app::workflow::Mode::WriteCalib, static_cast<uint32_t>(row));
-        LoadingWindow* loading = new LoadingWindow(this);
+        enqueueOperation(app::workflow::Mode::WriteCalib, static_cast<uint32_t>(row), operationId);
+        LoadingWindow* loading = new LoadingWindow(operationId, this);
         loading->show();
     };
     context.onResetCalibration = [this](uint absoluteAddr) { resetCalibrationMenu(absoluteAddr); };
@@ -1084,26 +1088,6 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
             return;
         syncPrimarySettingsLegacyFromUnified(item->row());
         settingsTabChanged();
-    });
-
-    primarySettingsUnifiedTable->setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(primarySettingsUnifiedTable, &QTableWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
-        if (primarySettingsUnifiedTable == nullptr)
-            return;
-
-        auto* item = primarySettingsUnifiedTable->itemAt(pos);
-        if (item == nullptr)
-            return;
-
-        const int row = item->row();
-        if (row < kPrimaryRowTCompTemp1 || row > kPrimaryRowTCompCoeff4 || primarySettingsUnifiedTable->isRowHidden(row))
-            return;
-
-        QMenu menu(primarySettingsUnifiedTable);
-        QAction* showChartAction = menu.addAction("Показать график ТК");
-        QAction* selectedAction = menu.exec(primarySettingsUnifiedTable->viewport()->mapToGlobal(pos));
-        if (selectedAction == showChartAction)
-            showTempCompChartFromContext();
     });
 
     primarySettingsUnifiedTable->setMinimumHeight(380);
@@ -1925,6 +1909,25 @@ void MainWindow::updateSignalCell(QTableWidget* table, int row, int absoluteAddr
     if (table == nullptr || row < 0 || row >= table->rowCount())
         return;
 
+    const int activeCount = activePollDeviceCount();
+    if (row >= activeCount || excluded.contains(row))
+    {
+        const int signalColumn = signalColumnForTable(table);
+        if (signalColumn >= 0 && signalColumn < table->columnCount())
+        {
+            auto* item = table->item(row, signalColumn);
+            if (item == nullptr)
+            {
+                item = new QTableWidgetItem();
+                item->setTextAlignment(Qt::AlignCenter);
+                table->setItem(row, signalColumn, item);
+            }
+            item->setText(QString());
+            item->setToolTip(QString());
+        }
+        return;
+    }
+
     const int signalColumn = signalColumnForTable(table);
     if (signalColumn < 0 || signalColumn >= table->columnCount())
         return;
@@ -1967,13 +1970,13 @@ void MainWindow::refreshSignalCellsForCurrentRange()
                 table->setItem(row, signalColumn, item);
             }
 
-            if (row < activeCount)
+            if (row < activeCount && !excluded.contains(row))
             {
                 updateSignalCell(table, row, baseAddr + row);
             }
             else
             {
-                item->setText("-");
+                item->setText(QString());
                 item->setToolTip(QString());
             }
         }
@@ -2261,7 +2264,7 @@ MainWindow::makeSingleDeviceWriteContext()
         [this](int index) { return sgitemArr.at(index)->GetState(); },
         [](int) {},
         [](int, const domain::PrimarySettings&) {},
-        [this](bool success) { verifyData(success); },
+        [this](bool success) { emitVerifyDataForCurrentOperation(success); },
         [this]() { releaseExclusiveWriteWindow(); },
         [this](const QString& text) { setOperationPendingStatus(text); },
         [this]() { return isBusIdle(); }
@@ -2272,7 +2275,7 @@ bool MainWindow::prepareSingleDeviceWrite(bool requireExclusiveWindow)
 {
     if (workflow.deviceAddr >= static_cast<uint32_t>(sgitemArr.size()))
     {
-        verifyData(false);
+        emitVerifyDataForCurrentOperation(false);
         releaseExclusiveWriteWindow();
         workflow.resumePollingFromStart();
         return false;
@@ -2303,7 +2306,7 @@ void MainWindow::resetAllDevicesButton()
 {
     if (!deviceBackend->IsPortOpen())
     {
-        dataSent("Ошибка: COM-порт закрыт", false);
+        emit dataSent(0, "Ошибка: COM-порт закрыт", false);
         return;
     }
 
@@ -2416,7 +2419,7 @@ void MainWindow::handleSystemInfoContextAction(
     const int index = requestedAbsoluteAddr - baseAddr;
     if (index < 0 || index >= kWorkDeviceCount)
     {
-        dataSent("Адрес датчика вне диапазона текущего опроса", false);
+        emit dataSent(0, "Адрес датчика вне диапазона текущего опроса", false);
         return;
     }
 
@@ -2437,7 +2440,10 @@ void MainWindow::handleSystemInfoContextAction(
             return;
         if (!askConfirm("Сбросить градуировку " + deviceLabel + "?"))
             return;
-        enqueueOperation(app::workflow::Mode::ResetCalibration, static_cast<uint32_t>(index));
+        const int operationId = allocateUiOperationId();
+        enqueueOperation(app::workflow::Mode::ResetCalibration, static_cast<uint32_t>(index), operationId);
+        auto* loading = new LoadingWindow(operationId, this);
+        loading->show();
     }
     else if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetCounters)
     {
@@ -2445,7 +2451,10 @@ void MainWindow::handleSystemInfoContextAction(
             return;
         if (!askConfirm("Сбросить счетчики " + deviceLabel + "?"))
             return;
-        enqueueOperation(app::workflow::Mode::ResetCounters, static_cast<uint32_t>(index));
+        const int operationId = allocateUiOperationId();
+        enqueueOperation(app::workflow::Mode::ResetCounters, static_cast<uint32_t>(index), operationId);
+        auto* loading = new LoadingWindow(operationId, this);
+        loading->show();
     }
     else if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetLifetime)
     {
@@ -2453,15 +2462,16 @@ void MainWindow::handleSystemInfoContextAction(
             return;
         if (!askConfirm("Сбросить время жизни " + deviceLabel + "?"))
             return;
-        enqueueOperation(app::workflow::Mode::ResetTempData, static_cast<uint32_t>(index));
+        const int operationId = allocateUiOperationId();
+        enqueueOperation(app::workflow::Mode::ResetTempData, static_cast<uint32_t>(index), operationId);
+        auto* loading = new LoadingWindow(operationId, this);
+        loading->show();
     }
     else
     {
         return;
     }
 
-    auto* loading = new LoadingWindow(this);
-    loading->show();
 }
 
 void MainWindow::appendTrendSample(int absoluteAddr, const domain::SgitemData& data)
@@ -2488,8 +2498,9 @@ void MainWindow::workOrCalibTableDoubleClicked(int row, int column)
 
 void MainWindow::resetDeviceMenu(uint addr)
 {
-    enqueueOperation(app::workflow::Mode::ResetDevice, addr);
-    progresswindow* _loading = new progresswindow("Сброс датчиков", 1,this);
+    const int operationId = allocateUiOperationId();
+    enqueueOperation(app::workflow::Mode::ResetDevice, addr, operationId);
+    progresswindow* _loading = new progresswindow("Сброс датчиков", 1, operationId, this);
     _loading->show();
 }
 
@@ -2509,8 +2520,9 @@ void MainWindow::resetCalibrationMenu(uint absoluteAddr)
                                   QMessageBox::Ok, QMessageBox::Cancel);
     if(r == QMessageBox::Ok)
     {
-        enqueueOperation(app::workflow::Mode::ResetCalibration, static_cast<uint32_t>(index));
-        LoadingWindow* _loading = new LoadingWindow(this);
+        const int operationId = allocateUiOperationId();
+        enqueueOperation(app::workflow::Mode::ResetCalibration, static_cast<uint32_t>(index), operationId);
+        LoadingWindow* _loading = new LoadingWindow(operationId, this);
         _loading->show();
     }
 }
@@ -2525,10 +2537,12 @@ void MainWindow::tempCorrButton()
     }
     if (excludedInCalibrationRange != kCalibrationDeviceCount)
     {
-        enqueueOperation(app::workflow::Mode::WriteTempData);
+        const int operationId = allocateUiOperationId();
+        enqueueOperation(app::workflow::Mode::WriteTempData, std::nullopt, operationId);
         progresswindow* _loading = new progresswindow(
             "Корректировка температуры",
             kCalibrationDeviceCount - excludedInCalibrationRange,
+            operationId,
             this);
         _loading->show();
     }
@@ -2549,8 +2563,8 @@ void MainWindow::handleResetDeviceMode(int baseAddr)
         kResetDeviceTimeoutTicks,
         [this](int index) { return sgitemArr.at(index)->GetState(); },
         [this](int index) { sgitemArr.at(index)->ResetDevice(); },
-        [this](const QString& text, bool success) { dataSent(text, success); },
-        [this]() { emit endDataSending(); },
+        [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
+        [this]() { emitEndDataSendingForCurrentOperation(); },
         [this](const QString& text) { setOperationPendingStatus(text); }
     };
     resetPresenter.TickResetDevice(context);
@@ -2606,7 +2620,7 @@ void MainWindow::handleResetCalibrationMode()
         [this](int index) { sgitemArr.at(index)->Disconnect(); },
         [this]() { return isBusIdle(); },
         [this](int index) { sgitemArr.at(index)->ResetCalibration(); },
-        [this](bool success) { verifyData(success); },
+        [this](bool success) { emitVerifyDataForCurrentOperation(success); },
         [this]() { releaseExclusiveWriteWindow(); },
         [this]() { refreshActionButtonsState(); },
         [this](const QString& text) { setOperationPendingStatus(text); }
@@ -2647,46 +2661,30 @@ void MainWindow::handleWaitWriteOkMode()
 
 void MainWindow::handleResetAllDevicesMode()
 {
-    const bool pollTimerWasActive = (pollTimer != nullptr && pollTimer->isActive());
-    app::ui::controllers::BroadcastResetController::Context context;
-    context.pollTimerWasActive = pollTimerWasActive;
-    context.pollTickMs = kPollDriverTickMs;
-    context.transportIdleTimeoutMs = 1500;
-    context.holdAfterResetMs = kBroadcastResetPollHoldMs;
-    context.activeDeviceCount = activePollDeviceCount();
-    context.stopPollTimer = [this]() { pollTimer->stop(); };
-    context.startPollTimer = [this]() { pollTimer->start(kPollDriverTickMs); };
-    context.clearOperationQueue = [this]() { operationQueue.Clear(); };
-    context.resetPollingController = [this]() { pollingController.Reset(); };
-    context.setSendRequestMode = [this]() { workflow.currentMode = app::workflow::Mode::SendRequestData; };
-    context.resetPollIndex = [this]() { workflow.pollIndex = 0; };
-    context.resetWaitConnectState = [this]() { workflow.resetWaitConnectState(); };
-    context.primeWarmupBudgets = [this](int activeCount) { workflow.primePollingWarmupBudgets(activeCount); };
-    context.setStatus = [this](const char* text) { statusBarCoordinator.SetQuery(QString::fromUtf8(text)); };
-    context.disconnectAllSessions = [this]() {
-        for (auto& sgitem : sgitemArr)
-            sgitem->Disconnect();
-    };
-    context.resetDeviceBroadcast = [this]() { deviceBackend->ResetDeviceBroadcast(); };
-    context.isTransportIdle = [this]() { return deviceBackend->IsTransportIdle(kDeviceSessionCount); };
-    context.idleWaitStep = []() {
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
-        QThread::msleep(10);
-    };
-    context.clearNoReplyRows = [this]() {
-        noReplyRows.fill(false);
-        noReplyStreaks.fill(0);
-        deferredPollTicks.fill(0);
-        lowPriorityDebt = 0;
-    };
-    context.onSuccess = [this]() {
-        resetSignalStats();
-        refreshSignalCellsForCurrentRange();
-        dataSent("Широковещательный сброс всех датчиков", true);
-        emit endDataSending();
-    };
-    context.holdAfterReset = []() { QThread::msleep(kBroadcastResetPollHoldMs); };
-    broadcastResetController.Run(context);
+    const int operationId = allocateUiOperationId();
+    workflow.state.uiOperationId = operationId;
+
+    operationQueue.Clear();
+    pollingController.Reset();
+    workflow.currentMode = app::workflow::Mode::SendRequestData;
+    workflow.pollIndex = 0;
+    workflow.resetWaitConnectState();
+    statusBarCoordinator.SetQuery("Широковещательный сброс датчиков");
+
+    for (auto& sgitem : sgitemArr)
+        sgitem->Disconnect();
+    deviceBackend->ResetDeviceBroadcast();
+    for (auto& sgitem : sgitemArr)
+        sgitem->Disconnect();
+
+    broadcastResetPollTimerWasActive = (pollTimer != nullptr && pollTimer->isActive());
+    if (pollTimer != nullptr && !pollTimer->isActive())
+        pollTimer->start(kPollDriverTickMs);
+    broadcastResetInProgress = true;
+    broadcastResetActiveDeviceCount = activePollDeviceCount();
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+    broadcastResetIdleDeadlineMs = nowMs + 1500;
+    broadcastResetResumeAtMs = 0;
 }
 
 void MainWindow::handlePollingNoReply(int baseAddr, QTableWidget* table, int index)
@@ -2793,8 +2791,8 @@ void MainWindow::handleWriteTempDataMode(int addr)
         [this](int index) { sgitemArr.at(index)->GetData(); },
         [this](int index) { return sgitemArr.at(index)->Result(); },
         [this](int index, int8_t temp) { sgitemArr.at(index)->SetTempCorr(temp); },
-        [this](const QString& text, bool success) { dataSent(text, success); },
-        [this]() { emit endDataSending(); }
+        [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
+        [this]() { emitEndDataSendingForCurrentOperation(); }
     };
     writeOperationsPresenter.TickTempWrite(context);
 }
@@ -2824,7 +2822,7 @@ void MainWindow::handleWriteCalibMode()
         [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings1(value, orgId); },
         [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings2(value, orgId); },
         [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings3(value, orgId); },
-        [this](bool success) { verifyData(success); }
+        [this](bool success) { emitVerifyDataForCurrentOperation(success); }
     };
     calibrationWritePresenter.TickSingle(context);
     if (workflow.currentMode == app::workflow::Mode::SendRequestData)
@@ -2853,8 +2851,8 @@ void MainWindow::handleWriteCalibAllMode(int addr)
         [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings1(value, orgId); },
         [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings2(value, orgId); },
         [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings3(value, orgId); },
-        [this](const QString& text, bool success) { dataSent(text, success); },
-        [this]() { emit endDataSending(); }
+        [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
+        [this]() { emitEndDataSendingForCurrentOperation(); }
     };
     calibrationWritePresenter.TickBatch(context);
     if (workflow.currentMode == app::workflow::Mode::SendRequestData)
@@ -2995,9 +2993,6 @@ void MainWindow::calibrateAll()
     if(!calibTableOk)
         return;
 
-    const bool forceUseSelectedRows = forceUseSelectedRowsForCalibrationOnce;
-    forceUseSelectedRowsForCalibrationOnce = false;
-
     QVector<int> selectedRowsRaw;
     QVector<int> selectedRowsEligible;
     const auto selected = ui->calibrationTableWidget->selectionModel()->selectedRows();
@@ -3014,7 +3009,7 @@ void MainWindow::calibrateAll()
     std::sort(selectedRowsRaw.begin(), selectedRowsRaw.end());
     std::sort(selectedRowsEligible.begin(), selectedRowsEligible.end());
 
-    const bool useSelectedRowsMode = forceUseSelectedRows || selectedRowsRaw.size() > 1;
+    const bool useSelectedRowsMode = selectedRowsRaw.size() > 1;
     QVector<int> targetRows;
     calibrationTargetRowsInProgress.clear();
     int progressTotal = 0;
@@ -3039,23 +3034,25 @@ void MainWindow::calibrateAll()
     if ((useSelectedRowsMode && targetRows.isEmpty()) || progressTotal <= 0)
         return;
 
-    progresswindow* _loading = new progresswindow("Градуировка датчиков", progressTotal, this);
+    const int operationId = allocateUiOperationId();
+    progresswindow* _loading = new progresswindow("Градуировка датчиков", progressTotal, operationId, this);
     _loading->show();
     workflow.resetWriteCalibAllState();
-    enqueueOperation(app::workflow::Mode::WriteCalibAll);
+    enqueueOperation(app::workflow::Mode::WriteCalibAll, std::nullopt, operationId);
 }
 
 void MainWindow::writeButton()
 {
-    LoadingWindow* _loading = new LoadingWindow(this);
+    const int operationId = allocateUiOperationId();
+    LoadingWindow* _loading = new LoadingWindow(operationId, this);
     _loading->show();
     if(ui->tabWidget->currentIndex() == Tabs::settingsTab)
-        handleSettingsTabWrite();
+        handleSettingsTabWrite(operationId);
     else
-        handleCalibrationTabWrite();
+        handleCalibrationTabWrite(operationId);
 }
 
-void MainWindow::handleSettingsTabWrite()
+void MainWindow::handleSettingsTabWrite(int uiOperationId)
 {
     app::ui::controllers::PrimarySettingsCoordinator::WriteContext context;
     context.feature = &primarySettingsFeature;
@@ -3072,14 +3069,16 @@ void MainWindow::handleSettingsTabWrite()
         newTCompSettings = result.tempComp;
         writeTempCompAfterPrimary = result.writeTempCompAfterPrimary;
     };
-    context.onVerifyData = [this](bool success) { verifyData(success); };
-    context.enqueueWriteSettings = [this]() { enqueueOperation(app::workflow::Mode::WriteSettings); };
+    context.onVerifyData = [this](bool success) { emitVerifyDataForCurrentOperation(success); };
+    context.enqueueWriteSettings = [this, uiOperationId]() {
+        enqueueOperation(app::workflow::Mode::WriteSettings, std::nullopt, uiOperationId);
+    };
     primarySettingsCoordinator.HandleWrite(context);
 }
 
-void MainWindow::handleCalibrationTabWrite()
+void MainWindow::handleCalibrationTabWrite(int uiOperationId)
 {
-    enqueueOperation(app::workflow::Mode::WriteCalib, sender()->property("row").toUInt());
+    enqueueOperation(app::workflow::Mode::WriteCalib, sender()->property("row").toUInt(), uiOperationId);
 }
 
 QString MainWindow::primarySettingsValueAt(int row) const
@@ -3090,22 +3089,49 @@ QString MainWindow::primarySettingsValueAt(int row) const
     return item == nullptr ? QString() : item->text().trimmed();
 }
 
-void MainWindow::enqueueOperation(app::workflow::Mode mode, std::optional<uint32_t> deviceAddr)
+int MainWindow::allocateUiOperationId()
 {
-    operationQueue.Enqueue({mode, deviceAddr});
+    return nextUiOperationId++;
 }
 
-void MainWindow::showTempCompChartFromContext()
+void MainWindow::emitVerifyDataForCurrentOperation(bool success)
 {
-    const int index = kDedicatedDeviceSessionIndex;
-    const auto state = sgitemArr.at(index)->GetState();
-    auto data = sgitemArr.at(index)->Result();
+    const int operationId = std::max(0, workflow.state.uiOperationId);
+    emit verifyData(operationId, success);
+    workflow.state.uiOperationId = 0;
+}
+
+void MainWindow::emitDataSentForCurrentOperation(const QString& text, bool success)
+{
+    const int operationId = std::max(0, workflow.state.uiOperationId);
+    emit dataSent(operationId, text, success);
+}
+
+void MainWindow::emitEndDataSendingForCurrentOperation()
+{
+    const int operationId = std::max(0, workflow.state.uiOperationId);
+    emit endDataSending(operationId);
+    workflow.state.uiOperationId = 0;
+}
+
+void MainWindow::enqueueOperation(app::workflow::Mode mode, std::optional<uint32_t> deviceAddr, int uiOperationId)
+{
+    operationQueue.Enqueue({mode, deviceAddr, uiOperationId});
+}
+
+void MainWindow::showTempCompChartForRow(int row)
+{
+    if (row < 0 || row >= kWorkDeviceCount || row >= static_cast<int>(sgitemArr.size()))
+        return;
+
+    const auto state = sgitemArr.at(row)->GetState();
+    auto data = sgitemArr.at(row)->Result();
     app::ui::services::TempCompChartService::Context context;
     context.parent = this;
     context.portOpen = deviceBackend->IsPortOpen();
     context.connected = state.Connected;
     context.data = data.get();
-    context.capabilities = sgitemArr.at(index)->Capabilities();
+    context.capabilities = sgitemArr.at(row)->Capabilities();
     tempCompChartService.ShowFromContext(context);
 }
 
@@ -3164,7 +3190,7 @@ void MainWindow::tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, 
 
     if (attemptsLeft <= 0)
     {
-        verifyData(false);
+        emit verifyData(0, false);
         statusBarCoordinator.SetQuery(
             QString("<span style=\"color:#b42318; font-weight:600;\">Запрос к датчику %1: обрыв</span>")
                 .arg(targetAddr));
@@ -3630,6 +3656,11 @@ void MainWindow::startButton()
         autoReconnectTicksLeft = 0;
         if (deviceBackend->OpenPort(mySettings->PortName))
         {
+            broadcastResetInProgress = false;
+            broadcastResetPollTimerWasActive = false;
+            broadcastResetIdleDeadlineMs = 0;
+            broadcastResetResumeAtMs = 0;
+            broadcastResetActiveDeviceCount = 0;
             applySignalStatsSettings();
             ui->actionStart->setToolTip("Остановить");
             for (auto& sgitem : sgitemArr)
@@ -3680,6 +3711,11 @@ void MainWindow::startButton()
     }
     else
     {  
+        broadcastResetInProgress = false;
+        broadcastResetPollTimerWasActive = false;
+        broadcastResetIdleDeadlineMs = 0;
+        broadcastResetResumeAtMs = 0;
+        broadcastResetActiveDeviceCount = 0;
         operationQueue.Clear();
         autoReconnectTicksLeft = 0;
         resetWriteCalibAllState();
@@ -3750,44 +3786,81 @@ void MainWindow::tryAutoReconnectPort()
     statusBarCoordinator.SetQuery("COM-порт восстановлен: " + mySettings->PortName);
 }
 
+void MainWindow::processBroadcastResetProgress()
+{
+    if (!broadcastResetInProgress)
+        return;
+
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+    if (broadcastResetResumeAtMs > 0)
+    {
+        if (nowMs < broadcastResetResumeAtMs)
+            return;
+
+        if (!broadcastResetPollTimerWasActive && pollTimer != nullptr && pollTimer->isActive())
+            pollTimer->stop();
+        broadcastResetInProgress = false;
+        broadcastResetPollTimerWasActive = false;
+        broadcastResetIdleDeadlineMs = 0;
+        broadcastResetResumeAtMs = 0;
+        return;
+    }
+
+    const bool transportIdle = deviceBackend->IsTransportIdle(kDeviceSessionCount);
+    if (!transportIdle && nowMs < broadcastResetIdleDeadlineMs)
+        return;
+
+    noReplyRows.fill(false);
+    noReplyStreaks.fill(0);
+    deferredPollTicks.fill(0);
+    lowPriorityDebt = 0;
+    workflow.primePollingWarmupBudgets(broadcastResetActiveDeviceCount);
+    resetSignalStats();
+    refreshSignalCellsForCurrentRange();
+    emitDataSentForCurrentOperation("Широковещательный сброс всех датчиков", true);
+    emitEndDataSendingForCurrentOperation();
+
+    broadcastResetResumeAtMs = nowMs + kBroadcastResetPollHoldMs;
+}
+
 
 void MainWindow::timerOverflow()
 {
     tryAutoReconnectPort();
+    processBroadcastResetProgress();
+    if (broadcastResetInProgress)
+        return;
+
     const int sessionIndex = kDedicatedDeviceSessionIndex;
     if (sessionIndex < 0 || sessionIndex >= static_cast<int>(sgitemArr.size()))
         return;
 
     const bool portOpen = deviceBackend->IsPortOpen();
     const int tabIndex = ui->tabWidget->currentIndex();
-    app::ui::controllers::PollingFacade::Context context{
+
+    auto settingsContext = makeSettingsTickContext(
         portOpen,
-        tabIndex,
-        Tabs::settingsTab,
-        Tabs::workModeTab,
-        Tabs::calibrationTab,
+        tabIndex == Tabs::settingsTab,
         sessionIndex,
-        settingsAddressCurrent,
-        [this](bool p, bool settingsActive, int index, int addr) {
-            auto c = makeSettingsTickContext(p, settingsActive, index, addr);
-            pollingFeature.TickSettings(c);
-        },
-        [this](bool p) {
-            auto c = makeInactiveRangeTickContext(p);
-            pollingFeature.TickRange(c);
-        },
-        [this](bool p, int idx) {
-            auto c = makeActiveRangeTickContext(p, idx);
-            pollingFeature.TickRange(c);
-        }
-    };
-    pollingFacade.Tick(context);
+        settingsAddressCurrent);
+    pollingEngineController.TickSettings(settingsContext);
+
+    const bool pollingTabActive = tabIndex == Tabs::workModeTab || tabIndex == Tabs::calibrationTab;
+    if (!pollingTabActive)
+    {
+        auto rangeContext = makeInactiveRangeTickContext(portOpen);
+        pollingEngineController.TickRange(rangeContext);
+        return;
+    }
+
+    auto rangeContext = makeActiveRangeTickContext(portOpen, tabIndex);
+    pollingEngineController.TickRange(rangeContext);
 }
 
-app::features::polling::PollingFeature::SettingsContext
+app::ui::controllers::PollingEngineController::SettingsContext
 MainWindow::makeSettingsTickContext(bool portOpen, bool settingsTabActive, int index, int addr)
 {
-    return app::features::polling::PollingFeature::SettingsContext{
+    return app::ui::controllers::PollingEngineController::SettingsContext{
         portOpen,
         settingsTabActive,
         index,
@@ -3809,7 +3882,7 @@ MainWindow::makeSettingsTickContext(bool portOpen, bool settingsTabActive, int i
                 writeTempCompAfterPrimary,
                 sessionIndex,
                 targetAddr,
-                [this](bool success) { verifyData(success); },
+                [this](bool success) { emitVerifyDataForCurrentOperation(success); },
                 [this]() { setResponseOk(); },
                 [this]() { setResponseNoReply(); },
                 [this]() { setResponseNA(); },
@@ -3823,10 +3896,10 @@ MainWindow::makeSettingsTickContext(bool portOpen, bool settingsTabActive, int i
     };
 }
 
-app::features::polling::PollingFeature::RangeContext
+app::ui::controllers::PollingEngineController::RangeContext
 MainWindow::makeInactiveRangeTickContext(bool portOpen)
 {
-    return app::features::polling::PollingFeature::RangeContext{
+    return app::ui::controllers::PollingEngineController::RangeContext{
         portOpen,
         false,
         workflow,
@@ -3839,7 +3912,7 @@ MainWindow::makeInactiveRangeTickContext(bool portOpen)
     };
 }
 
-app::features::polling::PollingFeature::RangeContext
+app::ui::controllers::PollingEngineController::RangeContext
 MainWindow::makeActiveRangeTickContext(bool portOpen, int tabIndex)
 {
     const int activeDeviceCount = activePollDeviceCount();
@@ -3848,7 +3921,7 @@ MainWindow::makeActiveRangeTickContext(bool portOpen, int tabIndex)
     const int addr = pollBaseAddressCurrent;
     auto* table = tabIndex == Tabs::workModeTab ? ui->workModeTableWidget : ui->calibrationTableWidget;
 
-    return app::features::polling::PollingFeature::RangeContext{
+    return app::ui::controllers::PollingEngineController::RangeContext{
         portOpen,
         true,
         workflow,

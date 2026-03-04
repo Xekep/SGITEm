@@ -11,6 +11,7 @@ void ContextMenuCoordinator::HandleWorkMenu(const WorkContext& context, QWidget*
 
     app::ui::presenters::DeviceContextMenuPresenter::WorkMenuContext menuContext;
     menuContext.serial = context.serial;
+    menuContext.canShowTempCompChart = context.canShowTempCompChart;
     menuContext.canShowSystemInfo = context.canShowSystemInfo;
 
     const auto action = app::ui::presenters::DeviceContextMenuPresenter::ShowWorkMenu(
@@ -21,6 +22,10 @@ void ContextMenuCoordinator::HandleWorkMenu(const WorkContext& context, QWidget*
     const uint addr = static_cast<uint>(context.row + context.pollBaseAddress);
     switch (*action)
     {
+    case app::ui::presenters::DeviceContextMenuPresenter::WorkAction::ShowTempCompChart:
+        if (context.onShowTempCompChart)
+            context.onShowTempCompChart(context.row);
+        break;
     case app::ui::presenters::DeviceContextMenuPresenter::WorkAction::ShowSystemInfo:
         if (context.onShowSystemInfo)
             context.onShowSystemInfo(context.row);

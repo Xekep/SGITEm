@@ -34,6 +34,7 @@ bool OperationQueuePresenter::TryStart(Context& context) const
 
     if (request.deviceAddr.has_value())
         context.workflow.deviceAddr = *request.deviceAddr;
+    context.workflow.state.uiOperationId = request.uiOperationId;
 
     if (request.mode == app::workflow::Mode::ResetDevice)
     {

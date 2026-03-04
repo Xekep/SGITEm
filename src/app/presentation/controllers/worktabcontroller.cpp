@@ -21,7 +21,9 @@ bool WorkTabController::HandleContextMenu(const Context& context) const
     menuContext.table = context.table;
     menuContext.pos = context.pos;
     menuContext.serial = *serial;
+    menuContext.canShowTempCompChart = context.canShowTempCompChart;
     menuContext.canShowSystemInfo = context.canShowSystemInfo;
+    menuContext.onShowTempCompChart = context.onShowTempCompChart;
     menuContext.onShowSystemInfo = context.onShowSystemInfo;
     menuContext.onResetDevice = context.onResetDevice;
     menuCoordinator.HandleWorkMenu(menuContext, context.parent);

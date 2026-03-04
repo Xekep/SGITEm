@@ -14,6 +14,7 @@ class DeviceContextMenuPresenter
 public:
     enum class WorkAction
     {
+        ShowTempCompChart,
         ShowSystemInfo,
         ResetDevice
     };
@@ -21,6 +22,7 @@ public:
     struct WorkMenuContext
     {
         unsigned int serial = 0;
+        bool canShowTempCompChart = false;
         bool canShowSystemInfo = false;
     };
 

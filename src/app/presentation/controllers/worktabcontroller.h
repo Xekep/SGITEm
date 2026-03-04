@@ -23,10 +23,12 @@ public:
         QTableWidget* table = nullptr;
         QPoint pos;
         QWidget* parent = nullptr;
+        bool canShowTempCompChart = false;
         bool canShowSystemInfo = false;
         std::function<bool(int)> isExcluded;
         std::function<bool(int)> isConnected;
         std::function<std::optional<uint>(int)> serialAt;
+        std::function<void(int)> onShowTempCompChart;
         std::function<void(int)> onShowSystemInfo;
         std::function<void(uint)> onResetDevice;
     };

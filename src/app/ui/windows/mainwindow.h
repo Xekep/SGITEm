@@ -32,7 +32,6 @@
 #include "app/ui/windows/loadingwindow.h"
 #include "app/ui/windows/aboutwindow.h"
 #include "app/features/devicewindows/devicewindowsfeature.h"
-#include "app/features/polling/pollingfeature.h"
 #include "app/features/primarysettings/primarysettingsfeature.h"
 #include "device/devicebackend.h"
 #include "device/devicesession.h"
@@ -47,9 +46,7 @@
 #include "app/ui/services/tempcompchartservice.h"
 #include "app/presentation/controllers/devicepollingcontroller.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
-#include "app/presentation/controllers/pollingorchestrationcontroller.h"
-#include "app/presentation/controllers/pollingfacade.h"
-#include "app/presentation/controllers/broadcastresetcontroller.h"
+#include "app/presentation/controllers/pollingenginecontroller.h"
 #include "app/presentation/controllers/primarysettingscoordinator.h"
 #include "app/presentation/controllers/rangeoperationdispatcher.h"
 #include "app/presentation/controllers/statusbarcoordinator.h"
@@ -149,9 +146,7 @@ private:
     QTimer* pollTimer = nullptr;
     app::ui::controllers::DevicePollingController pollingController;
     app::ui::controllers::OperationQueueController operationQueue;
-    app::ui::controllers::PollingOrchestrationController pollingOrchestrationController;
-    app::ui::controllers::PollingFacade pollingFacade;
-    app::ui::controllers::BroadcastResetController broadcastResetController;
+    app::ui::controllers::PollingEngineController pollingEngineController;
     app::ui::controllers::PrimarySettingsCoordinator primarySettingsCoordinator;
     app::ui::controllers::RangeOperationDispatcher rangeOperationDispatcher;
     app::ui::controllers::WorkTabController workTabController;
@@ -159,7 +154,6 @@ private:
     app::ui::controllers::HeaderDragSelectionController headerDragSelectionController;
     app::ui::services::TempCompChartService tempCompChartService;
     app::ui::controllers::TabFlowCoordinator tabFlowCoordinator;
-    app::features::polling::PollingFeature pollingFeature;
     app::features::primarysettings::PrimarySettingsFeature primarySettingsFeature;
     app::ui::presenters::SettingsPresenter settingsPresenter;
     app::ui::presenters::PollingPresenter pollingPresenter;
@@ -188,7 +182,6 @@ private:
     domain::TempComp newTCompSettings;
     app::features::devicewindows::DeviceWindowsFeature deviceWindowsFeature;
     QVector<int> calibrationTargetRowsInProgress;
-    bool forceUseSelectedRowsForCalibrationOnce = false;
 
     void readSettingsFile();
     void setGasMixTableItem(int type, int indexColumn, const QString& value);
@@ -212,8 +205,8 @@ private:
     void handleWriteTempDataMode(int addr);
     void handleWriteCalibMode();
     void handleWriteCalibAllMode(int addr);
-    void handleSettingsTabWrite();
-    void handleCalibrationTabWrite();
+    void handleSettingsTabWrite(int uiOperationId);
+    void handleCalibrationTabWrite(int uiOperationId);
     QString primarySettingsValueAt(int row) const;
     void finalizePrimarySettingsRead();
     void refreshSettingsWriteAvailability();
@@ -236,10 +229,10 @@ private:
         QTableWidget* table);
     void redrawPollingTableForTab(int tabIndex);
     void redrawAllPollingTables();
-    app::features::polling::PollingFeature::SettingsContext makeSettingsTickContext(
+    app::ui::controllers::PollingEngineController::SettingsContext makeSettingsTickContext(
         bool portOpen, bool settingsTabActive, int index, int addr);
-    app::features::polling::PollingFeature::RangeContext makeInactiveRangeTickContext(bool portOpen);
-    app::features::polling::PollingFeature::RangeContext makeActiveRangeTickContext(
+    app::ui::controllers::PollingEngineController::RangeContext makeInactiveRangeTickContext(bool portOpen);
+    app::ui::controllers::PollingEngineController::RangeContext makeActiveRangeTickContext(
         bool portOpen, int tabIndex);
     void handleResetCalibrationMode();
     void handleResetCountersMode();
@@ -309,7 +302,7 @@ private:
     void resetPollingPriorityForNonPolledAddrs(int baseAddr, int activeDeviceCount);
     void updateCurrentGasMixLabel(int gasMix);
     void showActionResultToast(const QString& text, bool success);
-    void showTempCompChartFromContext();
+    void showTempCompChartForRow(int row);
     bool isBusIdle();
     bool ensureExclusiveWriteWindow(int targetIndex);
     void releaseExclusiveWriteWindow();
@@ -322,13 +315,20 @@ private:
                                        app::ui::systeminfo::SystemInfoWindow::ContextAction action,
                                        QWidget* dialogParent);
     void tryAutoReconnectPort();
+    void processBroadcastResetProgress();
     void tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, int attemptsLeft);
-    void enqueueOperation(app::workflow::Mode mode, std::optional<uint32_t> deviceAddr = std::nullopt);
+    int allocateUiOperationId();
+    void emitVerifyDataForCurrentOperation(bool success);
+    void emitDataSentForCurrentOperation(const QString& text, bool success);
+    void emitEndDataSendingForCurrentOperation();
+    void enqueueOperation(app::workflow::Mode mode,
+                          std::optional<uint32_t> deviceAddr = std::nullopt,
+                          int uiOperationId = 0);
 
 signals:
-    void verifyData(bool success);
-    void dataSent(QString text,bool success);
-    void endDataSending();
+    void verifyData(int operationId, bool success);
+    void dataSent(int operationId, QString text, bool success);
+    void endDataSending(int operationId);
 
 private slots:
     void aboutButton();
@@ -369,7 +369,6 @@ private:
     bool exclusiveWriteWindowActive = false;
     int exclusiveWriteWindowTarget = -1;
     bool hideExcludedRowsInTables = false;
-    int pollingStatusFrame = 0;
     int pollingStatusCurrentAddr = -1;
     int pollingStatusSuccessCount = 0;
     int pollingStatusErrCount = 0;
@@ -380,6 +379,12 @@ private:
     bool pollingStatusActive = false;
     int lowPriorityDebt = 0;
     int primaryReadRequestSeq = 0;
+    int nextUiOperationId = 1;
+    bool broadcastResetInProgress = false;
+    bool broadcastResetPollTimerWasActive = false;
+    qint64 broadcastResetIdleDeadlineMs = 0;
+    qint64 broadcastResetResumeAtMs = 0;
+    int broadcastResetActiveDeviceCount = 0;
 };
 } // namespace app::ui
 

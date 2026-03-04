@@ -4,10 +4,11 @@
 
 namespace app::ui
 {
-LoadingWindow::LoadingWindow(QWidget *parent) :
+LoadingWindow::LoadingWindow(int operationId, QWidget *parent) :
     QDialog(parent, Qt::Window | Qt::WindowTitleHint | Qt::CustomizeWindowHint),
     ui(new Ui::LoadingWindow)
 {
+    this->operationId = operationId;
     ui->setupUi(this);
     setFixedSize(size());
     setWindowFlag(Qt::WindowMaximizeButtonHint, false);
@@ -36,8 +37,11 @@ void LoadingWindow::timerEvent(QTimerEvent *e)
 }
 
 
-void LoadingWindow::verifyData(bool success)
+void LoadingWindow::verifyData(int signalOperationId, bool success)
 {
+    if (signalOperationId != operationId)
+        return;
+
     canClose = true;
     setWindowFlags(windowFlags() | Qt::WindowCloseButtonHint);
     show();
