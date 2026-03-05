@@ -70,91 +70,19 @@ void ModbusProtocol::SetWriteTimeout(uint newTimeout)
 
 void ModbusProtocol::Timeout()
 {
-    QByteArray buff = responseBuffer;
-    if (buff.length() < kModbusMinFrameSize)
-    {
-        errCode = TimeoutError;
-    }
-    else
-    {
-        if (state == NowConnected)
+    auto retryOrFail = [this]() {
+        if (timerCounter < currentTimeout)
         {
-            buff.remove(0, 1);
-            buff = encrypt.decrypt(buff);
-            ArrayTrimEnd(buff);
-            if (buff.length() < kModbusMinFrameSize)
-            {
-                errCode = TimeoutError;
-                goto retry_or_fail;
-            }
-        }
-
-        const uint8_t slave = static_cast<uint8_t>(buff.at(0));
-        if (slave != slaveAddr)
-        {
-            errCode = TimeoutError;
-            responseBuffer.clear();
-            goto retry_or_fail;
-        }
-
-        const uint func = static_cast<uint8_t>(buff.at(1));
-        const bool checkCRC = Crc16::Calculate(buff) == 0;
-        if (!checkCRC)
-        {
-            errCode = CRCError;
-        }
-        else if (func & kException)
-        {
-            if (func & kReadHoldingRegisters)
-                errCode = ReadError;
-            else if (func & kWriteMultipleHoldingRegisters)
-                errCode = WriteError;
-            else if (func & kWriteSingleHoldingRegister)
-                errCode = WriteError;
-        }
-        else if (func == kWriteMultipleHoldingRegisters || func == kWriteSingleHoldingRegister)
-        {
-            errCode = NoError;
-            if (state == HandShake1)
-            {
-                state = HandShake2;
-                Handshake2();
-                return;
-            }
-            timer.stop();
-            emit WriteFinished();
+            timerCounter += timerTimeout;
             return;
         }
-        else if (func == kReadHoldingRegisters)
+
+        if (currentRetry <= numberOfRetries)
         {
-            errCode = NoError;
-            resultBuffer = buff.remove(buff.size() - 2, 2).remove(0, 3);
-            if (state == HandShake2)
-            {
-                state = NowConnected;
-                GenSharedKey();
-                emit Connected(true);
-            }
-            else
-            {
-                emit ReadFinished();
-            }
-            timer.stop();
+            SendRequest();
             return;
         }
-    }
 
-retry_or_fail:
-    if (timerCounter < currentTimeout)
-    {
-        timerCounter += timerTimeout;
-    }
-    else if (currentRetry <= numberOfRetries)
-    {
-        SendRequest();
-    }
-    else
-    {
         timer.stop();
         state = NotConnected;
         emit Connected(false);
@@ -162,7 +90,95 @@ retry_or_fail:
             emit ReadFinished();
         else if (errCode == WriteError)
             emit WriteFinished();
+    };
+
+    QByteArray buff = responseBuffer;
+    if (buff.length() < kModbusMinFrameSize)
+    {
+        errCode = TimeoutError;
+        retryOrFail();
+        return;
     }
+
+    if (state == NowConnected)
+    {
+        buff.remove(0, 1);
+        buff = encrypt.decrypt(buff);
+        ArrayTrimEnd(buff);
+        if (buff.length() < kModbusMinFrameSize)
+        {
+            errCode = TimeoutError;
+            retryOrFail();
+            return;
+        }
+    }
+
+    const uint8_t slave = static_cast<uint8_t>(buff.at(0));
+    if (slave != slaveAddr)
+    {
+        errCode = TimeoutError;
+        responseBuffer.clear();
+        retryOrFail();
+        return;
+    }
+
+    const uint func = static_cast<uint8_t>(buff.at(1));
+    const bool checkCRC = Crc16::Calculate(buff) == 0;
+    if (!checkCRC)
+    {
+        errCode = CRCError;
+        retryOrFail();
+        return;
+    }
+
+    if (func & kException)
+    {
+        if (func & kReadHoldingRegisters)
+            errCode = ReadError;
+        else if (func & kWriteMultipleHoldingRegisters)
+            errCode = WriteError;
+        else if (func & kWriteSingleHoldingRegister)
+            errCode = WriteError;
+
+        retryOrFail();
+        return;
+    }
+
+    if (func == kWriteMultipleHoldingRegisters || func == kWriteSingleHoldingRegister)
+    {
+        errCode = NoError;
+        if (state == HandShake1)
+        {
+            state = HandShake2;
+            Handshake2();
+            return;
+        }
+        timer.stop();
+        emit WriteFinished();
+        return;
+    }
+
+    if (func == kReadHoldingRegisters)
+    {
+        errCode = NoError;
+        resultBuffer = buff.remove(buff.size() - 2, 2).remove(0, 3);
+        if (state == HandShake2)
+        {
+            state = NowConnected;
+            GenSharedKey();
+            emit Connected(true);
+        }
+        else
+        {
+            emit ReadFinished();
+        }
+        timer.stop();
+        return;
+    }
+
+    // Unknown function code: keep previous behavior by falling back to retry path.
+    errCode = TimeoutError;
+    retryOrFail();
 }
 
 void ModbusProtocol::Handshake(uint8_t slaveAddr)

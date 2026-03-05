@@ -9,12 +9,10 @@ bool SerialPort::Open(const QString comPort, uint baudRate)
     serial.setDataBits(QSerialPort::Data8);
     serial.setStopBits(QSerialPort::OneStop);
     serial.setParity(QSerialPort::EvenParity);
-    if(serial.open(QIODevice::ReadWrite))
+    serial.setFlowControl(QSerialPort::NoFlowControl);
+    if (serial.open(QIODevice::ReadWrite))
     {
-        connect(&serial, &QSerialPort::readyRead, [this]()
-        {
-            emit readyRead();
-        });
+        connect(&serial, &QSerialPort::readyRead, [this]() { emit readyRead(); });
         connect(&serial, &QSerialPort::errorOccurred, this, [this](QSerialPort::SerialPortError error) {
             if (error == QSerialPort::ResourceError ||
                 error == QSerialPort::DeviceNotFoundError ||

@@ -8,7 +8,7 @@ namespace app::core
 {
 namespace
 {
-constexpr qint64 kSignalStatsWindowMs = 60000;
+constexpr qint64 kSignalStatsWindowMs = 10000;
 constexpr int kSignalLatencySamplesCap = 240;
 } // namespace
 
@@ -97,6 +97,35 @@ int PollSignalStats::signalPercentForAddr(int absoluteAddr) const
     return std::clamp(static_cast<int>(std::lround(successRate * 100.0)), 0, 100);
 }
 
+int PollSignalStats::signalSamplesForAddr(int absoluteAddr) const
+{
+    if (!enabled_ || !isAddrValid(absoluteAddr))
+        return 0;
+    return okTimestampsByAddr_[absoluteAddr].size() + errTimestampsByAddr_[absoluteAddr].size();
+}
+
+int PollSignalStats::signalLevelForAddr(int absoluteAddr) const
+{
+    if (!enabled_ || !isAddrValid(absoluteAddr))
+        return -1;
+
+    const int samples = signalSamplesForAddr(absoluteAddr);
+    if (samples <= 0)
+        return -1;
+
+    const int percent = signalPercentForAddr(absoluteAddr);
+    const int burst = errBurstByAddr_[absoluteAddr];
+    if (burst >= 4 || percent < 40)
+        return 0;
+    if (percent < 70)
+        return 1;
+    if (percent < 90)
+        return 2;
+    if (percent < 98)
+        return 3;
+    return 4;
+}
+
 QString PollSignalStats::signalTooltipForAddr(int absoluteAddr) const
 {
     if (!enabled_ || !isAddrValid(absoluteAddr))
@@ -120,7 +149,18 @@ QString PollSignalStats::signalTooltipForAddr(int absoluteAddr) const
         p95LatencyMs = sorted[idx];
     }
 
-    return QString("Доля ошибок: %1%\nСерия ошибок: %2\nЗадержка p95: %3 мс")
+    const int level = signalLevelForAddr(absoluteAddr);
+    const int percent = signalPercentForAddr(absoluteAddr);
+    const QString state =
+        (level >= 4) ? "Стабильно" :
+        (level == 3) ? "Почти стабильно" :
+        (level == 2) ? "Иногда не отвечает" :
+        (level == 1) ? "Иногда отвечает" :
+        "Связи нет";
+
+    return QString("Состояние: %1\nУспешных ответов: %2%\nДоля ошибок: %3%\nСерия ошибок: %4\nЗадержка p95: %5 мс")
+        .arg(state)
+        .arg(percent)
         .arg(errRatePct, 0, 'f', 1)
         .arg(burst)
         .arg(p95LatencyMs);

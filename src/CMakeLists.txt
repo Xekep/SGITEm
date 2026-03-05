@@ -103,6 +103,7 @@ set(SGITEM_SOURCES
     protocol/modbusencrypt.cpp
     protocol/modbusprotocol.cpp
     protocol/legacyprotocol.cpp
+    protocol/tracelogutils.cpp
     protocol/protocolregistry.cpp
     protocol/protocolwritestrategy.cpp
     app/ui/windows/aboutwindow.cpp
@@ -178,6 +179,7 @@ set(SGITEM_HEADERS
     protocol/teacipher.h
     protocol/modbusprotocol.h
     protocol/legacyprotocol.h
+    protocol/tracelogutils.h
     protocol/protocolregistry.h
     protocol/protocolwritestrategy.h
     app/ui/windows/aboutwindow.h
@@ -283,6 +285,7 @@ set(COM_SMOKETEST_SOURCES
     protocol/modbusencrypt.cpp
     protocol/modbusprotocol.cpp
     protocol/legacyprotocol.cpp
+    protocol/tracelogutils.cpp
     protocol/protocolregistry.cpp
     protocol/protocolwritestrategy.cpp
     protocol/protocolcodec.cpp

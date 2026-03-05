@@ -142,6 +142,8 @@ private:
     bool primarySpinPairSyncInProgress = false;
     int primaryAddrSpinLastValue = 0;
     int primarySerialSpinLastValue = 0;
+    bool primaryAddrSpinSyncArmed = false;
+    bool primarySerialSpinSyncArmed = false;
     QShortcut* keyCtrlTab;
     QTimer* pollTimer = nullptr;
     app::ui::controllers::DevicePollingController pollingController;

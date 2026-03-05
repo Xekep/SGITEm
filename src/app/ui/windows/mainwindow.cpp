@@ -5,6 +5,7 @@
 #include "build_version.h"
 #include <QCloseEvent>
 #include <QMouseEvent>
+#include <QKeyEvent>
 #include <QFontMetrics>
 #include <QStatusBar>
 #include <QHBoxLayout>
@@ -160,6 +161,7 @@ constexpr int kStatusIoActivityWindowMs = 420;
 constexpr int kStatusIndicatorLedSizePx = 10;
 constexpr int kStatusIndicatorWidthPx = 14;
 constexpr int kStatusIndicatorOffGray = 78;
+constexpr int kPrimarySpinButtonWidthPx = 24;
 } // namespace
 
 MainWindow::MainWindow(QWidget *parent) :
@@ -194,7 +196,7 @@ MainWindow::MainWindow(QWidget *parent) :
     {
         ui->calibrationTableWidget->setColumnCount(7);
         ui->calibrationTableWidget->setHorizontalHeaderLabels(
-            QStringList() << "Тип" << "Заводской N" << "Напряжение" << "Концентрация" << "Темп." << "Пороги" << "Сигнал");
+            QStringList() << "Тип" << "Заводской N" << "Напряжение" << "Концентрация" << "Темп." << "Пороги" << "Связь");
     }
 
     ensureSignalColumn();
@@ -913,6 +915,10 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
     primaryAddrSpin->setFrame(false);
     primaryAddrSpin->setKeyboardTracking(false);
     primaryAddrSpin->setMinimumWidth(170);
+    primaryAddrSpin->setStyleSheet(
+        QString("QSpinBox::up-button, QSpinBox::down-button { width: %1px; }")
+            .arg(kPrimarySpinButtonWidthPx));
+    primaryAddrSpin->installEventFilter(this);
     primarySettingsUnifiedTable->setCellWidget(kPrimaryRowAddress, 1, primaryAddrSpin);
     primaryAddrSpinLastValue = primaryAddrSpin->value();
     connect(primaryAddrSpin, &QSpinBox::valueChanged, this, [this](int value) {
@@ -921,7 +927,10 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
 
         const int delta = value - primaryAddrSpinLastValue;
         primaryAddrSpinLastValue = value;
-        if (!primarySpinPairSyncInProgress && (delta == 1 || delta == -1) && primarySerialSpin != nullptr)
+        if (!primarySpinPairSyncInProgress &&
+            primaryAddrSpinSyncArmed &&
+            (delta == 1 || delta == -1) &&
+            primarySerialSpin != nullptr)
         {
             primarySpinPairSyncInProgress = true;
             const int serialValue = primarySerialSpin->value();
@@ -944,6 +953,10 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
     primarySerialSpin->setFrame(false);
     primarySerialSpin->setKeyboardTracking(false);
     primarySerialSpin->setMinimumWidth(170);
+    primarySerialSpin->setStyleSheet(
+        QString("QSpinBox::up-button, QSpinBox::down-button { width: %1px; }")
+            .arg(kPrimarySpinButtonWidthPx));
+    primarySerialSpin->installEventFilter(this);
     primarySettingsUnifiedTable->setCellWidget(kPrimaryRowSerial, 1, primarySerialSpin);
     primarySerialSpinLastValue = primarySerialSpin->value();
     connect(primarySerialSpin, &QSpinBox::valueChanged, this, [this](int value) {
@@ -952,7 +965,10 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
 
         const int delta = value - primarySerialSpinLastValue;
         primarySerialSpinLastValue = value;
-        if (!primarySpinPairSyncInProgress && (delta == 1 || delta == -1) && primaryAddrSpin != nullptr)
+        if (!primarySpinPairSyncInProgress &&
+            primarySerialSpinSyncArmed &&
+            (delta == 1 || delta == -1) &&
+            primaryAddrSpin != nullptr)
         {
             primarySpinPairSyncInProgress = true;
             const int addrValue = primaryAddrSpin->value();
@@ -1871,9 +1887,9 @@ void MainWindow::ensureSignalColumn()
             table->setColumnCount(signalColumn + 1);
         auto labels = table->horizontalHeaderItem(signalColumn);
         if (labels == nullptr)
-            table->setHorizontalHeaderItem(signalColumn, new QTableWidgetItem("Сигнал"));
+            table->setHorizontalHeaderItem(signalColumn, new QTableWidgetItem("Связь"));
         else
-            labels->setText("Сигнал");
+            labels->setText("Связь");
     };
 
     ensureTableSignalColumn(ui->workModeTableWidget, kSignalColumnWork);
@@ -1924,6 +1940,7 @@ void MainWindow::updateSignalCell(QTableWidget* table, int row, int absoluteAddr
             }
             item->setText(QString());
             item->setToolTip(QString());
+            item->setBackground(QBrush());
         }
         return;
     }
@@ -1940,9 +1957,28 @@ void MainWindow::updateSignalCell(QTableWidget* table, int row, int absoluteAddr
         table->setItem(row, signalColumn, item);
     }
 
-    const QString text = QString::number(pollSignalStats.signalPercentForAddr(absoluteAddr)) + "%";
-    if (item->text() != text)
-        item->setText(text);
+    const int samples = pollSignalStats.signalSamplesForAddr(absoluteAddr);
+    const int level = pollSignalStats.signalLevelForAddr(absoluteAddr);
+
+    QColor bg = QColor(90, 90, 90);
+    if (samples <= 0 || level < 0)
+    {
+        bg = QColor(90, 90, 90);
+    }
+    else
+    {
+        switch (level)
+        {
+        case 0: bg = QColor(192, 57, 43); break;   // red
+        case 1: bg = QColor(230, 126, 34); break;  // orange
+        case 2: bg = QColor(241, 196, 15); break;  // yellow
+        case 3: bg = QColor(127, 186, 72); break;  // light green
+        default: bg = QColor(39, 174, 96); break;  // green
+        }
+    }
+
+    item->setText(QString());
+    item->setBackground(QBrush(bg));
     item->setToolTip(pollSignalStats.signalTooltipForAddr(absoluteAddr));
 }
 
@@ -1978,6 +2014,7 @@ void MainWindow::refreshSignalCellsForCurrentRange()
             {
                 item->setText(QString());
                 item->setToolTip(QString());
+                item->setBackground(QBrush());
             }
         }
     };
@@ -2893,6 +2930,49 @@ void MainWindow::togglePollRow(int row)
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 {
+    auto handlePrimarySpinSyncArming = [&](QSpinBox* spin, bool& armed) -> bool {
+        if (spin == nullptr || watched != spin || event == nullptr)
+            return false;
+
+        switch (event->type())
+        {
+        case QEvent::KeyPress:
+        {
+            auto* keyEvent = static_cast<QKeyEvent*>(event);
+            armed = (keyEvent->key() == Qt::Key_Up || keyEvent->key() == Qt::Key_Down);
+            break;
+        }
+        case QEvent::KeyRelease:
+        {
+            auto* keyEvent = static_cast<QKeyEvent*>(event);
+            if (keyEvent->key() == Qt::Key_Up || keyEvent->key() == Qt::Key_Down)
+                armed = false;
+            break;
+        }
+        case QEvent::MouseButtonPress:
+        {
+            auto* mouseEvent = static_cast<QMouseEvent*>(event);
+            const int x = mouseEvent->position().toPoint().x();
+            armed = (x >= (spin->width() - kPrimarySpinButtonWidthPx));
+            break;
+        }
+        case QEvent::MouseButtonRelease:
+        case QEvent::FocusOut:
+        case QEvent::Leave:
+            armed = false;
+            break;
+        default:
+            break;
+        }
+
+        return false;
+    };
+
+    if (handlePrimarySpinSyncArming(primaryAddrSpin, primaryAddrSpinSyncArmed))
+        return false;
+    if (handlePrimarySpinSyncArming(primarySerialSpin, primarySerialSpinSyncArmed))
+        return false;
+
     const app::ui::controllers::HeaderDragSelectionController::Context context{
         ui->workModeTableWidget->verticalHeader(),
         ui->calibrationTableWidget->verticalHeader(),

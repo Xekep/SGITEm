@@ -1,4 +1,4 @@
-﻿#include "protocol/sgitemprotocol.h"
+#include "protocol/sgitemprotocol.h"
 #include <QDate>
 #include <algorithm>
 #include <cstring>
@@ -210,6 +210,14 @@ void SgitemProtocol::BuildReadProbeOrder()
             ? &SgitemProtocol::StartReadModern
             : &SgitemProtocol::StartReadLegacy;
         readProbeOrder[readProbeCount++] = probe;
+    }
+
+    QString chain;
+    for (int i = 0; i < readProbeCount; ++i)
+    {
+        if (!chain.isEmpty())
+            chain += " -> ";
+        chain += (readProbeOrder[i].codec != nullptr) ? readProbeOrder[i].codec->Name() : "null";
     }
 }
 
@@ -429,8 +437,6 @@ void SgitemProtocol::LegacyReadFinished()
         decoded = legacyCodec.Decode(raw, data);
         if (decoded && slaveAddr != 0 && data.Nnum != slaveAddr && data.Nnum != 0)
             decoded = false;
-        if (decoded && !isLegacyDecodedDataSane(data))
-            decoded = false;
         if (decoded && raw.size() == 90)
         {
             legacyRawPayload = raw;
@@ -442,6 +448,7 @@ void SgitemProtocol::LegacyReadFinished()
             legacyRawPayload.clear();
         }
     }
+
 
     if (legacyProbeInProgress)
     {
@@ -601,6 +608,16 @@ void SgitemProtocol::ModbusConnected(bool isConnected)
 
         modernConnected = false;
         connectInProgress = false;
+        // Modern timeout can arrive after legacy fallback has already succeeded.
+        // In that case keep connection state as connected to avoid false no-reply.
+        if (legacyConnected)
+        {
+            _notconnected = false;
+            emit Connected(true);
+            EndOperation();
+            return;
+        }
+
         _notconnected = true;
         if (!legacyConnected && autoReconnect && modernRequested)
         {
@@ -715,14 +732,23 @@ void SgitemProtocol::SetTempCorr(int8_t temp)
         return;
     }
 
-    // UI provides correction value directly; legacy 2.0 wrote this value as-is.
+    // Legacy keeps absolute correction write semantics.
+    // Modern expects delta correction relative to current stored dT.
+    const int8_t currentTempCorr = static_cast<int8_t>(data.dT);
     data.dT = temp;
     std::vector<uint16_t> buff;
-    buff.push_back(static_cast<uint16_t>(static_cast<int16_t>(data.dT)));
     if (ShouldUseModernWrite())
+    {
+        const int delta = static_cast<int>(temp) - static_cast<int>(currentTempCorr);
+        const int16_t boundedDelta = static_cast<int16_t>(std::clamp(delta, -128, 127));
+        buff.push_back(static_cast<uint16_t>(boundedDelta));
         modbus.WriteMultiple(1521, buff);
+    }
     else
+    {
+        buff.push_back(static_cast<uint16_t>(static_cast<int16_t>(data.dT)));
         StartLegacyTempCorrWrite();
+    }
 }
 
 void SgitemProtocol::SetGasMixSettings1(numeric::fixed gasMix, uint orgID)
@@ -1064,7 +1090,6 @@ void SgitemProtocol::Disconnect()
         legacyRawPayload.clear();
         freshReadAddr = 0;
         freshReadCodec = nullptr;
-        slaveAddr = 0;
     }
 }
 } // namespace protocol

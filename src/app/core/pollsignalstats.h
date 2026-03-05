@@ -20,6 +20,8 @@ public:
     void recordError(int absoluteAddr);
 
     int signalPercentForAddr(int absoluteAddr) const;
+    int signalSamplesForAddr(int absoluteAddr) const;
+    int signalLevelForAddr(int absoluteAddr) const;
     QString signalTooltipForAddr(int absoluteAddr) const;
 
 private:

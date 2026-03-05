@@ -1,12 +1,5 @@
 #include "protocol/legacyprotocol.h"
-#include <QCoreApplication>
-#include <QDateTime>
-#include <QDir>
-#include <QFile>
-#include <QMutex>
-#include <QMutexLocker>
-#include <QStandardPaths>
-#include <QTextStream>
+#include "protocol/tracelogutils.h"
 #include <QDebug>
 
 namespace protocol
@@ -47,37 +40,17 @@ bool isLikelyLegacyPayload(const QByteArray& payload, uint8_t requestedAddr, uin
 
 QString toHex(const QByteArray& data)
 {
-    return QString::fromLatin1(data.toHex(' ').toUpper());
+    return TraceLogUtils::ToHex(data);
 }
 
 QString toHexPreview(const QByteArray& data, int maxBytes = 64)
 {
-    if (data.isEmpty())
-        return QString();
-    if (data.size() <= maxBytes)
-        return toHex(data);
-    return toHex(data.left(maxBytes)) + QString(" ...(+%1b)").arg(data.size() - maxBytes);
+    return TraceLogUtils::ToHexPreview(data, maxBytes);
 }
 
 void traceLog(const QString& line)
 {
-    static QMutex mutex;
-    QMutexLocker lock(&mutex);
-
-    QString logDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
-    if (logDir.isEmpty())
-        logDir = QCoreApplication::applicationDirPath();
-    if (!QDir(logDir).exists())
-        QDir().mkpath(logDir);
-
-    const QString path = logDir + "/sgitem-trace.log";
-    QFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text))
-        return;
-
-    QTextStream out(&file);
-    out << QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss.zzz")
-        << " [legacy] " << line << '\n';
+    TraceLogUtils::TraceLog("legacy", line);
 }
 }
 
@@ -273,10 +246,21 @@ void LegacyProtocol::SendRequest()
     if (!IsOpen())
         return;
 
-    // Drop stale bytes left from previous transactions on shared bus.
-    // This reduces false-positive ACK detection (FE FE) on mixed traffic.
-    while (!port->ReadAll().isEmpty())
+    // On slow/fragmenting USB-RS485 converters a valid response may arrive
+    // late (close to retry). Draining RX here can consume that response and
+    // cause persistent timeouts. Keep RX intact for reads; for writes keep
+    // one-shot drain to reduce stale FE FE ACK false-positives.
+    if (writeMode)
     {
+        const QByteArray drained = port->ReadAll();
+        if (!drained.isEmpty())
+        {
+            traceLog(QString("tx pre-drain write op=%1 addr=%2 bytes=%3 data=%4")
+                         .arg(writeOpName)
+                         .arg(requestedAddr)
+                         .arg(drained.size())
+                         .arg(toHexPreview(drained)));
+        }
     }
 
     currentRetry++;
