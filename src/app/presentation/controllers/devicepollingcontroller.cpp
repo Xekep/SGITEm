@@ -48,19 +48,19 @@ void DevicePollingController::CompleteCycle(bool success)
     {
         successStreak = std::min(successStreak + 1, 1000);
         failureStreak = 0;
-        if (successStreak >= 3)
-        {
-            const int step = std::max(1, kTargetIntervalMs / 8);
-            dynamicIntervalMs = std::max(kMinIntervalMs, dynamicIntervalMs - step);
-        }
+        // Recover quickly to normal speed after any successful response.
+        const int step = std::max(2, kTargetIntervalMs / 4);
+        dynamicIntervalMs = std::max(kMinIntervalMs, dynamicIntervalMs - step);
     }
     else
     {
         failureStreak = std::min(failureStreak + 1, 1000);
         successStreak = 0;
-        const int penaltyFactor = std::min(failureStreak, 4);
-        const int penalty = std::max(5, (dynamicIntervalMs / 3) * penaltyFactor);
-        dynamicIntervalMs = std::min(kMaxIntervalMs, dynamicIntervalMs + penalty);
+        // Do not globally penalize mixed networks (alive + dead devices):
+        // per-address backoff is handled by polling priority/defer logic.
+        // Apply only a tiny guard penalty when failures are sustained.
+        if (failureStreak >= 10)
+            dynamicIntervalMs = std::min(kMaxIntervalMs, dynamicIntervalMs + 5);
     }
 
     dynamicIntervalMs = std::clamp(dynamicIntervalMs, kMinIntervalMs, kMaxIntervalMs);
