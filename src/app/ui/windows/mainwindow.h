@@ -230,6 +230,7 @@ private:
     app::ui::presenters::PollingRowStylePresenter::RedrawContext makePollingRowStyleContext(
         QTableWidget* table);
     void redrawPollingTableForTab(int tabIndex);
+    void redrawPollingRows(QTableWidget* table);
     void redrawAllPollingTables();
     app::ui::controllers::PollingEngineController::SettingsContext makeSettingsTickContext(
         bool portOpen, bool settingsTabActive, int index, int addr);
@@ -283,6 +284,7 @@ private:
     bool isCalibrationEligibleRow(int row);
     void refreshActionButtonsState();
     void updateCalibrateSelectedActionState();
+    void applyCalibrationSelectionHeaderHighlight();
     void setNoReplyRowFlag(int row, bool noReply);
     void ensureSignalColumn();
     int signalColumnForTable(const QTableWidget* table) const;

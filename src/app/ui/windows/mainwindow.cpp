@@ -1932,6 +1932,44 @@ void MainWindow::refreshActionButtonsState()
 void MainWindow::updateCalibrateSelectedActionState()
 {
     refreshActionButtonsState();
+    applyCalibrationSelectionHeaderHighlight();
+}
+
+void MainWindow::applyCalibrationSelectionHeaderHighlight()
+{
+    if (ui->calibrationTableWidget == nullptr)
+        return;
+
+    auto* selectionModel = ui->calibrationTableWidget->selectionModel();
+    const int selectedCount = selectionModel != nullptr ? selectionModel->selectedRows().count() : 0;
+    const bool invertHeaders = selectedCount > 1;
+    const QColor invertedBackground = palette().color(QPalette::WindowText);
+    const QColor invertedForeground = palette().color(QPalette::Base);
+    const QColor pollForeground = ::ui::theme::kRequest;
+    const bool hasActivePollRow = workflow.pollIndex >= 0 &&
+                                  workflow.pollIndex < ui->calibrationTableWidget->rowCount() &&
+                                  !excluded.contains(workflow.pollIndex);
+
+    for (int row = 0; row < ui->calibrationTableWidget->rowCount(); ++row)
+    {
+        auto* headerItem = ui->calibrationTableWidget->verticalHeaderItem(row);
+        if (headerItem == nullptr)
+            continue;
+
+        const bool isSelected = selectionModel != nullptr &&
+                                selectionModel->isRowSelected(row, QModelIndex());
+        if (invertHeaders && isSelected)
+        {
+            headerItem->setBackground(QBrush(invertedBackground));
+            const bool isActivePollRow = hasActivePollRow && row == workflow.pollIndex;
+            headerItem->setForeground(QBrush(isActivePollRow ? pollForeground : invertedForeground));
+        }
+        else
+        {
+            headerItem->setBackground(QBrush());
+            headerItem->setForeground(QBrush());
+        }
+    }
 }
 
 void MainWindow::setNoReplyRowFlag(int row, bool noReply)
@@ -2855,15 +2893,25 @@ MainWindow::makePollingRowStyleContext(QTableWidget* table)
 void MainWindow::redrawPollingTableForTab(int tabIndex)
 {
     if (tabIndex == Tabs::workModeTab)
-        pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->workModeTableWidget));
+        redrawPollingRows(ui->workModeTableWidget);
     else if (tabIndex == Tabs::calibrationTab)
-        pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->calibrationTableWidget));
+        redrawPollingRows(ui->calibrationTableWidget);
+}
+
+void MainWindow::redrawPollingRows(QTableWidget* table)
+{
+    if (table == nullptr)
+        return;
+
+    pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(table));
+    if (table == ui->calibrationTableWidget)
+        applyCalibrationSelectionHeaderHighlight();
 }
 
 void MainWindow::redrawAllPollingTables()
 {
-    pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->workModeTableWidget));
-    pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->calibrationTableWidget));
+    redrawPollingRows(ui->workModeTableWidget);
+    redrawPollingRows(ui->calibrationTableWidget);
 }
 
 void MainWindow::handleRangeOperationMode(int addr)
@@ -2984,9 +3032,9 @@ void MainWindow::togglePollRow(int row)
 
     const int tabIndex = ui->tabWidget->currentIndex();
     if (tabIndex == Tabs::workModeTab)
-        pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->workModeTableWidget));
+        redrawPollingRows(ui->workModeTableWidget);
     else if (tabIndex == Tabs::calibrationTab)
-        pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(ui->calibrationTableWidget));
+        redrawPollingRows(ui->calibrationTableWidget);
     syncExcludedRowInteractivity();
 
     if (tabIndex == Tabs::calibrationTab)
@@ -3089,7 +3137,7 @@ void MainWindow::tabChanged(int index)
         [this](int tabIndex, QTableWidget* table) {
             workflow.primePollingWarmupBudgets(activePollDeviceCount());
             pollingProbeScheduler.ResetAll();
-            pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(table));
+            redrawPollingRows(table);
             syncExcludedRowInteractivity();
             applyPolledDeviceCountToTables();
             if (tabIndex == Tabs::calibrationTab)
@@ -4113,7 +4161,7 @@ MainWindow::makeActiveRangeTickContext(bool portOpen, int tabIndex)
                 [this, addr](int index) { consumeDeferredPollingAddr(addr + index); },
                 [this, table, addr](int index) {
                     onPollingAddrScheduled(addr + index);
-                    pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(table));
+                    redrawPollingRows(table);
                 },
                 [this](int absoluteAddr) { setPollingExchangePendingStatus(absoluteAddr, "connect"); },
                 [this](int absoluteAddr) {
@@ -4128,7 +4176,7 @@ MainWindow::makeActiveRangeTickContext(bool portOpen, int tabIndex)
                 },
                 [this, table](int index) {
                     setNoReplyRowFlag(index, false);
-                    pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(table));
+                    redrawPollingRows(table);
                 },
                 [this, addr, table](int index) { handlePollingNoReply(addr, table, index); },
                 [this, tabIndex](int index) { handlePollingAfterResponse(tabIndex, index); }
