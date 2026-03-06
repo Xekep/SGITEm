@@ -203,6 +203,7 @@ constexpr int kHighPollsBetweenLow = 6;
 constexpr int kAddrSlots = 256;
 constexpr int kSignalColumnWork = 7;
 constexpr int kSignalColumnCalibration = 6;
+constexpr int kSignalColumnWidthPx = 69;
 constexpr int kStatusIoBlinkIntervalMs = 110;
 constexpr int kStatusIoActivityWindowMs = 420;
 constexpr int kStatusIndicatorLedSizePx = 10;
@@ -234,6 +235,8 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->workModeTableWidget->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     ui->calibrationTableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     ui->calibrationTableWidget->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
+    ui->workModeTableWidget->horizontalHeader()->setStretchLastSection(false);
+    ui->calibrationTableWidget->horizontalHeader()->setStretchLastSection(false);
     ui->methaneTableWidget->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     ui->methaneTableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     ui->carbonMonoxideTableWidget->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
@@ -1945,6 +1948,17 @@ void MainWindow::ensureSignalColumn()
 
     ensureTableSignalColumn(ui->workModeTableWidget, kSignalColumnWork);
     ensureTableSignalColumn(ui->calibrationTableWidget, kSignalColumnCalibration);
+
+    if (ui->workModeTableWidget != nullptr)
+    {
+        ui->workModeTableWidget->horizontalHeader()->setSectionResizeMode(kSignalColumnWork, QHeaderView::Fixed);
+        ui->workModeTableWidget->setColumnWidth(kSignalColumnWork, kSignalColumnWidthPx);
+    }
+    if (ui->calibrationTableWidget != nullptr)
+    {
+        ui->calibrationTableWidget->horizontalHeader()->setSectionResizeMode(kSignalColumnCalibration, QHeaderView::Fixed);
+        ui->calibrationTableWidget->setColumnWidth(kSignalColumnCalibration, kSignalColumnWidthPx);
+    }
 }
 
 int MainWindow::signalColumnForTable(const QTableWidget* table) const
