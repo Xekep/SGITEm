@@ -66,6 +66,7 @@
 #include "app/presentation/presenters/primarysettingsreadpresenter.h"
 #include "app/presentation/presenters/primarysettingswritepresenter.h"
 #include "app/presentation/presenters/primarysettingsvalidationpresenter.h"
+#include "app/presentation/presenters/pollingheaderhighlightpresenter.h"
 
 enum GasType                    { Methane, CarbonMonoxide };
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
@@ -169,6 +170,7 @@ private:
     app::ui::presenters::ResetPresenter resetPresenter;
     app::ui::presenters::PollingViewPresenter pollingViewPresenter;
     app::ui::presenters::PollingRowStylePresenter pollingRowStylePresenter;
+    app::ui::presenters::PollingHeaderHighlightPresenter pollingHeaderHighlightPresenter;
     QVector<int> excluded;
     QVector<bool> noReplyRows;
     app::core::PollingProbeScheduler pollingProbeScheduler;
@@ -287,6 +289,13 @@ private:
     void refreshActionButtonsState();
     void updateCalibrateSelectedActionState();
     void applyCalibrationSelectionHeaderHighlight();
+    QString gasMixLabel(int gasMix) const;
+    domain::DeviceState sessionStateAt(int index);
+    void sessionConnectAt(int index, int absoluteAddr);
+    void sessionRequestDataAt(int index);
+    std::unique_ptr<domain::SgitemData> sessionResultAt(int index);
+    device::DeviceCapabilities sessionCapabilitiesAt(int index);
+    bool sessionIsDeprecatedProtocolAt(int index);
     void setNoReplyRowFlag(int row, bool noReply);
     void ensureSignalColumn();
     int signalColumnForTable(const QTableWidget* table) const;

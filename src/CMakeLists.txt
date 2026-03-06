@@ -153,6 +153,7 @@ set(SGITEM_SOURCES
     app/presentation/presenters/primarysettingsvalidationpresenter.cpp
     app/presentation/presenters/primarysettingsreadpresenter.cpp
     app/presentation/presenters/pollingrowstylepresenter.cpp
+    app/presentation/presenters/pollingheaderhighlightpresenter.cpp
     protocol/protocolcodec.cpp
 )
 
@@ -233,6 +234,7 @@ set(SGITEM_HEADERS
     app/presentation/presenters/primarysettingsvalidationpresenter.h
     app/presentation/presenters/primarysettingsreadpresenter.h
     app/presentation/presenters/pollingrowstylepresenter.h
+    app/presentation/presenters/pollingheaderhighlightpresenter.h
     app/presentation/models/deviceuistate.h
     app/ui/theme.h
     protocol/protocolcodec.h

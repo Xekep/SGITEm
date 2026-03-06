@@ -222,12 +222,15 @@ MainWindow::MainWindow(QWidget *parent) :
     pollTimer->start(kPollDriverTickMs);
     pollingController.Reset();
 
-    ui->workModeTableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
-    ui->workModeTableWidget->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
-    ui->calibrationTableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
-    ui->calibrationTableWidget->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
-    ui->workModeTableWidget->horizontalHeader()->setStretchLastSection(false);
-    ui->calibrationTableWidget->horizontalHeader()->setStretchLastSection(false);
+    auto configurePollingTableBasics = [](QTableWidget* table) {
+        if (table == nullptr)
+            return;
+        table->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
+        table->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
+        table->horizontalHeader()->setStretchLastSection(false);
+    };
+    configurePollingTableBasics(ui->workModeTableWidget);
+    configurePollingTableBasics(ui->calibrationTableWidget);
     ui->methaneTableWidget->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     ui->methaneTableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     ui->carbonMonoxideTableWidget->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
@@ -287,19 +290,12 @@ MainWindow::MainWindow(QWidget *parent) :
                 item->setTextAlignment(Qt::AlignCenter);
         }
     };
-    alignColumnCenter(ui->workModeTableWidget, 0);
-    alignColumnCenter(ui->workModeTableWidget, 1);
-    alignColumnCenter(ui->workModeTableWidget, 2);
-    alignColumnCenter(ui->workModeTableWidget, 3);
-    alignColumnCenter(ui->workModeTableWidget, 4);
-    alignColumnCenter(ui->workModeTableWidget, 5);
-    alignColumnCenter(ui->workModeTableWidget, 6);
-    alignColumnCenter(ui->calibrationTableWidget, 0);
-    alignColumnCenter(ui->calibrationTableWidget, 1);
-    alignColumnCenter(ui->calibrationTableWidget, 2);
-    alignColumnCenter(ui->calibrationTableWidget, 3);
-    alignColumnCenter(ui->calibrationTableWidget, 4);
-    alignColumnCenter(ui->calibrationTableWidget, 5);
+    const std::array<int, 7> workColumns = {0, 1, 2, 3, 4, 5, 6};
+    for (int column : workColumns)
+        alignColumnCenter(ui->workModeTableWidget, column);
+    const std::array<int, 6> calibrationColumns = {0, 1, 2, 3, 4, 5};
+    for (int column : calibrationColumns)
+        alignColumnCenter(ui->calibrationTableWidget, column);
 
     const QString noSelectionVisual =
         "QTableWidget { selection-background-color: transparent; selection-color: palette(text); }"
@@ -329,24 +325,22 @@ MainWindow::MainWindow(QWidget *parent) :
 
     connect(ui->calibrateSelectedButton,  SIGNAL(clicked()), SLOT(calibrateAll()));
 
-    ui->workModeTableWidget->setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(ui->workModeTableWidget, SIGNAL(customContextMenuRequested(QPoint)), SLOT(workTableMenu(QPoint)));
-    connect(ui->workModeTableWidget->verticalHeader(), SIGNAL(sectionClicked(int)), SLOT(togglePollRow(int)));
-    ui->workModeTableWidget->verticalHeader()->viewport()->installEventFilter(this);
-    ui->workModeTableWidget->verticalHeader()->setToolTip(
-        "Клик: включить/исключить строку из опроса. Протяжка ЛКМ: исключить диапазон. Протяжка ПКМ: включить диапазон.");
-    connect(ui->workModeTableWidget, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
-    connect(ui->workModeTableWidget->horizontalHeader(), &QHeaderView::sectionDoubleClicked,
-            this, [this](int) { toggleHideExcludedRowsInTables(); });
-    ui->calibrationTableWidget->setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(ui->calibrationTableWidget, SIGNAL(customContextMenuRequested(QPoint)), SLOT(calibrationTableMenu(QPoint)));
-    connect(ui->calibrationTableWidget->verticalHeader(), SIGNAL(sectionClicked(int)), SLOT(togglePollRow(int)));
-    ui->calibrationTableWidget->verticalHeader()->viewport()->installEventFilter(this);
-    ui->calibrationTableWidget->verticalHeader()->setToolTip(
-        "Клик: включить/исключить строку из опроса. Протяжка ЛКМ: исключить диапазон. Протяжка ПКМ: включить диапазон.");
-    connect(ui->calibrationTableWidget, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
-    connect(ui->calibrationTableWidget->horizontalHeader(), &QHeaderView::sectionDoubleClicked,
-            this, [this](int) { toggleHideExcludedRowsInTables(); });
+    const QString pollHeaderHint =
+        "Клик: включить/исключить строку из опроса. Протяжка ЛКМ: исключить диапазон. Протяжка ПКМ: включить диапазон.";
+    auto bindPollingTableSignals = [this, &pollHeaderHint](QTableWidget* table, const char* contextMenuSlot) {
+        table->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(table, SIGNAL(customContextMenuRequested(QPoint)), this, contextMenuSlot);
+        connect(table->verticalHeader(), SIGNAL(sectionClicked(int)), SLOT(togglePollRow(int)));
+        table->verticalHeader()->viewport()->installEventFilter(this);
+        table->verticalHeader()->setToolTip(pollHeaderHint);
+        connect(table, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
+        connect(table->horizontalHeader(),
+                &QHeaderView::sectionDoubleClicked,
+                this,
+                [this](int) { toggleHideExcludedRowsInTables(); });
+    };
+    bindPollingTableSignals(ui->workModeTableWidget, SLOT(workTableMenu(QPoint)));
+    bindPollingTableSignals(ui->calibrationTableWidget, SLOT(calibrationTableMenu(QPoint)));
 
     const QString hideExcludedHint =
         "Двойной клик по заголовку: скрыть/показать неопросные строки.";
@@ -1913,11 +1907,7 @@ void MainWindow::refreshActionButtonsState()
         ui->calibrateSelectedButton->setToolTip("Нет опрашиваемых датчиков для градуировки.");
     else
     {
-        QString pgs = "ПГС 1";
-        if (currentGasMix == GasMixTable::GasMix2)
-            pgs = "ПГС 2";
-        else if (currentGasMix == GasMixTable::GasMix3)
-            pgs = "ПГС 3";
+        const QString pgs = gasMixLabel(currentGasMix);
 
         if (useSelectedRows)
             ui->calibrateSelectedButton->setToolTip("Градуировать выбранные датчики " + pgs);
@@ -1934,39 +1924,55 @@ void MainWindow::updateCalibrateSelectedActionState()
 
 void MainWindow::applyCalibrationSelectionHeaderHighlight()
 {
-    if (ui->calibrationTableWidget == nullptr)
+    pollingHeaderHighlightPresenter.Apply(
+        ui->calibrationTableWidget,
+        ui->calibrationTableWidget != nullptr ? ui->calibrationTableWidget->selectionModel() : nullptr,
+        workflow.pollIndex,
+        excluded,
+        palette().color(QPalette::WindowText),
+        palette().color(QPalette::Base),
+        ::ui::theme::kRequest);
+}
+
+QString MainWindow::gasMixLabel(int gasMix) const
+{
+    if (gasMix == GasMixTable::GasMix2)
+        return "ПГС 2";
+    if (gasMix == GasMixTable::GasMix3)
+        return "ПГС 3";
+    return "ПГС 1";
+}
+
+domain::DeviceState MainWindow::sessionStateAt(int index)
+{
+    return sgitemArr.at(index)->GetState();
+}
+
+void MainWindow::sessionConnectAt(int index, int absoluteAddr)
+{
+    if (absoluteAddr < 0 || absoluteAddr > 255)
         return;
+    sgitemArr.at(index)->Connect(static_cast<uint8_t>(absoluteAddr));
+}
 
-    auto* selectionModel = ui->calibrationTableWidget->selectionModel();
-    const int selectedCount = selectionModel != nullptr ? selectionModel->selectedRows().count() : 0;
-    const bool invertHeaders = selectedCount > 1;
-    const QColor invertedBackground = palette().color(QPalette::WindowText);
-    const QColor invertedForeground = palette().color(QPalette::Base);
-    const QColor pollForeground = ::ui::theme::kRequest;
-    const bool hasActivePollRow = workflow.pollIndex >= 0 &&
-                                  workflow.pollIndex < ui->calibrationTableWidget->rowCount() &&
-                                  !excluded.contains(workflow.pollIndex);
+void MainWindow::sessionRequestDataAt(int index)
+{
+    sgitemArr.at(index)->GetData();
+}
 
-    for (int row = 0; row < ui->calibrationTableWidget->rowCount(); ++row)
-    {
-        auto* headerItem = ui->calibrationTableWidget->verticalHeaderItem(row);
-        if (headerItem == nullptr)
-            continue;
+std::unique_ptr<domain::SgitemData> MainWindow::sessionResultAt(int index)
+{
+    return sgitemArr.at(index)->Result();
+}
 
-        const bool isSelected = selectionModel != nullptr &&
-                                selectionModel->isRowSelected(row, QModelIndex());
-        if (invertHeaders && isSelected)
-        {
-            headerItem->setBackground(QBrush(invertedBackground));
-            const bool isActivePollRow = hasActivePollRow && row == workflow.pollIndex;
-            headerItem->setForeground(QBrush(isActivePollRow ? pollForeground : invertedForeground));
-        }
-        else
-        {
-            headerItem->setBackground(QBrush());
-            headerItem->setForeground(QBrush());
-        }
-    }
+device::DeviceCapabilities MainWindow::sessionCapabilitiesAt(int index)
+{
+    return sgitemArr.at(index)->Capabilities();
+}
+
+bool MainWindow::sessionIsDeprecatedProtocolAt(int index)
+{
+    return sgitemArr.at(index)->IsDeprecatedProtocol();
 }
 
 void MainWindow::setNoReplyRowFlag(int row, bool noReply)
@@ -2395,7 +2401,7 @@ MainWindow::makeSingleDeviceWriteContext()
         workflow,
         workflow.deviceAddr,
         ::ui::theme::kDefaultLife,
-        [this](int index) { return sgitemArr.at(index)->GetState(); },
+        [this](int index) { return sessionStateAt(index); },
         [](int) {},
         [](int, const domain::PrimarySettings&) {},
         [this](bool success) { emitVerifyDataForCurrentOperation(success); },
@@ -2698,7 +2704,7 @@ void MainWindow::handleResetDeviceMode(int baseAddr)
         baseAddr,
         static_cast<int>(sgitemArr.size()),
         kResetDeviceTimeoutTicks,
-        [this](int index) { return sgitemArr.at(index)->GetState(); },
+        [this](int index) { return sessionStateAt(index); },
         [this](int index) { sgitemArr.at(index)->ResetDevice(); },
         [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
         [this]() { emitEndDataSendingForCurrentOperation(); },
@@ -2762,7 +2768,7 @@ void MainWindow::handleResetCalibrationMode()
         workflow,
         static_cast<int>(sgitemArr.size()),
         kResetCalibrationDrainTicks,
-        [this](int index) { return sgitemArr.at(index)->GetState(); },
+        [this](int index) { return sessionStateAt(index); },
         [this](int index) { sgitemArr.at(index)->Disconnect(); },
         [this]() { return isBusIdle(); },
         [this](int index) { sgitemArr.at(index)->ResetCalibration(); },
@@ -2936,16 +2942,12 @@ void MainWindow::handleWriteTempDataMode(int addr)
         activePollDeviceCount(),
         addr,
         ui->TempSpinBox->value(),
-        [this](int index) { return sgitemArr.at(index)->GetState().Connected; },
+        [this](int index) { return sessionStateAt(index).Connected; },
         [this](int index) { return sgitemArr.at(index)->GetGasType(); },
-        [this](int index, int absoluteAddr) {
-            if (absoluteAddr < 0 || absoluteAddr > 255)
-                return;
-            sgitemArr.at(index)->Connect(static_cast<uint8_t>(absoluteAddr));
-        },
-        [this](int index) { return sgitemArr.at(index)->GetState(); },
-        [this](int index) { sgitemArr.at(index)->GetData(); },
-        [this](int index) { return sgitemArr.at(index)->Result(); },
+        [this](int index, int absoluteAddr) { sessionConnectAt(index, absoluteAddr); },
+        [this](int index) { return sessionStateAt(index); },
+        [this](int index) { sessionRequestDataAt(index); },
+        [this](int index) { return sessionResultAt(index); },
         [this](int index, int8_t temp) { sgitemArr.at(index)->SetTempCorr(temp); },
         [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
         [this]() { emitEndDataSendingForCurrentOperation(); }
@@ -2966,14 +2968,10 @@ void MainWindow::handleWriteCalibMode()
         pollBaseAddressCurrent,
         currentGasMix,
         static_cast<uint>(activate.GetOrgID()),
-        [this](int index) { return sgitemArr.at(index)->GetState(); },
-        [this](int index, int absoluteAddr) {
-            if (absoluteAddr < 0 || absoluteAddr > 255)
-                return;
-            sgitemArr.at(index)->Connect(static_cast<uint8_t>(absoluteAddr));
-        },
-        [this](int index) { sgitemArr.at(index)->GetData(); },
-        [this](int index) { return sgitemArr.at(index)->Result(); },
+        [this](int index) { return sessionStateAt(index); },
+        [this](int index, int absoluteAddr) { sessionConnectAt(index, absoluteAddr); },
+        [this](int index) { sessionRequestDataAt(index); },
+        [this](int index) { return sessionResultAt(index); },
         [this](int sensorType) { return gasMixValuesForSensor(sensorType); },
         [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings1(value, orgId); },
         [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings2(value, orgId); },
@@ -2995,14 +2993,10 @@ void MainWindow::handleWriteCalibAllMode(int addr)
         addr,
         currentGasMix,
         static_cast<uint>(activate.GetOrgID()),
-        [this](int index) { return sgitemArr.at(index)->GetState(); },
-        [this](int index, int absoluteAddr) {
-            if (absoluteAddr < 0 || absoluteAddr > 255)
-                return;
-            sgitemArr.at(index)->Connect(static_cast<uint8_t>(absoluteAddr));
-        },
-        [this](int index) { sgitemArr.at(index)->GetData(); },
-        [this](int index) { return sgitemArr.at(index)->Result(); },
+        [this](int index) { return sessionStateAt(index); },
+        [this](int index, int absoluteAddr) { sessionConnectAt(index, absoluteAddr); },
+        [this](int index) { sessionRequestDataAt(index); },
+        [this](int index) { return sessionResultAt(index); },
         [this](int sensorType) { return gasMixValuesForSensor(sensorType); },
         [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings1(value, orgId); },
         [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings2(value, orgId); },
@@ -3489,14 +3483,7 @@ void MainWindow::updateCurrentGasMixLabel(int gasMix)
 {
     if (currentGasMixLabel == nullptr)
         return;
-
-    QString pgs = "ПГС 1";
-    if (gasMix == GasMixTable::GasMix2)
-        pgs = "ПГС 2";
-    else if (gasMix == GasMixTable::GasMix3)
-        pgs = "ПГС 3";
-
-    currentGasMixLabel->setText("Текущий ПГС: " + pgs);
+    currentGasMixLabel->setText("Текущий ПГС: " + gasMixLabel(gasMix));
 }
 
 void MainWindow::showActionResultToast(const QString& text, bool success)
@@ -4141,12 +4128,12 @@ MainWindow::makeActiveRangeTickContext(bool portOpen, int tabIndex)
                 activeDeviceCount,
                 activeMaxIndex,
                 addr,
-                [this](int index) { return sgitemArr.at(index)->GetState(); },
-                [this, addr](int index) { sgitemArr.at(index)->Connect(addr + index); },
-                [this](int index) { sgitemArr.at(index)->GetData(); },
-                [this](int index) { return sgitemArr.at(index)->Result(); },
-                [this](int index) { return sgitemArr.at(index)->Capabilities(); },
-                [this](int index) { return sgitemArr.at(index)->IsDeprecatedProtocol(); },
+                [this](int index) { return sessionStateAt(index); },
+                [this, addr](int index) { sessionConnectAt(index, addr + index); },
+                [this](int index) { sessionRequestDataAt(index); },
+                [this](int index) { return sessionResultAt(index); },
+                [this](int index) { return sessionCapabilitiesAt(index); },
+                [this](int index) { return sessionIsDeprecatedProtocolAt(index); },
                 [this]() { refreshActionButtonsState(); },
                 [this]() {
                     setPollingIdleStatus();
