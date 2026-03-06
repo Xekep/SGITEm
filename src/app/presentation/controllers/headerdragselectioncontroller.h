@@ -17,7 +17,7 @@ public:
         QHeaderView* workHeader = nullptr;
         QHeaderView* calibrationHeader = nullptr;
         std::function<int(QHeaderView*)> maxRowsForHeader;
-        std::function<void(int, int, QHeaderView*)> onRangeSelected;
+        std::function<void(int, int, QHeaderView*, bool)> onRangeSelected;
     };
 
     bool HandleEvent(QObject* watched, QEvent* event, const Context& context);
@@ -29,6 +29,7 @@ private:
     int headerDragStartRow = -1;
     int headerDragEndRow = -1;
     QHeaderView* activeHeaderForDrag = nullptr;
+    bool dragExcludeRange = true;
 };
 } // namespace app::ui::controllers
 

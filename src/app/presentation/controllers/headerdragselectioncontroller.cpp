@@ -23,7 +23,7 @@ bool HeaderDragSelectionController::HandleEvent(QObject* watched, QEvent* event,
     if (event->type() == QEvent::MouseButtonPress)
     {
         auto* mouseEvent = static_cast<QMouseEvent*>(event);
-        if (mouseEvent->button() == Qt::LeftButton)
+        if (mouseEvent->button() == Qt::LeftButton || mouseEvent->button() == Qt::RightButton)
         {
             const int row = header->logicalIndexAt(mouseEvent->position().toPoint());
             const int maxRows = context.maxRowsForHeader ? context.maxRowsForHeader(header) : 0;
@@ -34,6 +34,7 @@ bool HeaderDragSelectionController::HandleEvent(QObject* watched, QEvent* event,
                 headerDragStartRow = row;
                 headerDragEndRow = row;
                 activeHeaderForDrag = header;
+                dragExcludeRange = (mouseEvent->button() == Qt::LeftButton);
             }
         }
     }
@@ -42,7 +43,11 @@ bool HeaderDragSelectionController::HandleEvent(QObject* watched, QEvent* event,
         if (headerDragSelectionActive && activeHeaderForDrag == header)
         {
             auto* mouseEvent = static_cast<QMouseEvent*>(event);
-            if (mouseEvent->buttons() & Qt::LeftButton)
+            const Qt::MouseButtons pressedButtons = mouseEvent->buttons();
+            const bool dragButtonPressed = dragExcludeRange
+                ? (pressedButtons & Qt::LeftButton)
+                : (pressedButtons & Qt::RightButton);
+            if (dragButtonPressed)
             {
                 const int row = header->logicalIndexAt(mouseEvent->position().toPoint());
                 const int maxRows = context.maxRowsForHeader ? context.maxRowsForHeader(header) : 0;
@@ -54,7 +59,10 @@ bool HeaderDragSelectionController::HandleEvent(QObject* watched, QEvent* event,
     else if (event->type() == QEvent::MouseButtonRelease)
     {
         auto* mouseEvent = static_cast<QMouseEvent*>(event);
-        if (headerDragSelectionActive && activeHeaderForDrag == header && mouseEvent->button() == Qt::LeftButton)
+        const bool matchingDragButton = dragExcludeRange
+            ? (mouseEvent->button() == Qt::LeftButton)
+            : (mouseEvent->button() == Qt::RightButton);
+        if (headerDragSelectionActive && activeHeaderForDrag == header && matchingDragButton)
         {
             const int start = std::min(headerDragStartRow, headerDragEndRow);
             const int end = std::max(headerDragStartRow, headerDragEndRow);
@@ -65,7 +73,7 @@ bool HeaderDragSelectionController::HandleEvent(QObject* watched, QEvent* event,
             {
                 suppressNextHeaderClick = true;
                 if (context.onRangeSelected)
-                    context.onRangeSelected(start, end, header);
+                    context.onRangeSelected(start, end, header, dragExcludeRange);
             }
         }
     }

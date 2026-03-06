@@ -343,7 +343,7 @@ MainWindow::MainWindow(QWidget *parent) :
     connect(ui->workModeTableWidget->verticalHeader(), SIGNAL(sectionClicked(int)), SLOT(togglePollRow(int)));
     ui->workModeTableWidget->verticalHeader()->viewport()->installEventFilter(this);
     ui->workModeTableWidget->verticalHeader()->setToolTip(
-        "Клик: включить/исключить строку из опроса. Протяжка мышью по номерам: исключить диапазон.");
+        "Клик: включить/исключить строку из опроса. Протяжка ЛКМ: исключить диапазон. Протяжка ПКМ: включить диапазон.");
     connect(ui->workModeTableWidget, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
     connect(ui->workModeTableWidget->horizontalHeader(), &QHeaderView::sectionDoubleClicked,
             this, [this](int) { toggleHideExcludedRowsInTables(); });
@@ -352,7 +352,7 @@ MainWindow::MainWindow(QWidget *parent) :
     connect(ui->calibrationTableWidget->verticalHeader(), SIGNAL(sectionClicked(int)), SLOT(togglePollRow(int)));
     ui->calibrationTableWidget->verticalHeader()->viewport()->installEventFilter(this);
     ui->calibrationTableWidget->verticalHeader()->setToolTip(
-        "Клик: включить/исключить строку из опроса. Протяжка мышью по номерам: исключить диапазон.");
+        "Клик: включить/исключить строку из опроса. Протяжка ЛКМ: исключить диапазон. Протяжка ПКМ: включить диапазон.");
     connect(ui->calibrationTableWidget, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
     connect(ui->calibrationTableWidget->horizontalHeader(), &QHeaderView::sectionDoubleClicked,
             this, [this](int) { toggleHideExcludedRowsInTables(); });
@@ -1795,6 +1795,10 @@ void MainWindow::setRowExcluded(int row, bool exclude)
     if (row < 0 || row >= kWorkDeviceCount)
         return;
 
+    const bool alreadyExcluded = excluded.contains(row);
+    if (exclude == alreadyExcluded)
+        return;
+
     if (exclude)
     {
         if (!excluded.contains(row))
@@ -3035,9 +3039,9 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
         ui->workModeTableWidget->verticalHeader(),
         ui->calibrationTableWidget->verticalHeader(),
         [this](QHeaderView*) { return activePollDeviceCount(); },
-        [this](int start, int end, QHeaderView*) {
+        [this](int start, int end, QHeaderView*, bool excludeRange) {
             for (int row = start; row <= end; ++row)
-                setRowExcluded(row, true);
+                setRowExcluded(row, excludeRange);
             const int tabIndex = ui->tabWidget->currentIndex();
             redrawPollingTableForTab(tabIndex);
             syncExcludedRowInteractivity();
