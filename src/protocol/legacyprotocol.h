@@ -20,6 +20,9 @@ class LegacyProtocol : public QObject
 {
     Q_OBJECT
 public:
+    static constexpr uint kDefaultTimeoutMs = 100;
+    static constexpr uint kDefaultRetries = 0;
+
     ~LegacyProtocol();
     bool OpenProtocol(device::Port* port);
     void CloseProtocol();
@@ -41,8 +44,8 @@ private:
     QByteArray resultBuffer;
     QByteArray request;
     uint errCode = LegacyNoError;
-    uint readTimeout = 700;
-    uint numberOfRetries = 1;
+    uint readTimeout = kDefaultTimeoutMs;
+    uint numberOfRetries = kDefaultRetries;
     uint currentRetry = 0;
     uint timerCounter = 0;
     const uint timerStep = 100;

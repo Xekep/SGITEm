@@ -15,17 +15,16 @@ ModbusProtocol::~ModbusProtocol()
 
 bool ModbusProtocol::OpenProtocol(device::Port* port)
 {
-    if (port != nullptr && port->IsOpen())
-    {
-        this->port = port;
-        connect(port, SIGNAL(readyRead()), this, SLOT(ReadyRead()));
-        connect(&timer, &QTimer::timeout, this, &ModbusProtocol::Timeout);
-        state = NotConnected;
-        errCode = NoError;
-        emit StateChanged(true);
-        return true;
-    }
-    return false;
+    if (port == nullptr || !port->IsOpen())
+        return false;
+
+    this->port = port;
+    connect(port, SIGNAL(readyRead()), this, SLOT(ReadyRead()));
+    connect(&timer, &QTimer::timeout, this, &ModbusProtocol::Timeout);
+    state = NotConnected;
+    errCode = NoError;
+    emit StateChanged(true);
+    return true;
 }
 
 bool ModbusProtocol::IsOpen()

@@ -32,6 +32,9 @@ class ModbusProtocol : public QObject
 {
     Q_OBJECT
 public:
+    static constexpr uint kDefaultTimeoutMs = 200;
+    static constexpr uint kDefaultRetries = 0;
+
     ~ModbusProtocol();
     bool OpenProtocol(device::Port* port);
     void CloseProtocol();
@@ -50,18 +53,18 @@ public:
     void SetSlaveAddr(uint8_t slaveAddr) { this->slaveAddr = slaveAddr; }
 
 private:
-    device::Port *port = nullptr;
+    device::Port* port = nullptr;
     QByteArray responseBuffer;
     QByteArray resultBuffer;
     QByteArray request;
     QTimer timer;
-    uint timerCounter;
+    uint timerCounter = 0;
     const uint timerTimeout = 100;
-    uint currentTimeout;
-    uint requestTimeoutMs = 700;
-    uint numberOfRetries = 1;
+    uint currentTimeout = 0;
+    uint requestTimeoutMs = kDefaultTimeoutMs;
+    uint numberOfRetries = kDefaultRetries;
     uint errCode = NoError;
-    uint currentRetry;
+    uint currentRetry = 0;
     ModbusEncrypt encrypt;
     uint state = NotConnected;
     uint8_t slaveAddr = 0;

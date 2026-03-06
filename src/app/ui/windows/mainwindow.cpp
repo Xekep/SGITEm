@@ -1,6 +1,7 @@
 ﻿#include "app/ui/windows/mainwindow.h"
 #include "ui_mainwindow.h"
 #include "app/ui/windowchrome.h"
+#include "app/ui/widgets/linkqualitybarwidget.h"
 #include "app/core/accesskeys.h"
 #include "build_version.h"
 #include <QCloseEvent>
@@ -9,7 +10,6 @@
 #include <QFontMetrics>
 #include <QStatusBar>
 #include <QHBoxLayout>
-#include <QPainter>
 #include <QStyledItemDelegate>
 #include <QStyle>
 #include <QDateTime>
@@ -25,95 +25,28 @@ int currentGasMix = GasMixTable::GasMix1;
 
 namespace
 {
-class LinkQualityBarWidget final : public QWidget
-{
-public:
-    explicit LinkQualityBarWidget(QWidget* parent = nullptr)
-        : QWidget(parent)
-    {
-        setAutoFillBackground(false);
-        setAttribute(Qt::WA_TransparentForMouseEvents, true);
-        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    }
-
-    void setState(int level, int samples, bool active)
-    {
-        const int boundedLevel = std::clamp(level, -1, 4);
-        const int boundedSamples = std::max(0, samples);
-        if (level_ == boundedLevel && samples_ == boundedSamples && active_ == active)
-            return;
-        level_ = boundedLevel;
-        samples_ = boundedSamples;
-        active_ = active;
-        update();
-    }
-
-protected:
-    void paintEvent(QPaintEvent* event) override
-    {
-        QWidget::paintEvent(event);
-
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing, true);
-
-        const QRectF content = rect().adjusted(6, 6, -6, -6);
-        if (content.width() <= 4 || content.height() <= 4)
-            return;
-
-        const qreal radius = 5.0;
-        p.setPen(Qt::NoPen);
-        p.setBrush(QColor(36, 36, 36));
-        p.drawRoundedRect(content, radius, radius);
-
-        constexpr int kSegments = 5;
-        const qreal gap = 3.0;
-        const qreal totalGap = gap * (kSegments - 1);
-        const qreal segW = (content.width() - totalGap) / kSegments;
-        const qreal segH = content.height() - 4.0;
-        const qreal top = content.top() + 2.0;
-
-        auto colorForSegment = [&](int segmentIndex) -> QColor {
-            if (!active_ || samples_ <= 0 || level_ < 0)
-                return QColor(78, 78, 78);
-            if (segmentIndex > level_)
-                return QColor(78, 78, 78);
-            if (level_ == 0)
-                return QColor(192, 57, 43);
-            if (level_ == 1)
-                return QColor(230, 126, 34);
-            if (level_ == 2)
-                return QColor(241, 196, 15);
-            if (level_ == 3)
-                return QColor(127, 186, 72);
-            return QColor(39, 174, 96);
-        };
-
-        for (int i = 0; i < kSegments; ++i)
-        {
-            const qreal left = content.left() + i * (segW + gap);
-            QRectF seg(left, top, segW, segH);
-            p.setBrush(colorForSegment(i));
-            p.drawRoundedRect(seg, 2.5, 2.5);
-        }
-    }
-
-private:
-    int level_ = -1;
-    int samples_ = 0;
-    bool active_ = false;
-};
-
-LinkQualityBarWidget* ensureLinkQualityBarWidget(QTableWidget* table, int row, int column)
+widgets::LinkQualityBarWidget* ensureLinkQualityBarWidget(QTableWidget* table, int row, int column)
 {
     if (table == nullptr || row < 0 || column < 0)
         return nullptr;
 
-    if (auto* existing = dynamic_cast<LinkQualityBarWidget*>(table->cellWidget(row, column)))
+    if (auto* existing = dynamic_cast<widgets::LinkQualityBarWidget*>(table->cellWidget(row, column)))
         return existing;
 
-    auto* widget = new LinkQualityBarWidget(table);
+    auto* widget = new widgets::LinkQualityBarWidget(table);
     table->setCellWidget(row, column, widget);
     return widget;
+}
+
+void removeLinkQualityBarWidget(QTableWidget* table, int row, int column)
+{
+    if (table == nullptr || row < 0 || column < 0)
+        return;
+    if (QWidget* widget = table->cellWidget(row, column))
+    {
+        table->removeCellWidget(row, column);
+        widget->deleteLater();
+    }
 }
 
 class NoSelectionPaintDelegate final : public QStyledItemDelegate
@@ -2023,11 +1956,7 @@ void MainWindow::updateSignalCell(QTableWidget* table, int row, int absoluteAddr
         const int signalColumn = signalColumnForTable(table);
         if (signalColumn >= 0 && signalColumn < table->columnCount())
         {
-            if (auto* bar = ensureLinkQualityBarWidget(table, row, signalColumn))
-            {
-                bar->setState(-1, 0, false);
-                bar->setToolTip(QString());
-            }
+            removeLinkQualityBarWidget(table, row, signalColumn);
             auto* item = table->item(row, signalColumn);
             if (item == nullptr)
             {
@@ -2089,19 +2018,15 @@ void MainWindow::refreshSignalCellsForCurrentRange()
                 item->setTextAlignment(Qt::AlignCenter);
                 table->setItem(row, signalColumn, item);
             }
-            ensureLinkQualityBarWidget(table, row, signalColumn);
 
             if (row < activeCount && !excluded.contains(row))
             {
+                ensureLinkQualityBarWidget(table, row, signalColumn);
                 updateSignalCell(table, row, baseAddr + row);
             }
             else
             {
-                if (auto* bar = ensureLinkQualityBarWidget(table, row, signalColumn))
-                {
-                    bar->setState(-1, 0, false);
-                    bar->setToolTip(QString());
-                }
+                removeLinkQualityBarWidget(table, row, signalColumn);
                 item->setText(QString());
                 item->setToolTip(QString());
                 item->setBackground(QBrush());

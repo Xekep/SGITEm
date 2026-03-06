@@ -87,6 +87,7 @@ set(SGITEM_SOURCES
     app/core/settings.cpp
     app/core/pollsignalstats.cpp
     app/ui/windows/loadingwindow.cpp
+    app/ui/widgets/linkqualitybarwidget.cpp
     app/ui/windows/progresswindow.cpp
     app/ui/windows/enteringkeycode.cpp
     app/ui/windows/activatewindow.cpp
@@ -156,6 +157,7 @@ set(SGITEM_HEADERS
     app/core/pollsignalstats.h
     app/core/accesskeys.h
     app/ui/windows/loadingwindow.h
+    app/ui/widgets/linkqualitybarwidget.h
     app/ui/windows/progresswindow.h
     app/ui/windows/enteringkeycode.h
     app/ui/windows/activatewindow.h
