@@ -56,6 +56,8 @@ private:
     bool writeMode = false;
     QByteArray writePayload;
     QString writeOpName = "none";
+    QMetaObject::Connection readyReadConnection;
+    QMetaObject::Connection timerConnection;
 
     bool TryParseFrame();
     bool TryParseWriteAck();

@@ -6,6 +6,11 @@ namespace
 {
 constexpr uint16_t kDhHandshakeWriteStartRegister = 1496;
 constexpr uint16_t kDhHandshakeReadPublicKeyRegister = 1499;
+
+inline bool hasFlag(RequestFlags flags, RequestFlag flag)
+{
+    return (flags & static_cast<RequestFlags>(flag)) != 0;
+}
 }
 
 ModbusProtocol::~ModbusProtocol()
@@ -19,8 +24,8 @@ bool ModbusProtocol::OpenProtocol(device::Port* port)
         return false;
 
     this->port = port;
-    connect(port, SIGNAL(readyRead()), this, SLOT(ReadyRead()));
-    connect(&timer, &QTimer::timeout, this, &ModbusProtocol::Timeout);
+    readyReadConnection = connect(port, SIGNAL(readyRead()), this, SLOT(ReadyRead()));
+    timerConnection = connect(&timer, &QTimer::timeout, this, &ModbusProtocol::Timeout);
     state = NotConnected;
     errCode = NoError;
     emit StateChanged(true);
@@ -35,10 +40,13 @@ bool ModbusProtocol::IsOpen()
 void ModbusProtocol::CloseProtocol()
 {
     timer.stop();
-    if (port != nullptr)
-        port->disconnect();
+    if (readyReadConnection)
+        QObject::disconnect(readyReadConnection);
+    if (timerConnection)
+        QObject::disconnect(timerConnection);
     port = nullptr;
-    timer.disconnect();
+    readyReadConnection = QMetaObject::Connection{};
+    timerConnection = QMetaObject::Connection{};
 
     state = NotConnected;
     emit StateChanged(false);
@@ -221,7 +229,7 @@ void ModbusProtocol::SetNumberOfRetries(uint number)
     numberOfRetries = number;
 }
 
-void ModbusProtocol::SendRequest(int flags)
+void ModbusProtocol::SendRequest(RequestFlags flags)
 {
     responseBuffer.clear();
     timerCounter = 0;
@@ -230,7 +238,7 @@ void ModbusProtocol::SendRequest(int flags)
     ++currentRetry;
 
     QByteArray buff;
-    if (state == NowConnected && !(flags & MB_FLAG_NOENCRYPTION))
+    if (state == NowConnected && !hasFlag(flags, RequestFlag::NoEncryption))
     {
         buff = encrypt.encrypt(request);
         buff.push_front(static_cast<char>(0xff));
@@ -242,7 +250,7 @@ void ModbusProtocol::SendRequest(int flags)
 
     port->Send(buff);
 
-    if (!(flags & MB_FLAG_NOWAITINGRESPONSE))
+    if (!hasFlag(flags, RequestFlag::NoWaitResponse))
         timer.start();
 }
 
@@ -265,7 +273,7 @@ void ModbusProtocol::Read(uint16_t startAddress, uint16_t valueCount)
     SendRequest();
 }
 
-void ModbusProtocol::WriteSingle(uint16_t address, uint16_t value, int flags)
+void ModbusProtocol::WriteSingle(uint16_t address, uint16_t value, RequestFlags flags)
 {
     currentRetry = 1;
     request.clear();
@@ -283,7 +291,7 @@ void ModbusProtocol::WriteSingle(uint16_t address, uint16_t value, int flags)
     SendRequest(flags);
 }
 
-void ModbusProtocol::WriteMultiple(uint16_t startAddress, const std::vector<uint16_t>& valueArr, int flags)
+void ModbusProtocol::WriteMultiple(uint16_t startAddress, const std::vector<uint16_t>& valueArr, RequestFlags flags)
 {
     currentRetry = 1;
     request.clear();

@@ -65,8 +65,8 @@ bool LegacyProtocol::OpenProtocol(device::Port* port)
         return false;
 
     this->port = port;
-    connect(port, SIGNAL(readyRead()), this, SLOT(ReadyRead()));
-    connect(&timer, &QTimer::timeout, this, &LegacyProtocol::Timeout);
+    readyReadConnection = connect(port, SIGNAL(readyRead()), this, SLOT(ReadyRead()));
+    timerConnection = connect(&timer, &QTimer::timeout, this, &LegacyProtocol::Timeout);
     timer.setInterval(static_cast<int>(timerStep));
     errCode = LegacyNoError;
     return true;
@@ -75,9 +75,12 @@ bool LegacyProtocol::OpenProtocol(device::Port* port)
 void LegacyProtocol::CloseProtocol()
 {
     timer.stop();
-    if (port != nullptr)
-        port->disconnect();
-    timer.disconnect();
+    if (readyReadConnection)
+        QObject::disconnect(readyReadConnection);
+    if (timerConnection)
+        QObject::disconnect(timerConnection);
+    readyReadConnection = QMetaObject::Connection{};
+    timerConnection = QMetaObject::Connection{};
     port = nullptr;
     responseBuffer.clear();
     resultBuffer.clear();
@@ -280,8 +283,6 @@ void LegacyProtocol::SendRequest()
                  .arg(currentRetry)
                  .arg(toHex(request)));
 
-    if (writeMode)
-        qInfo().noquote() << "[legacy tx]" << writeOpName << "addr" << requestedAddr << "data" << toHex(request);
     timer.start();
 }
 
@@ -434,7 +435,6 @@ bool LegacyProtocol::TryParseWriteAck()
     {
         errCode = LegacyNoError;
         traceLog(QString("ack op=%1 addr=%2 rx=%3").arg(writeOpName).arg(requestedAddr).arg(toHex(responseBuffer)));
-        qInfo().noquote() << "[legacy ack]" << writeOpName << "addr" << requestedAddr << "rx" << toHex(responseBuffer);
         return true;
     }
 
@@ -457,8 +457,6 @@ void LegacyProtocol::ReadyRead()
                      .arg(requestedAddr)
                      .arg(chunk.size())
                      .arg(toHexPreview(chunk)));
-        if (writeMode)
-            qInfo().noquote() << "[legacy rx]" << writeOpName << "addr" << requestedAddr << "chunk" << toHex(chunk);
     }
 
     if ((!writeMode && TryParseFrame()) || (writeMode && TryParseWriteAck()))

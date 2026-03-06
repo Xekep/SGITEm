@@ -17,15 +17,20 @@ namespace protocol
 {
 enum Err { NoError, TimeoutError, CRCError, ReadError, WriteError };
 enum State { NotConnected, HandShake1, HandShake2, NowConnected };
+enum RequestFlag : uint8_t
+{
+    NoWaitResponse = 0x01,
+    NoEncryption = 0x02
+};
+using RequestFlags = uint8_t;
 
 inline constexpr uint8_t kWriteMultipleHoldingRegisters = 0x10;
 inline constexpr uint8_t kWriteSingleHoldingRegister = 0x06;
 inline constexpr uint8_t kReadHoldingRegisters = 0x03;
 inline constexpr uint8_t kException = 0x80;
 inline constexpr int kModbusMinFrameSize = 5;
-
-#define MB_FLAG_NOWAITINGRESPONSE 0b1
-#define MB_FLAG_NOENCRYPTION 0b10
+inline constexpr RequestFlags MB_FLAG_NOWAITINGRESPONSE = static_cast<RequestFlags>(RequestFlag::NoWaitResponse);
+inline constexpr RequestFlags MB_FLAG_NOENCRYPTION = static_cast<RequestFlags>(RequestFlag::NoEncryption);
 
 
 class ModbusProtocol : public QObject
@@ -44,8 +49,8 @@ public:
     void SetWriteTimeout(uint newTimeout);
     void SetNumberOfRetries(uint number);
     void Read(uint16_t startAddress, uint16_t valueCount);
-    void WriteSingle(uint16_t startAddress, uint16_t value, int flags = true);
-    void WriteMultiple(uint16_t startAddress, const std::vector<uint16_t>& valueArr, int flags = 0);
+    void WriteSingle(uint16_t startAddress, uint16_t value, RequestFlags flags = MB_FLAG_NOWAITINGRESPONSE);
+    void WriteMultiple(uint16_t startAddress, const std::vector<uint16_t>& valueArr, RequestFlags flags = 0);
     void Abort();
     uint Error() { return errCode; };
     uint State() { return state; };
@@ -70,7 +75,9 @@ private:
     ModbusEncrypt encrypt;
     uint state = NotConnected;
     uint8_t slaveAddr = 0;
-    void SendRequest(int flags = 0);
+    QMetaObject::Connection readyReadConnection;
+    QMetaObject::Connection timerConnection;
+    void SendRequest(RequestFlags flags = 0);
     void Handshake1();
     void Handshake2();
     void GenSharedKey();

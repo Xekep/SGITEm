@@ -19,10 +19,7 @@
 
 namespace app::ui
 {
-app::core::Settings* mySettings;
 app::core::Activate& activate = app::core::Activate::Instance();
-int currentGasMix = GasMixTable::GasMix1;
-
 namespace
 {
 widgets::LinkQualityBarWidget* ensureLinkQualityBarWidget(QTableWidget* table, int row, int column)
@@ -3446,7 +3443,7 @@ void MainWindow::nextTab()
 
 void MainWindow::readSettingsFile()
 {
-    mySettings = new app::core::Settings();
+    mySettings = std::make_unique<app::core::Settings>();
 
     setGasMixTableItem(GasType::Methane, GasMixTable::GasMix1, QString::number(mySettings->MethaneGasMix1));
     setGasMixTableItem(GasType::Methane, GasMixTable::GasMix2, QString::number(mySettings->MethaneGasMix2));
@@ -3847,7 +3844,7 @@ bool MainWindow::verifyMethaneTable()
 
 void MainWindow::settingsButton()
 {
-    SettingsWindow* _settings = new SettingsWindow(mySettings, this);
+    SettingsWindow* _settings = new SettingsWindow(mySettings.get(), this);
     _settings->setAttribute(Qt::WA_DeleteOnClose);
     connect(_settings, &QObject::destroyed, this, [this]() { applySignalStatsSettings(); });
     _settings->show();
@@ -4210,8 +4207,6 @@ void MainWindow::licenseButton()
 
 MainWindow::~MainWindow()
 {
-    delete mySettings;
-    mySettings = nullptr;
     delete ui;
 }
 

@@ -108,6 +108,8 @@ public:
 
 private:
     Ui::MainWindow *ui;
+    std::unique_ptr<app::core::Settings> mySettings;
+    int currentGasMix = GasMixTable::GasMix1;
     QLabel* statusQueryLabel;
     QLabel* statusResponseLabel;
     QLabel* statusPortLabel;
