@@ -10,6 +10,15 @@ set(CMAKE_AUTORCC ON)
 if(MSVC)
     add_compile_options(/utf-8)
 endif()
+
+# Keep Debug behavior, but do not embed debug symbols into binaries.
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    if(MINGW OR CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        string(APPEND CMAKE_C_FLAGS_DEBUG " -g0")
+        string(APPEND CMAKE_CXX_FLAGS_DEBUG " -g0")
+    endif()
+endif()
+
 set(APP_OUTPUT_DIR "${CMAKE_SOURCE_DIR}/build")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE "${APP_OUTPUT_DIR}")
