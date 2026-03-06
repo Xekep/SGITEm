@@ -95,6 +95,7 @@ set(SGITEM_SOURCES
     app/ui/windows/settingswindow.cpp
     app/core/settings.cpp
     app/core/pollsignalstats.cpp
+    app/core/calibrationstatuschecker.cpp
     app/ui/windows/loadingwindow.cpp
     app/ui/widgets/linkqualitybarwidget.cpp
     app/ui/windows/progresswindow.cpp
@@ -165,6 +166,7 @@ set(SGITEM_HEADERS
     app/ui/windows/settingswindow.h
     app/core/settings.h
     app/core/pollsignalstats.h
+    app/core/calibrationstatuschecker.h
     app/core/accesskeys.h
     app/ui/windows/loadingwindow.h
     app/ui/widgets/linkqualitybarwidget.h

@@ -2,6 +2,7 @@
 
 #include <QTableWidget>
 
+#include "app/core/calibrationstatuschecker.h"
 #include "app/presentation/presenters/tablerowstatepresenter.h"
 #include "app/ui/theme.h"
 #include "domain/sgitemdata.h"
@@ -50,7 +51,11 @@ void DeviceTablePresenter::ApplyPollingSuccess(QTableWidget* table,
     setItemText(table, row, 0, sensorLabel);
     setItemText(table, row, 1, QString::number(data.Snum));
     setItemText(table, row, 2, fixedToDisplay(data, data.U, domain::SgitemData::ParseErrorU));
-    setItemText(table, row, 3, fixedToDisplay(data, data.C, domain::SgitemData::ParseErrorC));
+
+    QString concentrationText = fixedToDisplay(data, data.C, domain::SgitemData::ParseErrorC);
+    if (!app::core::CalibrationStatusChecker::IsCalibrationValid(data, deprecatedProtocol))
+        concentrationText += "*";
+    setItemText(table, row, 3, concentrationText);
 
     if (data.Type.SensorType == FLAG_CH4_TYPE)
         setItemText(table, row, 4, QString::number(data.T));
@@ -101,5 +106,3 @@ void DeviceTablePresenter::ApplyPollingNoReply(QTableWidget* table, int row, int
     app::ui::presenters::TableRowStatePresenter::SetRowColor(table, row, ::ui::theme::kNoReply);
 }
 } // namespace app::ui::presenters
-
-
