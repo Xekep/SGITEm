@@ -134,8 +134,6 @@ QString PollSignalStats::signalTooltipForAddr(int absoluteAddr) const
     const int okCount = okTimestampsByAddr_[absoluteAddr].size();
     const int errCount = errTimestampsByAddr_[absoluteAddr].size();
     const int total = okCount + errCount;
-    const double errRatePct =
-        (total > 0) ? (static_cast<double>(errCount) * 100.0 / static_cast<double>(total)) : 0.0;
     const int burst = errBurstByAddr_[absoluteAddr];
 
     int p95LatencyMs = 0;
@@ -158,10 +156,10 @@ QString PollSignalStats::signalTooltipForAddr(int absoluteAddr) const
         (level == 1) ? "Иногда отвечает" :
         "Связи нет";
 
-    return QString("Состояние: %1\nУспешных ответов: %2%\nДоля ошибок: %3%\nСерия ошибок: %4\nЗадержка p95: %5 мс")
+    return QString("Состояние: %1 | Успех: %2% (%3)\nСерия ошибок: %4 | p95: %5 мс")
         .arg(state)
         .arg(percent)
-        .arg(errRatePct, 0, 'f', 1)
+        .arg(total)
         .arg(burst)
         .arg(p95LatencyMs);
 }

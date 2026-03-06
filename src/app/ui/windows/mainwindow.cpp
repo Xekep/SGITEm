@@ -1806,6 +1806,10 @@ void MainWindow::setRowExcluded(int row, bool exclude)
         pollingController.CompleteCycle(false);
     }
 
+    const int absoluteAddr = pollBaseAddressCurrent + row;
+    updateSignalCell(ui->workModeTableWidget, row, absoluteAddr);
+    updateSignalCell(ui->calibrationTableWidget, row, absoluteAddr);
+
     applyPollingRowVisibility();
 }
 
