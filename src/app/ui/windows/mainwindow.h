@@ -29,6 +29,7 @@
 #include "app/core/settings.h"
 #include "app/core/ledindicator.h"
 #include "app/core/pollsignalstats.h"
+#include "app/core/pollingprobescheduler.h"
 #include "app/ui/windows/loadingwindow.h"
 #include "app/ui/windows/aboutwindow.h"
 #include "app/features/devicewindows/devicewindowsfeature.h"
@@ -168,9 +169,7 @@ private:
     app::ui::presenters::PollingRowStylePresenter pollingRowStylePresenter;
     QVector<int> excluded;
     QVector<bool> noReplyRows;
-    QVector<int> noReplyStreaks;
-    QVector<int> deferredPollTicks;
-    QVector<int> recoveryBoostPollsByAddr;
+    app::core::PollingProbeScheduler pollingProbeScheduler;
     bool calibTableOk = false;
     bool settingsTableOk = false;
     bool tempCompTableOk = true;
@@ -296,12 +295,9 @@ private:
     void refreshSignalCellsForCurrentRange();
     void resetSignalStats();
     void applySignalStatsSettings();
-    bool shouldDeferPollingAddr(int absoluteAddr);
     void consumeDeferredPollingAddr(int absoluteAddr);
     void markPollingAddrNoReply(int absoluteAddr);
     void markPollingAddrSuccess(int absoluteAddr);
-    bool isLowPriorityPollingAddr(int absoluteAddr) const;
-    bool hasReadyHighPriorityInRange(int baseAddr, int activeDeviceCount) const;
     bool shouldDeferPollingAddrInRange(int absoluteAddr, int baseAddr, int activeDeviceCount);
     void onPollingAddrScheduled(int absoluteAddr);
     void resetPollingPriorityForNonPolledAddrs(int baseAddr, int activeDeviceCount);
@@ -382,8 +378,6 @@ private:
     QVector<qint64> pollingSuccessTimestampsMs;
     app::core::PollSignalStats pollSignalStats;
     bool pollingStatusActive = false;
-    int lowPriorityDebt = 0;
-    int consecutiveProbeScheduled = 0;
     int primaryReadRequestSeq = 0;
     int nextUiOperationId = 1;
     bool broadcastResetInProgress = false;
