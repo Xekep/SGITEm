@@ -4,19 +4,12 @@ namespace app::ui::presenters
 {
 namespace
 {
-// Keep connect wait short for polling speed; if connect did not finalize in
-// this window, we do one read probe before declaring no-reply.
+// Keep enough time for protocol carousel connect (modern->legacy fallback)
+// to settle, but keep strict no-reply behavior after a data request.
 constexpr int kWaitConnectGraceTicks = 8;
-constexpr int kReadRetryCount = 2;
 
 void dispatchNoReply(PollingPresenter::Context& context, int index)
 {
-    if (context.workflow.state.transientNoReplyBudget > 0)
-    {
-        --context.workflow.state.transientNoReplyBudget;
-        context.onTransientNoReply(index);
-        return;
-    }
     context.onNoReply(index);
 }
 }
@@ -61,19 +54,6 @@ void PollingPresenter::HandleWaitConnect(Context& context) const
             return;
 
         context.workflow.state.waitConnectTicks = 0;
-        if (context.workflow.state.waitConnectProbeState == 0 &&
-            context.workflow.state.connectProbeBudget > 0)
-        {
-            // Some devices may answer read right after reboot before explicit
-            // "connected" state settles; probe once before marking no-reply.
-            --context.workflow.state.connectProbeBudget;
-            context.workflow.state.waitConnectProbeState = 1;
-            context.requestData(context.workflow.pollIndex);
-            context.onRequestIssued(absoluteAddr);
-            context.workflow.currentMode = app::workflow::Mode::WaitResponse;
-            return;
-        }
-
         context.workflow.state.waitConnectProbeState = 0;
         if (!context.excluded.contains(context.workflow.pollIndex))
             dispatchNoReply(context, context.workflow.pollIndex);
@@ -174,18 +154,6 @@ void PollingPresenter::HandleWaitResponse(Context& context) const
         }
         else
         {
-            const bool connectedReadRetry =
-                state.Connected &&
-                context.workflow.state.waitConnectTicks < kReadRetryCount;
-
-            if (connectedReadRetry)
-            {
-                ++context.workflow.state.waitConnectTicks;
-                context.requestData(context.workflow.pollIndex);
-                context.onRequestIssued(absoluteAddr);
-                return;
-            }
-
             context.workflow.state.waitConnectTicks = 0;
             dispatchNoReply(context, context.workflow.pollIndex);
         }

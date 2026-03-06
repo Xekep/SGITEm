@@ -1813,6 +1813,9 @@ void MainWindow::setRowExcluded(int row, bool exclude)
     else
     {
         excluded.removeAll(row);
+        setNoReplyRowFlag(row, false);
+        const int absoluteAddr = pollBaseAddressCurrent + row;
+        markPollingAddrSuccess(absoluteAddr);
         if (row < ui->workModeTableWidget->rowCount())
             pollingRowStylePresenter.SetRowColor(ui->workModeTableWidget, row, ::ui::theme::kNormal);
         if (row < ui->calibrationTableWidget->rowCount())
