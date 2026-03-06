@@ -290,6 +290,8 @@ private:
     void recordPollSuccess(int absoluteAddr);
     void recordPollError(int absoluteAddr);
     void updateSignalCell(QTableWidget* table, int row, int absoluteAddr);
+    void refreshSignalTooltipsForCurrentRange();
+    void refreshVisibleSignalTooltipAtCursor();
     void refreshSignalCellsForCurrentRange();
     void resetSignalStats();
     void applySignalStatsSettings();
@@ -386,6 +388,7 @@ private:
     bool broadcastResetPollTimerWasActive = false;
     qint64 broadcastResetIdleDeadlineMs = 0;
     qint64 broadcastResetResumeAtMs = 0;
+    qint64 signalTooltipLastRefreshMs = 0;
     int broadcastResetActiveDeviceCount = 0;
 };
 } // namespace app::ui

@@ -120,6 +120,7 @@ set(SGITEM_SOURCES
     app/ui/trend/trendwindow.cpp
     app/ui/systeminfo/systeminfowindow.cpp
     app/ui/services/tempcompchartservice.cpp
+    app/ui/services/trendcsvexporter.cpp
     app/presentation/controllers/devicepollingcontroller.cpp
     app/presentation/controllers/worktabcontroller.cpp
     app/presentation/controllers/calibrationtabcontroller.cpp
@@ -197,6 +198,7 @@ set(SGITEM_HEADERS
     app/ui/trend/trendwindow.h
     app/ui/systeminfo/systeminfowindow.h
     app/ui/services/tempcompchartservice.h
+    app/ui/services/trendcsvexporter.h
     app/presentation/controllers/devicepollingcontroller.h
     app/presentation/controllers/worktabcontroller.h
     app/presentation/controllers/calibrationtabcontroller.h

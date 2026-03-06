@@ -8,6 +8,7 @@
 #include <QTimer>
 #include <QVector>
 
+#include <cstdint>
 #include <optional>
 
 namespace app::ui::trend
@@ -49,8 +50,12 @@ public:
     TrendWindow(int deviceAddr, int sensorType, QWidget* parent = nullptr);
     int DeviceAddr() const { return deviceAddr; }
     void AppendSample(double concentration, double voltage, int sensorType, uint16_t iFlags);
+    void SetDeviceSerial(uint serial);
 
 private:
+    QString ExportCsvDefaultFileName() const;
+    QString BuildWindowTitle() const;
+    void ExportToCsv();
     QString SensorUnits() const;
     QVector<TrendEventPoint> DetectEvents(uint16_t currentFlags, const QDateTime& now, double concentration);
     void SchedulePlotRefresh();
@@ -59,6 +64,7 @@ private:
 private:
     int deviceAddr = 0;
     int sensorType = 0;
+    uint deviceSerial = 0;
     TrendPlotWidget* plotWidget = nullptr;
     QLabel* statsLabel = nullptr;
     QVector<TrendSample> samples;

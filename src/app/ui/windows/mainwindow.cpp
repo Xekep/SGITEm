@@ -210,6 +210,7 @@ constexpr int kStatusIndicatorLedSizePx = 10;
 constexpr int kStatusIndicatorWidthPx = 14;
 constexpr int kStatusIndicatorOffGray = 78;
 constexpr int kPrimarySpinButtonWidthPx = 24;
+constexpr qint64 kSignalTooltipRefreshIntervalMs = 350;
 } // namespace
 
 MainWindow::MainWindow(QWidget *parent) :
@@ -2042,6 +2043,87 @@ void MainWindow::updateSignalCell(QTableWidget* table, int row, int absoluteAddr
     item->setToolTip(pollSignalStats.signalTooltipForAddr(absoluteAddr));
 }
 
+void MainWindow::refreshSignalTooltipsForCurrentRange()
+{
+    const int activeCount = activePollDeviceCount();
+    const int baseAddr = pollBaseAddressCurrent;
+
+    const auto refreshForTable = [this, activeCount, baseAddr](QTableWidget* table) {
+        if (table == nullptr)
+            return;
+
+        const int signalColumn = signalColumnForTable(table);
+        if (signalColumn < 0 || signalColumn >= table->columnCount())
+            return;
+
+        const int rowCount = table->rowCount();
+        for (int row = 0; row < rowCount; ++row)
+        {
+            auto* item = table->item(row, signalColumn);
+            if (item == nullptr)
+                continue;
+
+            if (row < activeCount && !excluded.contains(row))
+            {
+                const int absoluteAddr = baseAddr + row;
+                const QString tooltip = pollSignalStats.signalTooltipForAddr(absoluteAddr);
+                item->setToolTip(tooltip);
+                if (auto* bar = dynamic_cast<widgets::LinkQualityBarWidget*>(table->cellWidget(row, signalColumn)))
+                    bar->setToolTip(tooltip);
+            }
+            else
+            {
+                item->setToolTip(QString());
+            }
+        }
+    };
+
+    refreshForTable(ui->workModeTableWidget);
+    refreshForTable(ui->calibrationTableWidget);
+}
+
+void MainWindow::refreshVisibleSignalTooltipAtCursor()
+{
+    if (!QToolTip::isVisible())
+        return;
+
+    const QPoint globalPos = QCursor::pos();
+    const auto refreshForTable = [this, globalPos](QTableWidget* table) -> bool {
+        if (table == nullptr || table->viewport() == nullptr || !table->isVisible())
+            return false;
+
+        const int signalColumn = signalColumnForTable(table);
+        if (signalColumn < 0 || signalColumn >= table->columnCount())
+            return false;
+
+        const QPoint viewportPos = table->viewport()->mapFromGlobal(globalPos);
+        if (!table->viewport()->rect().contains(viewportPos))
+            return false;
+
+        auto* item = table->itemAt(viewportPos);
+        if (item == nullptr || item->column() != signalColumn)
+            return false;
+
+        const int row = item->row();
+        const int activeCount = activePollDeviceCount();
+        if (row < 0 || row >= activeCount || excluded.contains(row))
+            return false;
+
+        const int absoluteAddr = pollBaseAddressCurrent + row;
+        const QString tooltip = pollSignalStats.signalTooltipForAddr(absoluteAddr);
+        if (tooltip.isEmpty())
+            return false;
+
+        const QRect cellRect = table->visualItemRect(item);
+        QToolTip::showText(globalPos, tooltip, table->viewport(), cellRect, 5000);
+        return true;
+    };
+
+    if (refreshForTable(ui->workModeTableWidget))
+        return;
+    refreshForTable(ui->calibrationTableWidget);
+}
+
 void MainWindow::refreshSignalCellsForCurrentRange()
 {
     const int activeCount = activePollDeviceCount();
@@ -2430,6 +2512,8 @@ void MainWindow::openTrendWindowForRow(int row)
         sensorType = current->Type.SensorType;
 
     auto* window = deviceWindowsFeature.EnsureTrendWindow(absoluteAddr, sensorType);
+    if (current != nullptr)
+        window->SetDeviceSerial(current->Snum);
 
     window->show();
     window->raise();
@@ -2579,6 +2663,7 @@ void MainWindow::appendTrendSample(int absoluteAddr, const domain::SgitemData& d
     if (window == nullptr)
         return;
 
+    window->SetDeviceSerial(data.Snum);
     window->AppendSample(static_cast<double>(data.C),
                          static_cast<double>(data.U.toFloat()),
                          data.Type.SensorType,
@@ -4009,6 +4094,14 @@ void MainWindow::timerOverflow()
 
     auto rangeContext = makeActiveRangeTickContext(portOpen, tabIndex);
     pollingEngineController.TickRange(rangeContext);
+
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+    if ((nowMs - signalTooltipLastRefreshMs) >= kSignalTooltipRefreshIntervalMs)
+    {
+        signalTooltipLastRefreshMs = nowMs;
+        refreshSignalTooltipsForCurrentRange();
+        refreshVisibleSignalTooltipAtCursor();
+    }
 }
 
 app::ui::controllers::PollingEngineController::SettingsContext

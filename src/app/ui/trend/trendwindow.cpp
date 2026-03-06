@@ -2,8 +2,11 @@
 
 #include <QColor>
 #include <QCheckBox>
+#include <QContextMenuEvent>
+#include <QFileDialog>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QOpenGLWidget>
 #include <QPainter>
@@ -20,6 +23,7 @@
 #include <limits>
 
 #include "domain/sgitemdata.h"
+#include "app/ui/services/trendcsvexporter.h"
 
 namespace app::ui::trend
 {
@@ -103,6 +107,11 @@ public:
     {
         showVoltage = enabled;
         update();
+    }
+
+    void SetExportCsvCallback(std::function<void()> callback)
+    {
+        exportCsvCallback = std::move(callback);
     }
 
 private:
@@ -668,6 +677,22 @@ protected:
         event->accept();
     }
 
+    void contextMenuEvent(QContextMenuEvent* event) override
+    {
+        if (samplesPtr == nullptr || samplesPtr->isEmpty())
+        {
+            event->ignore();
+            return;
+        }
+
+        QMenu menu(this);
+        QAction* exportAction = menu.addAction("Экспорт в CSV");
+        QAction* selected = menu.exec(event->globalPos());
+        if (selected == exportAction && exportCsvCallback)
+            exportCsvCallback();
+        event->accept();
+    }
+
 private:
     DataRefs ResolveDataRefs() const
     {
@@ -1100,6 +1125,7 @@ private:
     double displayedMaxY = 1.0;
     bool showVoltage = false;
     std::function<void(const QString&)> statsCallback;
+    std::function<void()> exportCsvCallback;
 
     static constexpr qint64 kMinWindowMs = 30 * 1000;
     static constexpr qint64 kMaxWindowMs = 60 * 60 * 1000;
@@ -1111,7 +1137,7 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
     , sensorType(sensorType)
 {
     setWindowFlags((windowFlags() & ~Qt::WindowContextHelpButtonHint) | Qt::WindowMinMaxButtonsHint);
-    setWindowTitle(QString("Тренд датчика #%1").arg(deviceAddr));
+    setWindowTitle(BuildWindowTitle());
     resize(900, 460);
 
     auto* rootLayout = new QVBoxLayout(this);
@@ -1132,11 +1158,20 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
         if (statsLabel != nullptr)
             statsLabel->setText(text);
     });
+    plotWidget->SetExportCsvCallback([this]() { ExportToCsv(); });
     connect(voltageCheckBox, &QCheckBox::toggled, plotWidget, [this](bool enabled) {
         if (plotWidget != nullptr)
             plotWidget->SetShowVoltage(enabled);
     });
     rootLayout->addWidget(plotWidget, 1);
+}
+
+void TrendWindow::SetDeviceSerial(uint serial)
+{
+    if (deviceSerial == serial)
+        return;
+    deviceSerial = serial;
+    setWindowTitle(BuildWindowTitle());
 }
 
 void TrendWindow::AppendSample(double concentration, double voltage, int newSensorType, uint16_t iFlags)
@@ -1189,6 +1224,32 @@ QString TrendWindow::SensorUnits() const
     if (sensorType == FLAG_CO_TYPE)
         return "ppm";
     return "vol.%";
+}
+
+QString TrendWindow::ExportCsvDefaultFileName() const
+{
+    return app::ui::services::TrendCsvExporter::DefaultFileName(deviceAddr, sensorType, deviceSerial);
+}
+
+QString TrendWindow::BuildWindowTitle() const
+{
+    if (deviceSerial > 0)
+        return QString("Тренд датчика #%1 (SN %2)").arg(deviceAddr).arg(deviceSerial);
+    return QString("Тренд датчика #%1").arg(deviceAddr);
+}
+
+void TrendWindow::ExportToCsv()
+{
+    QString defaultPath = ExportCsvDefaultFileName();
+    const QString selectedPath = QFileDialog::getSaveFileName(
+        this,
+        "Экспорт в CSV",
+        defaultPath,
+        "CSV (*.csv)");
+    if (selectedPath.isEmpty())
+        return;
+
+    app::ui::services::TrendCsvExporter::Export(samples, selectedPath);
 }
 
 QVector<TrendEventPoint> TrendWindow::DetectEvents(uint16_t currentFlags, const QDateTime& now, double concentration)

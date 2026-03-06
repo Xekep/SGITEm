@@ -1,0 +1,52 @@
+#include "app/ui/services/trendcsvexporter.h"
+
+#include <QFile>
+#include <QStringConverter>
+#include <QTextStream>
+
+#include "domain/sgitemdata.h"
+
+namespace app::ui::services
+{
+QString TrendCsvExporter::DefaultFileName(int deviceAddr, int sensorType, uint serial)
+{
+    const QString sensorCode = (sensorType == FLAG_CO_TYPE) ? "CO" : "CH4";
+    if (serial > 0)
+        return QString("Тренд датчика %1 %2 (SN %3).csv").arg(sensorCode).arg(deviceAddr).arg(serial);
+    return QString("Тренд датчика %1 %2 (SN неизвестен).csv").arg(sensorCode).arg(deviceAddr);
+}
+
+bool TrendCsvExporter::Export(const QVector<app::ui::trend::TrendSample>& samples, const QString& filePath)
+{
+    QFile file(filePath);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate))
+        return false;
+
+    auto csvEscape = [](QString value) {
+        value.replace('"', "\"\"");
+        return "\"" + value + "\"";
+    };
+    auto formatCsvNumber = [](double value) {
+        QString text = QString::number(value, 'f', 6);
+        text.replace('.', ',');
+        return text;
+    };
+
+    QTextStream out(&file);
+    out.setEncoding(QStringConverter::Utf8);
+    out << csvEscape("Time")
+        << ';' << csvEscape("C")
+        << ';' << csvEscape("U")
+        << '\n';
+
+    for (const app::ui::trend::TrendSample& sample : samples)
+    {
+        out << csvEscape(sample.time.toString("dd.MM.yyyy HH:mm:ss.zzz"))
+            << ';' << csvEscape(formatCsvNumber(sample.concentration))
+            << ';' << csvEscape(formatCsvNumber(sample.voltage))
+            << '\n';
+    }
+
+    return out.status() == QTextStream::Ok;
+}
+} // namespace app::ui::services
