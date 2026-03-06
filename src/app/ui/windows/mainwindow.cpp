@@ -196,10 +196,10 @@ constexpr int kResetDeviceTimeoutTicks = 200;
 constexpr int kResetCalibrationDrainTicks = 80;
 constexpr int kBroadcastResetPollHoldMs = 900;
 constexpr int kNoReplySuspectThreshold = 2;
-constexpr int kNoReplyBrokenThreshold = 4;
-constexpr int kNoReplySuspectDeferTicks = 1;
-constexpr int kNoReplyBrokenDeferTicks = 4;
-constexpr int kHighPollsBetweenLow = 6;
+constexpr int kProbeBaseDeferTicks = 1;
+constexpr int kProbeMaxDeferTicks = 24;
+constexpr int kRecoveryBoostPolls = 3;
+constexpr int kMaxConsecutiveProbePolls = 1;
 constexpr int kAddrSlots = 256;
 constexpr int kSignalColumnWork = 7;
 constexpr int kSignalColumnCalibration = 6;
@@ -227,6 +227,7 @@ MainWindow::MainWindow(QWidget *parent) :
     noReplyRows.fill(false, kWorkDeviceCount);
     noReplyStreaks.fill(0, kAddrSlots);
     deferredPollTicks.fill(0, kAddrSlots);
+    recoveryBoostPollsByAddr.fill(0, kAddrSlots);
 
     pollTimer = new QTimer(this);
     pollTimer->start(kPollDriverTickMs);
@@ -548,11 +549,18 @@ void MainWindow::initUI()
         style()->pixelMetric(QStyle::PM_ToolBarIconSize, nullptr, ui->toolBar);
     ui->toolBar->setIconSize(QSize(toolbarIconExtent, toolbarIconExtent));
     ui->statusBar->setSizeGripEnabled(false);
-    this->setWindowTitle(QString("Настройка и градуировка СГИТЭм - [Версия %1.%2.%3 Сборка %4]")
+    const QString debugSuffix =
+#ifdef QT_DEBUG
+        " [Debug]";
+#else
+        "";
+#endif
+    this->setWindowTitle(QString("Настройка и градуировка СГИТЭм - [Версия %1.%2.%3 Сборка %4]%5")
                          .arg(VERSION_MAJOR)
                          .arg(VERSION_MINOR)
                          .arg(VERSION_MICRO)
-                         .arg(VERSION_BUILD));
+                         .arg(VERSION_BUILD)
+                         .arg(debugSuffix));
 
     statusQueryLabel = new QLabel();
     statusQueryLabel->setMinimumWidth(220);
@@ -2224,13 +2232,24 @@ bool MainWindow::hasReadyHighPriorityInRange(int baseAddr, int activeDeviceCount
 
 bool MainWindow::shouldDeferPollingAddrInRange(int absoluteAddr, int baseAddr, int activeDeviceCount)
 {
+    if (absoluteAddr < 0 || absoluteAddr >= deferredPollTicks.size())
+        return false;
+    if (recoveryBoostPollsByAddr[absoluteAddr] > 0)
+        return false;
     if (shouldDeferPollingAddr(absoluteAddr))
         return true;
     if (!isLowPriorityPollingAddr(absoluteAddr))
         return false;
-    if (lowPriorityDebt <= 0)
-        return false;
-    return hasReadyHighPriorityInRange(baseAddr, activeDeviceCount);
+
+    // Probe budget: avoid long runs of degraded addresses while healthy ones are ready.
+    if (consecutiveProbeScheduled >= kMaxConsecutiveProbePolls &&
+        hasReadyHighPriorityInRange(baseAddr, activeDeviceCount))
+    {
+        deferredPollTicks[absoluteAddr] = std::max(deferredPollTicks[absoluteAddr], 1);
+        return true;
+    }
+
+    return false;
 }
 
 void MainWindow::consumeDeferredPollingAddr(int absoluteAddr)
@@ -2239,8 +2258,6 @@ void MainWindow::consumeDeferredPollingAddr(int absoluteAddr)
         return;
     if (deferredPollTicks[absoluteAddr] > 0)
         --deferredPollTicks[absoluteAddr];
-    else if (isLowPriorityPollingAddr(absoluteAddr) && lowPriorityDebt > 0)
-        --lowPriorityDebt;
 }
 
 void MainWindow::markPollingAddrNoReply(int absoluteAddr)
@@ -2249,10 +2266,15 @@ void MainWindow::markPollingAddrNoReply(int absoluteAddr)
         return;
 
     noReplyStreaks[absoluteAddr] = std::min(noReplyStreaks[absoluteAddr] + 1, 1000);
-    if (noReplyStreaks[absoluteAddr] >= kNoReplyBrokenThreshold)
-        deferredPollTicks[absoluteAddr] = kNoReplyBrokenDeferTicks;
-    else if (noReplyStreaks[absoluteAddr] >= kNoReplySuspectThreshold)
-        deferredPollTicks[absoluteAddr] = kNoReplySuspectDeferTicks;
+    recoveryBoostPollsByAddr[absoluteAddr] = 0;
+    if (noReplyStreaks[absoluteAddr] >= kNoReplySuspectThreshold)
+    {
+        const int level = std::min(noReplyStreaks[absoluteAddr] - kNoReplySuspectThreshold, 5);
+        const int baseDeferTicks = std::min(kProbeBaseDeferTicks << level, kProbeMaxDeferTicks);
+        const int jitter = absoluteAddr % 3;
+        const int deferTicks = std::min(baseDeferTicks + jitter, kProbeMaxDeferTicks);
+        deferredPollTicks[absoluteAddr] = deferTicks;
+    }
 }
 
 void MainWindow::markPollingAddrSuccess(int absoluteAddr)
@@ -2260,26 +2282,33 @@ void MainWindow::markPollingAddrSuccess(int absoluteAddr)
     if (absoluteAddr < 0 || absoluteAddr >= noReplyStreaks.size())
         return;
 
+    const bool wasDegraded = (noReplyStreaks[absoluteAddr] >= kNoReplySuspectThreshold) ||
+                             (deferredPollTicks[absoluteAddr] > 0);
     noReplyStreaks[absoluteAddr] = 0;
     deferredPollTicks[absoluteAddr] = 0;
+    if (wasDegraded)
+        recoveryBoostPollsByAddr[absoluteAddr] = kRecoveryBoostPolls;
 }
 
 void MainWindow::onPollingAddrScheduled(int absoluteAddr)
 {
-    if (isLowPriorityPollingAddr(absoluteAddr))
-    {
-        lowPriorityDebt = kHighPollsBetweenLow;
+    if (absoluteAddr < 0 ||
+        absoluteAddr >= recoveryBoostPollsByAddr.size() ||
+        absoluteAddr >= noReplyStreaks.size())
         return;
-    }
-    if (lowPriorityDebt > 0)
-        --lowPriorityDebt;
+
+    if (isLowPriorityPollingAddr(absoluteAddr) && recoveryBoostPollsByAddr[absoluteAddr] <= 0)
+        ++consecutiveProbeScheduled;
+    else
+        consecutiveProbeScheduled = 0;
+
+    if (recoveryBoostPollsByAddr[absoluteAddr] > 0)
+        --recoveryBoostPollsByAddr[absoluteAddr];
 }
 
 void MainWindow::resetPollingPriorityForNonPolledAddrs(int baseAddr, int activeDeviceCount)
 {
     QVector<bool> activeAddrMask(kAddrSlots, false);
-    bool hasActiveLowPriorityAddr = false;
-
     for (int row = 0; row < activeDeviceCount; ++row)
     {
         if (excluded.contains(row))
@@ -2288,7 +2317,6 @@ void MainWindow::resetPollingPriorityForNonPolledAddrs(int baseAddr, int activeD
         if (absoluteAddr < 0 || absoluteAddr >= kAddrSlots)
             continue;
         activeAddrMask[absoluteAddr] = true;
-        hasActiveLowPriorityAddr = hasActiveLowPriorityAddr || isLowPriorityPollingAddr(absoluteAddr);
     }
 
     for (int absoluteAddr = 0; absoluteAddr < kAddrSlots; ++absoluteAddr)
@@ -2297,10 +2325,11 @@ void MainWindow::resetPollingPriorityForNonPolledAddrs(int baseAddr, int activeD
             continue;
         noReplyStreaks[absoluteAddr] = 0;
         deferredPollTicks[absoluteAddr] = 0;
+        recoveryBoostPollsByAddr[absoluteAddr] = 0;
     }
 
-    if (!hasActiveLowPriorityAddr)
-        lowPriorityDebt = 0;
+    if (hasReadyHighPriorityInRange(baseAddr, activeDeviceCount))
+        consecutiveProbeScheduled = 0;
 }
 
 void MainWindow::setResponseOk()
@@ -3171,6 +3200,8 @@ void MainWindow::tabChanged(int index)
         [this](int tabIndex, QTableWidget* table) {
             workflow.primePollingWarmupBudgets(activePollDeviceCount());
             lowPriorityDebt = 0;
+            recoveryBoostPollsByAddr.fill(0);
+            consecutiveProbeScheduled = 0;
             pollingRowStylePresenter.RedrawRows(makePollingRowStyleContext(table));
             syncExcludedRowInteractivity();
             applyPolledDeviceCountToTables();
@@ -3915,7 +3946,9 @@ void MainWindow::startButton()
             noReplyRows.fill(false);
             noReplyStreaks.fill(0);
             deferredPollTicks.fill(0);
+            recoveryBoostPollsByAddr.fill(0);
             lowPriorityDebt = 0;
+            consecutiveProbeScheduled = 0;
             ui->actionResetDevices->setVisible(true);
             ui->actionSettings->setEnabled(false);
             ui->actionLicenseKey->setEnabled(false);
@@ -3982,7 +4015,9 @@ void MainWindow::startButton()
         noReplyRows.fill(false);
         noReplyStreaks.fill(0);
         deferredPollTicks.fill(0);
+        recoveryBoostPollsByAddr.fill(0);
         lowPriorityDebt = 0;
+        consecutiveProbeScheduled = 0;
         refreshSignalCellsForCurrentRange();
         releaseExclusiveWriteWindow();
         deviceBackend->ClosePort();
@@ -4052,7 +4087,9 @@ void MainWindow::processBroadcastResetProgress()
     noReplyRows.fill(false);
     noReplyStreaks.fill(0);
     deferredPollTicks.fill(0);
+    recoveryBoostPollsByAddr.fill(0);
     lowPriorityDebt = 0;
+    consecutiveProbeScheduled = 0;
     workflow.primePollingWarmupBudgets(broadcastResetActiveDeviceCount);
     resetSignalStats();
     refreshSignalCellsForCurrentRange();

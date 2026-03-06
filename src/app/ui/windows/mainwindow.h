@@ -170,6 +170,7 @@ private:
     QVector<bool> noReplyRows;
     QVector<int> noReplyStreaks;
     QVector<int> deferredPollTicks;
+    QVector<int> recoveryBoostPollsByAddr;
     bool calibTableOk = false;
     bool settingsTableOk = false;
     bool tempCompTableOk = true;
@@ -382,6 +383,7 @@ private:
     app::core::PollSignalStats pollSignalStats;
     bool pollingStatusActive = false;
     int lowPriorityDebt = 0;
+    int consecutiveProbeScheduled = 0;
     int primaryReadRequestSeq = 0;
     int nextUiOperationId = 1;
     bool broadcastResetInProgress = false;
