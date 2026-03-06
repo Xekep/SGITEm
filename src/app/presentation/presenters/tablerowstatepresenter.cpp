@@ -27,6 +27,8 @@ void TableRowStatePresenter::SetRowColor(QTableWidget* table, int row, const QCo
 
     for (int column = 0; column < table->columnCount(); ++column)
     {
+        if (table->cellWidget(row, column) != nullptr)
+            continue;
         auto* item = table->item(row, column);
         if (item != nullptr)
             item->setBackground(color);

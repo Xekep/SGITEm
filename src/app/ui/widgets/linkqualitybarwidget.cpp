@@ -1,5 +1,6 @@
 #include "app/ui/widgets/linkqualitybarwidget.h"
 #include <QPainter>
+#include <QPalette>
 #include <algorithm>
 
 namespace app::ui::widgets
@@ -8,6 +9,9 @@ LinkQualityBarWidget::LinkQualityBarWidget(QWidget* parent)
     : QWidget(parent)
 {
     setAutoFillBackground(false);
+    setAttribute(Qt::WA_NoSystemBackground, false);
+    setAttribute(Qt::WA_TranslucentBackground, false);
+    setAttribute(Qt::WA_OpaquePaintEvent, true);
     setAttribute(Qt::WA_TransparentForMouseEvents, true);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 }
@@ -24,19 +28,33 @@ void LinkQualityBarWidget::setState(int level, int samples, bool active)
     update();
 }
 
+void LinkQualityBarWidget::setRowBackgroundColor(const QColor& color)
+{
+    if (rowBackgroundColor_ == color)
+        return;
+    rowBackgroundColor_ = color;
+    update();
+}
+
 void LinkQualityBarWidget::paintEvent(QPaintEvent* event)
 {
-    QWidget::paintEvent(event);
+    Q_UNUSED(event);
 
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
 
-    const QRectF content = rect().adjusted(6, 6, -6, -6);
+    p.setPen(Qt::NoPen);
+    if (rowBackgroundColor_.isValid())
+        p.setBrush(rowBackgroundColor_);
+    else
+        p.setBrush(palette().brush(QPalette::Base));
+    p.drawRect(rect());
+
+    const QRectF content = rect().adjusted(4, 4, -4, -4);
     if (content.width() <= 4 || content.height() <= 4)
         return;
 
     const qreal radius = 5.0;
-    p.setPen(Qt::NoPen);
     p.setBrush(QColor(36, 36, 36));
     p.drawRoundedRect(content, radius, radius);
 

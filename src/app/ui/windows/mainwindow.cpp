@@ -49,6 +49,28 @@ void removeLinkQualityBarWidget(QTableWidget* table, int row, int column)
     }
 }
 
+QColor resolveRowBackgroundColor(QTableWidget* table, int row, int signalColumn)
+{
+    if (table == nullptr || row < 0 || row >= table->rowCount())
+        return {};
+
+    for (int column = 0; column < table->columnCount(); ++column)
+    {
+        if (column == signalColumn || table->cellWidget(row, column) != nullptr)
+            continue;
+        auto* item = table->item(row, column);
+        if (item == nullptr)
+            continue;
+        const QBrush brush = item->background();
+        if (brush.style() == Qt::NoBrush)
+            continue;
+        const QColor color = brush.color();
+        if (color.isValid())
+            return color;
+    }
+    return {};
+}
+
 class NoSelectionPaintDelegate final : public QStyledItemDelegate
 {
 public:
@@ -1992,10 +2014,10 @@ void MainWindow::updateSignalCell(QTableWidget* table, int row, int absoluteAddr
     if (auto* bar = ensureLinkQualityBarWidget(table, row, signalColumn))
     {
         bar->setState(level, samples, true);
+        bar->setRowBackgroundColor(resolveRowBackgroundColor(table, row, signalColumn));
         bar->setToolTip(pollSignalStats.signalTooltipForAddr(absoluteAddr));
     }
     item->setText(QString());
-    item->setBackground(QBrush());
     item->setToolTip(pollSignalStats.signalTooltipForAddr(absoluteAddr));
 }
 

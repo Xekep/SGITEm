@@ -19,6 +19,8 @@ bool hasRowBackground(QTableWidget* table, int row, const QColor& color)
 
     for (int column = 0; column < columnCount; ++column)
     {
+        if (table->cellWidget(row, column) != nullptr)
+            continue;
         auto* item = table->item(row, column);
         if (item == nullptr)
             continue;
@@ -49,6 +51,8 @@ void PollingRowStylePresenter::SetRowColor(QTableWidget* table, int row, const Q
 
     for (int column = 0; column < table->columnCount(); ++column)
     {
+        if (table->cellWidget(row, column) != nullptr)
+            continue;
         auto* item = table->item(row, column);
         if (item != nullptr)
             item->setBackground(color);
