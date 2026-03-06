@@ -20,7 +20,8 @@ class LegacyProtocol : public QObject
 {
     Q_OBJECT
 public:
-    static constexpr uint kDefaultTimeoutMs = 100;
+    static constexpr uint kDefaultReadTimeoutMs = 100;
+    static constexpr uint kDefaultWriteTimeoutMs = 100;
     static constexpr uint kDefaultRetries = 0;
 
     ~LegacyProtocol();
@@ -32,6 +33,7 @@ public:
     void WriteTempCorr(uint8_t slaveAddr, int8_t temp);
     void ResetCalibration(uint8_t slaveAddr);
     void SetReadTimeout(uint newTimeout);
+    void SetWriteTimeout(uint newTimeout);
     void SetNumberOfRetries(uint number);
     void Abort();
     uint Error() const { return errCode; }
@@ -44,7 +46,8 @@ private:
     QByteArray resultBuffer;
     QByteArray request;
     uint errCode = LegacyNoError;
-    uint readTimeout = kDefaultTimeoutMs;
+    uint readTimeout = kDefaultReadTimeoutMs;
+    uint writeTimeout = kDefaultWriteTimeoutMs;
     uint numberOfRetries = kDefaultRetries;
     uint currentRetry = 0;
     uint timerCounter = 0;

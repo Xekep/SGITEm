@@ -32,7 +32,8 @@ class ModbusProtocol : public QObject
 {
     Q_OBJECT
 public:
-    static constexpr uint kDefaultTimeoutMs = 200;
+    static constexpr uint kDefaultReadTimeoutMs = 200;
+    static constexpr uint kDefaultWriteTimeoutMs = 300;
     static constexpr uint kDefaultRetries = 0;
 
     ~ModbusProtocol();
@@ -61,7 +62,8 @@ private:
     uint timerCounter = 0;
     const uint timerTimeout = 100;
     uint currentTimeout = 0;
-    uint requestTimeoutMs = kDefaultTimeoutMs;
+    uint readTimeoutMs = kDefaultReadTimeoutMs;
+    uint writeTimeoutMs = kDefaultWriteTimeoutMs;
     uint numberOfRetries = kDefaultRetries;
     uint errCode = NoError;
     uint currentRetry = 0;

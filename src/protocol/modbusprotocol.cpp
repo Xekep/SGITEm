@@ -59,12 +59,12 @@ void ModbusProtocol::Abort()
 
 void ModbusProtocol::SetReadTimeout(uint newTimeout)
 {
-    requestTimeoutMs = newTimeout;
+    readTimeoutMs = newTimeout;
 }
 
 void ModbusProtocol::SetWriteTimeout(uint newTimeout)
 {
-    requestTimeoutMs = newTimeout;
+    writeTimeoutMs = newTimeout;
 }
 
 void ModbusProtocol::Timeout()
@@ -260,7 +260,7 @@ void ModbusProtocol::Read(uint16_t startAddress, uint16_t valueCount)
     const uint16_t crc = Crc16::Calculate(request);
     request.append(static_cast<char>(crc >> 8));
     request.append(static_cast<char>(crc & 0xFF));
-    currentTimeout = requestTimeoutMs;
+    currentTimeout = readTimeoutMs;
     timer.setInterval(timerTimeout);
     SendRequest();
 }
@@ -278,7 +278,7 @@ void ModbusProtocol::WriteSingle(uint16_t address, uint16_t value, int flags)
     const uint16_t crc = Crc16::Calculate(request);
     request.append(static_cast<char>(crc >> 8));
     request.append(static_cast<char>(crc & 0xFF));
-    currentTimeout = requestTimeoutMs;
+    currentTimeout = writeTimeoutMs;
     timer.setInterval(timerTimeout);
     SendRequest(flags);
 }
@@ -302,7 +302,7 @@ void ModbusProtocol::WriteMultiple(uint16_t startAddress, const std::vector<uint
     const uint16_t crc = Crc16::Calculate(request);
     request.append(static_cast<char>(crc >> 8));
     request.append(static_cast<char>(crc & 0xFF));
-    currentTimeout = requestTimeoutMs;
+    currentTimeout = writeTimeoutMs;
     timer.setInterval(timerTimeout);
     SendRequest(flags);
 }

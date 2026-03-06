@@ -110,6 +110,11 @@ void LegacyProtocol::SetReadTimeout(uint newTimeout)
     readTimeout = newTimeout;
 }
 
+void LegacyProtocol::SetWriteTimeout(uint newTimeout)
+{
+    writeTimeout = newTimeout;
+}
+
 void LegacyProtocol::SetNumberOfRetries(uint number)
 {
     numberOfRetries = number;
@@ -479,7 +484,8 @@ void LegacyProtocol::Timeout()
         return;
     }
 
-    if (timerCounter < readTimeout)
+    const uint activeTimeout = writeMode ? writeTimeout : readTimeout;
+    if (timerCounter < activeTimeout)
     {
         timerCounter += timerStep;
         return;
