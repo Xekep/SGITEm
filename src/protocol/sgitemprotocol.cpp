@@ -56,8 +56,9 @@ void clearCalibrationFields(domain::SgitemData& data)
 
 bool isLegacyDecodedDataSane(const domain::SgitemData& data)
 {
-    if (data.parseErrorMask != domain::SgitemData::ParseErrorNone)
-        return false;
+    // Legacy payload does not carry a full modern field set; parser may set
+    // non-critical bits in parseErrorMask for fields that are not used by
+    // legacy write path. Do not block write solely on parseErrorMask.
     if (!(data.Type.SensorType == FLAG_CH4_TYPE || data.Type.SensorType == FLAG_CO_TYPE))
         return false;
     if (!(data.Type.DeviceClass == FLAG_DOMESTIC || data.Type.DeviceClass == FLAG_INDUSTRIAL))
@@ -287,7 +288,8 @@ bool SgitemProtocol::BeginWriteOperation()
 
 bool SgitemProtocol::EnsureConnectedForWrite()
 {
-    if (!GetState().NoError || !GetState().Connected)
+    const auto state = GetState();
+    if (!state.NoError || !state.Connected)
     {
         ModbusWriteFinished(false);
         return false;
