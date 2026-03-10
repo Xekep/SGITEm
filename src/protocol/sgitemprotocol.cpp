@@ -734,20 +734,22 @@ void SgitemProtocol::SetTempCorr(int8_t temp)
         return;
     }
 
-    // Legacy keeps absolute correction write semantics.
-    // Modern expects delta correction relative to current stored dT.
-    const int8_t currentTempCorr = static_cast<int8_t>(data.dT);
-    data.dT = temp;
     std::vector<uint16_t> buff;
     if (ShouldUseModernWrite())
     {
-        const int delta = static_cast<int>(temp) - static_cast<int>(currentTempCorr);
+        // Modern command expects delta toward target temperature.
+        // Use measured temperature (without correction), not calculated T.
+        // delta = target(real) - measured.
+        const int8_t measuredTemp = static_cast<int8_t>(data.rT);
+        const int delta = static_cast<int>(temp) - static_cast<int>(measuredTemp);
         const int16_t boundedDelta = static_cast<int16_t>(std::clamp(delta, -128, 127));
         buff.push_back(static_cast<uint16_t>(boundedDelta));
         modbus.WriteMultiple(1521, buff);
     }
     else
     {
+        // Legacy keeps absolute correction write semantics.
+        data.dT = temp;
         buff.push_back(static_cast<uint16_t>(static_cast<int16_t>(data.dT)));
         StartLegacyTempCorrWrite();
     }
