@@ -3854,7 +3854,7 @@ void MainWindow::startButton()
             ui->actionStart->setToolTip("Остановить");
             for (auto& sgitem : sgitemArr)
             {
-                sgitem->OpenProtocol(nullptr, false);
+                sgitem->OpenProtocol(false);
                 sgitem->SetLegacyFallbackEnabled(mySettings->LegacyProtocolEnabled);
             }
 
@@ -3962,7 +3962,7 @@ void MainWindow::tryAutoReconnectPort()
 
     for (auto& sgitem : sgitemArr)
     {
-        sgitem->OpenProtocol(nullptr, false);
+        sgitem->OpenProtocol(false);
         sgitem->SetLegacyFallbackEnabled(mySettings->LegacyProtocolEnabled);
         sgitem->Disconnect();
     }

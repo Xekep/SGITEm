@@ -107,7 +107,6 @@ set(SGITEM_SOURCES
     app/features/devicewindows/devicewindowsfeature.cpp
     app/features/primarysettings/primarysettingsfeature.cpp
     device/serialport.cpp
-    device/devicesession.cpp
     device/devicebackend.cpp
     device/threadeddevicesession.cpp
     workflow/workflowcontroller.cpp
@@ -116,8 +115,6 @@ set(SGITEM_SOURCES
     protocol/modbusprotocol.cpp
     protocol/legacyprotocol.cpp
     protocol/tracelogutils.cpp
-    protocol/protocolregistry.cpp
-    protocol/protocolwritestrategy.cpp
     app/ui/windows/aboutwindow.cpp
     app/ui/trend/trendwindow.cpp
     app/ui/systeminfo/systeminfowindow.cpp
@@ -183,6 +180,7 @@ set(SGITEM_HEADERS
     app/features/primarysettings/primarysettingsfeature.h
     device/serialport.h
     device/devicesession.h
+    device/devicesnapshot.h
     device/devicebackend.h
     device/threadeddevicesession.h
     workflow/workflowcontroller.h
@@ -197,8 +195,7 @@ set(SGITEM_HEADERS
     protocol/modbusprotocol.h
     protocol/legacyprotocol.h
     protocol/tracelogutils.h
-    protocol/protocolregistry.h
-    protocol/protocolwritestrategy.h
+    device/protocolinfo.h
     app/ui/windows/aboutwindow.h
     app/ui/trend/trendwindow.h
     app/ui/systeminfo/systeminfowindow.h
@@ -298,15 +295,12 @@ set(COM_SMOKETEST_SOURCES
     crypto/bigint.cpp
     crypto/mini-gmp.c
     device/serialport.cpp
-    device/devicesession.cpp
     device/devicebackend.cpp
     protocol/sgitemprotocol.cpp
     protocol/modbusencrypt.cpp
     protocol/modbusprotocol.cpp
     protocol/legacyprotocol.cpp
     protocol/tracelogutils.cpp
-    protocol/protocolregistry.cpp
-    protocol/protocolwritestrategy.cpp
     protocol/protocolcodec.cpp
 )
 

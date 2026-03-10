@@ -1,9 +1,7 @@
 ﻿#ifndef SGITEM_H
 #define SGITEM_H
 
-#include <QObject>
 #include "domain/sgitemdata.h"
-#include "device/port.h"
 
 namespace domain
 {
@@ -64,33 +62,6 @@ struct DeviceState
     DeviceOpResult lastWriteResult = DeviceOpResult::Unknown;
 };
 
-class Sgitem : public QObject
-{
-public:
-    virtual ~Sgitem() {};
-    virtual bool OpenProtocol(device::Port* port, bool autoReconnect = true) = 0;
-    virtual bool IsOpen() = 0;
-    virtual void CloseProtocol() = 0;
-    virtual void GetData() = 0;
-    virtual void SendData(const SgitemData& data) = 0;
-    virtual void Connect(uint8_t slaveAddr) = 0;
-    virtual void Disconnect() = 0;
-    virtual void SetGasMixSettings1(numeric::fixed gasMix, uint orgID) = 0;
-    virtual void SetGasMixSettings2(numeric::fixed gasMix, uint orgID) = 0;
-    virtual void SetGasMixSettings3(numeric::fixed gasMix, uint orgID) = 0;
-    virtual void SetPrimarySettings(const PrimarySettings& settings) = 0;
-    virtual void SetTempCorr(int8_t temp) = 0;
-    virtual void SetTempComp(const TempComp& tempComp) = 0;
-    virtual int GetGasType() = 0;
-    virtual void ResetDevice() = 0;
-    virtual void ResetCalibration() = 0;
-    virtual DeviceState GetState() = 0;
-    virtual std::unique_ptr<SgitemData> Result() = 0;
-    virtual bool IsConnected() = 0;
-    virtual void ResetCounters() = 0;
-    virtual void ResetTempCorr() = 0;
-    virtual bool IsModern() = 0;
-};
 } // namespace domain
 
 #endif // SGITEM_H

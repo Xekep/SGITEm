@@ -9,6 +9,7 @@
 #include <QThread>
 #include <QTimer>
 #include "device/serialport.h"
+#include "protocol/sgitemprotocol.h"
 
 namespace device
 {
@@ -21,6 +22,8 @@ constexpr int kWriteBarrierDrainMaxMs = 1200;
 constexpr int kBroadcastResetRepeats = 3;
 constexpr int kBroadcastResetGapMs = 40;
 constexpr int kBroadcastWriteFlushMs = 120;
+
+using ProtocolSession = protocol::SgitemProtocol;
 
 class DeviceBackendWorker final : public QObject
 {
@@ -37,7 +40,7 @@ public:
         {
             sessions.reserve(static_cast<size_t>(minSessionCount));
             while (static_cast<int>(sessions.size()) < minSessionCount)
-                sessions.push_back(std::make_unique<DeviceSession>());
+                sessions.push_back(std::make_unique<ProtocolSession>());
         }
     }
 
@@ -89,137 +92,102 @@ public:
 
     void GetData(int index)
     {
-        InvokeSessionRead(index, true, [](DeviceSession& session) { session.GetData(); });
+        InvokeSessionRead(index, true, [](ProtocolSession& session) { session.GetData(); });
     }
 
     void SendData(int index, const domain::SgitemData& data)
     {
-        InvokeSessionWrite(index, [&data](DeviceSession& session) { session.SendData(data); });
+        InvokeSessionWrite(index, [&data](ProtocolSession& session) { session.SendData(data); });
     }
 
     void ConnectDevice(int index, uint8_t slaveAddr)
     {
-        InvokeSessionRead(index, true, [slaveAddr](DeviceSession& session) { session.Connect(slaveAddr); });
+        InvokeSessionRead(index, true, [slaveAddr](ProtocolSession& session) { session.Connect(slaveAddr); });
     }
 
     void DisconnectDevice(int index)
     {
-        InvokeSessionRead(index, false, [](DeviceSession& session) { session.Disconnect(); });
+        InvokeSessionRead(index, false, [](ProtocolSession& session) { session.Disconnect(); });
     }
 
     void SetGasMixSettings1(int index, numeric::fixed gasMix, uint orgID)
     {
-        InvokeSessionWrite(index, [gasMix, orgID](DeviceSession& session) {
+        InvokeSessionWrite(index, [gasMix, orgID](ProtocolSession& session) {
             session.SetGasMixSettings1(gasMix, orgID);
         });
     }
 
     void SetGasMixSettings2(int index, numeric::fixed gasMix, uint orgID)
     {
-        InvokeSessionWrite(index, [gasMix, orgID](DeviceSession& session) {
+        InvokeSessionWrite(index, [gasMix, orgID](ProtocolSession& session) {
             session.SetGasMixSettings2(gasMix, orgID);
         });
     }
 
     void SetGasMixSettings3(int index, numeric::fixed gasMix, uint orgID)
     {
-        InvokeSessionWrite(index, [gasMix, orgID](DeviceSession& session) {
+        InvokeSessionWrite(index, [gasMix, orgID](ProtocolSession& session) {
             session.SetGasMixSettings3(gasMix, orgID);
         });
     }
 
     void SetPrimarySettings(int index, const domain::PrimarySettings& settings)
     {
-        InvokeSessionWrite(index, [&settings](DeviceSession& session) { session.SetPrimarySettings(settings); });
+        InvokeSessionWrite(index, [&settings](ProtocolSession& session) { session.SetPrimarySettings(settings); });
     }
 
     void SetTempCorr(int index, int8_t temp)
     {
-        InvokeSessionWrite(index, [temp](DeviceSession& session) { session.SetTempCorr(temp); });
+        InvokeSessionWrite(index, [temp](ProtocolSession& session) { session.SetTempCorr(temp); });
     }
 
     void SetTempComp(int index, const domain::TempComp& tempComp)
     {
-        InvokeSessionWrite(index, [&tempComp](DeviceSession& session) { session.SetTempComp(tempComp); });
+        InvokeSessionWrite(index, [&tempComp](ProtocolSession& session) { session.SetTempComp(tempComp); });
     }
 
     int GetGasType(int index)
     {
-        return QuerySession(index, 0, [](DeviceSession& session) { return session.GetGasType(); });
+        return QuerySession(index, 0, [](ProtocolSession& session) { return session.GetGasType(); });
     }
 
     void ResetDevice(int index)
     {
-        InvokeSessionWrite(index, [](DeviceSession& session) { session.ResetDevice(); });
+        InvokeSessionWrite(index, [](ProtocolSession& session) { session.ResetDevice(); });
     }
 
     void ResetCalibration(int index)
     {
-        InvokeSessionWrite(index, [](DeviceSession& session) { session.ResetCalibration(); });
-    }
-
-    domain::DeviceState GetState(int index)
-    {
-        return QuerySession(index,
-                            domain::DeviceState{},
-                            [](DeviceSession& session) { return session.GetState(); });
-    }
-
-    std::unique_ptr<domain::SgitemData> Result(int index)
-    {
-        return QuerySession(index,
-                            std::unique_ptr<domain::SgitemData>{},
-                            [](DeviceSession& session) { return session.Result(); });
+        InvokeSessionWrite(index, [](ProtocolSession& session) { session.ResetCalibration(); });
     }
 
     bool IsConnected(int index)
     {
-        return QuerySession(index, false, [](DeviceSession& session) { return session.IsConnected(); });
+        return QuerySession(index, false, [](ProtocolSession& session) { return session.IsConnected(); });
     }
 
     void ResetCounters(int index)
     {
-        InvokeSessionWrite(index, [](DeviceSession& session) { session.ResetCounters(); });
+        InvokeSessionWrite(index, [](ProtocolSession& session) { session.ResetCounters(); });
     }
 
     void ResetTempCorr(int index)
     {
-        InvokeSessionWrite(index, [](DeviceSession& session) { session.ResetTempCorr(); });
+        InvokeSessionWrite(index, [](ProtocolSession& session) { session.ResetTempCorr(); });
     }
 
     void SetLegacyFallbackEnabled(int index, bool enabled)
     {
-        InvokeSessionRead(index, false, [enabled](DeviceSession& session) {
+        InvokeSessionRead(index, false, [enabled](ProtocolSession& session) {
             session.SetLegacyFallbackEnabled(enabled);
         });
     }
 
-    ActiveProtocol Protocol(int index)
+    DeviceSnapshot Snapshot(int index)
     {
-        return QuerySession(index,
-                            ActiveProtocol::Unknown,
-                            [](DeviceSession& session) { return session.Protocol(); });
-    }
-
-    QString ProtocolName(int index)
-    {
-        return QuerySession(index, QString("UNKNOWN"), [](DeviceSession& session) {
-            return session.ProtocolName();
+        return QuerySession(index, DeviceSnapshot{}, [](ProtocolSession& session) {
+            return session.Snapshot();
         });
-    }
-
-    bool IsDeprecatedProtocol(int index)
-    {
-        return QuerySession(index, false, [](DeviceSession& session) {
-            return session.IsDeprecatedProtocol();
-        });
-    }
-
-    DeviceCapabilities Capabilities(int index)
-    {
-        return QuerySession(index,
-                            DeviceCapabilities{},
-                            [](DeviceSession& session) { return session.Capabilities(); });
     }
 
     bool IsAnySessionBusy(int sessionCount)
@@ -255,7 +223,7 @@ public:
         {
             for (int i = 0; i < kBroadcastResetRepeats; ++i)
             {
-                DeviceSession::ResetDeviceBroadcast(*serial);
+                ProtocolSession::ResetDeviceBroadcast(*serial);
                 serial->WaitForBytesWritten(kBroadcastWriteFlushMs);
                 if (i + 1 < kBroadcastResetRepeats)
                     QThread::msleep(kBroadcastResetGapMs);
@@ -410,7 +378,7 @@ private:
         writeBarrierIdleChecks = 0;
     }
 
-    DeviceSession* SessionAt(int index)
+    ProtocolSession* SessionAt(int index)
     {
         EnsureInitialized(index + 1);
         if (index < 0 || index >= static_cast<int>(sessions.size()))
@@ -419,7 +387,7 @@ private:
     }
 
     std::unique_ptr<SerialPort> serial;
-    std::vector<std::unique_ptr<DeviceSession>> sessions;
+    std::vector<std::unique_ptr<ProtocolSession>> sessions;
     bool writeBarrierActive = false;
     int writeBarrierOwner = -1;
     int writeBarrierIdleChecks = 0;
@@ -453,15 +421,20 @@ void DeviceBackend::EnsureSnapshotIndex(int index)
         return;
 
     const size_t requiredSize = static_cast<size_t>(index + 1);
-    if (stateSnapshot.size() < requiredSize)
-    {
-        stateSnapshot.resize(requiredSize);
-        dataSnapshot.resize(requiredSize);
-        protocolSnapshot.resize(requiredSize, ActiveProtocol::Unknown);
-        protocolNameSnapshot.resize(requiredSize, "UNKNOWN");
-        deprecatedProtocolSnapshot.resize(requiredSize, false);
-        capabilitiesSnapshot.resize(requiredSize);
-    }
+    if (snapshots.size() < requiredSize)
+        snapshots.resize(requiredSize);
+}
+
+DeviceSnapshot DeviceBackend::CachedSnapshot(int index)
+{
+    if (index < 0)
+        return {};
+
+    ScheduleSnapshotRefresh(index, 1);
+
+    std::lock_guard<std::mutex> lock(snapshotMutex);
+    EnsureSnapshotIndex(index);
+    return snapshots[static_cast<size_t>(index)];
 }
 
 void DeviceBackend::MarkBusy(int index)
@@ -471,7 +444,7 @@ void DeviceBackend::MarkBusy(int index)
 
     std::lock_guard<std::mutex> lock(snapshotMutex);
     EnsureSnapshotIndex(index);
-    stateSnapshot[static_cast<size_t>(index)].Busy = true;
+    snapshots[static_cast<size_t>(index)].state.Busy = true;
 }
 
 void DeviceBackend::MarkDisconnected(int index)
@@ -481,13 +454,7 @@ void DeviceBackend::MarkDisconnected(int index)
 
     std::lock_guard<std::mutex> lock(snapshotMutex);
     EnsureSnapshotIndex(index);
-    const auto i = static_cast<size_t>(index);
-    stateSnapshot[i] = domain::DeviceState{};
-    dataSnapshot[i].reset();
-    protocolSnapshot[i] = ActiveProtocol::Unknown;
-    protocolNameSnapshot[i] = "UNKNOWN";
-    deprecatedProtocolSnapshot[i] = false;
-    capabilitiesSnapshot[i] = DeviceCapabilities{};
+    snapshots[static_cast<size_t>(index)] = DeviceSnapshot{};
 }
 
 void DeviceBackend::ScheduleSnapshotRefresh(int index, int remainingAttempts)
@@ -496,30 +463,16 @@ void DeviceBackend::ScheduleSnapshotRefresh(int index, int remainingAttempts)
         return;
 
     const bool invoked = QMetaObject::invokeMethod(worker, [this, index, remainingAttempts]() {
-        const auto state = Impl(worker)->GetState(index);
-        auto data = Impl(worker)->Result(index);
-        const auto protocol = Impl(worker)->Protocol(index);
-        const auto protocolName = Impl(worker)->ProtocolName(index);
-        const auto isDeprecated = Impl(worker)->IsDeprecatedProtocol(index);
-        const auto capabilities = Impl(worker)->Capabilities(index);
-
-        std::shared_ptr<const domain::SgitemData> dataPtr;
-        if (data != nullptr)
-            dataPtr = std::make_shared<domain::SgitemData>(*data);
+        auto snapshot = Impl(worker)->Snapshot(index);
+        const bool busy = snapshot.state.Busy;
 
         {
             std::lock_guard<std::mutex> lock(snapshotMutex);
             EnsureSnapshotIndex(index);
-            const auto i = static_cast<size_t>(index);
-            stateSnapshot[i] = state;
-            dataSnapshot[i] = std::move(dataPtr);
-            protocolSnapshot[i] = protocol;
-            protocolNameSnapshot[i] = protocolName;
-            deprecatedProtocolSnapshot[i] = isDeprecated;
-            capabilitiesSnapshot[i] = capabilities;
+            snapshots[static_cast<size_t>(index)] = std::move(snapshot);
         }
 
-        if (state.Busy && remainingAttempts > 0)
+        if (busy && remainingAttempts > 0)
         {
             QTimer::singleShot(10, worker, [this, index, remainingAttempts]() {
                 ScheduleSnapshotRefresh(index, remainingAttempts - 1);
@@ -701,21 +654,15 @@ void DeviceBackend::ResetCalibration(int index)
 
 domain::DeviceState DeviceBackend::GetState(int index)
 {
-    ScheduleSnapshotRefresh(index, 1);
-    std::lock_guard<std::mutex> lock(snapshotMutex);
-    EnsureSnapshotIndex(index);
-    return stateSnapshot[static_cast<size_t>(index)];
+    return CachedSnapshot(index).state;
 }
 
 std::unique_ptr<domain::SgitemData> DeviceBackend::Result(int index)
 {
-    ScheduleSnapshotRefresh(index, 1);
-    std::lock_guard<std::mutex> lock(snapshotMutex);
-    EnsureSnapshotIndex(index);
-    const auto& ptr = dataSnapshot[static_cast<size_t>(index)];
-    if (ptr == nullptr)
+    const auto snapshot = CachedSnapshot(index);
+    if (snapshot.data == nullptr)
         return nullptr;
-    return std::make_unique<domain::SgitemData>(*ptr);
+    return std::make_unique<domain::SgitemData>(*snapshot.data);
 }
 
 bool DeviceBackend::IsConnected(int index)
@@ -744,52 +691,27 @@ void DeviceBackend::SetLegacyFallbackEnabled(int index, bool enabled)
 
 ActiveProtocol DeviceBackend::Protocol(int index)
 {
-    ScheduleSnapshotRefresh(index, 1);
-    std::lock_guard<std::mutex> lock(snapshotMutex);
-    EnsureSnapshotIndex(index);
-    return protocolSnapshot[static_cast<size_t>(index)];
+    return CachedSnapshot(index).protocol;
 }
 
 QString DeviceBackend::ProtocolName(int index)
 {
-    ScheduleSnapshotRefresh(index, 1);
-    std::lock_guard<std::mutex> lock(snapshotMutex);
-    EnsureSnapshotIndex(index);
-    return protocolNameSnapshot[static_cast<size_t>(index)];
+    return CachedSnapshot(index).protocolName;
 }
 
 bool DeviceBackend::IsDeprecatedProtocol(int index)
 {
-    ScheduleSnapshotRefresh(index, 1);
-    std::lock_guard<std::mutex> lock(snapshotMutex);
-    EnsureSnapshotIndex(index);
-    return deprecatedProtocolSnapshot[static_cast<size_t>(index)];
+    return CachedSnapshot(index).isDeprecatedProtocol;
 }
 
 DeviceCapabilities DeviceBackend::Capabilities(int index)
 {
-    ScheduleSnapshotRefresh(index, 1);
-    std::lock_guard<std::mutex> lock(snapshotMutex);
-    EnsureSnapshotIndex(index);
-    return capabilitiesSnapshot[static_cast<size_t>(index)];
+    return CachedSnapshot(index).capabilities;
 }
 
 DeviceSnapshot DeviceBackend::Snapshot(int index)
 {
-    ScheduleSnapshotRefresh(index, 1);
-    std::lock_guard<std::mutex> lock(snapshotMutex);
-    EnsureSnapshotIndex(index);
-
-    DeviceSnapshot snapshot;
-    const auto i = static_cast<size_t>(index);
-    snapshot.state = stateSnapshot[i];
-    snapshot.protocol = protocolSnapshot[i];
-    snapshot.protocolName = protocolNameSnapshot[i];
-    snapshot.isDeprecatedProtocol = deprecatedProtocolSnapshot[i];
-    snapshot.capabilities = capabilitiesSnapshot[i];
-    if (dataSnapshot[i] != nullptr)
-        snapshot.data = dataSnapshot[i];
-    return snapshot;
+    return CachedSnapshot(index);
 }
 
 bool DeviceBackend::IsAnySessionBusy(int sessionCount)

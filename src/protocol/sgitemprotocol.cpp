@@ -111,10 +111,25 @@ constexpr int kLegacyWriteAllVerifyMaxAttempts = 8;
 }
 
 SgitemProtocol::SgitemProtocol()
-    : writeStrategy(&protocolRegistry)
 {
-    protocolRegistry.Register({&modernCodec, TransportChannel::ModernBus, false, 0});
-    protocolRegistry.Register({&legacyCodec, TransportChannel::LegacyBus, true, 1});
+    RegisterProtocol({
+        &modernCodec,
+        TransportChannel::ModernBus,
+        device::ActiveProtocol::Modern,
+        false,
+        0,
+        {true, true, true},
+        &SgitemProtocol::StartReadModern
+    });
+    RegisterProtocol({
+        &legacyCodec,
+        TransportChannel::LegacyBus,
+        device::ActiveProtocol::Legacy,
+        true,
+        1,
+        {},
+        &SgitemProtocol::StartReadLegacy
+    });
 }
 
 SgitemProtocol::~SgitemProtocol()
@@ -187,6 +202,21 @@ void SgitemProtocol::EndOperation()
     readProbeCount = 0;
 }
 
+void SgitemProtocol::RegisterProtocol(const ProtocolDescriptor& descriptor)
+{
+    if (descriptor.codec == nullptr || descriptor.startRead == nullptr)
+        return;
+
+    const auto it = std::find_if(protocols.begin(), protocols.end(),
+                                 [&descriptor](const ProtocolDescriptor& current) {
+                                     return current.codec == descriptor.codec;
+                                 });
+    if (it != protocols.end())
+        *it = descriptor;
+    else
+        protocols.push_back(descriptor);
+}
+
 void SgitemProtocol::StartReadModern()
 {
     modbus.SetSlaveAddr(slaveAddr);
@@ -201,21 +231,14 @@ void SgitemProtocol::StartReadLegacy()
 void SgitemProtocol::BuildReadProbeOrder()
 {
     readProbeCount = 0;
-    const bool preferLegacy = legacyConnected || (codec == &legacyCodec && !modernConnected);
-    const auto descriptors = protocolRegistry.BuildReadChain(preferLegacy, legacyFallbackEnabled);
+    const auto descriptors = BuildReadChain();
 
-    for (const auto& descriptor : descriptors)
+    for (const auto* descriptor : descriptors)
     {
         if (readProbeCount >= static_cast<int>(readProbeOrder.size()))
             break;
 
-        ReadProbe probe;
-        probe.codec = descriptor.codec;
-        probe.deprecated = descriptor.deprecated;
-        probe.startRead = (descriptor.channel == TransportChannel::ModernBus)
-            ? &SgitemProtocol::StartReadModern
-            : &SgitemProtocol::StartReadLegacy;
-        readProbeOrder[readProbeCount++] = probe;
+        readProbeOrder[readProbeCount++].descriptor = descriptor;
     }
 
     QString chain;
@@ -223,8 +246,39 @@ void SgitemProtocol::BuildReadProbeOrder()
     {
         if (!chain.isEmpty())
             chain += " -> ";
-        chain += (readProbeOrder[i].codec != nullptr) ? readProbeOrder[i].codec->Name() : "null";
+        chain += (readProbeOrder[i].descriptor != nullptr && readProbeOrder[i].descriptor->codec != nullptr)
+            ? readProbeOrder[i].descriptor->codec->Name()
+            : "null";
     }
+}
+
+std::vector<const SgitemProtocol::ProtocolDescriptor*> SgitemProtocol::BuildReadChain() const
+{
+    const auto* current = CurrentProtocolDescriptor();
+    const bool preferDeprecated = legacyConnected || (current != nullptr && current->deprecated && !modernConnected);
+
+    std::vector<const ProtocolDescriptor*> chain;
+    chain.reserve(protocols.size());
+
+    for (const auto& protocol : protocols)
+    {
+        if (protocol.deprecated && !legacyFallbackEnabled)
+            continue;
+        chain.push_back(&protocol);
+    }
+
+    std::stable_sort(chain.begin(), chain.end(),
+                     [preferDeprecated](const ProtocolDescriptor* lhs, const ProtocolDescriptor* rhs) {
+                         const int lhsGroup = (lhs != nullptr && lhs->deprecated == preferDeprecated) ? 0 : 1;
+                         const int rhsGroup = (rhs != nullptr && rhs->deprecated == preferDeprecated) ? 0 : 1;
+                         if (lhsGroup != rhsGroup)
+                             return lhsGroup < rhsGroup;
+                         const int lhsPriority = (lhs != nullptr) ? lhs->priority : 0;
+                         const int rhsPriority = (rhs != nullptr) ? rhs->priority : 0;
+                         return lhsPriority < rhsPriority;
+                     });
+
+    return chain;
 }
 
 bool SgitemProtocol::StartReadProbeAt(int index)
@@ -234,9 +288,9 @@ bool SgitemProtocol::StartReadProbeAt(int index)
 
     readProbeIndex = index;
     const auto& probe = readProbeOrder[readProbeIndex];
-    if (probe.startRead == nullptr)
+    if (probe.descriptor == nullptr || probe.descriptor->startRead == nullptr)
         return false;
-    (this->*probe.startRead)();
+    (this->*probe.descriptor->startRead)();
     return true;
 }
 
@@ -250,7 +304,7 @@ bool SgitemProtocol::IsActiveReadProbeModern() const
     if (!readInProgress || readProbeIndex < 0 || readProbeIndex >= readProbeCount)
         return false;
     const auto& probe = readProbeOrder[readProbeIndex];
-    return probe.startRead == &SgitemProtocol::StartReadModern;
+    return probe.descriptor != nullptr && probe.descriptor->channel == TransportChannel::ModernBus;
 }
 
 bool SgitemProtocol::IsActiveReadProbeLegacy() const
@@ -258,12 +312,37 @@ bool SgitemProtocol::IsActiveReadProbeLegacy() const
     if (!readInProgress || readProbeIndex < 0 || readProbeIndex >= readProbeCount)
         return false;
     const auto& probe = readProbeOrder[readProbeIndex];
-    return probe.startRead == &SgitemProtocol::StartReadLegacy;
+    return probe.descriptor != nullptr && probe.descriptor->channel == TransportChannel::LegacyBus;
+}
+
+const SgitemProtocol::ProtocolDescriptor* SgitemProtocol::FindProtocolDescriptor(const IProtocolCodec* targetCodec) const
+{
+    if (targetCodec == nullptr)
+        return nullptr;
+
+    const auto it = std::find_if(protocols.begin(), protocols.end(),
+                                 [targetCodec](const ProtocolDescriptor& descriptor) {
+                                     return descriptor.codec == targetCodec;
+                                 });
+    return (it != protocols.end()) ? &(*it) : nullptr;
+}
+
+const SgitemProtocol::ProtocolDescriptor* SgitemProtocol::CurrentProtocolDescriptor() const
+{
+    return FindProtocolDescriptor(codec);
 }
 
 TransportChannel SgitemProtocol::ResolveWriteChannel() const
 {
-    return writeStrategy.Resolve(codec, modernConnected, legacyConnected);
+    if (legacyConnected)
+        return TransportChannel::LegacyBus;
+    if (modernConnected)
+        return TransportChannel::ModernBus;
+
+    const auto* descriptor = CurrentProtocolDescriptor();
+    if (descriptor != nullptr)
+        return descriptor->channel;
+    return TransportChannel::ModernBus;
 }
 
 bool SgitemProtocol::ShouldUseModernWrite() const
@@ -681,6 +760,22 @@ std::unique_ptr<domain::SgitemData> SgitemProtocol::Result()
     return std::make_unique<domain::SgitemData>(data);
 }
 
+device::DeviceSnapshot SgitemProtocol::Snapshot()
+{
+    device::DeviceSnapshot snapshot;
+    snapshot.state = GetState();
+
+    auto currentData = Result();
+    if (currentData != nullptr)
+        snapshot.data = std::make_shared<domain::SgitemData>(*currentData);
+
+    snapshot.protocol = Protocol();
+    snapshot.protocolName = ProtocolName();
+    snapshot.isDeprecatedProtocol = IsDeprecatedProtocol();
+    snapshot.capabilities = Capabilities();
+    return snapshot;
+}
+
 void SgitemProtocol::ResetDevice()
 {
     if (!BeginOperation()) return;
@@ -1087,17 +1182,37 @@ int SgitemProtocol::GetGasType()
 
 bool SgitemProtocol::IsModern()
 {
-    return codec->IsModern();
+    const auto* descriptor = CurrentProtocolDescriptor();
+    return descriptor != nullptr && descriptor->activeProtocol == device::ActiveProtocol::Modern;
+}
+
+device::ActiveProtocol SgitemProtocol::Protocol() const
+{
+    if (_notconnected || (!modernConnected && !legacyConnected))
+        return device::ActiveProtocol::Unknown;
+
+    const auto* descriptor = CurrentProtocolDescriptor();
+    return (descriptor != nullptr) ? descriptor->activeProtocol : device::ActiveProtocol::Unknown;
 }
 
 QString SgitemProtocol::ProtocolName() const
 {
-    return codec->Name();
+    const auto* descriptor = CurrentProtocolDescriptor();
+    return (descriptor != nullptr && descriptor->codec != nullptr)
+        ? descriptor->codec->Name()
+        : QString("UNKNOWN");
 }
 
 bool SgitemProtocol::IsDeprecatedProtocol() const
 {
-    return codec->IsDeprecated();
+    const auto* descriptor = CurrentProtocolDescriptor();
+    return descriptor != nullptr && descriptor->deprecated;
+}
+
+device::DeviceCapabilities SgitemProtocol::Capabilities() const
+{
+    const auto* descriptor = CurrentProtocolDescriptor();
+    return (descriptor != nullptr) ? descriptor->capabilities : device::DeviceCapabilities{};
 }
 
 void SgitemProtocol::Disconnect()

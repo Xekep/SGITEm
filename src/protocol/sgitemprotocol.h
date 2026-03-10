@@ -6,18 +6,24 @@
 #include <mutex>
 #include <memory>
 #include <array>
-#include <functional>
 #include <optional>
+#include <vector>
 #include "protocol/modbusprotocol.h"
 #include "protocol/legacyprotocol.h"
 #include "protocol/protocolcodec.h"
-#include "protocol/protocolregistry.h"
-#include "protocol/protocolwritestrategy.h"
 #include "domain/sgitem.h"
+#include "device/devicesnapshot.h"
+#include "device/protocolinfo.h"
 
 namespace protocol
 {
-class SgitemProtocol : public domain::Sgitem
+enum class TransportChannel
+{
+    ModernBus,
+    LegacyBus
+};
+
+class SgitemProtocol : public QObject
 {
     Q_OBJECT
 public:
@@ -42,12 +48,15 @@ public:
     void ResetCalibration();
     domain::DeviceState GetState();
     std::unique_ptr<domain::SgitemData> Result();
-    bool IsConnected() override { return GetState().Connected; };
+    bool IsConnected() { return GetState().Connected; };
     void ResetCounters();
     void ResetTempCorr();
-    bool IsModern() override;
+    bool IsModern();
+    device::DeviceSnapshot Snapshot();
+    device::ActiveProtocol Protocol() const;
     QString ProtocolName() const;
     bool IsDeprecatedProtocol() const;
+    device::DeviceCapabilities Capabilities() const;
     void SetLegacyFallbackEnabled(bool enabled);
 
 private:
@@ -59,11 +68,20 @@ private:
         TempCorr
     };
 
-    struct ReadProbe
+    struct ProtocolDescriptor
     {
         const IProtocolCodec* codec = nullptr;
+        TransportChannel channel = TransportChannel::ModernBus;
+        device::ActiveProtocol activeProtocol = device::ActiveProtocol::Unknown;
         bool deprecated = false;
+        int priority = 0;
+        device::DeviceCapabilities capabilities{};
         void (SgitemProtocol::*startRead)() = nullptr;
+    };
+
+    struct ReadProbe
+    {
+        const ProtocolDescriptor* descriptor = nullptr;
     };
 
     ModbusProtocol modbus;
@@ -102,18 +120,21 @@ private:
     ModernProtocolCodec modernCodec;
     LegacyProtocolCodec legacyCodec;
     const IProtocolCodec* codec = &modernCodec;
-    ProtocolRegistry protocolRegistry;
-    ProtocolWriteStrategy writeStrategy;
+    std::vector<ProtocolDescriptor> protocols;
 
     bool BeginOperation();
     void EndOperation();
+    void RegisterProtocol(const ProtocolDescriptor& descriptor);
     void StartReadModern();
     void StartReadLegacy();
     void BuildReadProbeOrder();
+    std::vector<const ProtocolDescriptor*> BuildReadChain() const;
     bool StartReadProbeAt(int index);
     bool StartNextReadProbe();
     bool IsActiveReadProbeModern() const;
     bool IsActiveReadProbeLegacy() const;
+    const ProtocolDescriptor* FindProtocolDescriptor(const IProtocolCodec* targetCodec) const;
+    const ProtocolDescriptor* CurrentProtocolDescriptor() const;
     TransportChannel ResolveWriteChannel() const;
     bool ShouldUseModernWrite() const;
     bool RequiresModernForWrite();

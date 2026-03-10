@@ -13,7 +13,7 @@ public:
     ThreadedDeviceSession(DeviceBackend& backend, int index);
     ~ThreadedDeviceSession() override = default;
 
-    bool OpenProtocol(Port* port, bool autoReconnect = true) override;
+    bool OpenProtocol(bool autoReconnect = true) override;
     bool IsOpen() override;
     void CloseProtocol() override;
     void GetData() override;

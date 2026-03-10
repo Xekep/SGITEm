@@ -24,9 +24,9 @@
 - `app/presentation/presenters/*`
   - Трансформация состояния в UI, валидация/отрисовка/статус.
 - `device/*`
-  - Транспорт и сессии устройств (`DeviceBackend`, `DeviceSession`, threaded sessions).
+  - Транспорт и сессии устройств (`DeviceBackend`, `IDeviceSession`, `ThreadedDeviceSession`, snapshots).
 - `protocol/*`
-  - Modern/Legacy протоколы, registry/strategy, codec, fallback, write/read.
+  - Modern/Legacy протоколы, protocol descriptors, codec, fallback, write/read.
 - `workflow/*`
   - Машина режимов опроса/записи/сбросов.
 
@@ -39,9 +39,9 @@
 - Текущий режим хранится в `workflow.currentMode` (`workflow/workflowtypes.h`).
 
 ## Протоколы и шина
-- В `SgitemProtocol` зарегистрированы modern + legacy через `ProtocolRegistry`.
+- В `SgitemProtocol` зарегистрированы modern + legacy через internal protocol descriptors.
 - Чтение: modern-first c fallback на legacy (если fallback разрешен в настройках).
-- Запись: канал выбирается `ProtocolWriteStrategy` по активному протоколу/состоянию.
+- Запись: канал выбирается active protocol selection по активному протоколу/состоянию.
 - В `DeviceBackend` есть write-barrier для half-duplex шины:
   - на write блокируются чтения других сессий,
   - принудительный drain/quiet window перед write.
@@ -72,4 +72,4 @@
 - Проблемы UI-потоков/кнопок/табов: `app/ui/windows/mainwindow.cpp` + `app/presentation/controllers/*`.
 - Проблемы опроса/режимов: `workflow/*`, `pollingfeature.*`, `pollingenginecontroller.*`.
 - Проблемы COM/подвисаний/параллелизма: `device/devicebackend.*`, `device/threadeddevicesession.*`.
-- Проблемы modern/legacy/fallback/записи: `protocol/sgitemprotocol.*`, `protocol/protocolregistry.*`, `protocol/protocolwritestrategy.*`.
+- Проблемы modern/legacy/fallback/записи: `protocol/sgitemprotocol.*`.

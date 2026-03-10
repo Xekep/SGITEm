@@ -8,7 +8,7 @@ ThreadedDeviceSession::ThreadedDeviceSession(DeviceBackend& backend, int index)
 {
 }
 
-bool ThreadedDeviceSession::OpenProtocol(Port* /*port*/, bool autoReconnect)
+bool ThreadedDeviceSession::OpenProtocol(bool autoReconnect)
 {
     return backend.OpenProtocol(index, autoReconnect);
 }

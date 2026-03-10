@@ -63,17 +63,13 @@ private:
     auto Invoke(F&& fn) -> decltype(fn());
     void InvokeAsync(std::function<void()> fn);
     void EnsureSnapshotIndex(int index);
+    DeviceSnapshot CachedSnapshot(int index);
     void MarkBusy(int index);
     void MarkDisconnected(int index);
     void ScheduleSnapshotRefresh(int index, int remainingAttempts = 8);
 
     mutable std::mutex snapshotMutex;
-    std::vector<domain::DeviceState> stateSnapshot;
-    std::vector<std::shared_ptr<const domain::SgitemData>> dataSnapshot;
-    std::vector<ActiveProtocol> protocolSnapshot;
-    std::vector<QString> protocolNameSnapshot;
-    std::vector<bool> deprecatedProtocolSnapshot;
-    std::vector<DeviceCapabilities> capabilitiesSnapshot;
+    std::vector<DeviceSnapshot> snapshots;
 
     QThread workerThread;
     QObject* worker = nullptr;
