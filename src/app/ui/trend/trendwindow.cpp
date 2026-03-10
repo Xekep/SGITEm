@@ -21,6 +21,7 @@
 #include <deque>
 #include <functional>
 #include <limits>
+#include <optional>
 
 #include "domain/sgitemdata.h"
 #include "app/ui/services/trendcsvexporter.h"
@@ -147,6 +148,7 @@ protected:
         p.drawRect(plot);
         markerTooltipAnchors.clear();
         sampleTooltipAnchors.clear();
+        voltageTooltipAnchors.clear();
 
         const DataRefs data = ResolveDataRefs();
         const QVector<TrendSample>& samples = data.samples;
@@ -154,6 +156,7 @@ protected:
 
         if(samples.isEmpty())
         {
+            hoveredVoltageY.reset();
             p.setPen(QPen(QColor(Qt::darkGray)));
             p.drawText(plot, Qt::AlignCenter, "Нет данных для тренда");
             return;
@@ -306,6 +309,21 @@ protected:
             {
                 p.setPen(QPen(QColor(90, 90, 90, 210), 1, Qt::DashLine, Qt::RoundCap, Qt::RoundJoin));
                 p.drawPath(voltagePath);
+            }
+
+            for(const auto& point : voltagePathSeries)
+            {
+                const qint64 t = point.first;
+                if(t < viewMinTime || t > viewMaxTime)
+                    continue;
+                const QPointF pt = toVoltagePoint(t, point.second);
+                if(!plot.contains(pt))
+                    continue;
+                const QDateTime ts = QDateTime::fromMSecsSinceEpoch(t);
+                voltageTooltipAnchors.push_back(
+                    {pt, QString("Напряжение: %1 В\n%2")
+                             .arg(point.second, 0, 'f', 3)
+                             .arg(formatTimeInfo(ts))});
             }
 
             // Right Y axis for voltage (fixed 0..5 V).
@@ -496,6 +514,19 @@ protected:
                            QString::number(tick, 'f', 1));
             }
             p.drawText(QRectF(textLeft, plot.top() + 2, textWidth, 16), Qt::AlignLeft, "U, В");
+
+            if(hoveredVoltageY.has_value())
+            {
+                const qreal y = std::clamp(*hoveredVoltageY, plot.top(), plot.bottom());
+                p.setPen(QPen(QColor(80, 80, 80, 170), 1, Qt::DashLine));
+                p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y));
+                p.setPen(QPen(QColor(45, 45, 45), 1));
+                p.drawLine(QPointF(axisX - 7, y), QPointF(axisX + 2, y));
+            }
+        }
+        else
+        {
+            hoveredVoltageY.reset();
         }
 
         QString renderHintText;
@@ -562,6 +593,15 @@ protected:
 
     void mouseMoveEvent(QMouseEvent* event) override
     {
+        auto setHoveredVoltageY = [this](std::optional<qreal> y) {
+            const bool changed =
+                (hoveredVoltageY.has_value() != y.has_value()) ||
+                (hoveredVoltageY.has_value() && y.has_value() && std::abs(*hoveredVoltageY - *y) > 0.5);
+            hoveredVoltageY = y;
+            if(changed)
+                update();
+        };
+
         if(dragging && plotArea.width() > 1.0)
         {
             const double dx = event->position().x() - lastDragPos.x();
@@ -605,6 +645,7 @@ protected:
             const double distSquared = delta.x() * delta.x() + delta.y() * delta.y();
             if(distSquared <= radiusSquared)
             {
+                setHoveredVoltageY(std::nullopt);
                 QToolTip::showText(event->globalPosition().toPoint(), marker.second, this);
                 return;
             }
@@ -615,10 +656,23 @@ protected:
             const double distSquared = delta.x() * delta.x() + delta.y() * delta.y();
             if(distSquared <= radiusSquared)
             {
+                setHoveredVoltageY(std::nullopt);
                 QToolTip::showText(event->globalPosition().toPoint(), sample.second, this);
                 return;
             }
         }
+        for(const auto& sample : voltageTooltipAnchors)
+        {
+            const QPointF delta = sample.first - cursor;
+            const double distSquared = delta.x() * delta.x() + delta.y() * delta.y();
+            if(distSquared <= radiusSquared)
+            {
+                setHoveredVoltageY(sample.first.y());
+                QToolTip::showText(event->globalPosition().toPoint(), sample.second, this);
+                return;
+            }
+        }
+        setHoveredVoltageY(std::nullopt);
         QToolTip::hideText();
         QWidget::mouseMoveEvent(event);
     }
@@ -1110,6 +1164,8 @@ private:
     QString yUnits;
     QVector<QPair<QPointF, QString>> markerTooltipAnchors;
     QVector<QPair<QPointF, QString>> sampleTooltipAnchors;
+    QVector<QPair<QPointF, QString>> voltageTooltipAnchors;
+    std::optional<qreal> hoveredVoltageY;
     QRectF plotArea;
     qint64 dataMinTime = 0;
     qint64 dataMaxTime = 0;

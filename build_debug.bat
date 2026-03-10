@@ -28,7 +28,7 @@ echo [INFO] Configure Debug: "%BUILD%"
 if errorlevel 1 exit /b 1
 
 echo [INFO] Build Debug
-"%CMAKE_EXE%" --build "%BUILD%" --config Debug
+"%CMAKE_EXE%" --build "%BUILD%" --config Debug --parallel 6
 if errorlevel 1 exit /b 1
 
 echo [OK] Debug build completed.

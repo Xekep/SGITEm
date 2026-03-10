@@ -89,6 +89,10 @@ private:
     bool legacyProbeInProgress = false;
     bool legacyWriteVerifyPending = false;
     int legacyWriteVerifyAttempt = 0;
+    bool legacyVerifyReadTimeoutOverridden = false;
+    int legacyWriteVerifyGraceMs = 0;
+    int legacyWriteVerifyMaxAttempts = 0;
+    uint legacyWriteVerifyReadTimeoutMs = LegacyProtocol::kDefaultReadTimeoutMs;
     LegacyWriteOp pendingLegacyWriteOp = LegacyWriteOp::None;
     bool readInProgress = false;
     bool legacyFallbackEnabled = true;
@@ -120,6 +124,10 @@ private:
     void StartLegacyTempCorrWrite();
     QByteArray BuildLegacyPayload(std::optional<uint8_t> forcedNetAddr = std::nullopt) const;
     void EmitWriteFailure();
+    void StartLegacyWriteVerify();
+    void StopLegacyWriteVerify();
+    void QueueLegacyWriteVerifyRead();
+    void ConfigureLegacyWriteVerify();
 
 private slots:
     void ModbusReadFinished();

@@ -21,7 +21,7 @@ class LegacyProtocol : public QObject
     Q_OBJECT
 public:
     static constexpr uint kDefaultReadTimeoutMs = 100;
-    static constexpr uint kDefaultWriteTimeoutMs = 100;
+    static constexpr uint kDefaultWriteTimeoutMs = 300;
     static constexpr uint kDefaultRetries = 0;
 
     ~LegacyProtocol();

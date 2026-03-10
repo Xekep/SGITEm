@@ -28,7 +28,7 @@ echo [INFO] Configure Release: "%BUILD%"
 if errorlevel 1 exit /b 1
 
 echo [INFO] Build Release
-"%CMAKE_EXE%" --build "%BUILD%" --config Release
+"%CMAKE_EXE%" --build "%BUILD%" --config Release --parallel 6
 if errorlevel 1 exit /b 1
 
 echo [OK] Release build completed.

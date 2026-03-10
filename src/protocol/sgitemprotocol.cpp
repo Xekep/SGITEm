@@ -1,5 +1,6 @@
 #include "protocol/sgitemprotocol.h"
 #include <QDate>
+#include <QTimer>
 #include <algorithm>
 #include <cstring>
 #include <QtEndian>
@@ -101,6 +102,12 @@ domain::DeviceOpResult mapLegacyWriteResult(uint errCode, bool success)
         return success ? domain::DeviceOpResult::Success : domain::DeviceOpResult::TransportError;
     }
 }
+
+constexpr int kLegacyVerifyGraceMs = 120;
+constexpr int kLegacyVerifyMaxAttempts = 4;
+constexpr uint kLegacyVerifyReadTimeoutMs = 300;
+constexpr int kLegacyWriteAllVerifyGraceMs = 250;
+constexpr int kLegacyWriteAllVerifyMaxAttempts = 8;
 }
 
 SgitemProtocol::SgitemProtocol()
@@ -132,8 +139,7 @@ bool SgitemProtocol::OpenProtocol(device::Port* port, bool autoReconnect)
     legacyConnected = false;
     hasFreshReadData = false;
     hasFreshLegacyRawPayload = false;
-    legacyWriteVerifyPending = false;
-    legacyWriteVerifyAttempt = 0;
+    StopLegacyWriteVerify();
     pendingLegacyWriteOp = LegacyWriteOp::None;
     legacyRawPayload.clear();
     freshReadAddr = 0;
@@ -153,8 +159,7 @@ void SgitemProtocol::CloseProtocol()
     legacyConnected = false;
     connectInProgress = false;
     legacyProbeInProgress = false;
-    legacyWriteVerifyPending = false;
-    legacyWriteVerifyAttempt = 0;
+    StopLegacyWriteVerify();
     pendingLegacyWriteOp = LegacyWriteOp::None;
     hasFreshReadData = false;
     hasFreshLegacyRawPayload = false;
@@ -357,6 +362,58 @@ void SgitemProtocol::EmitWriteFailure()
     emit WriteFinished(false);
 }
 
+void SgitemProtocol::StartLegacyWriteVerify()
+{
+    ConfigureLegacyWriteVerify();
+    legacyWriteVerifyPending = true;
+    legacyWriteVerifyAttempt = 0;
+    if (!legacyVerifyReadTimeoutOverridden)
+    {
+        legacy.SetReadTimeout(legacyWriteVerifyReadTimeoutMs);
+        legacyVerifyReadTimeoutOverridden = true;
+    }
+    QueueLegacyWriteVerifyRead();
+}
+
+void SgitemProtocol::StopLegacyWriteVerify()
+{
+    legacyWriteVerifyPending = false;
+    legacyWriteVerifyAttempt = 0;
+    legacyWriteVerifyGraceMs = 0;
+    legacyWriteVerifyMaxAttempts = 0;
+    legacyWriteVerifyReadTimeoutMs = LegacyProtocol::kDefaultReadTimeoutMs;
+    if (legacyVerifyReadTimeoutOverridden)
+    {
+        legacy.SetReadTimeout(LegacyProtocol::kDefaultReadTimeoutMs);
+        legacyVerifyReadTimeoutOverridden = false;
+    }
+}
+
+void SgitemProtocol::QueueLegacyWriteVerifyRead()
+{
+    QTimer::singleShot(legacyWriteVerifyGraceMs, this, [this]()
+    {
+        if (!legacyWriteVerifyPending)
+            return;
+
+        ++legacyWriteVerifyAttempt;
+        legacy.ReadAllData(slaveAddr);
+    });
+}
+
+void SgitemProtocol::ConfigureLegacyWriteVerify()
+{
+    legacyWriteVerifyGraceMs = kLegacyVerifyGraceMs;
+    legacyWriteVerifyMaxAttempts = kLegacyVerifyMaxAttempts;
+    legacyWriteVerifyReadTimeoutMs = kLegacyVerifyReadTimeoutMs;
+
+    if (pendingLegacyWriteOp == LegacyWriteOp::WriteAllData)
+    {
+        legacyWriteVerifyGraceMs = kLegacyWriteAllVerifyGraceMs;
+        legacyWriteVerifyMaxAttempts = kLegacyWriteAllVerifyMaxAttempts;
+    }
+}
+
 QByteArray SgitemProtocol::BuildLegacyPayload(std::optional<uint8_t> forcedNetAddr) const
 {
     QByteArray payload = legacyRawPayload.size() == 90
@@ -490,33 +547,21 @@ void SgitemProtocol::LegacyReadFinished()
             freshReadAddr = slaveAddr;
             freshReadCodec = &legacyCodec;
             _notconnected = false;
-            legacyWriteVerifyPending = false;
-            legacyWriteVerifyAttempt = 0;
-            lastWriteResult = domain::DeviceOpResult::Success;
-            EndOperation();
-            emit WriteFinished(true);
-            return;
-        }
-
-        if (legacyWriteVerifyAttempt < 4)
-        {
-            ++legacyWriteVerifyAttempt;
-            legacy.ReadAllData(slaveAddr);
-            return;
-        }
-
-        legacyWriteVerifyPending = false;
-        legacyWriteVerifyAttempt = 0;
-        if (pendingLegacyWriteOp == LegacyWriteOp::WriteAllData &&
-            legacy.Error() == LegacyTimeoutError)
-        {
-            lastWriteResult = domain::DeviceOpResult::Success;
+            StopLegacyWriteVerify();
             pendingLegacyWriteOp = LegacyWriteOp::None;
+            lastWriteResult = domain::DeviceOpResult::Success;
             EndOperation();
             emit WriteFinished(true);
             return;
         }
 
+        if (legacyWriteVerifyAttempt < legacyWriteVerifyMaxAttempts)
+        {
+            QueueLegacyWriteVerifyRead();
+            return;
+        }
+
+        StopLegacyWriteVerify();
         lastWriteResult = mapLegacyWriteResult(legacy.Error(), false);
         pendingLegacyWriteOp = LegacyWriteOp::None;
         EndOperation();
@@ -551,27 +596,15 @@ void SgitemProtocol::LegacyReadFinished()
 
 void SgitemProtocol::LegacyWriteFinished(bool success)
 {
-    const LegacyWriteOp op = pendingLegacyWriteOp;
-
     if (!success && legacy.Error() == LegacyTimeoutError && !legacyWriteVerifyPending)
     {
-        legacyWriteVerifyPending = true;
-        legacyWriteVerifyAttempt = 1;
-        legacy.ReadAllData(slaveAddr);
+        StartLegacyWriteVerify();
         return;
     }
 
-    legacyWriteVerifyPending = false;
-    legacyWriteVerifyAttempt = 0;
+    StopLegacyWriteVerify();
     pendingLegacyWriteOp = LegacyWriteOp::None;
     lastWriteResult = mapLegacyWriteResult(legacy.Error(), success);
-    if (!success && legacy.Error() == LegacyTimeoutError && op == LegacyWriteOp::WriteAllData)
-    {
-        // Legacy devices may commit WriteAllData and skip ACK under mixed traffic.
-        // Do not report hard failure in this case.
-        lastWriteResult = domain::DeviceOpResult::Success;
-        success = true;
-    }
     EndOperation();
     emit WriteFinished(success);
 }
@@ -989,8 +1022,7 @@ void SgitemProtocol::Connect(uint8_t slaveAddr)
     modernRequested = true;
     connectInProgress = true;
     legacyProbeInProgress = false;
-    legacyWriteVerifyPending = false;
-    legacyWriteVerifyAttempt = 0;
+    StopLegacyWriteVerify();
     hasFreshReadData = false;
     hasFreshLegacyRawPayload = false;
     legacyRawPayload.clear();
@@ -1084,8 +1116,7 @@ void SgitemProtocol::Disconnect()
         legacyConnected = false;
         connectInProgress = false;
         legacyProbeInProgress = false;
-        legacyWriteVerifyPending = false;
-        legacyWriteVerifyAttempt = 0;
+        StopLegacyWriteVerify();
         pendingLegacyWriteOp = LegacyWriteOp::None;
         modernRequested = false;
         lastWriteResult = domain::DeviceOpResult::Unknown;
