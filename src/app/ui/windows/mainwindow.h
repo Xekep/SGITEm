@@ -124,6 +124,9 @@ private:
     bool statusIoBlinkPhase = false;
     QLabel* currentGasMixLabel = nullptr;
     QTableWidget* primarySettingsUnifiedTable = nullptr;
+    QWidget* primaryReadOverlay = nullptr;
+    QLabel* primaryReadOverlayLabel = nullptr;
+    QTimer* primaryReadOverlayTimer = nullptr;
     QSpinBox* primaryAddrSpin = nullptr;
     QSpinBox* primarySerialSpin = nullptr;
     QComboBox* primaryClassCombo = nullptr;
@@ -283,6 +286,10 @@ private:
     void syncPrimarySettingsUnifiedFromLegacy();
     void syncPrimarySettingsLegacyFromUnified(int row);
     void syncPrimarySettingsLegacyForVerification();
+    void ensurePrimaryReadOverlay();
+    void updatePrimaryReadOverlayGeometry();
+    void updatePrimaryReadOverlayText();
+    void setPrimaryReadInProgress(bool active);
     void syncExcludedRowInteractivity();
     void setRowExcluded(int row, bool exclude);
     bool hasAnyPolledConnectedDevice();
@@ -403,6 +410,8 @@ private:
     app::core::PollSignalStats pollSignalStats;
     bool pollingStatusActive = false;
     int primaryReadRequestSeq = 0;
+    int primaryReadOverlayFrame = 0;
+    QString primaryReadButtonText;
     int nextUiOperationId = 1;
     bool broadcastResetInProgress = false;
     bool broadcastResetPollTimerWasActive = false;

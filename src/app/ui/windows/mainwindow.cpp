@@ -209,6 +209,7 @@ MainWindow::MainWindow(QWidget *parent) :
     ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    primaryReadButtonText = ui->readSettingsButton == nullptr ? QString() : ui->readSettingsButton->text();
     lastTabIndex = ui->tabWidget->currentIndex();
     windowchrome::applyNoMaximizeButtons(this, true);
 
@@ -1156,6 +1157,128 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
     });
 
     primarySettingsUnifiedTable->setMinimumHeight(380);
+    ensurePrimaryReadOverlay();
+}
+
+void MainWindow::ensurePrimaryReadOverlay()
+{
+    if (primarySettingsUnifiedTable == nullptr)
+        return;
+
+    auto* viewport = primarySettingsUnifiedTable->viewport();
+    if (viewport == nullptr)
+        return;
+
+    if (primaryReadOverlay == nullptr)
+    {
+        primaryReadOverlay = new QWidget(viewport);
+        primaryReadOverlay->setObjectName("primaryReadOverlay");
+        primaryReadOverlay->setStyleSheet("background-color: rgba(255, 255, 255, 196);");
+        primaryReadOverlay->setCursor(Qt::BusyCursor);
+
+        auto* layout = new QVBoxLayout(primaryReadOverlay);
+        layout->setContentsMargins(12, 12, 12, 12);
+        layout->addStretch(1);
+
+        primaryReadOverlayLabel = new QLabel(primaryReadOverlay);
+        primaryReadOverlayLabel->setAlignment(Qt::AlignCenter);
+        QFont overlayFont = primaryReadOverlayLabel->font();
+        overlayFont.setBold(true);
+        overlayFont.setPointSize(std::max(overlayFont.pointSize(), 11));
+        primaryReadOverlayLabel->setFont(overlayFont);
+        primaryReadOverlayLabel->setStyleSheet(
+            "QLabel {"
+            " color: rgb(52, 64, 84);"
+            " background-color: rgba(255, 255, 255, 232);"
+            " border: 1px solid rgba(52, 64, 84, 48);"
+            " border-radius: 8px;"
+            " padding: 10px 18px;"
+            "}");
+        primaryReadOverlayLabel->setMinimumWidth(230);
+        layout->addWidget(primaryReadOverlayLabel, 0, Qt::AlignCenter);
+        layout->addStretch(1);
+
+        primaryReadOverlay->hide();
+        viewport->installEventFilter(this);
+    }
+
+    if (primaryReadOverlayTimer == nullptr)
+    {
+        primaryReadOverlayTimer = new QTimer(this);
+        primaryReadOverlayTimer->setInterval(240);
+        connect(primaryReadOverlayTimer, &QTimer::timeout, this, [this]() {
+            if (primaryReadOverlay == nullptr || !primaryReadOverlay->isVisible())
+                return;
+            primaryReadOverlayFrame = (primaryReadOverlayFrame + 1) % 4;
+            updatePrimaryReadOverlayText();
+        });
+    }
+
+    updatePrimaryReadOverlayGeometry();
+    updatePrimaryReadOverlayText();
+}
+
+void MainWindow::updatePrimaryReadOverlayGeometry()
+{
+    if (primaryReadOverlay == nullptr || primarySettingsUnifiedTable == nullptr)
+        return;
+
+    if (auto* viewport = primarySettingsUnifiedTable->viewport())
+    {
+        primaryReadOverlay->setGeometry(viewport->rect());
+        primaryReadOverlay->raise();
+    }
+}
+
+void MainWindow::updatePrimaryReadOverlayText()
+{
+    if (primaryReadOverlayLabel == nullptr)
+        return;
+
+    static const QStringList kFrames = {
+        "Чтение настроек",
+        "Чтение настроек.",
+        "Чтение настроек..",
+        "Чтение настроек..."
+    };
+    primaryReadOverlayLabel->setText(kFrames.at(primaryReadOverlayFrame % kFrames.size()));
+}
+
+void MainWindow::setPrimaryReadInProgress(bool active)
+{
+    ensurePrimaryReadOverlay();
+
+    if (ui->readSettingsButton != nullptr)
+    {
+        if (primaryReadButtonText.isEmpty())
+            primaryReadButtonText = ui->readSettingsButton->text();
+        ui->readSettingsButton->setEnabled(!active);
+        ui->readSettingsButton->setText(active ? "Чтение..." : primaryReadButtonText);
+    }
+
+    if (primaryReadOverlayTimer != nullptr)
+    {
+        if (active)
+            primaryReadOverlayTimer->start();
+        else
+            primaryReadOverlayTimer->stop();
+    }
+
+    if (primaryReadOverlay != nullptr)
+    {
+        if (active)
+        {
+            primaryReadOverlayFrame = 0;
+            updatePrimaryReadOverlayGeometry();
+            updatePrimaryReadOverlayText();
+            primaryReadOverlay->show();
+            primaryReadOverlay->raise();
+        }
+        else
+        {
+            primaryReadOverlay->hide();
+        }
+    }
 }
 
 void MainWindow::applyPrimarySensorVisuals()
@@ -3166,6 +3289,14 @@ void MainWindow::togglePollRow(int row)
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 {
+    if (primarySettingsUnifiedTable != nullptr &&
+        watched == primarySettingsUnifiedTable->viewport() &&
+        event != nullptr &&
+        (event->type() == QEvent::Resize || event->type() == QEvent::Show))
+    {
+        updatePrimaryReadOverlayGeometry();
+    }
+
     auto handlePrimarySpinSyncArming = [&](QSpinBox* spin, bool& armed) -> bool {
         if (spin == nullptr || watched != spin || event == nullptr)
             return false;
@@ -3474,6 +3605,7 @@ void MainWindow::readSettingsButton()
     const int targetAddr = settingsAddressCurrent;
     ++primaryReadRequestSeq;
     const int requestId = primaryReadRequestSeq;
+    setPrimaryReadInProgress(true);
 
     auto& session = *sgitemArr.at(index);
     if (!session.GetState().Connected)
@@ -3494,7 +3626,10 @@ void MainWindow::tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, 
 
     const int index = kDedicatedDeviceSessionIndex;
     if (index < 0 || index >= static_cast<int>(sgitemArr.size()))
+    {
+        setPrimaryReadInProgress(false);
         return;
+    }
 
     auto& session = *sgitemArr.at(index);
     const auto snapshot = session.Snapshot();
@@ -3514,12 +3649,14 @@ void MainWindow::tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, 
             applyPrimarySettingsReadResult(result);
         };
         context.onFinalizeRead = [this]() { finalizePrimarySettingsRead(); };
-        primarySettingsCoordinator.HandleRead(context);
+        if (!primarySettingsCoordinator.HandleRead(context))
+            setPrimaryReadInProgress(false);
         return;
     }
 
     if (attemptsLeft <= 0)
     {
+        setPrimaryReadInProgress(false);
         emit verifyData(0, false);
         statusBarCoordinator.SetQuery(
             QString("<span style=\"color:#b42318; font-weight:600;\">Запрос к датчику %1: обрыв</span>")
@@ -3550,6 +3687,7 @@ void MainWindow::finalizePrimarySettingsRead()
     context.verifyTempComp = [this]() { verifyTempCompTab(); };
     context.refreshWriteAvailability = [this]() { refreshSettingsWriteAvailability(); };
     primarySettingsCoordinator.FinalizeRead(context);
+    setPrimaryReadInProgress(false);
 }
 
 void MainWindow::initHotkeys()
