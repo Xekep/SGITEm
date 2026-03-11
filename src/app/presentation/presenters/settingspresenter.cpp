@@ -79,8 +79,21 @@ void SettingsPresenter::Tick(Context& context) const
             context.session.GetData();
             context.workflow.currentMode = app::workflow::Mode::WriteData;
         }
+        else if (context.workflow.state.settingsWritePrepRetries < 1)
+        {
+            ++context.workflow.state.settingsWritePrepRetries;
+            if (context.pulseTx)
+                context.pulseTx();
+            context.setQueryStatus(makePrimaryExchangeStatusText(
+                context.addr,
+                "#b26a00",
+                "уточнение протокола"));
+            context.session.GetData();
+            context.workflow.currentMode = app::workflow::Mode::WriteData;
+        }
         else
         {
+            context.workflow.state.settingsWritePrepRetries = 0;
             context.verifyData(false);
             context.workflow.currentMode = app::workflow::Mode::SendRequestData;
         }

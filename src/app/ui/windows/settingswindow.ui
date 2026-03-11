@@ -58,7 +58,7 @@
        <item>
         <widget class="QCheckBox" name="legacyProtocolCheckBox">
          <property name="text">
-          <string>Поддержка legacy протокола</string>
+          <string>Поддержка устаревшего протокола</string>
          </property>
          <property name="checked">
           <bool>true</bool>

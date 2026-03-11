@@ -104,6 +104,9 @@ struct SweepTarget
     int addr = 0;
 };
 
+ProbeResult probeAddress(device::DeviceBackend& backend, int sessionIndex, int addr, bool legacyEnabled);
+void printProbe(int addr, const ProbeResult& r);
+
 bool runSingleLegacyBroadcastSafeWrite(device::DeviceBackend& backend, int sessionIndex)
 {
     logInfo(QString("%1 Single legacy broadcast safe-write smoke started").arg(nowTs()));
@@ -153,6 +156,129 @@ bool runSingleLegacyBroadcastSafeWrite(device::DeviceBackend& backend, int sessi
 
     logInfo(QString("%1 issuing safe SetPrimarySettings via broadcast: keep net=%2 valve=%3")
                 .arg(nowTs())
+                .arg(ps.Nnum)
+                .arg(ps.Valv));
+    backend.SetPrimarySettings(sessionIndex, ps);
+    const bool writeDone = waitNotBusy(backend, sessionIndex, 7000);
+    auto writeState = backend.GetState(sessionIndex);
+    if (writeDone && writeState.lastWriteResult == domain::DeviceOpResult::Unknown)
+    {
+        for (int i = 0; i < 20 && writeState.lastWriteResult == domain::DeviceOpResult::Unknown; ++i)
+        {
+            pumpEvents(25);
+            writeState = backend.GetState(sessionIndex);
+        }
+    }
+    logInfo(QString("%1 write done=%2 connected=%3 noError=%4 writeResult=%5")
+                .arg(nowTs())
+                .arg(writeDone)
+                .arg(writeState.Connected)
+                .arg(writeState.NoError)
+                .arg(static_cast<int>(writeState.lastWriteResult)));
+
+    backend.GetData(sessionIndex);
+    const bool verifyDone = waitNotBusy(backend, sessionIndex, 5000);
+    const auto verifyState = backend.GetState(sessionIndex);
+    auto afterData = backend.Result(sessionIndex);
+    logInfo(QString("%1 verify read done=%2 connected=%3 noError=%4")
+                .arg(nowTs())
+                .arg(verifyDone)
+                .arg(verifyState.Connected)
+                .arg(verifyState.NoError));
+
+    if (afterData != nullptr)
+    {
+        logInfo(QString("%1 after write: net=%2 sn=%3 valve=%4 live=%5")
+                    .arg(nowTs())
+                    .arg(afterData->Nnum)
+                    .arg(afterData->Snum)
+                    .arg(afterData->Valv)
+                    .arg(afterData->Livecnt));
+    }
+
+    return writeDone &&
+           writeState.lastWriteResult == domain::DeviceOpResult::Success &&
+           verifyDone &&
+           verifyState.Connected &&
+           verifyState.NoError &&
+           afterData != nullptr;
+}
+
+bool runSingleLegacyAddressSafeWrite(device::DeviceBackend& backend,
+                                     int sessionIndex,
+                                     std::optional<int> forcedAddr)
+{
+    logInfo(QString("%1 Single legacy address safe-write smoke started").arg(nowTs()));
+
+    std::optional<int> legacyAddr = forcedAddr;
+    if (!legacyAddr.has_value())
+    {
+        logInfo(QString("%1 Scanning addresses 1..247 for a legacy device").arg(nowTs()));
+        for (int addr = 1; addr <= 247; ++addr)
+        {
+            const auto probe = probeAddress(backend, sessionIndex, addr, true);
+            if (probe.connected && probe.deprecated)
+            {
+                legacyAddr = addr;
+                printProbe(addr, probe);
+                break;
+            }
+        }
+    }
+
+    if (!legacyAddr.has_value())
+    {
+        logErr(QString("%1 no legacy device found for addressed safe-write").arg(nowTs()));
+        return false;
+    }
+
+    backend.SetLegacyFallbackEnabled(sessionIndex, true);
+    backend.DisconnectDevice(sessionIndex);
+    pumpEvents(50);
+
+    backend.ConnectDevice(sessionIndex, static_cast<uint8_t>(*legacyAddr));
+    const bool connectedDone = waitNotBusy(backend, sessionIndex, 5000);
+    const auto connectState = backend.GetState(sessionIndex);
+    logInfo(QString("%1 connect done=%2 connected=%3 noError=%4 protocol=%5 deprecated=%6 addr=%7")
+                .arg(nowTs())
+                .arg(connectedDone)
+                .arg(connectState.Connected)
+                .arg(connectState.NoError)
+                .arg(backend.ProtocolName(sessionIndex))
+                .arg(backend.IsDeprecatedProtocol(sessionIndex))
+                .arg(*legacyAddr));
+
+    backend.GetData(sessionIndex);
+    const bool readDone = waitNotBusy(backend, sessionIndex, 5000);
+    const auto readState = backend.GetState(sessionIndex);
+    auto beforeData = backend.Result(sessionIndex);
+    logInfo(QString("%1 read done=%2 connected=%3 noError=%4")
+                .arg(nowTs())
+                .arg(readDone)
+                .arg(readState.Connected)
+                .arg(readState.NoError));
+
+    if (beforeData == nullptr)
+    {
+        logErr(QString("%1 no legacy data received on addressed read").arg(nowTs()));
+        return false;
+    }
+
+    logInfo(QString("%1 before write: net=%2 sn=%3 valve=%4 live=%5")
+                .arg(nowTs())
+                .arg(beforeData->Nnum)
+                .arg(beforeData->Snum)
+                .arg(beforeData->Valv)
+                .arg(beforeData->Livecnt));
+
+    domain::PrimarySettings ps{};
+    ps.Nnum = beforeData->Nnum;
+    ps.Valv = beforeData->Valv;
+    ps.flags.Valve = true;
+
+    logInfo(QString("%1 issuing safe SetPrimarySettings via address %2: keep net=%3 valve=%4")
+                .arg(nowTs())
+                .arg(*legacyAddr)
                 .arg(ps.Nnum)
                 .arg(ps.Valv));
     backend.SetPrimarySettings(sessionIndex, ps);
@@ -640,6 +766,7 @@ int main(int argc, char* argv[])
     const bool graceSweep = args.contains("--grace-sweep");
     const bool waitConnectSmoke = args.contains("--waitconnect-smoke");
     const bool singleLegacyBroadcastSafeWrite = args.contains("--single-legacy-broadcast-safe-write");
+    const bool singleLegacyAddressSafeWrite = args.contains("--single-legacy-address-safe-write");
     int iterationsPerDelay = 10;
     const int sweepArgIndex = args.indexOf("--sweep-iterations");
     if (sweepArgIndex >= 0 && (sweepArgIndex + 1) < args.size())
@@ -711,6 +838,8 @@ int main(int argc, char* argv[])
         logInfo(QString("%1 WaitConnect smoke mode enabled").arg(nowTs()));
     if (singleLegacyBroadcastSafeWrite)
         logInfo(QString("%1 Single legacy broadcast safe-write mode enabled").arg(nowTs()));
+    if (singleLegacyAddressSafeWrite)
+        logInfo(QString("%1 Single legacy address safe-write mode enabled").arg(nowTs()));
 
     device::DeviceBackend backend;
     if (!backend.OpenPort(portName))
@@ -735,6 +864,12 @@ int main(int argc, char* argv[])
     {
         const bool ok = runSingleLegacyBroadcastSafeWrite(backend, 0);
         return ok ? 0 : 13;
+    }
+
+    if (singleLegacyAddressSafeWrite)
+    {
+        const bool ok = runSingleLegacyAddressSafeWrite(backend, 0, forcedLegacyAddr);
+        return ok ? 0 : 14;
     }
 
     std::optional<int> modernAddr = forcedModernAddr;

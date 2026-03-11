@@ -74,6 +74,9 @@ void PollingRowStylePresenter::RedrawRows(const RedrawContext& context) const
     {
         const app::ui::models::DeviceUiState state =
             context.deviceStateAt ? context.deviceStateAt(row) : app::ui::models::DeviceUiState{};
+        if (state.excluded)
+            ClearRow(context.table, row);
+
         QColor color = state.excluded ? ::ui::theme::kDisabled : ::ui::theme::kNormal;
         if (!state.excluded && state.stale)
             color = ::ui::theme::kStaleDataMark;
