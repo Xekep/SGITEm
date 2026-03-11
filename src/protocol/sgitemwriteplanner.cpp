@@ -26,7 +26,8 @@ ModernWriteCommand MakeResetCountersCommand()
 {
     ModernWriteCommand command;
     command.startRegister = 1534;
-    command.values = {43800};
+    command.values = std::vector<uint16_t>(5, 0);
+    command.values.push_back(43800);
     return command;
 }
 
