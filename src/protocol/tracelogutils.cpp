@@ -5,11 +5,22 @@
 #include <QFile>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QProcessEnvironment>
 #include <QStandardPaths>
 #include <QTextStream>
 
 namespace protocol
 {
+bool TraceLogUtils::Enabled()
+{
+    static const bool enabled = []() {
+        const QByteArray value = qgetenv("SGITEM_TRACE").trimmed();
+        return value == "1" || value.compare("true", Qt::CaseInsensitive) == 0 ||
+               value.compare("yes", Qt::CaseInsensitive) == 0 || value.compare("on", Qt::CaseInsensitive) == 0;
+    }();
+    return enabled;
+}
+
 QString TraceLogUtils::ToHex(const QByteArray& data)
 {
     return QString::fromLatin1(data.toHex(' ').toUpper());
@@ -26,6 +37,9 @@ QString TraceLogUtils::ToHexPreview(const QByteArray& data, int maxBytes)
 
 void TraceLogUtils::TraceLog(const QString& channel, const QString& line)
 {
+    if (!Enabled())
+        return;
+
     static QMutex mutex;
     QMutexLocker lock(&mutex);
 

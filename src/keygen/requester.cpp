@@ -113,10 +113,19 @@ QJsonObject Requester::parseReply(QNetworkReply* reply)
     QJsonObject jsonObj;
     QJsonParseError parseError;
     const QByteArray replyText = reply->readAll();
+    const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (statusCode > 0)
+        jsonObj["status"] = statusCode;
+
+    if (replyText.trimmed().isEmpty()) {
+        if (statusCode >= 400)
+            jsonObj["reason"] = httpStatusText(statusCode);
+        return jsonObj;
+    }
+
     const QJsonDocument jsonDoc = QJsonDocument::fromJson(replyText, &parseError);
     if (parseError.error != QJsonParseError::NoError) {
-        if (!replyText.trimmed().isEmpty())
-            qWarning() << "JSON parse error:" << parseError.errorString() << replyText;
+        jsonObj["reason"] = QString::fromUtf8(replyText).trimmed();
         return jsonObj;
     }
 
@@ -139,9 +148,15 @@ bool Requester::isSuccessfulReply(QNetworkReply* reply)
 
 void Requester::enrichNetworkErrors(QNetworkReply* reply, QJsonObject& obj)
 {
+    const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (statusCode > 0 && !obj.contains("status"))
+        obj["status"] = statusCode;
+
     const auto replyError = reply->error();
     if (replyError == QNetworkReply::ContentNotFoundError) {
         obj[KeyContentNotFound] = reply->errorString();
+        if (!obj.contains("reason"))
+            obj["reason"] = httpStatusText(statusCode > 0 ? statusCode : 404);
         return;
     }
 
@@ -149,6 +164,29 @@ void Requester::enrichNetworkErrors(QNetworkReply* reply, QJsonObject& obj)
         replyError != QNetworkReply::ContentAccessDenied &&
         replyError != QNetworkReply::ProtocolInvalidOperationError) {
         obj[KeyNetworkReplyError] = reply->errorString();
+        if (!obj.contains("reason"))
+            obj["reason"] = reply->errorString();
+        return;
+    }
+
+    if (!obj.contains("reason"))
+        obj["reason"] = httpStatusText(statusCode);
+}
+
+QString Requester::httpStatusText(int code)
+{
+    switch (code) {
+    case 0: return QStringLiteral("Не удалось получить ответ от API");
+    case 400: return QStringLiteral("Некорректный запрос");
+    case 401: return QStringLiteral("Требуется авторизация");
+    case 403: return QStringLiteral("Недостаточно прав");
+    case 404: return QStringLiteral("Метод API не найден");
+    case 405: return QStringLiteral("Метод HTTP не разрешён");
+    case 409: return QStringLiteral("Конфликт данных");
+    case 422: return QStringLiteral("Ошибка проверки данных");
+    case 426: return QStringLiteral("API требует HTTPS");
+    case 500: return QStringLiteral("Внутренняя ошибка API");
+    default: return QStringLiteral("Ошибка API (%1)").arg(code);
     }
 }
 } // namespace app::keygen

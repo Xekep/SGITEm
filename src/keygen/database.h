@@ -19,10 +19,16 @@ struct KeyInfo
 {
     int KeyID = 0;
     int OrgID = 0;
+    int ReissueSourceKeyID = 0;
     QString HWID;
     QString ExpireDate;
     QString CreateDate;
     QString Comment;
+    QString StatusText;
+    QString RevokedAt;
+    QString RevokedReason;
+    QString CreatedBy;
+    QString RevokedBy;
     bool Expire = false;
     bool SN = false;
     bool Thresholds = false;
@@ -33,6 +39,7 @@ struct KeyInfo
     bool SysInfo = false;
     bool TempThresholds = false;
     bool TempCompensation = false;
+    bool Revoked = false;
 };
 
 class Database : public QObject
@@ -48,6 +55,9 @@ public:
     bool isConfigured() const;
 
     void AddKey(const KeyInfo& key);
+    void ReissueKey(int keyID, const QString& comment);
+    void RevokeKey(int keyID, const QString& reason);
+    void RestoreKey(int keyID);
     void DeleteKey(int keyID);
     void DeleteOrganisation(int orgID);
     void AddOrganisation(const QString& name);

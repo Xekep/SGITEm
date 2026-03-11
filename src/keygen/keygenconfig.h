@@ -1,6 +1,7 @@
 #ifndef KEYGENCONFIG_H
 #define KEYGENCONFIG_H
 
+#include <QJsonObject>
 #include <QString>
 #include "requester.h"
 
@@ -10,15 +11,24 @@ class KeyGenConfig
 {
 public:
     static KeyGenConfig Load();
+    static bool LoadFromFile(const QString& filePath, KeyGenConfig* config, QString* error = nullptr);
     void Save() const;
+    bool SaveToFile(const QString& filePath, QString* error = nullptr) const;
 
     static QString DefaultPublicKey();
     static QString NormalizeKeyMaterial(QString value);
+
+    QJsonObject ToJson() const;
+    static bool FromJson(const QJsonObject& json, KeyGenConfig* config, QString* error = nullptr);
 
     RequesterSettings requesterSettings() const;
     bool canGenerateKeys() const;
     bool canCheckKeys() const;
     bool canUseApi() const;
+    bool isLocalApiHost() const;
+    QString generationValidationError() const;
+    QString checkValidationError() const;
+    QString apiValidationError() const;
 
     QString apiHost = "localhost";
     int apiPort = 443;

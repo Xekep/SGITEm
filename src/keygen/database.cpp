@@ -2,6 +2,18 @@
 
 namespace app::keygen
 {
+namespace
+{
+QString extractReason(const QJsonObject& obj)
+{
+    if (obj["reason"].isString())
+        return obj["reason"].toString();
+    if (obj["error"].isObject())
+        return obj["error"].toObject().value("message").toString();
+    return QStringLiteral("Не удалось обработать ответ API");
+}
+}
+
 Database::Database(QObject* parent)
     : QObject(parent)
     , requester(this)
@@ -26,12 +38,8 @@ void Database::AddKey(const KeyInfo& key)
                 onKeySuccess();
             return;
         }
-        if (obj["reason"].isUndefined()) {
-            if (onErrorConnect != nullptr)
-                onErrorConnect();
-        } else if (onError != nullptr) {
-            onError(obj["reason"].toString());
-        }
+        if (onError != nullptr)
+            onError(extractReason(obj));
     };
 
     QJsonObject json;
@@ -53,6 +61,59 @@ void Database::AddKey(const KeyInfo& key)
     SendRequest("addkey", requestSuccess, nullptr, Requester::Type::Post, json.toVariantMap());
 }
 
+void Database::ReissueKey(int keyID, const QString& comment)
+{
+    const HandleFunc requestSuccess = [this](const QJsonObject& obj) {
+        if (obj["status"].toInt() == 200) {
+            if (onKeySuccess != nullptr)
+                onKeySuccess();
+            return;
+        }
+        if (onError != nullptr)
+            onError(extractReason(obj));
+    };
+
+    QVariantMap data;
+    data.insert("keyid", keyID);
+    data.insert("comment", comment.trimmed());
+    SendRequest("reissuekey", requestSuccess, nullptr, Requester::Type::Post, data);
+}
+
+void Database::RevokeKey(int keyID, const QString& reason)
+{
+    const HandleFunc requestSuccess = [this](const QJsonObject& obj) {
+        if (obj["status"].toInt() == 200) {
+            if (onKeySuccess != nullptr)
+                onKeySuccess();
+            return;
+        }
+        if (onError != nullptr)
+            onError(extractReason(obj));
+    };
+
+    QVariantMap data;
+    data.insert("keyid", keyID);
+    data.insert("reason", reason.trimmed());
+    SendRequest("revokekey", requestSuccess, nullptr, Requester::Type::Post, data);
+}
+
+void Database::RestoreKey(int keyID)
+{
+    const HandleFunc requestSuccess = [this](const QJsonObject& obj) {
+        if (obj["status"].toInt() == 200) {
+            if (onKeySuccess != nullptr)
+                onKeySuccess();
+            return;
+        }
+        if (onError != nullptr)
+            onError(extractReason(obj));
+    };
+
+    QVariantMap data;
+    data.insert("keyid", keyID);
+    SendRequest("restorekey", requestSuccess, nullptr, Requester::Type::Post, data);
+}
+
 void Database::DeleteKey(int keyID)
 {
     const HandleFunc requestSuccess = [this](const QJsonObject& obj) {
@@ -61,12 +122,8 @@ void Database::DeleteKey(int keyID)
                 onKeySuccess();
             return;
         }
-        if (obj["reason"].isUndefined()) {
-            if (onErrorConnect != nullptr)
-                onErrorConnect();
-        } else if (onError != nullptr) {
-            onError(obj["reason"].toString());
-        }
+        if (onError != nullptr)
+            onError(extractReason(obj));
     };
 
     QVariantMap data;
@@ -82,12 +139,8 @@ void Database::DeleteOrganisation(int orgID)
                 onOrgSuccess();
             return;
         }
-        if (obj["reason"].isUndefined()) {
-            if (onErrorConnect != nullptr)
-                onErrorConnect();
-        } else if (onError != nullptr) {
-            onError(obj["reason"].toString());
-        }
+        if (onError != nullptr)
+            onError(extractReason(obj));
     };
 
     QVariantMap data;
@@ -103,12 +156,8 @@ void Database::AddOrganisation(const QString& name)
                 onOrgSuccess();
             return;
         }
-        if (obj["reason"].isUndefined()) {
-            if (onErrorConnect != nullptr)
-                onErrorConnect();
-        } else if (onError != nullptr) {
-            onError(obj["reason"].toString());
-        }
+        if (onError != nullptr)
+            onError(extractReason(obj));
     };
 
     QVariantMap data;
@@ -120,12 +169,8 @@ void Database::ReadKeys(int orgID)
 {
     const HandleFunc requestSuccess = [this](const QJsonObject& obj) {
         if (obj["status"].toInt() != 200) {
-            if (obj["reason"].isUndefined()) {
-                if (onErrorConnect != nullptr)
-                    onErrorConnect();
-            } else if (onError != nullptr) {
-                onError(obj["reason"].toString());
-            }
+            if (onError != nullptr)
+                onError(extractReason(obj));
             return;
         }
 
@@ -136,6 +181,7 @@ void Database::ReadKeys(int orgID)
             KeyInfo key;
             key.KeyID = item["KeyID"].toInt();
             key.OrgID = item["OrgID"].toInt();
+            key.ReissueSourceKeyID = item["ReissueSourceKeyID"].toInt();
             key.HWID = item["HWID"].toString();
             key.Expire = item["Expire"].toBool();
             key.ExpireDate = item["ExpireDate"].toString();
@@ -150,6 +196,12 @@ void Database::ReadKeys(int orgID)
             key.TempCompensation = item["TempCompensation"].toBool();
             key.CreateDate = item["CreateDate"].toString();
             key.Comment = item["Comment"].toString();
+            key.StatusText = item["StatusText"].toString();
+            key.Revoked = item["Revoked"].toBool();
+            key.RevokedAt = item["RevokedAt"].toString();
+            key.RevokedReason = item["RevokedReason"].toString();
+            key.CreatedBy = item["CreatedBy"].toString();
+            key.RevokedBy = item["RevokedBy"].toString();
             keys.push_back(key);
         }
         if (onReadKeysFinish != nullptr)
@@ -165,12 +217,8 @@ void Database::ReadOrganisations()
 {
     const HandleFunc requestSuccess = [this](const QJsonObject& obj) {
         if (obj["status"].toInt() != 200) {
-            if (obj["reason"].isUndefined()) {
-                if (onErrorConnect != nullptr)
-                    onErrorConnect();
-            } else if (onError != nullptr) {
-                onError(obj["reason"].toString());
-            }
+            if (onError != nullptr)
+                onError(extractReason(obj));
             return;
         }
 
@@ -196,10 +244,10 @@ void Database::SendRequest(const QString& apiPath,
     if (!requester.isConfigured()) {
         if (requestError != nullptr) {
             QJsonObject obj;
-            obj["reason"] = QStringLiteral("API connection settings are missing");
+            obj["reason"] = QStringLiteral("Не заданы параметры подключения к API");
             requestError(obj);
         } else if (onError != nullptr) {
-            onError(QStringLiteral("API connection settings are missing"));
+            onError(QStringLiteral("Не заданы параметры подключения к API"));
         }
         return;
     }

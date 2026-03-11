@@ -2,6 +2,8 @@
 #define MAINWINDOW_H
 
 #include <QMainWindow>
+#include <QLineEdit>
+#include <QSortFilterProxyModel>
 #include <QStandardItemModel>
 
 #include "database.h"
@@ -34,14 +36,28 @@ private:
     void TableKeysIni();
     void TableOptionsIni();
     void setupMenu();
+    void setupFilters();
     void openSettings();
     void applyConfig(bool reloadData);
     void clearOrganisationState();
     void clearKeyTable();
+    void exportVisibleKeysToCsv();
+    void fillFormFromKeyRow(int sourceRow);
+    void updateActionAvailability();
+    bool validateApiReady(const QString& actionName) const;
+    bool validateGenerationReady() const;
+    int mapOrganisationIndexToSourceRow(const QModelIndex& index) const;
+    int mapKeyIndexToSourceRow(const QModelIndex& index) const;
     int selectedOrganisationRow() const;
     QMap<KeyGenerator::Option, bool> collectOptions() const;
 
     Ui::MainWindow* ui = nullptr;
+    QStandardItemModel* organisationsModel = nullptr;
+    QStandardItemModel* keysModel = nullptr;
+    QSortFilterProxyModel* organisationsProxyModel = nullptr;
+    QSortFilterProxyModel* keysProxyModel = nullptr;
+    QLineEdit* organisationFilterEdit = nullptr;
+    QLineEdit* keyFilterEdit = nullptr;
     KeyGenerator key;
     KeyGenConfig config;
     Database db;

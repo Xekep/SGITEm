@@ -1,4 +1,5 @@
 #include "protocol/modbusprotocol.h"
+#include "protocol/tracelogutils.h"
 
 namespace protocol
 {
@@ -10,6 +11,21 @@ constexpr uint16_t kDhHandshakeReadPublicKeyRegister = 1499;
 inline bool hasFlag(RequestFlags flags, RequestFlag flag)
 {
     return (flags & static_cast<RequestFlags>(flag)) != 0;
+}
+
+QString toHex(const QByteArray& data)
+{
+    return TraceLogUtils::ToHex(data);
+}
+
+QString toHexPreview(const QByteArray& data, int maxBytes = 64)
+{
+    return TraceLogUtils::ToHexPreview(data, maxBytes);
+}
+
+void traceLog(const QString& line)
+{
+    TraceLogUtils::TraceLog("modbus", line);
 }
 }
 
@@ -91,6 +107,11 @@ void ModbusProtocol::Timeout()
         }
 
         timer.stop();
+        traceLog(QString("timeout fail state=%1 slave=%2 err=%3 rx=%4")
+                     .arg(state)
+                     .arg(slaveAddr)
+                     .arg(errCode)
+                     .arg(toHexPreview(responseBuffer)));
         state = NotConnected;
         emit Connected(false);
         if (errCode == ReadError)
@@ -103,6 +124,10 @@ void ModbusProtocol::Timeout()
     if (buff.length() < kModbusMinFrameSize)
     {
         errCode = TimeoutError;
+        traceLog(QString("timeout short frame state=%1 slave=%2 rx=%3")
+                     .arg(state)
+                     .arg(slaveAddr)
+                     .arg(toHexPreview(buff)));
         retryOrFail();
         return;
     }
@@ -115,6 +140,10 @@ void ModbusProtocol::Timeout()
         if (buff.length() < kModbusMinFrameSize)
         {
             errCode = TimeoutError;
+            traceLog(QString("timeout short decrypted frame state=%1 slave=%2 rx=%3")
+                         .arg(state)
+                         .arg(slaveAddr)
+                         .arg(toHexPreview(buff)));
             retryOrFail();
             return;
         }
@@ -124,6 +153,10 @@ void ModbusProtocol::Timeout()
     if (slave != slaveAddr)
     {
         errCode = TimeoutError;
+        traceLog(QString("timeout slave mismatch expected=%1 actual=%2 rx=%3")
+                     .arg(slaveAddr)
+                     .arg(slave)
+                     .arg(toHexPreview(buff)));
         responseBuffer.clear();
         retryOrFail();
         return;
@@ -134,6 +167,10 @@ void ModbusProtocol::Timeout()
     if (!checkCRC)
     {
         errCode = CRCError;
+        traceLog(QString("crc error state=%1 slave=%2 rx=%3")
+                     .arg(state)
+                     .arg(slaveAddr)
+                     .arg(toHexPreview(buff)));
         retryOrFail();
         return;
     }
@@ -147,6 +184,11 @@ void ModbusProtocol::Timeout()
         else if (func & kWriteSingleHoldingRegister)
             errCode = WriteError;
 
+        traceLog(QString("exception response state=%1 slave=%2 func=%3 rx=%4")
+                     .arg(state)
+                     .arg(slaveAddr)
+                     .arg(func)
+                     .arg(toHexPreview(buff)));
         retryOrFail();
         return;
     }
@@ -154,6 +196,11 @@ void ModbusProtocol::Timeout()
     if (func == kWriteMultipleHoldingRegisters || func == kWriteSingleHoldingRegister)
     {
         errCode = NoError;
+        traceLog(QString("write ok state=%1 slave=%2 func=%3 rx=%4")
+                     .arg(state)
+                     .arg(slaveAddr)
+                     .arg(func)
+                     .arg(toHexPreview(buff)));
         if (state == HandShake1)
         {
             state = HandShake2;
@@ -169,6 +216,11 @@ void ModbusProtocol::Timeout()
     {
         errCode = NoError;
         resultBuffer = buff.remove(buff.size() - 2, 2).remove(0, 3);
+        traceLog(QString("read ok state=%1 slave=%2 bytes=%3 rx=%4")
+                     .arg(state)
+                     .arg(slaveAddr)
+                     .arg(resultBuffer.size())
+                     .arg(toHexPreview(resultBuffer)));
         if (state == HandShake2)
         {
             state = NowConnected;
@@ -185,6 +237,11 @@ void ModbusProtocol::Timeout()
 
     // Unknown function code: keep previous behavior by falling back to retry path.
     errCode = TimeoutError;
+    traceLog(QString("unknown function state=%1 slave=%2 func=%3 rx=%4")
+                 .arg(state)
+                 .arg(slaveAddr)
+                 .arg(func)
+                 .arg(toHexPreview(buff)));
     retryOrFail();
 }
 
@@ -249,6 +306,13 @@ void ModbusProtocol::SendRequest(RequestFlags flags)
     }
 
     port->Send(buff);
+    traceLog(QString("tx state=%1 slave=%2 retry=%3 timeout=%4 flags=%5 raw=%6")
+                 .arg(state)
+                 .arg(slaveAddr)
+                 .arg(currentRetry)
+                 .arg(currentTimeout)
+                 .arg(flags)
+                 .arg(toHex(buff)));
 
     if (!hasFlag(flags, RequestFlag::NoWaitResponse))
         timer.start();
@@ -319,10 +383,23 @@ void ModbusProtocol::ReadyRead()
 {
     if (timer.isActive())
     {
-        responseBuffer.append(port->ReadAll());
+        const QByteArray chunk = port->ReadAll();
+        responseBuffer.append(chunk);
+        if (!chunk.isEmpty())
+        {
+            traceLog(QString("rx state=%1 slave=%2 bytes=%3 chunk=%4")
+                         .arg(state)
+                         .arg(slaveAddr)
+                         .arg(chunk.size())
+                         .arg(toHexPreview(chunk)));
+        }
         if (state == NowConnected && !responseBuffer.isEmpty() &&
             responseBuffer.at(0) != static_cast<char>(0xFF))
         {
+            traceLog(QString("rx invalid encrypted frame state=%1 slave=%2 buffer=%3")
+                         .arg(state)
+                         .arg(slaveAddr)
+                         .arg(toHexPreview(responseBuffer)));
             timer.stop();
             state = NotConnected;
             emit Connected(false);

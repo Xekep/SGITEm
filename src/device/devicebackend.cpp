@@ -481,11 +481,18 @@ DeviceSnapshot DeviceBackend::CachedSnapshot(int index)
     if (index < 0)
         return {};
 
-    ScheduleSnapshotRefresh(index, 1);
+    DeviceSnapshot snapshot;
+    {
+        std::lock_guard<std::mutex> lock(snapshotMutex);
+        EnsureSnapshotIndex(index);
+        snapshot = snapshots[static_cast<size_t>(index)];
+    }
 
-    std::lock_guard<std::mutex> lock(snapshotMutex);
-    EnsureSnapshotIndex(index);
-    return snapshots[static_cast<size_t>(index)];
+    // Polling logic repeatedly reads snapshots while a session is busy.
+    // Keep scheduling refreshes in that state, otherwise Busy can go stale
+    // and the workflow stalls in WaitConnect/WaitResponse forever.
+    ScheduleSnapshotRefresh(index, 1);
+    return snapshot;
 }
 
 void DeviceBackend::MarkBusy(int index)
@@ -508,27 +515,35 @@ void DeviceBackend::MarkDisconnected(int index)
     snapshots[static_cast<size_t>(index)] = DeviceSnapshot{};
 }
 
+void DeviceBackend::RefreshSnapshotFromWorker(int index, int remainingAttempts)
+{
+    if (index < 0)
+        return;
+
+    auto snapshot = Impl(worker)->Snapshot(index);
+    const bool busy = snapshot.state.Busy;
+
+    {
+        std::lock_guard<std::mutex> lock(snapshotMutex);
+        EnsureSnapshotIndex(index);
+        snapshots[static_cast<size_t>(index)] = std::move(snapshot);
+    }
+
+    if (busy && remainingAttempts > 0)
+    {
+        QTimer::singleShot(10, worker, [this, index, remainingAttempts]() {
+            RefreshSnapshotFromWorker(index, remainingAttempts - 1);
+        });
+    }
+}
+
 void DeviceBackend::ScheduleSnapshotRefresh(int index, int remainingAttempts)
 {
     if (index < 0)
         return;
 
     const bool invoked = QMetaObject::invokeMethod(worker, [this, index, remainingAttempts]() {
-        auto snapshot = Impl(worker)->Snapshot(index);
-        const bool busy = snapshot.state.Busy;
-
-        {
-            std::lock_guard<std::mutex> lock(snapshotMutex);
-            EnsureSnapshotIndex(index);
-            snapshots[static_cast<size_t>(index)] = std::move(snapshot);
-        }
-
-        if (busy && remainingAttempts > 0)
-        {
-            QTimer::singleShot(10, worker, [this, index, remainingAttempts]() {
-                ScheduleSnapshotRefresh(index, remainingAttempts - 1);
-            });
-        }
+        RefreshSnapshotFromWorker(index, remainingAttempts);
     }, Qt::QueuedConnection);
 
     if (!invoked)
@@ -585,6 +600,15 @@ void DeviceBackend::InvokeAsync(std::function<void()> fn)
         pendingAsyncOps.fetch_sub(1, std::memory_order_acq_rel);
 }
 
+void DeviceBackend::StartTrackedAsyncOperation(int index, std::function<void()> fn)
+{
+    MarkBusy(index);
+    InvokeAsync([this, index, call = std::move(fn)]() mutable {
+        call();
+        RefreshSnapshotFromWorker(index);
+    });
+}
+
 bool DeviceBackend::OpenPort(const QString& portName, uint baudRate)
 {
     return Invoke([this, &portName, baudRate]() { return Impl(worker)->OpenPort(portName, baudRate); });
@@ -617,23 +641,17 @@ void DeviceBackend::CloseProtocol(int index)
 
 void DeviceBackend::GetData(int index)
 {
-    MarkBusy(index);
-    InvokeAsync([this, index]() { Impl(worker)->GetData(index); });
-    ScheduleSnapshotRefresh(index);
+    StartTrackedAsyncOperation(index, [this, index]() { Impl(worker)->GetData(index); });
 }
 
 void DeviceBackend::SendData(int index, const domain::SgitemData& data)
 {
-    MarkBusy(index);
-    InvokeAsync([this, index, data]() { Impl(worker)->SendData(index, data); });
-    ScheduleSnapshotRefresh(index);
+    StartTrackedAsyncOperation(index, [this, index, data]() { Impl(worker)->SendData(index, data); });
 }
 
 void DeviceBackend::ConnectDevice(int index, uint8_t slaveAddr)
 {
-    MarkBusy(index);
-    InvokeAsync([this, index, slaveAddr]() { Impl(worker)->ConnectDevice(index, slaveAddr); });
-    ScheduleSnapshotRefresh(index);
+    StartTrackedAsyncOperation(index, [this, index, slaveAddr]() { Impl(worker)->ConnectDevice(index, slaveAddr); });
 }
 
 void DeviceBackend::DisconnectDevice(int index)
@@ -644,44 +662,42 @@ void DeviceBackend::DisconnectDevice(int index)
 
 void DeviceBackend::SetGasMixSettings1(int index, numeric::fixed gasMix, uint orgID)
 {
-    MarkBusy(index);
-    InvokeAsync([this, index, gasMix, orgID]() { Impl(worker)->SetGasMixSettings1(index, gasMix, orgID); });
-    ScheduleSnapshotRefresh(index);
+    StartTrackedAsyncOperation(index, [this, index, gasMix, orgID]() {
+        Impl(worker)->SetGasMixSettings1(index, gasMix, orgID);
+    });
 }
 
 void DeviceBackend::SetGasMixSettings2(int index, numeric::fixed gasMix, uint orgID)
 {
-    MarkBusy(index);
-    InvokeAsync([this, index, gasMix, orgID]() { Impl(worker)->SetGasMixSettings2(index, gasMix, orgID); });
-    ScheduleSnapshotRefresh(index);
+    StartTrackedAsyncOperation(index, [this, index, gasMix, orgID]() {
+        Impl(worker)->SetGasMixSettings2(index, gasMix, orgID);
+    });
 }
 
 void DeviceBackend::SetGasMixSettings3(int index, numeric::fixed gasMix, uint orgID)
 {
-    MarkBusy(index);
-    InvokeAsync([this, index, gasMix, orgID]() { Impl(worker)->SetGasMixSettings3(index, gasMix, orgID); });
-    ScheduleSnapshotRefresh(index);
+    StartTrackedAsyncOperation(index, [this, index, gasMix, orgID]() {
+        Impl(worker)->SetGasMixSettings3(index, gasMix, orgID);
+    });
 }
 
 void DeviceBackend::SetPrimarySettings(int index, const domain::PrimarySettings& settings)
 {
-    MarkBusy(index);
-    InvokeAsync([this, index, settings]() { Impl(worker)->SetPrimarySettings(index, settings); });
-    ScheduleSnapshotRefresh(index);
+    StartTrackedAsyncOperation(index, [this, index, settings]() {
+        Impl(worker)->SetPrimarySettings(index, settings);
+    });
 }
 
 void DeviceBackend::SetTempCorr(int index, int8_t temp)
 {
-    MarkBusy(index);
-    InvokeAsync([this, index, temp]() { Impl(worker)->SetTempCorr(index, temp); });
-    ScheduleSnapshotRefresh(index);
+    StartTrackedAsyncOperation(index, [this, index, temp]() { Impl(worker)->SetTempCorr(index, temp); });
 }
 
 void DeviceBackend::SetTempComp(int index, const domain::TempComp& tempComp)
 {
-    MarkBusy(index);
-    InvokeAsync([this, index, tempComp]() { Impl(worker)->SetTempComp(index, tempComp); });
-    ScheduleSnapshotRefresh(index);
+    StartTrackedAsyncOperation(index, [this, index, tempComp]() {
+        Impl(worker)->SetTempComp(index, tempComp);
+    });
 }
 
 int DeviceBackend::GetGasType(int index)
@@ -691,16 +707,12 @@ int DeviceBackend::GetGasType(int index)
 
 void DeviceBackend::ResetDevice(int index)
 {
-    MarkBusy(index);
-    InvokeAsync([this, index]() { Impl(worker)->ResetDevice(index); });
-    ScheduleSnapshotRefresh(index);
+    StartTrackedAsyncOperation(index, [this, index]() { Impl(worker)->ResetDevice(index); });
 }
 
 void DeviceBackend::ResetCalibration(int index)
 {
-    MarkBusy(index);
-    InvokeAsync([this, index]() { Impl(worker)->ResetCalibration(index); });
-    ScheduleSnapshotRefresh(index);
+    StartTrackedAsyncOperation(index, [this, index]() { Impl(worker)->ResetCalibration(index); });
 }
 
 domain::DeviceState DeviceBackend::GetState(int index)
@@ -723,16 +735,12 @@ bool DeviceBackend::IsConnected(int index)
 
 void DeviceBackend::ResetCounters(int index)
 {
-    MarkBusy(index);
-    InvokeAsync([this, index]() { Impl(worker)->ResetCounters(index); });
-    ScheduleSnapshotRefresh(index);
+    StartTrackedAsyncOperation(index, [this, index]() { Impl(worker)->ResetCounters(index); });
 }
 
 void DeviceBackend::ResetTempCorr(int index)
 {
-    MarkBusy(index);
-    InvokeAsync([this, index]() { Impl(worker)->ResetTempCorr(index); });
-    ScheduleSnapshotRefresh(index);
+    StartTrackedAsyncOperation(index, [this, index]() { Impl(worker)->ResetTempCorr(index); });
 }
 
 void DeviceBackend::SetLegacyFallbackEnabled(int index, bool enabled)

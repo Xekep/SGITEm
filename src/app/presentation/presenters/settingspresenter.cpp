@@ -7,6 +7,7 @@ namespace app::ui::presenters
 namespace
 {
 constexpr int kWaitWriteOkMaxTicks = 400;
+constexpr int kSettingsConnectWaitTicks = 80;
 
 QString makePrimaryExchangeStatusText(int addr, const QString& colorHex, const QString& suffix)
 {
@@ -42,6 +43,7 @@ void SettingsPresenter::Tick(Context& context) const
     if (context.workflow.currentMode == app::workflow::Mode::WriteSettings)
     {
         context.workflow.state.settingsWritePrepRetries = 0;
+        context.workflow.resetWaitConnectState();
         if (context.pulseTx)
             context.pulseTx();
         context.session.Connect(context.addr);
@@ -53,7 +55,20 @@ void SettingsPresenter::Tick(Context& context) const
     }
     else if (context.workflow.currentMode == app::workflow::Mode::WriteSettings2)
     {
-        if (context.session.GetState().Connected)
+        const auto state = context.session.GetState();
+        if (state.Busy)
+        {
+            if (++context.workflow.state.waitConnectTicks > kSettingsConnectWaitTicks)
+            {
+                context.workflow.resetWaitConnectState();
+                context.verifyData(false);
+                context.workflow.currentMode = app::workflow::Mode::SendRequestData;
+            }
+            return;
+        }
+
+        context.workflow.resetWaitConnectState();
+        if (state.Connected)
         {
             context.setQueryStatus(makePrimaryExchangeStatusText(
                 context.addr,
@@ -72,6 +87,10 @@ void SettingsPresenter::Tick(Context& context) const
     }
     else if (!context.session.GetState().Connected)
     {
+        const auto state = context.session.GetState();
+        if (state.Busy)
+            return;
+
         if (context.pulseTx)
             context.pulseTx();
         context.session.Connect(context.addr);
@@ -141,6 +160,13 @@ void SettingsPresenter::Tick(Context& context) const
                 context.workflow.resetWaitWriteState();
                 context.workflow.currentMode = app::workflow::Mode::SendRequestData;
             }
+            return;
+        }
+
+        if (state.lastWriteResult == domain::DeviceOpResult::Unknown &&
+            context.workflow.state.waitWriteOkTicks < 3)
+        {
+            ++context.workflow.state.waitWriteOkTicks;
             return;
         }
 

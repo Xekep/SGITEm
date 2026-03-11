@@ -1247,6 +1247,7 @@ void MainWindow::updatePrimaryReadOverlayText()
 void MainWindow::setPrimaryReadInProgress(bool active)
 {
     ensurePrimaryReadOverlay();
+    primaryReadInProgress = active;
 
     if (ui->readSettingsButton != nullptr)
     {
@@ -3606,17 +3607,7 @@ void MainWindow::readSettingsButton()
     ++primaryReadRequestSeq;
     const int requestId = primaryReadRequestSeq;
     setPrimaryReadInProgress(true);
-
-    auto& session = *sgitemArr.at(index);
-    if (!session.GetState().Connected)
-    {
-        pulseStatusTx();
-        session.Connect(static_cast<uint8_t>(targetAddr));
-    }
-    pulseStatusTx();
-    session.GetData();
-
-    tryReadPrimarySettingsWithRetry(requestId, targetAddr, 10);
+    tryReadPrimarySettingsWithRetry(requestId, targetAddr, 25);
 }
 
 void MainWindow::tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, int attemptsLeft)
@@ -3628,6 +3619,26 @@ void MainWindow::tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, 
     if (index < 0 || index >= static_cast<int>(sgitemArr.size()))
     {
         setPrimaryReadInProgress(false);
+        releaseExclusiveWriteWindow();
+        return;
+    }
+
+    if (!ensureExclusiveWriteWindow(index))
+    {
+        if (attemptsLeft <= 0)
+        {
+            setPrimaryReadInProgress(false);
+            releaseExclusiveWriteWindow();
+            emit verifyData(0, false);
+            statusBarCoordinator.SetQuery(
+                QString("<span style=\"color:#b42318; font-weight:600;\">Запрос к датчику %1: обрыв</span>")
+                    .arg(targetAddr));
+            return;
+        }
+
+        QTimer::singleShot(80, this, [this, requestId, targetAddr, attemptsLeft]() {
+            tryReadPrimarySettingsWithRetry(requestId, targetAddr, attemptsLeft - 1);
+        });
         return;
     }
 
@@ -3650,13 +3661,17 @@ void MainWindow::tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, 
         };
         context.onFinalizeRead = [this]() { finalizePrimarySettingsRead(); };
         if (!primarySettingsCoordinator.HandleRead(context))
+        {
             setPrimaryReadInProgress(false);
+            releaseExclusiveWriteWindow();
+        }
         return;
     }
 
     if (attemptsLeft <= 0)
     {
         setPrimaryReadInProgress(false);
+        releaseExclusiveWriteWindow();
         emit verifyData(0, false);
         statusBarCoordinator.SetQuery(
             QString("<span style=\"color:#b42318; font-weight:600;\">Запрос к датчику %1: обрыв</span>")
@@ -3664,12 +3679,16 @@ void MainWindow::tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, 
         return;
     }
 
-    if (!snapshot.state.Connected)
+    if (snapshot.state.Busy)
+    {
+        // Wait for the current connect/read step to finish before issuing the next command.
+    }
+    else if (!snapshot.state.Connected)
     {
         pulseStatusTx();
         session.Connect(static_cast<uint8_t>(targetAddr));
     }
-    else if (!snapshot.state.Busy)
+    else
     {
         pulseStatusTx();
         session.GetData();
@@ -3688,6 +3707,7 @@ void MainWindow::finalizePrimarySettingsRead()
     context.refreshWriteAvailability = [this]() { refreshSettingsWriteAvailability(); };
     primarySettingsCoordinator.FinalizeRead(context);
     setPrimaryReadInProgress(false);
+    releaseExclusiveWriteWindow();
 }
 
 void MainWindow::initHotkeys()
@@ -4300,7 +4320,8 @@ void MainWindow::timerOverflow()
         tabIndex == Tabs::settingsTab,
         sessionIndex,
         settingsAddressCurrent);
-    pollingEngineController.TickSettings(settingsContext);
+    if (!primaryReadInProgress)
+        pollingEngineController.TickSettings(settingsContext);
 
     const bool pollingTabActive = tabIndex == Tabs::workModeTab || tabIndex == Tabs::calibrationTab;
     if (!pollingTabActive)

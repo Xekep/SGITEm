@@ -62,10 +62,12 @@ private:
     template <typename F>
     auto Invoke(F&& fn) -> decltype(fn());
     void InvokeAsync(std::function<void()> fn);
+    void StartTrackedAsyncOperation(int index, std::function<void()> fn);
     void EnsureSnapshotIndex(int index);
     DeviceSnapshot CachedSnapshot(int index);
     void MarkBusy(int index);
     void MarkDisconnected(int index);
+    void RefreshSnapshotFromWorker(int index, int remainingAttempts = 8);
     void ScheduleSnapshotRefresh(int index, int remainingAttempts = 8);
 
     mutable std::mutex snapshotMutex;

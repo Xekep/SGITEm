@@ -55,6 +55,7 @@ private:
     static QJsonObject parseReply(QNetworkReply* reply);
     static bool isSuccessfulReply(QNetworkReply* reply);
     static void enrichNetworkErrors(QNetworkReply* reply, QJsonObject& obj);
+    static QString httpStatusText(int code);
 
     RequesterSettings settings;
     QNetworkAccessManager* manager = nullptr;

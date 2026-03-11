@@ -366,9 +366,6 @@ void SgitemProtocol::ModbusReadFinished()
 
 void SgitemProtocol::LegacyReadFinished()
 {
-    if (sessionState.ShouldIgnoreLegacyRead(readCycle.InProgress() && IsActiveReadProbeLegacy()))
-        return;
-
     ProtocolReadResult readResult;
     {
         std::lock_guard<std::mutex> lock(dataMutex);
@@ -389,25 +386,6 @@ void SgitemProtocol::LegacyReadFinished()
     }
     const bool decoded = readResult.decoded;
 
-
-    if (sessionState.LegacyProbeInProgress())
-    {
-        sessionState.FinishLegacyProbe(decoded);
-
-        if (decoded)
-        {
-            MarkLegacyReadSuccess();
-        }
-        else
-        {
-            sessionState.MarkLegacyReadFailure();
-        }
-
-        EndOperation();
-        emit Connected(decoded);
-        return;
-    }
-
     switch (legacyWriteFlow.HandleVerifyReadResult(decoded, legacy, this, slaveAddr))
     {
     case LegacyWriteFlow::VerifyResult::Succeeded:
@@ -426,6 +404,27 @@ void SgitemProtocol::LegacyReadFinished()
     case LegacyWriteFlow::VerifyResult::NotActive:
     default:
         break;
+    }
+
+    if (sessionState.ShouldIgnoreLegacyRead(readCycle.InProgress() && IsActiveReadProbeLegacy()))
+        return;
+
+    if (sessionState.LegacyProbeInProgress())
+    {
+        sessionState.FinishLegacyProbe(decoded);
+
+        if (decoded)
+        {
+            MarkLegacyReadSuccess();
+        }
+        else
+        {
+            sessionState.MarkLegacyReadFailure();
+        }
+
+        EndOperation();
+        emit Connected(decoded);
+        return;
     }
 
     if (decoded)
@@ -471,6 +470,14 @@ void SgitemProtocol::ModbusConnected(bool isConnected)
 {
     if (!isConnected)
     {
+        if (isBusy && !sessionState.ConnectInProgress() && !readCycle.InProgress())
+        {
+            lastWriteResult = mapModbusWriteResult(modbus.Error(), false);
+            EndOperation();
+            emit WriteFinished(false);
+            return;
+        }
+
         switch (sessionState.HandleModernFailure(readCycle.InProgress() && IsActiveReadProbeModern(),
                                                  autoReconnect,
                                                  legacyFallbackEnabled))

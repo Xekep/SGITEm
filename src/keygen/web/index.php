@@ -1,40 +1,64 @@
-<?php
+ï»¿<?php
 declare(strict_types=1);
 
 require_once 'class.database.php';
 
 header('Content-Type: application/json; charset=utf-8');
-
-$db = new database();
-$token = getBearerToken();
-$data = json_decode(file_get_contents('php://input'), true);
-if (!is_array($data)) {
-    $data = [];
-}
-
-if ($token === '' || !$db->validtoken($token)) {
-    respondError(403, 'Íåò äîñòóïà');
-}
-
-$param = $_GET['p'] ?? '';
+header('X-Content-Type-Options: nosniff');
 
 try {
+    $db = new database();
+    enforceTransport($db);
+
+    $tokenValue = getBearerToken();
+    $actor = $db->findToken($tokenValue);
+    if ($actor === null) {
+        respondError(401, 'Ð¢Ð¾ÐºÐµÐ½ Ð½Ðµ Ð½Ð°Ð¹Ð´ÐµÐ½ Ð¸Ð»Ð¸ Ð¾Ñ‚ÐºÐ»ÑŽÑ‡Ñ‘Ð½');
+    }
+
+    $param = trim((string) ($_GET['p'] ?? ''));
+    $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    $data = readJsonBody();
+
     switch ($param) {
+    case 'ping':
+        requireMethod($method, ['GET']);
+        requireScope($db, $actor, 'read');
+        respondOk([
+            'serverTime' => gmdate('c'),
+            'actor' => [
+                'id' => (int) $actor['ID'],
+                'label' => (string) $actor['Label'],
+                'scopesText' => $db->scopesText($actor),
+            ],
+        ]);
+        break;
+
     case 'orgslist':
+        requireMethod($method, ['GET']);
+        requireScope($db, $actor, 'read');
         respondOk($db->getorganisations());
         break;
 
     case 'addorg':
+        requireMethod($method, ['POST']);
+        requireScope($db, $actor, 'issue');
         requireField($data, 'name');
-        respondOk($db->addorganisation(trim((string) $data['name'])));
+        $db->addorganisation((string) $data['name'], (int) $actor['ID']);
+        respondOk(null);
         break;
 
     case 'delorg':
+        requireMethod($method, ['POST', 'DELETE']);
+        requireScope($db, $actor, 'delete');
         requireField($data, 'orgid');
-        respondOk($db->deleteorganisation((int) $data['orgid']));
+        $db->deleteorganisation((int) $data['orgid'], (int) $actor['ID']);
+        respondOk(null);
         break;
 
     case 'keyslist':
+        requireMethod($method, ['POST']);
+        requireScope($db, $actor, 'read');
         requireField($data, 'orgid');
         $keys = $db->getkeys((int) $data['orgid']);
         $result = [];
@@ -56,28 +80,26 @@ try {
                 'Calibration' => (bool) $key['calibration'],
                 'CreateDate' => (string) $key['createdate'],
                 'Comment' => (string) $key['comment'],
+                'Revoked' => (bool) ($key['Revoked'] ?? 0),
+                'RevokedAt' => (string) ($key['RevokedAt'] ?? ''),
+                'RevokedReason' => (string) ($key['RevokedReason'] ?? ''),
+                'ReissueSourceKeyID' => (int) ($key['ReissueSourceKeyID'] ?? 0),
+                'CreatedBy' => (string) ($key['CreatedBy'] ?? ''),
+                'RevokedBy' => (string) ($key['RevokedBy'] ?? ''),
+                'StatusText' => ((int) ($key['Revoked'] ?? 0) === 1) ? 'ÐžÑ‚Ð¾Ð·Ð²Ð°Ð½' : 'ÐÐºÑ‚Ð¸Ð²ÐµÐ½',
             ];
         }
         respondOk($result);
         break;
 
-    case 'delkey':
-        requireField($data, 'keyid');
-        if ($db->deletekey((int) $data['keyid'])) {
-            respondOk(null);
-            break;
-        }
-        respondError(400, 'Íåâîçìîæíî óäàëèòü êëþ÷');
-        break;
-
     case 'addkey':
-        $required = ['OrgID', 'HWID', 'ExpireDate', 'Expire', 'SN', 'Thresholds', 'LifeCounter', 'SensorType',
-            'DeviceClass', 'SysInfo', 'TempThresholds', 'TempCompensation', 'Calibration', 'Comment'];
-        foreach ($required as $field) {
+        requireMethod($method, ['POST']);
+        requireScope($db, $actor, 'issue');
+        foreach (['OrgID', 'HWID', 'ExpireDate', 'Expire', 'SN', 'Thresholds', 'LifeCounter', 'SensorType',
+                     'DeviceClass', 'SysInfo', 'TempThresholds', 'TempCompensation', 'Calibration', 'Comment'] as $field) {
             requireField($data, $field);
         }
-
-        $payload = [
+        $db->addkey([
             'OrgID' => (int) $data['OrgID'],
             'hwid' => (string) $data['HWID'],
             'expiration' => (string) $data['ExpireDate'],
@@ -92,21 +114,94 @@ try {
             'tcomp' => (bool) $data['TempCompensation'],
             'calibration' => (bool) $data['Calibration'],
             'comment' => (string) $data['Comment'],
-        ];
+        ], (int) $actor['ID']);
+        respondOk(null);
+        break;
 
-        if ($db->addkey($payload) > 0) {
-            respondOk(null);
-            break;
-        }
+    case 'reissuekey':
+        requireMethod($method, ['POST']);
+        requireScope($db, $actor, 'issue');
+        requireField($data, 'keyid');
+        $newId = $db->reissuekey((int) $data['keyid'], (string) ($data['comment'] ?? ''), (int) $actor['ID']);
+        respondOk(['keyId' => $newId]);
+        break;
 
-        respondError(400, 'Íå óäàëîñü äîáàâèòü êëþ÷');
+    case 'revokekey':
+        requireMethod($method, ['POST']);
+        requireScope($db, $actor, 'delete');
+        requireField($data, 'keyid');
+        requireField($data, 'reason');
+        $db->revokekey((int) $data['keyid'], (string) $data['reason'], (int) $actor['ID']);
+        respondOk(null);
+        break;
+
+    case 'restorekey':
+        requireMethod($method, ['POST']);
+        requireScope($db, $actor, 'delete');
+        requireField($data, 'keyid');
+        $db->restorekey((int) $data['keyid'], (int) $actor['ID']);
+        respondOk(null);
+        break;
+
+    case 'delkey':
+        requireMethod($method, ['POST', 'DELETE']);
+        requireScope($db, $actor, 'delete');
+        requireField($data, 'keyid');
+        $db->deletekey((int) $data['keyid'], (int) $actor['ID']);
+        respondOk(null);
+        break;
+
+    case 'addtoken':
+        requireMethod($method, ['POST']);
+        requireScope($db, $actor, 'admin');
+        requireField($data, 'label');
+        requireField($data, 'scopes');
+        $token = $db->createToken(
+            (string) $data['label'],
+            is_array($data['scopes']) ? $data['scopes'] : explode(',', (string) $data['scopes']),
+            (string) ($data['comment'] ?? ''),
+            (int) $actor['ID']);
+        respondOk($token, 201);
         break;
 
     default:
-        respondError(403, 'Íåò äîñòóïà');
+        respondError(404, 'ÐœÐµÑ‚Ð¾Ð´ API Ð½Ðµ Ð½Ð°Ð¹Ð´ÐµÐ½');
     }
+} catch (RuntimeException $exception) {
+    respondError(422, $exception->getMessage());
 } catch (Throwable $exception) {
-    respondError(400, $exception->getMessage());
+    respondError(500, $exception->getMessage());
+}
+
+function enforceTransport(database $db): void
+{
+    if (!$db->requireHttps()) {
+        return;
+    }
+    if (isHttpsRequest()) {
+        return;
+    }
+    if ($db->allowInsecureLocalhost() && isLocalRequest()) {
+        return;
+    }
+    respondError(426, 'API Ñ‚Ñ€ÐµÐ±ÑƒÐµÑ‚ HTTPS');
+}
+
+function isHttpsRequest(): bool
+{
+    if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
+        return true;
+    }
+    if ((string) ($_SERVER['SERVER_PORT'] ?? '') === '443') {
+        return true;
+    }
+    return strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+}
+
+function isLocalRequest(): bool
+{
+    $addr = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    return $addr === '127.0.0.1' || $addr === '::1';
 }
 
 function getBearerToken(): string
@@ -115,26 +210,63 @@ function getBearerToken(): string
     if (stripos($header, 'token ') === 0) {
         return trim(substr($header, 6));
     }
-    return trim($header);
+    if (stripos($header, 'bearer ') === 0) {
+        return trim(substr($header, 7));
+    }
+    return trim((string) $header);
+}
+
+function readJsonBody(): array
+{
+    $raw = file_get_contents('php://input');
+    if ($raw === false || trim($raw) === '') {
+        return [];
+    }
+    $decoded = json_decode($raw, true);
+    if (!is_array($decoded)) {
+        respondError(400, 'ÐÐµÐºÐ¾Ñ€Ñ€ÐµÐºÑ‚Ð½Ñ‹Ð¹ JSON Ð² Ñ‚ÐµÐ»Ðµ Ð·Ð°Ð¿Ñ€Ð¾ÑÐ°');
+    }
+    return $decoded;
+}
+
+function requireMethod(string $actualMethod, array $allowed): void
+{
+    if (!in_array($actualMethod, $allowed, true)) {
+        respondError(405, 'ÐœÐµÑ‚Ð¾Ð´ HTTP Ð½Ðµ Ñ€Ð°Ð·Ñ€ÐµÑˆÑ‘Ð½');
+    }
+}
+
+function requireScope(database $db, array $actor, string $scope): void
+{
+    if (!$db->tokenHasScope($actor, $scope)) {
+        respondError(403, 'ÐÐµÐ´Ð¾ÑÑ‚Ð°Ñ‚Ð¾Ñ‡Ð½Ð¾ Ð¿Ñ€Ð°Ð² Ð´Ð»Ñ Ð¾Ð¿ÐµÑ€Ð°Ñ†Ð¸Ð¸');
+    }
 }
 
 function requireField(array $data, string $field): void
 {
     if (!array_key_exists($field, $data)) {
-        throw new RuntimeException("Îòñóòñòâóåò ïîëå {$field}");
+        throw new RuntimeException("ÐžÑ‚ÑÑƒÑ‚ÑÑ‚Ð²ÑƒÐµÑ‚ Ð¿Ð¾Ð»Ðµ {$field}");
     }
 }
 
 function respondError(int $httpCode, string $reason): void
 {
     http_response_code($httpCode);
-    echo json_encode(['status' => $httpCode, 'reason' => $reason], JSON_UNESCAPED_UNICODE);
+    echo json_encode([
+        'status' => $httpCode,
+        'reason' => $reason,
+        'error' => ['message' => $reason],
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
 
-function respondOk($data): void
+function respondOk($data, int $httpCode = 200): void
 {
-    http_response_code(200);
-    echo json_encode(['status' => 200, 'result' => $data], JSON_UNESCAPED_UNICODE);
+    http_response_code($httpCode);
+    echo json_encode([
+        'status' => $httpCode,
+        'result' => $data,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }

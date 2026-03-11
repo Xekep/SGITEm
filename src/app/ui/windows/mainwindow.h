@@ -412,6 +412,7 @@ private:
     int primaryReadRequestSeq = 0;
     int primaryReadOverlayFrame = 0;
     QString primaryReadButtonText;
+    bool primaryReadInProgress = false;
     int nextUiOperationId = 1;
     bool broadcastResetInProgress = false;
     bool broadcastResetPollTimerWasActive = false;

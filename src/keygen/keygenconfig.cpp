@@ -1,5 +1,8 @@
 #include "keygenconfig.h"
 
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonParseError>
 #include <QRegularExpression>
 #include <QSettings>
 
@@ -24,6 +27,35 @@ KeyGenConfig KeyGenConfig::Load()
     return config;
 }
 
+bool KeyGenConfig::LoadFromFile(const QString& filePath, KeyGenConfig* config, QString* error)
+{
+    if (config == nullptr) {
+        if (error != nullptr)
+            *error = QStringLiteral("Не задан получатель конфигурации");
+        return false;
+    }
+
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        if (error != nullptr)
+            *error = QStringLiteral("Не удалось открыть файл настроек");
+        return false;
+    }
+
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
+    if (!document.isObject()) {
+        if (error != nullptr) {
+            *error = parseError.error == QJsonParseError::NoError
+                ? QStringLiteral("Файл настроек не содержит JSON-объект")
+                : parseError.errorString();
+        }
+        return false;
+    }
+
+    return FromJson(document.object(), config, error);
+}
+
 void KeyGenConfig::Save() const
 {
     QSettings settings;
@@ -33,6 +65,25 @@ void KeyGenConfig::Save() const
     settings.setValue("keygen/apiToken", apiToken.trimmed());
     settings.setValue("keygen/publicKey", NormalizeKeyMaterial(publicKey));
     settings.setValue("keygen/privateKey", NormalizeKeyMaterial(privateKey));
+}
+
+bool KeyGenConfig::SaveToFile(const QString& filePath, QString* error) const
+{
+    QFile file(filePath);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+        if (error != nullptr)
+            *error = QStringLiteral("Не удалось сохранить файл настроек");
+        return false;
+    }
+
+    const QJsonDocument document(ToJson());
+    if (file.write(document.toJson(QJsonDocument::Indented)) < 0) {
+        if (error != nullptr)
+            *error = QStringLiteral("Ошибка записи файла настроек");
+        return false;
+    }
+
+    return true;
 }
 
 QString KeyGenConfig::DefaultPublicKey()
@@ -48,6 +99,52 @@ QString KeyGenConfig::NormalizeKeyMaterial(QString value)
     return value.trimmed();
 }
 
+QJsonObject KeyGenConfig::ToJson() const
+{
+    QJsonObject json;
+    json["version"] = 1;
+    json["apiHost"] = apiHost.trimmed();
+    json["apiPort"] = apiPort;
+    json["apiUseHttps"] = apiUseHttps;
+    json["apiToken"] = apiToken.trimmed();
+    json["publicKey"] = NormalizeKeyMaterial(publicKey);
+    json["privateKey"] = NormalizeKeyMaterial(privateKey);
+    return json;
+}
+
+bool KeyGenConfig::FromJson(const QJsonObject& json, KeyGenConfig* config, QString* error)
+{
+    if (config == nullptr) {
+        if (error != nullptr)
+            *error = QStringLiteral("Не задан получатель конфигурации");
+        return false;
+    }
+
+    if (!json.contains("apiHost") || !json.value("apiHost").isString()) {
+        if (error != nullptr)
+            *error = QStringLiteral("В файле настроек отсутствует поле apiHost");
+        return false;
+    }
+    if (!json.contains("apiPort") || !json.value("apiPort").isDouble()) {
+        if (error != nullptr)
+            *error = QStringLiteral("В файле настроек отсутствует поле apiPort");
+        return false;
+    }
+    if (!json.contains("apiUseHttps") || !json.value("apiUseHttps").isBool()) {
+        if (error != nullptr)
+            *error = QStringLiteral("В файле настроек отсутствует поле apiUseHttps");
+        return false;
+    }
+
+    config->apiHost = json.value("apiHost").toString().trimmed();
+    config->apiPort = json.value("apiPort").toInt();
+    config->apiUseHttps = json.value("apiUseHttps").toBool();
+    config->apiToken = json.value("apiToken").toString().trimmed();
+    config->publicKey = NormalizeKeyMaterial(json.value("publicKey").toString());
+    config->privateKey = NormalizeKeyMaterial(json.value("privateKey").toString());
+    return true;
+}
+
 RequesterSettings KeyGenConfig::requesterSettings() const
 {
     RequesterSettings settings;
@@ -60,16 +157,51 @@ RequesterSettings KeyGenConfig::requesterSettings() const
 
 bool KeyGenConfig::canGenerateKeys() const
 {
-    return !NormalizeKeyMaterial(privateKey).isEmpty();
+    return generationValidationError().isEmpty();
 }
 
 bool KeyGenConfig::canCheckKeys() const
 {
-    return !NormalizeKeyMaterial(publicKey).isEmpty();
+    return checkValidationError().isEmpty();
 }
 
 bool KeyGenConfig::canUseApi() const
 {
-    return !apiHost.trimmed().isEmpty() && apiPort > 0 && !apiToken.trimmed().isEmpty();
+    return apiValidationError().isEmpty();
+}
+
+bool KeyGenConfig::isLocalApiHost() const
+{
+    const QString host = apiHost.trimmed().toLower();
+    return host == QStringLiteral("localhost") ||
+           host == QStringLiteral("127.0.0.1") ||
+           host == QStringLiteral("::1");
+}
+
+QString KeyGenConfig::generationValidationError() const
+{
+    if (NormalizeKeyMaterial(privateKey).isEmpty())
+        return QStringLiteral("Не задан приватный ключ генератора");
+    return QString();
+}
+
+QString KeyGenConfig::checkValidationError() const
+{
+    if (NormalizeKeyMaterial(publicKey).isEmpty())
+        return QStringLiteral("Не задан публичный ключ для проверки");
+    return QString();
+}
+
+QString KeyGenConfig::apiValidationError() const
+{
+    if (apiHost.trimmed().isEmpty())
+        return QStringLiteral("Не задан хост API");
+    if (apiPort <= 0 || apiPort > 65535)
+        return QStringLiteral("Указан некорректный порт API");
+    if (apiToken.trimmed().isEmpty())
+        return QStringLiteral("Не задан токен API");
+    if (!apiUseHttps && !isLocalApiHost())
+        return QStringLiteral("Для удалённого API требуется HTTPS");
+    return QString();
 }
 } // namespace app::keygen

@@ -4,6 +4,9 @@
 #include <QString>
 #include <QStringList>
 #include <QTimer>
+#include <QDir>
+#include <QFile>
+#include <QStandardPaths>
 #include <optional>
 #include <vector>
 #include <cstdio>
@@ -17,6 +20,16 @@ QString nowTs()
     return QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
 }
 
+QString traceLogPath()
+{
+    QString logDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    if (logDir.isEmpty())
+        logDir = QCoreApplication::applicationDirPath();
+    if (!QDir(logDir).exists())
+        QDir().mkpath(logDir);
+    return logDir + "/sgitem-trace.log";
+}
+
 void logInfo(const QString& text)
 {
     std::fprintf(stdout, "%s\n", text.toLocal8Bit().constData());
@@ -27,6 +40,11 @@ void logErr(const QString& text)
 {
     std::fprintf(stderr, "%s\n", text.toLocal8Bit().constData());
     std::fflush(stderr);
+}
+
+void resetTraceLog()
+{
+    QFile::remove(traceLogPath());
 }
 
 void pumpEvents(int ms)
@@ -85,6 +103,103 @@ struct SweepTarget
     int sessionIndex = 0;
     int addr = 0;
 };
+
+bool runSingleLegacyBroadcastSafeWrite(device::DeviceBackend& backend, int sessionIndex)
+{
+    logInfo(QString("%1 Single legacy broadcast safe-write smoke started").arg(nowTs()));
+
+    backend.SetLegacyFallbackEnabled(sessionIndex, true);
+    backend.DisconnectDevice(sessionIndex);
+    pumpEvents(50);
+
+    backend.ConnectDevice(sessionIndex, 0);
+    const bool connectedDone = waitNotBusy(backend, sessionIndex, 5000);
+    const auto connectState = backend.GetState(sessionIndex);
+    logInfo(QString("%1 connect done=%2 connected=%3 noError=%4 protocol=%5 deprecated=%6")
+                .arg(nowTs())
+                .arg(connectedDone)
+                .arg(connectState.Connected)
+                .arg(connectState.NoError)
+                .arg(backend.ProtocolName(sessionIndex))
+                .arg(backend.IsDeprecatedProtocol(sessionIndex)));
+
+    backend.GetData(sessionIndex);
+    const bool readDone = waitNotBusy(backend, sessionIndex, 5000);
+    const auto readState = backend.GetState(sessionIndex);
+    auto beforeData = backend.Result(sessionIndex);
+    logInfo(QString("%1 read done=%2 connected=%3 noError=%4")
+                .arg(nowTs())
+                .arg(readDone)
+                .arg(readState.Connected)
+                .arg(readState.NoError));
+
+    if (beforeData == nullptr)
+    {
+        logErr(QString("%1 no legacy data received on broadcast read").arg(nowTs()));
+        return false;
+    }
+
+    logInfo(QString("%1 before write: net=%2 sn=%3 valve=%4 live=%5")
+                .arg(nowTs())
+                .arg(beforeData->Nnum)
+                .arg(beforeData->Snum)
+                .arg(beforeData->Valv)
+                .arg(beforeData->Livecnt));
+
+    domain::PrimarySettings ps{};
+    ps.Nnum = beforeData->Nnum;
+    ps.Valv = beforeData->Valv;
+    ps.flags.Valve = true;
+
+    logInfo(QString("%1 issuing safe SetPrimarySettings via broadcast: keep net=%2 valve=%3")
+                .arg(nowTs())
+                .arg(ps.Nnum)
+                .arg(ps.Valv));
+    backend.SetPrimarySettings(sessionIndex, ps);
+    const bool writeDone = waitNotBusy(backend, sessionIndex, 7000);
+    auto writeState = backend.GetState(sessionIndex);
+    if (writeDone && writeState.lastWriteResult == domain::DeviceOpResult::Unknown)
+    {
+        for (int i = 0; i < 20 && writeState.lastWriteResult == domain::DeviceOpResult::Unknown; ++i)
+        {
+            pumpEvents(25);
+            writeState = backend.GetState(sessionIndex);
+        }
+    }
+    logInfo(QString("%1 write done=%2 connected=%3 noError=%4 writeResult=%5")
+                .arg(nowTs())
+                .arg(writeDone)
+                .arg(writeState.Connected)
+                .arg(writeState.NoError)
+                .arg(static_cast<int>(writeState.lastWriteResult)));
+
+    backend.GetData(sessionIndex);
+    const bool verifyDone = waitNotBusy(backend, sessionIndex, 5000);
+    const auto verifyState = backend.GetState(sessionIndex);
+    auto afterData = backend.Result(sessionIndex);
+    logInfo(QString("%1 verify read done=%2 connected=%3 noError=%4")
+                .arg(nowTs())
+                .arg(verifyDone)
+                .arg(verifyState.Connected)
+                .arg(verifyState.NoError));
+
+    if (afterData != nullptr)
+    {
+        logInfo(QString("%1 after write: net=%2 sn=%3 valve=%4 live=%5")
+                    .arg(nowTs())
+                    .arg(afterData->Nnum)
+                    .arg(afterData->Snum)
+                    .arg(afterData->Valv)
+                    .arg(afterData->Livecnt));
+    }
+
+    return writeDone &&
+           writeState.lastWriteResult == domain::DeviceOpResult::Success &&
+           verifyDone &&
+           verifyState.Connected &&
+           verifyState.NoError &&
+           afterData != nullptr;
+}
 
 ProbeResult probeAddress(device::DeviceBackend& backend, int sessionIndex, int addr, bool legacyEnabled)
 {
@@ -512,6 +627,7 @@ bool runWaitConnectSmoke(device::DeviceBackend& backend,
 int main(int argc, char* argv[])
 {
     QCoreApplication app(argc, argv);
+    qputenv("SGITEM_TRACE", QByteArrayLiteral("1"));
 
     const QString portName = (argc > 1) ? QString::fromLocal8Bit(argv[1]) : QStringLiteral("COM17");
     const std::optional<int> forcedModernAddr =
@@ -523,6 +639,7 @@ int main(int argc, char* argv[])
     const bool broadcastSweep = args.contains("--broadcast-sweep");
     const bool graceSweep = args.contains("--grace-sweep");
     const bool waitConnectSmoke = args.contains("--waitconnect-smoke");
+    const bool singleLegacyBroadcastSafeWrite = args.contains("--single-legacy-broadcast-safe-write");
     int iterationsPerDelay = 10;
     const int sweepArgIndex = args.indexOf("--sweep-iterations");
     if (sweepArgIndex >= 0 && (sweepArgIndex + 1) < args.size())
@@ -584,12 +701,16 @@ int main(int argc, char* argv[])
     }
     logInfo(QString("%1 Starting smoke test on %2").arg(nowTs(), portName));
     logInfo(QString("%1 Mode: %2").arg(nowTs(), destructive ? "destructive" : "read-only"));
+    logInfo(QString("%1 Trace log: %2").arg(nowTs(), traceLogPath()));
+    resetTraceLog();
     if (broadcastSweep)
         logInfo(QString("%1 Broadcast sweep mode enabled").arg(nowTs()));
     if (graceSweep)
         logInfo(QString("%1 Grace sweep mode enabled").arg(nowTs()));
     if (waitConnectSmoke)
         logInfo(QString("%1 WaitConnect smoke mode enabled").arg(nowTs()));
+    if (singleLegacyBroadcastSafeWrite)
+        logInfo(QString("%1 Single legacy broadcast safe-write mode enabled").arg(nowTs()));
 
     device::DeviceBackend backend;
     if (!backend.OpenPort(portName))
@@ -608,6 +729,12 @@ int main(int argc, char* argv[])
         }
         backend.SetLegacyFallbackEnabled(i, true);
         backend.DisconnectDevice(i);
+    }
+
+    if (singleLegacyBroadcastSafeWrite)
+    {
+        const bool ok = runSingleLegacyBroadcastSafeWrite(backend, 0);
+        return ok ? 0 : 13;
     }
 
     std::optional<int> modernAddr = forcedModernAddr;
