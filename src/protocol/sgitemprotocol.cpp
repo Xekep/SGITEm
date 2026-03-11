@@ -1,72 +1,11 @@
 #include "protocol/sgitemprotocol.h"
 #include <QDate>
-#include <QTimer>
 #include <algorithm>
-#include <cstring>
-#include <QtEndian>
 
 namespace protocol
 {
 namespace
 {
-void setU8(QByteArray& payload, int offset, uint8_t value)
-{
-    payload[offset] = static_cast<char>(value);
-}
-
-void setI8(QByteArray& payload, int offset, int8_t value)
-{
-    payload[offset] = static_cast<char>(value);
-}
-
-void setU16LE(QByteArray& payload, int offset, uint16_t value)
-{
-    const uint16_t le = qToLittleEndian(value);
-    std::memcpy(payload.data() + offset, &le, sizeof(le));
-}
-
-void setF32LE(QByteArray& payload, int offset, float value)
-{
-    uint32_t bits = 0;
-    std::memcpy(&bits, &value, sizeof(bits));
-    const uint32_t le = qToLittleEndian(bits);
-    std::memcpy(payload.data() + offset, &le, sizeof(le));
-}
-
-uint8_t toLegacyTypeByte(const domain::SgitemData::_Type& type)
-{
-    uint8_t result = 0;
-    result |= static_cast<uint8_t>(type.SensorType & 0x3);
-    result |= static_cast<uint8_t>((type.DeviceClass & 0x3) << 4);
-    return result;
-}
-
-void clearCalibrationFields(domain::SgitemData& data)
-{
-    data.PGS0 = 0;
-    data.uPGS0 = 0;
-    data.PGS1 = 0;
-    data.uPGS1 = 0;
-    data.PGS2 = 0;
-    data.uPGS2 = 0;
-    data.A1 = 0;
-    data.B1 = 0;
-    data.A2 = 0;
-    data.B2 = 0;
-}
-
-bool isLegacyDecodedDataSane(const domain::SgitemData& data)
-{
-    // Legacy payload does not carry a full modern field set; parser may set
-    // non-critical bits in parseErrorMask for fields that are not used by
-    // legacy write path. Do not block write solely on parseErrorMask.
-    if (!(data.Type.SensorType == FLAG_CH4_TYPE || data.Type.SensorType == FLAG_CO_TYPE))
-        return false;
-    if (!(data.Type.DeviceClass == FLAG_DOMESTIC || data.Type.DeviceClass == FLAG_INDUSTRIAL))
-        return false;
-    return true;
-}
-
 domain::DeviceOpResult mapModbusWriteResult(uint errCode, bool success)
 {
     if (success && errCode == NoError)
@@ -103,33 +42,21 @@ domain::DeviceOpResult mapLegacyWriteResult(uint errCode, bool success)
     }
 }
 
-constexpr int kLegacyVerifyGraceMs = 120;
-constexpr int kLegacyVerifyMaxAttempts = 4;
-constexpr uint kLegacyVerifyReadTimeoutMs = 300;
-constexpr int kLegacyWriteAllVerifyGraceMs = 250;
-constexpr int kLegacyWriteAllVerifyMaxAttempts = 8;
+} // namespace
+
+void SgitemProtocol::FreshReadState::Reset()
+{
+    hasData = false;
+    hasLegacyRawPayload = false;
+    legacyRawPayload.clear();
+    addr = 0;
+    codec = nullptr;
 }
 
 SgitemProtocol::SgitemProtocol()
 {
-    RegisterProtocol({
-        &modernCodec,
-        TransportChannel::ModernBus,
-        device::ActiveProtocol::Modern,
-        false,
-        0,
-        {true, true, true},
-        &SgitemProtocol::StartReadModern
-    });
-    RegisterProtocol({
-        &legacyCodec,
-        TransportChannel::LegacyBus,
-        device::ActiveProtocol::Legacy,
-        true,
-        1,
-        {},
-        &SgitemProtocol::StartReadLegacy
-    });
+    protocolHandlers.push_back(CreateModernProtocolHandler(modbus, modernCodec));
+    protocolHandlers.push_back(CreateLegacyProtocolHandler(legacy, legacyCodec));
 }
 
 SgitemProtocol::~SgitemProtocol()
@@ -149,16 +76,9 @@ bool SgitemProtocol::OpenProtocol(device::Port* port, bool autoReconnect)
     connect(&legacy, &LegacyProtocol::ReadFinished, this, &SgitemProtocol::LegacyReadFinished);
     connect(&legacy, &LegacyProtocol::WriteFinished, this, &SgitemProtocol::LegacyWriteFinished);
 
-    _notconnected = false;
-    modernConnected = false;
-    legacyConnected = false;
-    hasFreshReadData = false;
-    hasFreshLegacyRawPayload = false;
-    StopLegacyWriteVerify();
-    pendingLegacyWriteOp = LegacyWriteOp::None;
-    legacyRawPayload.clear();
-    freshReadAddr = 0;
-    freshReadCodec = nullptr;
+    sessionState.ResetForOpen();
+    legacyWriteFlow.Reset(legacy);
+    ResetFreshReadState();
     codec = &modernCodec;
     return true;
 }
@@ -170,17 +90,9 @@ void SgitemProtocol::CloseProtocol()
     legacy.disconnect();
     legacy.CloseProtocol();
     EndOperation();
-    modernConnected = false;
-    legacyConnected = false;
-    connectInProgress = false;
-    legacyProbeInProgress = false;
-    StopLegacyWriteVerify();
-    pendingLegacyWriteOp = LegacyWriteOp::None;
-    hasFreshReadData = false;
-    hasFreshLegacyRawPayload = false;
-    legacyRawPayload.clear();
-    freshReadAddr = 0;
-    freshReadCodec = nullptr;
+    sessionState.ResetForClose();
+    legacyWriteFlow.Reset(legacy);
+    ResetFreshReadState();
 }
 
 bool SgitemProtocol::BeginOperation()
@@ -197,166 +109,81 @@ void SgitemProtocol::EndOperation()
 {
     isBusy = false;
     busy.store(false);
-    readInProgress = false;
-    readProbeIndex = -1;
-    readProbeCount = 0;
+    readCycle.Reset();
 }
 
-void SgitemProtocol::RegisterProtocol(const ProtocolDescriptor& descriptor)
+std::vector<ProtocolReadCycle::Candidate> SgitemProtocol::BuildReadCandidates() const
 {
-    if (descriptor.codec == nullptr || descriptor.startRead == nullptr)
-        return;
-
-    const auto it = std::find_if(protocols.begin(), protocols.end(),
-                                 [&descriptor](const ProtocolDescriptor& current) {
-                                     return current.codec == descriptor.codec;
-                                 });
-    if (it != protocols.end())
-        *it = descriptor;
-    else
-        protocols.push_back(descriptor);
-}
-
-void SgitemProtocol::StartReadModern()
-{
-    modbus.SetSlaveAddr(slaveAddr);
-    modbus.Read(1500, SgitemDataSize / 2);
-}
-
-void SgitemProtocol::StartReadLegacy()
-{
-    legacy.ReadAllData(slaveAddr);
-}
-
-void SgitemProtocol::BuildReadProbeOrder()
-{
-    readProbeCount = 0;
-    const auto descriptors = BuildReadChain();
-
-    for (const auto* descriptor : descriptors)
+    std::vector<ProtocolReadCycle::Candidate> candidates;
+    candidates.reserve(protocolHandlers.size());
+    for (const auto& handler : protocolHandlers)
     {
-        if (readProbeCount >= static_cast<int>(readProbeOrder.size()))
-            break;
-
-        readProbeOrder[readProbeCount++].descriptor = descriptor;
+        candidates.push_back({
+            &handler->Codec(),
+            handler->Channel(),
+            handler->IsDeprecated(),
+            handler->Priority()
+        });
     }
-
-    QString chain;
-    for (int i = 0; i < readProbeCount; ++i)
-    {
-        if (!chain.isEmpty())
-            chain += " -> ";
-        chain += (readProbeOrder[i].descriptor != nullptr && readProbeOrder[i].descriptor->codec != nullptr)
-            ? readProbeOrder[i].descriptor->codec->Name()
-            : "null";
-    }
+    return candidates;
 }
 
-std::vector<const SgitemProtocol::ProtocolDescriptor*> SgitemProtocol::BuildReadChain() const
+bool SgitemProtocol::StartReadCandidate(const ProtocolReadCycle::Candidate* candidate)
 {
-    const auto* current = CurrentProtocolDescriptor();
-    const bool preferDeprecated = legacyConnected || (current != nullptr && current->deprecated && !modernConnected);
-
-    std::vector<const ProtocolDescriptor*> chain;
-    chain.reserve(protocols.size());
-
-    for (const auto& protocol : protocols)
-    {
-        if (protocol.deprecated && !legacyFallbackEnabled)
-            continue;
-        chain.push_back(&protocol);
-    }
-
-    std::stable_sort(chain.begin(), chain.end(),
-                     [preferDeprecated](const ProtocolDescriptor* lhs, const ProtocolDescriptor* rhs) {
-                         const int lhsGroup = (lhs != nullptr && lhs->deprecated == preferDeprecated) ? 0 : 1;
-                         const int rhsGroup = (rhs != nullptr && rhs->deprecated == preferDeprecated) ? 0 : 1;
-                         if (lhsGroup != rhsGroup)
-                             return lhsGroup < rhsGroup;
-                         const int lhsPriority = (lhs != nullptr) ? lhs->priority : 0;
-                         const int rhsPriority = (rhs != nullptr) ? rhs->priority : 0;
-                         return lhsPriority < rhsPriority;
-                     });
-
-    return chain;
-}
-
-bool SgitemProtocol::StartReadProbeAt(int index)
-{
-    if (index < 0 || index >= readProbeCount)
+    if (candidate == nullptr)
         return false;
 
-    readProbeIndex = index;
-    const auto& probe = readProbeOrder[readProbeIndex];
-    if (probe.descriptor == nullptr || probe.descriptor->startRead == nullptr)
+    const auto* handler = FindProtocolHandler(candidate->codec);
+    if (handler == nullptr)
         return false;
-    (this->*probe.descriptor->startRead)();
+    handler->StartRead(slaveAddr);
     return true;
-}
-
-bool SgitemProtocol::StartNextReadProbe()
-{
-    return StartReadProbeAt(readProbeIndex + 1);
 }
 
 bool SgitemProtocol::IsActiveReadProbeModern() const
 {
-    if (!readInProgress || readProbeIndex < 0 || readProbeIndex >= readProbeCount)
-        return false;
-    const auto& probe = readProbeOrder[readProbeIndex];
-    return probe.descriptor != nullptr && probe.descriptor->channel == TransportChannel::ModernBus;
+    return readCycle.IsActiveChannel(TransportChannel::ModernBus);
 }
 
 bool SgitemProtocol::IsActiveReadProbeLegacy() const
 {
-    if (!readInProgress || readProbeIndex < 0 || readProbeIndex >= readProbeCount)
-        return false;
-    const auto& probe = readProbeOrder[readProbeIndex];
-    return probe.descriptor != nullptr && probe.descriptor->channel == TransportChannel::LegacyBus;
+    return readCycle.IsActiveChannel(TransportChannel::LegacyBus);
 }
 
-const SgitemProtocol::ProtocolDescriptor* SgitemProtocol::FindProtocolDescriptor(const IProtocolCodec* targetCodec) const
+const IProtocolHandler* SgitemProtocol::FindProtocolHandler(const IProtocolCodec* targetCodec) const
 {
     if (targetCodec == nullptr)
         return nullptr;
 
-    const auto it = std::find_if(protocols.begin(), protocols.end(),
-                                 [targetCodec](const ProtocolDescriptor& descriptor) {
-                                     return descriptor.codec == targetCodec;
+    const auto it = std::find_if(protocolHandlers.begin(), protocolHandlers.end(),
+                                 [targetCodec](const std::unique_ptr<IProtocolHandler>& handler) {
+                                     return &handler->Codec() == targetCodec;
                                  });
-    return (it != protocols.end()) ? &(*it) : nullptr;
+    return (it != protocolHandlers.end()) ? it->get() : nullptr;
 }
 
-const SgitemProtocol::ProtocolDescriptor* SgitemProtocol::CurrentProtocolDescriptor() const
+const IProtocolHandler* SgitemProtocol::FindProtocolHandler(TransportChannel channel) const
 {
-    return FindProtocolDescriptor(codec);
+    const auto it = std::find_if(protocolHandlers.begin(), protocolHandlers.end(),
+                                 [channel](const std::unique_ptr<IProtocolHandler>& handler) {
+                                     return handler->Channel() == channel;
+                                 });
+    return (it != protocolHandlers.end()) ? it->get() : nullptr;
 }
 
-TransportChannel SgitemProtocol::ResolveWriteChannel() const
+const IProtocolHandler* SgitemProtocol::CurrentProtocolHandler() const
 {
-    if (legacyConnected)
-        return TransportChannel::LegacyBus;
-    if (modernConnected)
-        return TransportChannel::ModernBus;
-
-    const auto* descriptor = CurrentProtocolDescriptor();
-    if (descriptor != nullptr)
-        return descriptor->channel;
-    return TransportChannel::ModernBus;
+    return FindProtocolHandler(codec);
 }
 
-bool SgitemProtocol::ShouldUseModernWrite() const
+const IProtocolHandler* SgitemProtocol::ResolveWriteHandler() const
 {
-    return ResolveWriteChannel() == TransportChannel::ModernBus;
-}
+    if (sessionState.LegacyConnected())
+        return FindProtocolHandler(TransportChannel::LegacyBus);
+    if (sessionState.ModernConnected())
+        return FindProtocolHandler(TransportChannel::ModernBus);
 
-bool SgitemProtocol::RequiresModernForWrite()
-{
-    if (ShouldUseModernWrite())
-        return true;
-
-    EmitWriteFailure();
-    return false;
+    return CurrentProtocolHandler();
 }
 
 bool SgitemProtocol::BeginWriteOperation()
@@ -383,7 +210,7 @@ bool SgitemProtocol::EnsureConnectedForWrite()
 
 bool SgitemProtocol::EnsureLegacyWriteDataReady()
 {
-    if (!hasFreshReadData || freshReadCodec != &legacyCodec)
+    if (!freshRead.hasData || freshRead.codec != &legacyCodec)
     {
         EmitWriteFailure();
         return false;
@@ -391,7 +218,7 @@ bool SgitemProtocol::EnsureLegacyWriteDataReady()
 
     if (slaveAddr != 0)
     {
-        if (freshReadAddr != slaveAddr)
+        if (freshRead.addr != slaveAddr)
         {
             EmitWriteFailure();
             return false;
@@ -400,13 +227,13 @@ bool SgitemProtocol::EnsureLegacyWriteDataReady()
         // a new network address to a legacy device.
     }
 
-    if (!hasFreshLegacyRawPayload || legacyRawPayload.size() != 90)
+    if (!freshRead.hasLegacyRawPayload || freshRead.legacyRawPayload.size() != 90)
     {
         EmitWriteFailure();
         return false;
     }
 
-    if (!isLegacyDecodedDataSane(data))
+    if (!legacywritehelpers::IsDecodedDataSane(data))
     {
         EmitWriteFailure();
         return false;
@@ -415,23 +242,84 @@ bool SgitemProtocol::EnsureLegacyWriteDataReady()
     return true;
 }
 
-void SgitemProtocol::StartLegacyWriteAllData(std::optional<uint8_t> forcedNetAddr)
+void SgitemProtocol::ResetFreshReadState()
 {
-    if (!EnsureLegacyWriteDataReady())
-        return;
-
-    modbus.Abort();
-    legacy.Abort();
-    pendingLegacyWriteOp = LegacyWriteOp::WriteAllData;
-    legacy.WriteAllData(slaveAddr, BuildLegacyPayload(forcedNetAddr));
+    freshRead.Reset();
 }
 
-void SgitemProtocol::StartLegacyTempCorrWrite()
+void SgitemProtocol::MarkFreshRead(const IProtocolCodec* readCodec, uint8_t addr)
 {
-    modbus.Abort();
-    legacy.Abort();
-    pendingLegacyWriteOp = LegacyWriteOp::TempCorr;
-    legacy.WriteTempCorr(slaveAddr, static_cast<int8_t>(data.dT));
+    freshRead.hasData = true;
+    freshRead.addr = addr;
+    freshRead.codec = readCodec;
+}
+
+void SgitemProtocol::MarkModernReadSuccess()
+{
+    codec = &modernCodec;
+    sessionState.MarkModernConnected();
+    MarkFreshRead(&modernCodec, slaveAddr);
+}
+
+void SgitemProtocol::MarkLegacyReadSuccess()
+{
+    codec = &legacyCodec;
+    sessionState.MarkLegacyConnected();
+    MarkFreshRead(&legacyCodec, slaveAddr);
+}
+
+bool SgitemProtocol::DispatchWrite(const ProtocolWriteRequest& request)
+{
+    const auto* handler = ResolveWriteHandler();
+    if (handler == nullptr || !handler->CanExecuteWrite(request.kind))
+    {
+        EmitWriteFailure();
+        return false;
+    }
+
+    switch (request.kind)
+    {
+    case ProtocolWriteKind::LegacyWriteAllData:
+        legacyWriteFlow.Prepare(LegacyWriteFlow::Operation::WriteAllData, modbus, legacy);
+        break;
+    case ProtocolWriteKind::LegacyTempCorr:
+        legacyWriteFlow.Prepare(LegacyWriteFlow::Operation::TempCorr, modbus, legacy);
+        break;
+    case ProtocolWriteKind::LegacyResetCalibration:
+        legacyWriteFlow.Prepare(LegacyWriteFlow::Operation::ResetCalibration, modbus, legacy);
+        break;
+    case ProtocolWriteKind::RegisterWrite:
+    default:
+        break;
+    }
+
+    handler->ExecuteWrite(request, slaveAddr);
+    return true;
+}
+
+bool SgitemProtocol::DispatchConfigWrite(const writeplanner::ModernWriteCommand& modernCommand,
+                                         std::optional<uint8_t> forcedNetAddr)
+{
+    const auto* handler = ResolveWriteHandler();
+    if (handler == nullptr)
+    {
+        EmitWriteFailure();
+        return false;
+    }
+
+    ProtocolConfigWriteData configData;
+    configData.startRegister = modernCommand.startRegister;
+    configData.registerValues = modernCommand.values;
+
+    if (handler->RequiresLegacyPayloadForConfigWrite())
+    {
+        if (!EnsureLegacyWriteDataReady())
+            return false;
+        configData.legacyPayload = BuildLegacyPayload(forcedNetAddr);
+    }
+
+    const ProtocolWriteRequest request = handler->BuildConfigWriteRequest(configData);
+    return DispatchWrite(request);
 }
 
 void SgitemProtocol::EmitWriteFailure()
@@ -441,121 +329,35 @@ void SgitemProtocol::EmitWriteFailure()
     emit WriteFinished(false);
 }
 
-void SgitemProtocol::StartLegacyWriteVerify()
-{
-    ConfigureLegacyWriteVerify();
-    legacyWriteVerifyPending = true;
-    legacyWriteVerifyAttempt = 0;
-    if (!legacyVerifyReadTimeoutOverridden)
-    {
-        legacy.SetReadTimeout(legacyWriteVerifyReadTimeoutMs);
-        legacyVerifyReadTimeoutOverridden = true;
-    }
-    QueueLegacyWriteVerifyRead();
-}
-
-void SgitemProtocol::StopLegacyWriteVerify()
-{
-    legacyWriteVerifyPending = false;
-    legacyWriteVerifyAttempt = 0;
-    legacyWriteVerifyGraceMs = 0;
-    legacyWriteVerifyMaxAttempts = 0;
-    legacyWriteVerifyReadTimeoutMs = LegacyProtocol::kDefaultReadTimeoutMs;
-    if (legacyVerifyReadTimeoutOverridden)
-    {
-        legacy.SetReadTimeout(LegacyProtocol::kDefaultReadTimeoutMs);
-        legacyVerifyReadTimeoutOverridden = false;
-    }
-}
-
-void SgitemProtocol::QueueLegacyWriteVerifyRead()
-{
-    QTimer::singleShot(legacyWriteVerifyGraceMs, this, [this]()
-    {
-        if (!legacyWriteVerifyPending)
-            return;
-
-        ++legacyWriteVerifyAttempt;
-        legacy.ReadAllData(slaveAddr);
-    });
-}
-
-void SgitemProtocol::ConfigureLegacyWriteVerify()
-{
-    legacyWriteVerifyGraceMs = kLegacyVerifyGraceMs;
-    legacyWriteVerifyMaxAttempts = kLegacyVerifyMaxAttempts;
-    legacyWriteVerifyReadTimeoutMs = kLegacyVerifyReadTimeoutMs;
-
-    if (pendingLegacyWriteOp == LegacyWriteOp::WriteAllData)
-    {
-        legacyWriteVerifyGraceMs = kLegacyWriteAllVerifyGraceMs;
-        legacyWriteVerifyMaxAttempts = kLegacyWriteAllVerifyMaxAttempts;
-    }
-}
-
 QByteArray SgitemProtocol::BuildLegacyPayload(std::optional<uint8_t> forcedNetAddr) const
 {
-    QByteArray payload = legacyRawPayload.size() == 90
-        ? legacyRawPayload
-        : QByteArray(90, '\0');
-
-    // Patch only writable/configuration fields; keep runtime/status bytes from
-    // the last raw legacy frame to minimize corruption risk.
-    setF32LE(payload, 8, static_cast<float>(data.P1));
-    setF32LE(payload, 12, static_cast<float>(data.P2));
-    setF32LE(payload, 16, static_cast<float>(data.Pr));
-    setF32LE(payload, 20, static_cast<float>(data.PGS0));
-    setF32LE(payload, 24, static_cast<float>(data.uPGS0));
-    setF32LE(payload, 28, static_cast<float>(data.PGS1));
-    setF32LE(payload, 32, static_cast<float>(data.uPGS1));
-    setF32LE(payload, 36, static_cast<float>(data.PGS2));
-    setF32LE(payload, 40, static_cast<float>(data.uPGS2));
-    setF32LE(payload, 44, static_cast<float>(data.A1));
-    setF32LE(payload, 48, static_cast<float>(data.B1));
-    setF32LE(payload, 52, static_cast<float>(data.A2));
-    setF32LE(payload, 56, static_cast<float>(data.B2));
-    setI8(payload, 65, data.dT);
-    setU16LE(payload, 68, data.Livecnt);
-    setU16LE(payload, 70, data.P1cnt);
-    setU16LE(payload, 72, data.P2cnt);
-    setU16LE(payload, 74, data.Prcnt);
-    setU16LE(payload, 76, data.tP1cnt);
-    setU16LE(payload, 78, data.Snum);
-    const uint8_t netAddr = forcedNetAddr.has_value() ? *forcedNetAddr : data.Nnum;
-    setU8(payload, 80, netAddr);
-    setU8(payload, 82, toLegacyTypeByte(data.Type));
-    setU8(payload, 83, data.Valv ? 1 : 0);
-    return payload;
+    return legacywritehelpers::BuildPayload(freshRead.legacyRawPayload, data, forcedNetAddr);
 }
 
 void SgitemProtocol::ModbusReadFinished()
 {
-    if (readInProgress && !IsActiveReadProbeModern())
+    if (readCycle.InProgress() && !IsActiveReadProbeModern())
         return;
 
-    bool decoded = false;
+    ProtocolReadResult readResult;
     {
         std::lock_guard<std::mutex> lock(dataMutex);
-        decoded = modernCodec.Decode(modbus.Result(), data);
+        const auto* handler = FindProtocolHandler(TransportChannel::ModernBus);
+        if (handler != nullptr)
+            readResult = handler->FinishRead(slaveAddr, data);
     }
-    const bool noerr = (modbus.Error() == NoError) && decoded;
+    const bool noerr = readResult.decoded;
 
-    if (!noerr && readInProgress && IsActiveReadProbeModern())
+    if (!noerr && readCycle.InProgress() && IsActiveReadProbeModern())
     {
-        modernConnected = false;
-        legacyConnected = false;
-        if (StartNextReadProbe())
+        sessionState.MarkModernReadFailure();
+        if (StartReadCandidate(readCycle.StartNext()))
             return;
     }
 
     if (noerr)
     {
-        modernConnected = true;
-        legacyConnected = false;
-        codec = &modernCodec;
-        hasFreshReadData = true;
-        freshReadAddr = slaveAddr;
-        freshReadCodec = &modernCodec;
+        MarkModernReadSuccess();
     }
 
     EndOperation();
@@ -564,50 +366,41 @@ void SgitemProtocol::ModbusReadFinished()
 
 void SgitemProtocol::LegacyReadFinished()
 {
-    if (readInProgress && !IsActiveReadProbeLegacy() && !legacyProbeInProgress)
+    if (sessionState.ShouldIgnoreLegacyRead(readCycle.InProgress() && IsActiveReadProbeLegacy()))
         return;
 
-    bool decoded = false;
-    if (legacy.Error() == LegacyNoError)
+    ProtocolReadResult readResult;
     {
         std::lock_guard<std::mutex> lock(dataMutex);
-        const QByteArray raw = legacy.Result();
-        decoded = legacyCodec.Decode(raw, data);
-        if (decoded && slaveAddr != 0 && data.Nnum != slaveAddr && data.Nnum != 0)
-            decoded = false;
-        if (decoded && raw.size() == 90)
+        const auto* handler = FindProtocolHandler(TransportChannel::LegacyBus);
+        if (handler != nullptr)
+            readResult = handler->FinishRead(slaveAddr, data);
+
+        if (readResult.decoded && !readResult.rawPayload.isEmpty())
         {
-            legacyRawPayload = raw;
-            hasFreshLegacyRawPayload = true;
+            freshRead.legacyRawPayload = readResult.rawPayload;
+            freshRead.hasLegacyRawPayload = true;
         }
-        else if (decoded)
+        else if (readResult.decoded)
         {
-            hasFreshLegacyRawPayload = false;
-            legacyRawPayload.clear();
+            freshRead.hasLegacyRawPayload = false;
+            freshRead.legacyRawPayload.clear();
         }
     }
+    const bool decoded = readResult.decoded;
 
 
-    if (legacyProbeInProgress)
+    if (sessionState.LegacyProbeInProgress())
     {
-        legacyProbeInProgress = false;
-        connectInProgress = false;
-        modernRequested = false;
+        sessionState.FinishLegacyProbe(decoded);
 
         if (decoded)
         {
-            modernConnected = false;
-            legacyConnected = true;
-            codec = &legacyCodec;
-            hasFreshReadData = true;
-            freshReadAddr = slaveAddr;
-            freshReadCodec = &legacyCodec;
-            _notconnected = false;
+            MarkLegacyReadSuccess();
         }
         else
         {
-            legacyConnected = false;
-            _notconnected = true;
+            sessionState.MarkLegacyReadFailure();
         }
 
         EndOperation();
@@ -615,58 +408,38 @@ void SgitemProtocol::LegacyReadFinished()
         return;
     }
 
-    if (legacyWriteVerifyPending)
+    switch (legacyWriteFlow.HandleVerifyReadResult(decoded, legacy, this, slaveAddr))
     {
-        if (decoded)
-        {
-            modernConnected = false;
-            legacyConnected = true;
-            codec = &legacyCodec;
-            hasFreshReadData = true;
-            freshReadAddr = slaveAddr;
-            freshReadCodec = &legacyCodec;
-            _notconnected = false;
-            StopLegacyWriteVerify();
-            pendingLegacyWriteOp = LegacyWriteOp::None;
-            lastWriteResult = domain::DeviceOpResult::Success;
-            EndOperation();
-            emit WriteFinished(true);
-            return;
-        }
-
-        if (legacyWriteVerifyAttempt < legacyWriteVerifyMaxAttempts)
-        {
-            QueueLegacyWriteVerifyRead();
-            return;
-        }
-
-        StopLegacyWriteVerify();
+    case LegacyWriteFlow::VerifyResult::Succeeded:
+        MarkLegacyReadSuccess();
+        lastWriteResult = domain::DeviceOpResult::Success;
+        EndOperation();
+        emit WriteFinished(true);
+        return;
+    case LegacyWriteFlow::VerifyResult::RetryScheduled:
+        return;
+    case LegacyWriteFlow::VerifyResult::Failed:
         lastWriteResult = mapLegacyWriteResult(legacy.Error(), false);
-        pendingLegacyWriteOp = LegacyWriteOp::None;
         EndOperation();
         emit WriteFinished(false);
         return;
+    case LegacyWriteFlow::VerifyResult::NotActive:
+    default:
+        break;
     }
 
     if (decoded)
     {
-        modernConnected = false;
-        legacyConnected = true;
-        codec = &legacyCodec;
-        hasFreshReadData = true;
-        freshReadAddr = slaveAddr;
-        freshReadCodec = &legacyCodec;
-        _notconnected = false;
+        MarkLegacyReadSuccess();
     }
-    else if (readInProgress && IsActiveReadProbeLegacy())
+    else if (readCycle.InProgress() && IsActiveReadProbeLegacy())
     {
-        if (StartNextReadProbe())
+        if (StartReadCandidate(readCycle.StartNext()))
             return;
     }
-    else if (!modernConnected)
+    else
     {
-        legacyConnected = false;
-        _notconnected = true;
+        sessionState.MarkLegacyReadFailure();
     }
 
     EndOperation();
@@ -675,14 +448,13 @@ void SgitemProtocol::LegacyReadFinished()
 
 void SgitemProtocol::LegacyWriteFinished(bool success)
 {
-    if (!success && legacy.Error() == LegacyTimeoutError && !legacyWriteVerifyPending)
+    if (!success && legacy.Error() == LegacyTimeoutError && !legacyWriteFlow.VerifyPending())
     {
-        StartLegacyWriteVerify();
+        legacyWriteFlow.StartVerify(legacy, this, slaveAddr);
         return;
     }
 
-    StopLegacyWriteVerify();
-    pendingLegacyWriteOp = LegacyWriteOp::None;
+    legacyWriteFlow.Reset(legacy);
     lastWriteResult = mapLegacyWriteResult(legacy.Error(), success);
     EndOperation();
     emit WriteFinished(success);
@@ -699,51 +471,33 @@ void SgitemProtocol::ModbusConnected(bool isConnected)
 {
     if (!isConnected)
     {
-        if (!connectInProgress && readInProgress && IsActiveReadProbeModern())
+        switch (sessionState.HandleModernFailure(readCycle.InProgress() && IsActiveReadProbeModern(),
+                                                 autoReconnect,
+                                                 legacyFallbackEnabled))
         {
-            // Read by modern timed out: immediately try next protocol in the same poll cycle.
-            modernConnected = false;
-            legacyConnected = false;
-            if (StartNextReadProbe())
+        case ProtocolSessionState::ModernFailureAction::AdvanceReadProbe:
+            if (StartReadCandidate(readCycle.StartNext()))
                 return;
-        }
-
-        if (connectInProgress && modernRequested && legacyFallbackEnabled)
-        {
-            // Modern handshake failed: immediately probe legacy in the same cycle.
-            modernRequested = false;
-            modernConnected = false;
-            legacyConnected = false;
-            _notconnected = false;
-            legacyProbeInProgress = true;
+            break;
+        case ProtocolSessionState::ModernFailureAction::StartLegacyProbe:
             legacy.ReadAllData(slaveAddr);
             return;
-        }
-
-        modernConnected = false;
-        connectInProgress = false;
-        // Modern timeout can arrive after legacy fallback has already succeeded.
-        // In that case keep connection state as connected to avoid false no-reply.
-        if (legacyConnected)
-        {
-            _notconnected = false;
+        case ProtocolSessionState::ModernFailureAction::KeepLegacyConnection:
             emit Connected(true);
             EndOperation();
             return;
-        }
-
-        _notconnected = true;
-        if (!legacyConnected && autoReconnect && modernRequested)
-        {
+        case ProtocolSessionState::ModernFailureAction::RetryModernHandshake:
             modbus.Handshake(slaveAddr);
             return;
+        case ProtocolSessionState::ModernFailureAction::FinishDisconnected:
+        case ProtocolSessionState::ModernFailureAction::None:
+        default:
+            break;
         }
     }
     else
     {
-        connectInProgress = false;
-        modernConnected = true;
-        legacyConnected = false;
+        sessionState.MarkModernConnected();
         codec = &modernCodec;
     }
 
@@ -797,22 +551,29 @@ void SgitemProtocol::ResetCalibration()
    if (!BeginWriteOperation())
        return;
 
-   if (ShouldUseModernWrite())
+   const auto* handler = ResolveWriteHandler();
+   if (handler == nullptr)
    {
-       std::vector<uint16_t> buff(26);
-       modbus.WriteMultiple(1540, buff);
+       EmitWriteFailure();
+       return;
    }
-   else
+
+   if (handler->CanExecuteWrite(ProtocolWriteKind::RegisterWrite))
    {
-       codec = &legacyCodec;
-       clearCalibrationFields(data);
-       // Legacy 2.0 uses dedicated reset-calibration command (offset 20, len 40).
-       // Writing full payload here may corrupt calibration-related fields on some devices.
-       modbus.Abort();
-       legacy.Abort();
-       pendingLegacyWriteOp = LegacyWriteOp::ResetCalibration;
-       legacy.ResetCalibration(slaveAddr);
+       const auto command = writeplanner::MakeResetCalibrationCommand();
+       ProtocolWriteRequest request;
+       request.kind = ProtocolWriteKind::RegisterWrite;
+       request.startRegister = command.startRegister;
+       request.registerValues = command.values;
+       DispatchWrite(request);
+       return;
    }
+
+   codec = &legacyCodec;
+   legacywritehelpers::ClearCalibrationFields(data);
+   ProtocolWriteRequest request;
+   request.kind = ProtocolWriteKind::LegacyResetCalibration;
+   DispatchWrite(request);
 }
 
 void SgitemProtocol::ResetCounters()
@@ -822,31 +583,25 @@ void SgitemProtocol::ResetCounters()
     if (!EnsureConnectedForWrite())
         return;
 
-    data.P1cnt = 0;
-    data.P2cnt = 0;
-    data.Prcnt = 0;
-    data.tP1cnt = 0;
-    data.tP2cnt = 0;
+    writeplanner::ApplyResetCounters(data);
 
-    if (ShouldUseModernWrite())
-    {
-        std::vector<uint16_t> buff(5);
-        buff.push_back(43800);
-        modbus.WriteMultiple(1534, buff);
-    }
-    else
-        StartLegacyWriteAllData(slaveAddr);
+    const auto command = writeplanner::MakeResetCountersCommand();
+    DispatchConfigWrite(command, slaveAddr);
 }
 
 void SgitemProtocol::ResetTempCorr()
 {
     if (!BeginWriteOperation())
         return;
-    if (!RequiresModernForWrite()) return;
     if (!EnsureConnectedForWrite())
         return;
-    std::vector<uint16_t> buff = {0};
-    modbus.WriteMultiple(1521, buff);
+
+    const auto command = writeplanner::MakeResetTempCorrCommand();
+    ProtocolWriteRequest request;
+    request.kind = ProtocolWriteKind::RegisterWrite;
+    request.startRegister = command.startRegister;
+    request.registerValues = command.values;
+    DispatchWrite(request);
 }
 
 void SgitemProtocol::SetTempCorr(int8_t temp)
@@ -862,25 +617,33 @@ void SgitemProtocol::SetTempCorr(int8_t temp)
         return;
     }
 
-    std::vector<uint16_t> buff;
-    if (ShouldUseModernWrite())
+    const auto* handler = ResolveWriteHandler();
+    if (handler == nullptr)
     {
-        // Modern command expects delta toward target temperature.
-        // Use measured temperature (without correction), not calculated T.
-        // delta = target(real) - measured.
-        const int8_t measuredTemp = static_cast<int8_t>(data.rT);
-        const int delta = static_cast<int>(temp) - static_cast<int>(measuredTemp);
-        const int16_t boundedDelta = static_cast<int16_t>(std::clamp(delta, -128, 127));
-        buff.push_back(static_cast<uint16_t>(boundedDelta));
-        modbus.WriteMultiple(1521, buff);
+        EmitWriteFailure();
+        return;
     }
-    else
+
+    if (handler->CanExecuteWrite(ProtocolWriteKind::RegisterWrite))
+    {
+        const auto command = writeplanner::MakeSetTempCorrCommand(static_cast<int8_t>(data.rT), temp);
+        ProtocolWriteRequest request;
+        request.kind = ProtocolWriteKind::RegisterWrite;
+        request.startRegister = command.startRegister;
+        request.registerValues = command.values;
+        DispatchWrite(request);
+    }
+    else if (handler->CanExecuteWrite(ProtocolWriteKind::LegacyTempCorr))
     {
         // Legacy keeps absolute correction write semantics.
-        data.dT = temp;
-        buff.push_back(static_cast<uint16_t>(static_cast<int16_t>(data.dT)));
-        StartLegacyTempCorrWrite();
+        writeplanner::ApplyLegacyTempCorr(data, temp);
+        ProtocolWriteRequest request;
+        request.kind = ProtocolWriteKind::LegacyTempCorr;
+        request.tempCorr = static_cast<int8_t>(data.dT);
+        DispatchWrite(request);
     }
+    else
+        EmitWriteFailure();
 }
 
 void SgitemProtocol::SetGasMixSettings1(numeric::fixed gasMix, uint orgID)
@@ -890,29 +653,13 @@ void SgitemProtocol::SetGasMixSettings1(numeric::fixed gasMix, uint orgID)
     if (!EnsureConnectedForWrite())
         return;
 
-    QDate date = QDate::currentDate();
-
-    data.ID0.Type = 1;
-    data.ID0.OrgID = orgID;
-    data.D0.Day = date.day();
-    data.D0.Month = date.month();
-    data.D0.Year = date.year() - 2020;
-    data.PGS0 = gasMix;
-    data.uPGS0 = data.U;
-    try
-    {
-        data.A1 = (data.PGS1 - data.PGS0)/(data.uPGS1 - data.uPGS0);
-        data.B1 = data.PGS0 - (data.uPGS0 * data.A1);
-    }
-    catch (...)
+    if (!writeplanner::ApplyGasMixSettings1(data, gasMix, orgID, QDate::currentDate()))
     {
         ModbusWriteFinished(false);
         return;
     }
-    if (ShouldUseModernWrite())
-        modbus.WriteMultiple(1540, data.toVector(40, 10));
-    else
-        StartLegacyWriteAllData(slaveAddr);
+    const auto command = writeplanner::MakeGasMixSettings1Command(data);
+    DispatchConfigWrite(command, slaveAddr);
 }
 
 void SgitemProtocol::SetGasMixSettings2(numeric::fixed gasMix, uint orgID)
@@ -922,39 +669,13 @@ void SgitemProtocol::SetGasMixSettings2(numeric::fixed gasMix, uint orgID)
     if (!EnsureConnectedForWrite())
         return;
 
-    QDate date = QDate::currentDate();
-
-    data.ID1.Type = 1;
-    data.ID1.OrgID = orgID;
-    data.D1.Day = date.day();
-    data.D1.Month = date.month();
-    data.D1.Year = date.year() - 2020;
-    data.PGS1 = gasMix;
-    data.uPGS1 = data.U;
-    try
-    {
-        data.A1 = (data.PGS1 - data.PGS0)/(data.uPGS1 - data.uPGS0);
-        data.B1 = data.PGS0 - (data.uPGS0 * data.A1);
-        if (data.Type.SensorType == FLAG_CH4_TYPE)
-        {
-            data.A2 = (data.PGS2 - data.PGS1)/(data.uPGS2 - data.uPGS1);
-            data.B2 = data.PGS1 - (data.uPGS1 * data.A2);
-        }
-    }
-    catch (...)
+    if (!writeplanner::ApplyGasMixSettings2(data, gasMix, orgID, QDate::currentDate()))
     {
         ModbusWriteFinished(false);
         return;
     }
-    if (ShouldUseModernWrite())
-    {
-        if (data.Type.SensorType == FLAG_CH4_TYPE)
-            modbus.WriteMultiple(1546, data.toVector(46, 14));
-        else
-            modbus.WriteMultiple(1546, data.toVector(46, 10));
-    }
-    else
-        StartLegacyWriteAllData(slaveAddr);
+    const auto command = writeplanner::MakeGasMixSettings2Command(data);
+    DispatchConfigWrite(command, slaveAddr);
 }
 
 void SgitemProtocol::SetGasMixSettings3(numeric::fixed gasMix, uint orgID)
@@ -970,36 +691,19 @@ void SgitemProtocol::SetGasMixSettings3(numeric::fixed gasMix, uint orgID)
         return;
     }
 
-    QDate date = QDate::currentDate();
-
-    data.ID2.Type = 1;
-    data.ID2.OrgID = orgID;
-    data.D2.Day = date.day();
-    data.D2.Month = date.month();
-    data.D2.Year = date.year() - 2020;
-    data.PGS2 = gasMix;
-    data.uPGS2 = data.U;
-    try
-    {
-        data.A2 = (data.PGS2 - data.PGS1)/(data.uPGS2 - data.uPGS1);
-        data.B2 = data.PGS1 - (data.uPGS1 * data.A2);
-    }
-    catch (...)
+    if (!writeplanner::ApplyGasMixSettings3(data, gasMix, orgID, QDate::currentDate()))
     {
         ModbusWriteFinished(false);
         return;
     }
-    if (ShouldUseModernWrite())
-        modbus.WriteMultiple(1556, data.toVector(56, 10));
-    else
-        StartLegacyWriteAllData(slaveAddr);
+    const auto command = writeplanner::MakeGasMixSettings3Command(data);
+    DispatchConfigWrite(command, slaveAddr);
 }
 
 void SgitemProtocol::SetTempComp(const domain::TempComp& tempComp)
 {
     if (!BeginWriteOperation())
         return;
-    if (!RequiresModernForWrite()) return;
     if (!EnsureConnectedForWrite())
         return;
 
@@ -1009,17 +713,13 @@ void SgitemProtocol::SetTempComp(const domain::TempComp& tempComp)
         return;
     }
 
-    data.tcC0 = tempComp.tempC1;
-    data.tcC1 = tempComp.tempC2;
-    data.tcC2 = tempComp.tempC3;
-    data.tcC3 = tempComp.tempC4;
-    data.tcT0 = tempComp.temp1;
-    data.tcT1 = tempComp.temp2;
-    data.tcT2 = tempComp.temp3;
-    if (IsModern())
-        modbus.WriteMultiple(1522, data.toVector(22, 10));
-    else
-        EmitWriteFailure();
+    writeplanner::ApplyTempComp(data, tempComp);
+    const auto command = writeplanner::MakeTempCompCommand(data);
+    ProtocolWriteRequest request;
+    request.kind = ProtocolWriteKind::RegisterWrite;
+    request.startRegister = command.startRegister;
+    request.registerValues = command.values;
+    DispatchWrite(request);
 }
 
 void SgitemProtocol::SetPrimarySettings(const domain::PrimarySettings& settings)
@@ -1029,83 +729,9 @@ void SgitemProtocol::SetPrimarySettings(const domain::PrimarySettings& settings)
     if (!EnsureConnectedForWrite())
         return;
 
-    if (settings.flags.Thresholds)
-    {
-        data.P1 = settings.P1;
-        data.P2 = settings.P2;
-        data.Pr = settings.Pr;
-    }
-
-    if (settings.flags.TempThresholds)
-    {
-        data.tP1 = settings.tP1;
-        data.tP2 = settings.tP2;
-    }
-
-    if (settings.flags.SensorType)
-        data.Type.SensorType = settings.Type.SensorType;
-
-    if (settings.flags.DeviceClass)
-        data.Type.DeviceClass = settings.Type.DeviceClass;
-
-    if (settings.flags.Valve)
-        data.Valv = settings.Valv;
-
-    if (settings.flags.SerialNumber)
-        data.Snum = settings.Snum;
-
-    if (settings.flags.LiveCounter)
-        data.Livecnt = settings.Livecnt;
-
-    data.Nnum = settings.Nnum;
-
-    if (settings.flags.ResetCounters)
-    {
-        data.P1cnt = 0;
-        data.P2cnt = 0;
-        data.Prcnt = 0;
-        data.tP1cnt = 0;
-        data.tP2cnt = 0;
-    }
-
-    if (settings.flags.ResetTCompensation)
-    {
-        if (data.Type.SensorType == FLAG_CH4_TYPE)
-        {
-            data.tcC0 = 1;
-            data.tcC1 = 0.915;
-            data.tcC2 = 0.9;
-            data.tcC3 = 1.075;
-            data.tcT0 = 13;
-            data.tcT1 = 27;
-            data.tcT2 = 40;
-        }
-        else
-        {
-            data.tcC0 = 0;
-            data.tcC1 = 0;
-            data.tcC2 = 0;
-            data.tcC3 = 0;
-            data.tcT0 = 0;
-            data.tcT1 = 0;
-            data.tcT2 = 0;
-        }
-    }
-
-    if (settings.flags.ResetTempCorr)
-        data.dT = 0;
-
-    auto buff = data.toVector();
-
-    if (settings.flags.ResetCalibration)
-    {
-        std::fill(buff.begin() + 26, buff.end(), 0);
-        clearCalibrationFields(data);
-    }
-    if (ShouldUseModernWrite())
-        modbus.WriteMultiple(1514, buff);
-    else
-        StartLegacyWriteAllData(std::nullopt);
+    writeplanner::ApplyPrimarySettings(data, settings);
+    const auto command = writeplanner::MakePrimarySettingsCommand(data, settings);
+    DispatchConfigWrite(command, std::nullopt);
 }
 
 void SgitemProtocol::Connect(uint8_t slaveAddr)
@@ -1113,16 +739,9 @@ void SgitemProtocol::Connect(uint8_t slaveAddr)
     if (!BeginOperation()) return;
 
     this->slaveAddr = slaveAddr;
-    _notconnected = false;
-    modernRequested = true;
-    connectInProgress = true;
-    legacyProbeInProgress = false;
-    StopLegacyWriteVerify();
-    hasFreshReadData = false;
-    hasFreshLegacyRawPayload = false;
-    legacyRawPayload.clear();
-    freshReadAddr = 0;
-    freshReadCodec = nullptr;
+    sessionState.StartConnect();
+    legacyWriteFlow.Reset(legacy);
+    ResetFreshReadState();
     modbus.Handshake(slaveAddr);
 }
 
@@ -1134,9 +753,12 @@ void SgitemProtocol::SetLegacyFallbackEnabled(bool enabled)
 void SgitemProtocol::GetData()
 {
     if (!BeginOperation()) return;
-    readInProgress = true;
-    BuildReadProbeOrder();
-    if (!StartReadProbeAt(0))
+    readCycle.Begin(BuildReadCandidates(),
+                    codec,
+                    sessionState.LegacyConnected(),
+                    sessionState.ModernConnected(),
+                    legacyFallbackEnabled);
+    if (!StartReadCandidate(readCycle.StartFirst()))
     {
         EndOperation();
         emit ReadFinished(false);
@@ -1148,28 +770,26 @@ void SgitemProtocol::SendData(const domain::SgitemData& data)
     if (!BeginWriteOperation())
         return;
 
-    if (ShouldUseModernWrite())
-        modbus.WriteMultiple(1514, data.toVector());
-    else
-        StartLegacyWriteAllData(slaveAddr);
+    const auto command = writeplanner::MakeFullWriteCommand(data);
+    DispatchConfigWrite(command, slaveAddr);
 }
 
 domain::DeviceState SgitemProtocol::GetState()
 {
     domain::DeviceState state;
 
-    if (modernConnected)
+    if (sessionState.ModernConnected())
         state.NoError = (modbus.Error() == NoError);
-    else if (legacyConnected)
+    else if (sessionState.LegacyConnected())
         state.NoError = (legacy.Error() == LegacyNoError);
-    else if (readInProgress && IsActiveReadProbeModern())
+    else if (readCycle.InProgress() && IsActiveReadProbeModern())
         state.NoError = (modbus.Error() == NoError);
-    else if (readInProgress && IsActiveReadProbeLegacy())
+    else if (readCycle.InProgress() && IsActiveReadProbeLegacy())
         state.NoError = (legacy.Error() == LegacyNoError);
     else
         state.NoError = false;
 
-    state.Connected = !_notconnected && (modernConnected || legacyConnected);
+    state.Connected = sessionState.Connected();
     state.Busy = isBusy;
     state.lastWriteResult = lastWriteResult;
     return state;
@@ -1182,37 +802,35 @@ int SgitemProtocol::GetGasType()
 
 bool SgitemProtocol::IsModern()
 {
-    const auto* descriptor = CurrentProtocolDescriptor();
-    return descriptor != nullptr && descriptor->activeProtocol == device::ActiveProtocol::Modern;
+    const auto* handler = CurrentProtocolHandler();
+    return handler != nullptr && handler->ActiveProtocol() == device::ActiveProtocol::Modern;
 }
 
 device::ActiveProtocol SgitemProtocol::Protocol() const
 {
-    if (_notconnected || (!modernConnected && !legacyConnected))
+    if (sessionState.ActiveProtocol() == device::ActiveProtocol::Unknown || sessionState.NotConnected())
         return device::ActiveProtocol::Unknown;
-
-    const auto* descriptor = CurrentProtocolDescriptor();
-    return (descriptor != nullptr) ? descriptor->activeProtocol : device::ActiveProtocol::Unknown;
+    return sessionState.ActiveProtocol();
 }
 
 QString SgitemProtocol::ProtocolName() const
 {
-    const auto* descriptor = CurrentProtocolDescriptor();
-    return (descriptor != nullptr && descriptor->codec != nullptr)
-        ? descriptor->codec->Name()
+    const auto* handler = CurrentProtocolHandler();
+    return (handler != nullptr)
+        ? handler->Codec().Name()
         : QString("UNKNOWN");
 }
 
 bool SgitemProtocol::IsDeprecatedProtocol() const
 {
-    const auto* descriptor = CurrentProtocolDescriptor();
-    return descriptor != nullptr && descriptor->deprecated;
+    const auto* handler = CurrentProtocolHandler();
+    return handler != nullptr && handler->IsDeprecated();
 }
 
 device::DeviceCapabilities SgitemProtocol::Capabilities() const
 {
-    const auto* descriptor = CurrentProtocolDescriptor();
-    return (descriptor != nullptr) ? descriptor->capabilities : device::DeviceCapabilities{};
+    const auto* handler = CurrentProtocolHandler();
+    return (handler != nullptr) ? handler->Capabilities() : device::DeviceCapabilities{};
 }
 
 void SgitemProtocol::Disconnect()
@@ -1226,20 +844,10 @@ void SgitemProtocol::Disconnect()
         legacy.Abort();
         EndOperation();
 
-        _notconnected = true;
-        modernConnected = false;
-        legacyConnected = false;
-        connectInProgress = false;
-        legacyProbeInProgress = false;
-        StopLegacyWriteVerify();
-        pendingLegacyWriteOp = LegacyWriteOp::None;
-        modernRequested = false;
+        sessionState.ResetForDisconnect();
+        legacyWriteFlow.Reset(legacy);
         lastWriteResult = domain::DeviceOpResult::Unknown;
-        hasFreshReadData = false;
-        hasFreshLegacyRawPayload = false;
-        legacyRawPayload.clear();
-        freshReadAddr = 0;
-        freshReadCodec = nullptr;
+        ResetFreshReadState();
     }
 }
 } // namespace protocol

@@ -216,6 +216,9 @@ MainWindow::MainWindow(QWidget *parent) :
     for (int i = 0; i < kDeviceSessionCount; i++)
         sgitemArr.push_back(std::make_unique<device::ThreadedDeviceSession>(*deviceBackend, i));
     noReplyRows.fill(false, kWorkDeviceCount);
+    stalePollingRows.fill(false, kWorkDeviceCount);
+    preservedPollingRowVisuals.fill(false, kWorkDeviceCount);
+    preservedPollingRowStates.resize(kWorkDeviceCount);
     pollingProbeScheduler.ResetAll();
 
     pollTimer = new QTimer(this);
@@ -436,11 +439,15 @@ std::optional<int> MainWindow::resolveTableRowFromContextMenuPos(QTableWidget* t
     if (table == nullptr)
         return std::nullopt;
 
-    auto* item = table->itemAt(pos);
-    if (item == nullptr)
-        return std::nullopt;
+    int row = table->rowAt(pos.y());
+    if (row < 0)
+    {
+        auto* item = table->itemAt(pos);
+        if (item == nullptr)
+            return std::nullopt;
+        row = item->row();
+    }
 
-    const int row = item->row();
     if (row < 0 || row >= static_cast<int>(sgitemArr.size()))
         return std::nullopt;
 
@@ -1791,6 +1798,8 @@ void MainWindow::setRowExcluded(int row, bool exclude)
     if (exclude == alreadyExcluded)
         return;
 
+    clearPollingRowStale(row);
+
     if (exclude)
     {
         if (!excluded.contains(row))
@@ -1931,6 +1940,7 @@ void MainWindow::applyCalibrationSelectionHeaderHighlight()
         excluded,
         palette().color(QPalette::WindowText),
         palette().color(QPalette::Base),
+        ::ui::theme::kRequest,
         ::ui::theme::kRequest);
 }
 
@@ -1979,6 +1989,110 @@ void MainWindow::setNoReplyRowFlag(int row, bool noReply)
 {
     if (row >= 0 && row < noReplyRows.size())
         noReplyRows[row] = noReply;
+}
+
+app::ui::models::DeviceUiState MainWindow::currentRowVisualState(int row) const
+{
+    app::ui::models::DeviceUiState state;
+    if (row < 0)
+        return state;
+
+    state.excluded = excluded.contains(row);
+    state.noReply = (row < noReplyRows.size()) ? noReplyRows[row] : false;
+    state.stale = (row < stalePollingRows.size()) ? stalePollingRows[row] : false;
+    if (row < static_cast<int>(sgitemArr.size()))
+    {
+        state.connected = sgitemArr.at(row)->GetState().Connected;
+        state.deprecatedProtocol = sgitemArr.at(row)->IsDeprecatedProtocol();
+    }
+    return state;
+}
+
+bool MainWindow::pollingRowHasVisibleData(int row) const
+{
+    if (row < 0)
+        return false;
+
+    auto tableRowHasData = [row](const QTableWidget* table) {
+        if (table == nullptr || row >= table->rowCount())
+            return false;
+
+        for (int column = 0; column < table->columnCount(); ++column)
+        {
+            const auto* item = table->item(row, column);
+            if (item != nullptr && !item->text().trimmed().isEmpty())
+                return true;
+        }
+        return false;
+    };
+
+    return tableRowHasData(ui->workModeTableWidget) || tableRowHasData(ui->calibrationTableWidget);
+}
+
+void MainWindow::markPollingRowsStaleForActiveRange()
+{
+    const int activeCount = activePollDeviceCount();
+    for (int row = 0; row < stalePollingRows.size(); ++row)
+    {
+        if (row < activeCount)
+            markPollingRowStale(row);
+        else
+            stalePollingRows[row] = false;
+    }
+}
+
+void MainWindow::markPollingRowStale(int row)
+{
+    if (row < 0 || row >= stalePollingRows.size())
+        return;
+    stalePollingRows[row] = !excluded.contains(row) && pollingRowHasVisibleData(row);
+}
+
+void MainWindow::clearPollingRowStale(int row)
+{
+    if (row >= 0 && row < stalePollingRows.size())
+        stalePollingRows[row] = false;
+}
+
+void MainWindow::clearAllPollingRowsStale()
+{
+    stalePollingRows.fill(false);
+}
+
+void MainWindow::preservePollingVisualState(int row)
+{
+    if (row < 0 || row >= preservedPollingRowVisuals.size())
+        return;
+
+    preservedPollingRowStates[row] = currentRowVisualState(row);
+    preservedPollingRowVisuals[row] = true;
+}
+
+void MainWindow::preservePollingVisualStateForActiveRange()
+{
+    const int activeCount = activePollDeviceCount();
+    for (int row = 0; row < activeCount && row < preservedPollingRowVisuals.size(); ++row)
+    {
+        if (excluded.contains(row))
+            continue;
+        preservePollingVisualState(row);
+    }
+}
+
+void MainWindow::clearPreservedPollingVisualState(int row)
+{
+    if (row < 0 || row >= preservedPollingRowVisuals.size())
+        return;
+
+    preservedPollingRowVisuals[row] = false;
+    preservedPollingRowStates[row] = app::ui::models::DeviceUiState{};
+}
+
+void MainWindow::clearAllPreservedPollingVisualState()
+{
+    preservedPollingRowVisuals.fill(false);
+    for (auto& state : preservedPollingRowStates)
+        state = app::ui::models::DeviceUiState{};
 }
 
 void MainWindow::ensureSignalColumn()
@@ -2641,6 +2755,19 @@ void MainWindow::workOrCalibTableDoubleClicked(int row, int column)
 
 void MainWindow::resetDeviceMenu(uint addr)
 {
+    operationQueue.Clear();
+    workflow.currentMode = app::workflow::Mode::SendRequestData;
+    workflow.resetWaitConnectState();
+    pollingController.Reset();
+    const int row = static_cast<int>(addr) - pollBaseAddressCurrent;
+    clearPreservedPollingVisualState(row);
+    markPollingRowStale(row);
+    redrawAllPollingTables();
+    if (row >= 0)
+    {
+        updateSignalCell(ui->workModeTableWidget, row, static_cast<int>(addr));
+        updateSignalCell(ui->calibrationTableWidget, row, static_cast<int>(addr));
+    }
     const int operationId = allocateUiOperationId();
     enqueueOperation(app::workflow::Mode::ResetDevice, addr, operationId);
     progresswindow* _loading = new progresswindow("Сброс датчиков", 1, operationId, this);
@@ -2722,6 +2849,8 @@ void MainWindow::handlePollingDataSuccess(int tabIndex,
                                           bool deprecatedProtocol)
 {
     const int absoluteAddr = baseAddr + index;
+    clearPollingRowStale(index);
+    clearPreservedPollingVisualState(index);
     markPollingAddrSuccess(absoluteAddr);
     recordPollSuccess(absoluteAddr);
     app::ui::presenters::PollingViewPresenter::SuccessContext context{
@@ -2819,9 +2948,12 @@ void MainWindow::handleResetAllDevicesMode()
     operationQueue.Clear();
     pollingController.Reset();
     workflow.currentMode = app::workflow::Mode::SendRequestData;
-    workflow.pollIndex = 0;
     workflow.resetWaitConnectState();
     statusBarCoordinator.SetQuery("Широковещательный сброс датчиков");
+    clearAllPreservedPollingVisualState();
+    markPollingRowsStaleForActiveRange();
+    redrawAllPollingTables();
+    refreshSignalCellsForCurrentRange();
 
     for (auto& sgitem : sgitemArr)
         sgitem->Disconnect();
@@ -2842,6 +2974,8 @@ void MainWindow::handleResetAllDevicesMode()
 void MainWindow::handlePollingNoReply(int baseAddr, QTableWidget* table, int index)
 {
     const int absoluteAddr = baseAddr + index;
+    clearPollingRowStale(index);
+    clearPreservedPollingVisualState(index);
     markPollingAddrNoReply(absoluteAddr);
     recordPollError(absoluteAddr);
     app::ui::presenters::PollingViewPresenter::NoReplyContext context{
@@ -2878,17 +3012,15 @@ MainWindow::makePollingRowStyleContext(QTableWidget* table)
         table,
         workflow.pollIndex,
         [this](int index) {
-            app::ui::models::DeviceUiState state;
-            if (index < 0)
-                return state;
-            state.excluded = excluded.contains(index);
-            state.noReply = (index < noReplyRows.size()) ? noReplyRows[index] : false;
-            if (index < static_cast<int>(sgitemArr.size()))
+            if (index >= 0 &&
+                index < preservedPollingRowVisuals.size() &&
+                preservedPollingRowVisuals[index])
             {
-                state.connected = sgitemArr.at(index)->GetState().Connected;
-                state.deprecatedProtocol = sgitemArr.at(index)->IsDeprecatedProtocol();
+                auto state = preservedPollingRowStates[index];
+                state.excluded = excluded.contains(index);
+                return state;
             }
-            return state;
+            return currentRowVisualState(index);
         }
     };
 }
@@ -3105,7 +3237,6 @@ void MainWindow::tabChanged(int index)
         kDedicatedDeviceSessionIndex,
         kPollDriverTickMs,
         workflow.pollIndex,
-        noReplyRows,
         [this](int sessionIndex) {
             if (sessionIndex >= 0 && sessionIndex < static_cast<int>(sgitemArr.size()))
                 sgitemArr.at(sessionIndex)->Disconnect();
@@ -3121,9 +3252,10 @@ void MainWindow::tabChanged(int index)
         [this]() { pollingController.Reset(); },
         [this]() { workflow.currentMode = app::workflow::Mode::SendRequestData; },
         [this](int intervalMs) { pollTimer->start(intervalMs); },
-        [this](QTableWidget* table) {
-            for (int row = 0; row < table->rowCount(); ++row)
-                pollingRowStylePresenter.ClearRow(table, row);
+        [this]() {
+            markPollingRowsStaleForActiveRange();
+            redrawAllPollingTables();
+            refreshSignalCellsForCurrentRange();
         },
         [this](int tabIndex, QTableWidget* table) {
             workflow.primePollingWarmupBudgets(activePollDeviceCount());
@@ -3169,6 +3301,8 @@ void MainWindow::addrSpinChanged2(int value)
 void MainWindow::addrSpinChanged(int value)
 {
     pollBaseAddressCurrent = value;
+    clearAllPollingRowsStale();
+    clearAllPreservedPollingVisualState();
 
     for(auto& sgitem : sgitemArr)
         sgitem->Disconnect();
@@ -3863,6 +3997,8 @@ void MainWindow::startButton()
             resetPollingStats();
             resetSignalStats();
             noReplyRows.fill(false);
+            clearAllPollingRowsStale();
+            clearAllPreservedPollingVisualState();
             pollingProbeScheduler.ResetAll();
             ui->actionResetDevices->setVisible(true);
             ui->actionSettings->setEnabled(false);
@@ -3928,6 +4064,8 @@ void MainWindow::startButton()
         pollingController.Reset();
         resetSignalStats();
         noReplyRows.fill(false);
+        clearAllPollingRowsStale();
+        clearAllPreservedPollingVisualState();
         pollingProbeScheduler.ResetAll();
         refreshSignalCellsForCurrentRange();
         releaseExclusiveWriteWindow();
@@ -3995,11 +4133,9 @@ void MainWindow::processBroadcastResetProgress()
     if (!transportIdle && nowMs < broadcastResetIdleDeadlineMs)
         return;
 
-    noReplyRows.fill(false);
     pollingProbeScheduler.ResetAll();
     workflow.primePollingWarmupBudgets(broadcastResetActiveDeviceCount);
     resetSignalStats();
-    refreshSignalCellsForCurrentRange();
     emitDataSentForCurrentOperation("Широковещательный сброс всех датчиков", true);
     emitEndDataSendingForCurrentOperation();
 

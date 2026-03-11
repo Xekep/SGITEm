@@ -19,15 +19,23 @@ constexpr int kWriteBarrierReleaseIdleChecks = 3;
 constexpr int kWriteBarrierDrainStepMs = 20;
 constexpr int kWriteBarrierQuietWindowMs = 120;
 constexpr int kWriteBarrierDrainMaxMs = 1200;
+constexpr int kWriteBarrierFinalDrainMaxReads = 8;
 constexpr int kBroadcastResetRepeats = 3;
 constexpr int kBroadcastResetGapMs = 40;
 constexpr int kBroadcastWriteFlushMs = 120;
+constexpr int kWorkerShutdownWaitMs = 1000;
+constexpr int kWorkerTerminateWaitMs = 500;
 
 using ProtocolSession = protocol::SgitemProtocol;
 
 class DeviceBackendWorker final : public QObject
 {
 public:
+    void RequestStop()
+    {
+        stopRequested.store(true, std::memory_order_release);
+    }
+
     void EnsureInitialized(int minSessionCount = 1)
     {
         if (!serial)
@@ -47,6 +55,7 @@ public:
     bool OpenPort(const QString& portName, uint baudRate)
     {
         EnsureInitialized();
+        stopRequested.store(false, std::memory_order_release);
         if (serial->IsOpen())
             return true;
         return serial->Open(portName, baudRate);
@@ -60,6 +69,7 @@ public:
 
     void ClosePort()
     {
+        RequestStop();
         if (!serial)
             return;
         if (serial->IsOpen())
@@ -211,28 +221,39 @@ public:
     {
         UpdateWriteBarrier();
         EnsureInitialized();
+        if (stopRequested.load(std::memory_order_acquire))
+            return;
 
         for (auto& session : sessions)
         {
+            if (stopRequested.load(std::memory_order_acquire))
+                return;
             if (session != nullptr)
                 session->Disconnect();
         }
         DrainTransportQuietWindow();
+        if (stopRequested.load(std::memory_order_acquire))
+            return;
 
         if (serial && serial->IsOpen())
         {
             for (int i = 0; i < kBroadcastResetRepeats; ++i)
             {
+                if (stopRequested.load(std::memory_order_acquire))
+                    return;
                 ProtocolSession::ResetDeviceBroadcast(*serial);
                 serial->WaitForBytesWritten(kBroadcastWriteFlushMs);
+                if (stopRequested.load(std::memory_order_acquire))
+                    return;
                 if (i + 1 < kBroadcastResetRepeats)
-                    QThread::msleep(kBroadcastResetGapMs);
+                    SleepInterruptible(kBroadcastResetGapMs);
             }
         }
     }
 
     void Shutdown()
     {
+        RequestStop();
         writeBarrierActive = false;
         writeBarrierOwner = -1;
         writeBarrierIdleChecks = 0;
@@ -285,7 +306,8 @@ private:
 
         int quietElapsed = 0;
         int totalElapsed = 0;
-        while (totalElapsed < kWriteBarrierDrainMaxMs)
+        while (totalElapsed < kWriteBarrierDrainMaxMs &&
+               !stopRequested.load(std::memory_order_acquire))
         {
             const QByteArray pending = serial->ReadAll();
             if (pending.isEmpty())
@@ -296,12 +318,29 @@ private:
             if (quietElapsed >= kWriteBarrierQuietWindowMs)
                 break;
 
-            QThread::msleep(kWriteBarrierDrainStepMs);
+            SleepInterruptible(kWriteBarrierDrainStepMs);
             totalElapsed += kWriteBarrierDrainStepMs;
         }
 
-        while (!serial->ReadAll().isEmpty())
+        int trailingDrainReads = 0;
+        while (trailingDrainReads < kWriteBarrierFinalDrainMaxReads &&
+               !stopRequested.load(std::memory_order_acquire))
         {
+            if (serial->ReadAll().isEmpty())
+                break;
+            ++trailingDrainReads;
+            SleepInterruptible(kWriteBarrierDrainStepMs);
+        }
+    }
+
+    void SleepInterruptible(int totalMs)
+    {
+        int elapsed = 0;
+        while (elapsed < totalMs && !stopRequested.load(std::memory_order_acquire))
+        {
+            const int step = std::min(kWriteBarrierDrainStepMs, totalMs - elapsed);
+            QThread::msleep(static_cast<unsigned long>(step));
+            elapsed += step;
         }
     }
 
@@ -391,6 +430,7 @@ private:
     bool writeBarrierActive = false;
     int writeBarrierOwner = -1;
     int writeBarrierIdleChecks = 0;
+    std::atomic_bool stopRequested{false};
 };
 
 DeviceBackendWorker* Impl(QObject* worker)
@@ -410,9 +450,20 @@ DeviceBackend::DeviceBackend(QObject* parent)
 
 DeviceBackend::~DeviceBackend()
 {
-    Invoke([this]() { Impl(worker)->Shutdown(); });
+    if (worker != nullptr)
+    {
+        Impl(worker)->RequestStop();
+        QMetaObject::invokeMethod(worker, [this]() { Impl(worker)->Shutdown(); }, Qt::QueuedConnection);
+    }
+
     workerThread.quit();
-    workerThread.wait();
+    if (!workerThread.wait(kWorkerShutdownWaitMs))
+    {
+        qWarning() << "DeviceBackend worker did not stop in time; terminating thread";
+        workerThread.requestInterruption();
+        workerThread.terminate();
+        workerThread.wait(kWorkerTerminateWaitMs);
+    }
 }
 
 void DeviceBackend::EnsureSnapshotIndex(int index)
@@ -728,7 +779,7 @@ bool DeviceBackend::IsTransportIdle(int sessionCount)
 
 void DeviceBackend::ResetDeviceBroadcast()
 {
-    Invoke([this]() { Impl(worker)->ResetDeviceBroadcast(); });
+    InvokeAsync([this]() { Impl(worker)->ResetDeviceBroadcast(); });
 }
 } // namespace device
 

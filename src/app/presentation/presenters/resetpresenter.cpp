@@ -9,7 +9,8 @@ void ResetPresenter::TickResetDevice(ResetDeviceContext& context) const
         context.onDataSent("Ошибка сброса датчика " + QString::number(context.workflow.deviceAddr), false);
         context.onEndSending();
         context.workflow.resetResetStates();
-        context.workflow.resumePollingFromStart();
+        context.workflow.resetWaitConnectState();
+        context.workflow.resumePolling();
     };
 
     if (index < 0 || index >= context.sessionCount)
@@ -48,7 +49,8 @@ void ResetPresenter::TickResetDevice(ResetDeviceContext& context) const
     context.onDataSent("Сброс датчика " + QString::number(context.workflow.deviceAddr), true);
     context.onEndSending();
     context.workflow.resetResetStates();
-    context.workflow.resumePollingFromStart();
+    context.workflow.resetWaitConnectState();
+    context.workflow.resumePolling();
 }
 
 void ResetPresenter::TickResetCalibration(ResetCalibrationContext& context) const

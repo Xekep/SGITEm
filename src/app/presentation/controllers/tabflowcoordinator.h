@@ -20,7 +20,6 @@ public:
         int dedicatedSessionIndex = 0;
         int pollTimerTickMs = 0;
         int& pollIndex;
-        QVector<bool>& noReplyRows;
 
         std::function<void(int)> disconnectSessionByIndex;
         std::function<QTableWidget*(int)> tableForTab;
@@ -28,7 +27,7 @@ public:
         std::function<void()> resetPollingController;
         std::function<void()> setSendRequestMode;
         std::function<void(int)> startPollTimer;
-        std::function<void(QTableWidget*)> clearPollingTable;
+        std::function<void()> onPollingRestartFromNonPolling;
         std::function<void(int, QTableWidget*)> onPollingTabEntered;
         std::function<void(int)> onNonPollingTabEntered;
     };

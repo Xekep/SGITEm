@@ -67,6 +67,7 @@
 #include "app/presentation/presenters/primarysettingswritepresenter.h"
 #include "app/presentation/presenters/primarysettingsvalidationpresenter.h"
 #include "app/presentation/presenters/pollingheaderhighlightpresenter.h"
+#include "app/presentation/models/deviceuistate.h"
 
 enum GasType                    { Methane, CarbonMonoxide };
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
@@ -297,6 +298,16 @@ private:
     device::DeviceCapabilities sessionCapabilitiesAt(int index);
     bool sessionIsDeprecatedProtocolAt(int index);
     void setNoReplyRowFlag(int row, bool noReply);
+    app::ui::models::DeviceUiState currentRowVisualState(int row) const;
+    bool pollingRowHasVisibleData(int row) const;
+    void markPollingRowsStaleForActiveRange();
+    void markPollingRowStale(int row);
+    void clearPollingRowStale(int row);
+    void clearAllPollingRowsStale();
+    void preservePollingVisualState(int row);
+    void preservePollingVisualStateForActiveRange();
+    void clearPreservedPollingVisualState(int row);
+    void clearAllPreservedPollingVisualState();
     void ensureSignalColumn();
     int signalColumnForTable(const QTableWidget* table) const;
     void recordPollRequestIssued(int absoluteAddr);
@@ -399,6 +410,9 @@ private:
     qint64 broadcastResetResumeAtMs = 0;
     qint64 signalTooltipLastRefreshMs = 0;
     int broadcastResetActiveDeviceCount = 0;
+    QVector<bool> stalePollingRows;
+    QVector<bool> preservedPollingRowVisuals;
+    QVector<app::ui::models::DeviceUiState> preservedPollingRowStates;
 };
 } // namespace app::ui
 

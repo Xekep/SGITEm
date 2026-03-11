@@ -29,6 +29,7 @@ public:
     void resetWorkflowState();
     void advancePollIndex(const QVector<int>& excluded, int maxIndex);
     void normalizePollIndex(int maxIndex);
+    void resumePolling();
     void resumePollingFromStart();
 };
 } // namespace app::workflow

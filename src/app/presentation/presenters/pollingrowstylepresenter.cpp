@@ -75,7 +75,9 @@ void PollingRowStylePresenter::RedrawRows(const RedrawContext& context) const
         const app::ui::models::DeviceUiState state =
             context.deviceStateAt ? context.deviceStateAt(row) : app::ui::models::DeviceUiState{};
         QColor color = state.excluded ? ::ui::theme::kDisabled : ::ui::theme::kNormal;
-        if (!state.excluded && state.noReply)
+        if (!state.excluded && state.stale)
+            color = ::ui::theme::kStaleDataMark;
+        else if (!state.excluded && state.noReply)
             color = ::ui::theme::kNoReply;
         else if (!state.excluded && state.connected && state.deprecatedProtocol)
             color = ::ui::theme::kLegacyMark;

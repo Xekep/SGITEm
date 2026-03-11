@@ -10,6 +10,13 @@
 #include <vector>
 #include "protocol/modbusprotocol.h"
 #include "protocol/legacyprotocol.h"
+#include "protocol/legacywriteflow.h"
+#include "protocol/legacywritehelpers.h"
+#include "protocol/protocolhandler.h"
+#include "protocol/protocolreadcycle.h"
+#include "protocol/protocolsessionstate.h"
+#include "protocol/protocoltransport.h"
+#include "protocol/sgitemwriteplanner.h"
 #include "protocol/protocolcodec.h"
 #include "domain/sgitem.h"
 #include "device/devicesnapshot.h"
@@ -17,12 +24,6 @@
 
 namespace protocol
 {
-enum class TransportChannel
-{
-    ModernBus,
-    LegacyBus
-};
-
 class SgitemProtocol : public QObject
 {
     Q_OBJECT
@@ -60,28 +61,15 @@ public:
     void SetLegacyFallbackEnabled(bool enabled);
 
 private:
-    enum class LegacyWriteOp
+    struct FreshReadState
     {
-        None,
-        WriteAllData,
-        ResetCalibration,
-        TempCorr
-    };
-
-    struct ProtocolDescriptor
-    {
+        bool hasData = false;
+        bool hasLegacyRawPayload = false;
+        QByteArray legacyRawPayload;
+        uint8_t addr = 0;
         const IProtocolCodec* codec = nullptr;
-        TransportChannel channel = TransportChannel::ModernBus;
-        device::ActiveProtocol activeProtocol = device::ActiveProtocol::Unknown;
-        bool deprecated = false;
-        int priority = 0;
-        device::DeviceCapabilities capabilities{};
-        void (SgitemProtocol::*startRead)() = nullptr;
-    };
 
-    struct ReadProbe
-    {
-        const ProtocolDescriptor* descriptor = nullptr;
+        void Reset();
     };
 
     ModbusProtocol modbus;
@@ -93,62 +81,39 @@ private:
     domain::SgitemData data;
     bool isBusy = false;
     device::Port* port = nullptr;
-    bool _notconnected = false;
-    bool modernRequested = true;
-    bool modernConnected = false;
-    bool legacyConnected = false;
+    ProtocolSessionState sessionState;
     domain::DeviceOpResult lastWriteResult = domain::DeviceOpResult::Unknown;
-    bool hasFreshReadData = false;
-    bool hasFreshLegacyRawPayload = false;
-    QByteArray legacyRawPayload;
-    uint8_t freshReadAddr = 0;
-    const IProtocolCodec* freshReadCodec = nullptr;
-    bool connectInProgress = false;
-    bool legacyProbeInProgress = false;
-    bool legacyWriteVerifyPending = false;
-    int legacyWriteVerifyAttempt = 0;
-    bool legacyVerifyReadTimeoutOverridden = false;
-    int legacyWriteVerifyGraceMs = 0;
-    int legacyWriteVerifyMaxAttempts = 0;
-    uint legacyWriteVerifyReadTimeoutMs = LegacyProtocol::kDefaultReadTimeoutMs;
-    LegacyWriteOp pendingLegacyWriteOp = LegacyWriteOp::None;
-    bool readInProgress = false;
+    FreshReadState freshRead;
+    LegacyWriteFlow legacyWriteFlow;
     bool legacyFallbackEnabled = true;
-    std::array<ReadProbe, 4> readProbeOrder{};
-    int readProbeCount = 0;
-    int readProbeIndex = -1;
+    ProtocolReadCycle readCycle;
     ModernProtocolCodec modernCodec;
     LegacyProtocolCodec legacyCodec;
     const IProtocolCodec* codec = &modernCodec;
-    std::vector<ProtocolDescriptor> protocols;
+    std::vector<std::unique_ptr<IProtocolHandler>> protocolHandlers;
 
     bool BeginOperation();
     void EndOperation();
-    void RegisterProtocol(const ProtocolDescriptor& descriptor);
-    void StartReadModern();
-    void StartReadLegacy();
-    void BuildReadProbeOrder();
-    std::vector<const ProtocolDescriptor*> BuildReadChain() const;
-    bool StartReadProbeAt(int index);
-    bool StartNextReadProbe();
+    std::vector<ProtocolReadCycle::Candidate> BuildReadCandidates() const;
+    bool StartReadCandidate(const ProtocolReadCycle::Candidate* candidate);
     bool IsActiveReadProbeModern() const;
     bool IsActiveReadProbeLegacy() const;
-    const ProtocolDescriptor* FindProtocolDescriptor(const IProtocolCodec* targetCodec) const;
-    const ProtocolDescriptor* CurrentProtocolDescriptor() const;
-    TransportChannel ResolveWriteChannel() const;
-    bool ShouldUseModernWrite() const;
-    bool RequiresModernForWrite();
+    const IProtocolHandler* FindProtocolHandler(const IProtocolCodec* targetCodec) const;
+    const IProtocolHandler* FindProtocolHandler(TransportChannel channel) const;
+    const IProtocolHandler* CurrentProtocolHandler() const;
+    const IProtocolHandler* ResolveWriteHandler() const;
     bool BeginWriteOperation();
     bool EnsureConnectedForWrite();
     bool EnsureLegacyWriteDataReady();
-    void StartLegacyWriteAllData(std::optional<uint8_t> forcedNetAddr);
-    void StartLegacyTempCorrWrite();
+    void ResetFreshReadState();
+    void MarkFreshRead(const IProtocolCodec* readCodec, uint8_t addr);
+    void MarkModernReadSuccess();
+    void MarkLegacyReadSuccess();
     QByteArray BuildLegacyPayload(std::optional<uint8_t> forcedNetAddr = std::nullopt) const;
+    bool DispatchWrite(const ProtocolWriteRequest& request);
+    bool DispatchConfigWrite(const writeplanner::ModernWriteCommand& modernCommand,
+                             std::optional<uint8_t> forcedNetAddr);
     void EmitWriteFailure();
-    void StartLegacyWriteVerify();
-    void StopLegacyWriteVerify();
-    void QueueLegacyWriteVerifyRead();
-    void ConfigureLegacyWriteVerify();
 
 private slots:
     void ModbusReadFinished();

@@ -83,9 +83,14 @@ void WorkflowController::normalizePollIndex(int maxIndex)
         pollIndex = 0;
 }
 
-void WorkflowController::resumePollingFromStart()
+void WorkflowController::resumePolling()
 {
     currentMode = Mode::SendRequestData;
+}
+
+void WorkflowController::resumePollingFromStart()
+{
+    resumePolling();
     pollIndex = 0;
 }
 } // namespace app::workflow

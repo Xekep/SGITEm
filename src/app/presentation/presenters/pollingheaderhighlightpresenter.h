@@ -17,6 +17,7 @@ public:
                const QVector<int>& excludedRows,
                const QColor& invertedBackground,
                const QColor& invertedForeground,
+               const QColor& activePollBackground,
                const QColor& activePollForeground) const;
 };
 } // namespace app::ui::presenters

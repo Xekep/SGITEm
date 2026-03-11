@@ -45,9 +45,8 @@ void TabFlowCoordinator::HandleTabChanged(Context& context) const
 
     if (!switchingBetweenPollingTabs)
     {
-        context.noReplyRows.fill(false);
-        if (context.clearPollingTable)
-            context.clearPollingTable(table);
+        if (context.onPollingRestartFromNonPolling)
+            context.onPollingRestartFromNonPolling();
         context.pollIndex = 0;
     }
 

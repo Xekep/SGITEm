@@ -10,6 +10,7 @@ void PollingHeaderHighlightPresenter::Apply(QTableWidget* table,
                                             const QVector<int>& excludedRows,
                                             const QColor& invertedBackground,
                                             const QColor& invertedForeground,
+                                            const QColor& activePollBackground,
                                             const QColor& activePollForeground) const
 {
     if (table == nullptr)
@@ -30,15 +31,15 @@ void PollingHeaderHighlightPresenter::Apply(QTableWidget* table,
 
         const bool isSelected = selectionModel != nullptr &&
                                 selectionModel->isRowSelected(row, QModelIndex());
+        const bool isActivePollRow = hasActivePollRow && row == activePollRow;
         if (invertHeaders && isSelected)
         {
             headerItem->setBackground(QBrush(invertedBackground));
-            const bool isActivePollRow = hasActivePollRow && row == activePollRow;
             headerItem->setForeground(QBrush(isActivePollRow ? activePollForeground : invertedForeground));
         }
         else
         {
-            headerItem->setBackground(QBrush());
+            headerItem->setBackground(isActivePollRow ? QBrush(activePollBackground) : QBrush());
             headerItem->setForeground(QBrush());
         }
     }

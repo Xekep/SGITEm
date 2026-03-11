@@ -114,6 +114,12 @@ set(SGITEM_SOURCES
     protocol/modbusencrypt.cpp
     protocol/modbusprotocol.cpp
     protocol/legacyprotocol.cpp
+    protocol/legacywriteflow.cpp
+    protocol/legacywritehelpers.cpp
+    protocol/protocolhandler.cpp
+    protocol/protocolreadcycle.cpp
+    protocol/protocolsessionstate.cpp
+    protocol/sgitemwriteplanner.cpp
     protocol/tracelogutils.cpp
     app/ui/windows/aboutwindow.cpp
     app/ui/trend/trendwindow.cpp
@@ -194,6 +200,13 @@ set(SGITEM_HEADERS
     protocol/teacipher.h
     protocol/modbusprotocol.h
     protocol/legacyprotocol.h
+    protocol/legacywriteflow.h
+    protocol/legacywritehelpers.h
+    protocol/protocolhandler.h
+    protocol/protocolreadcycle.h
+    protocol/protocolsessionstate.h
+    protocol/protocoltransport.h
+    protocol/sgitemwriteplanner.h
     protocol/tracelogutils.h
     device/protocolinfo.h
     app/ui/windows/aboutwindow.h
@@ -300,6 +313,12 @@ set(COM_SMOKETEST_SOURCES
     protocol/modbusencrypt.cpp
     protocol/modbusprotocol.cpp
     protocol/legacyprotocol.cpp
+    protocol/legacywriteflow.cpp
+    protocol/legacywritehelpers.cpp
+    protocol/protocolhandler.cpp
+    protocol/protocolreadcycle.cpp
+    protocol/protocolsessionstate.cpp
+    protocol/sgitemwriteplanner.cpp
     protocol/tracelogutils.cpp
     protocol/protocolcodec.cpp
 )
