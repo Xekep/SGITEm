@@ -323,7 +323,7 @@ private:
     void updateSignalCell(QTableWidget* table, int row, int absoluteAddr);
     void refreshSignalTooltipsForCurrentRange();
     void refreshVisibleSignalTooltipAtCursor();
-    void refreshSignalCellsForCurrentRange();
+    void refreshSignalCellsForCurrentRange(bool preserveExcluded = false);
     void resetSignalStats();
     void applySignalStatsSettings();
     void consumeDeferredPollingAddr(int absoluteAddr);

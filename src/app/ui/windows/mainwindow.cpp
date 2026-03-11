@@ -2403,12 +2403,12 @@ void MainWindow::refreshVisibleSignalTooltipAtCursor()
     refreshForTable(ui->calibrationTableWidget);
 }
 
-void MainWindow::refreshSignalCellsForCurrentRange()
+void MainWindow::refreshSignalCellsForCurrentRange(bool preserveExcluded)
 {
     const int activeCount = activePollDeviceCount();
     const int baseAddr = pollBaseAddressCurrent;
 
-    const auto refreshForTable = [this, activeCount, baseAddr](QTableWidget* table) {
+    const auto refreshForTable = [this, activeCount, baseAddr, preserveExcluded](QTableWidget* table) {
         if (table == nullptr)
             return;
 
@@ -2434,6 +2434,8 @@ void MainWindow::refreshSignalCellsForCurrentRange()
             }
             else
             {
+                if (preserveExcluded && row < activeCount && excluded.contains(row))
+                    continue;
                 removeLinkQualityBarWidget(table, row, signalColumn);
                 item->setText(QString());
                 item->setToolTip(QString());
@@ -3077,7 +3079,7 @@ void MainWindow::handleResetAllDevicesMode()
     clearAllPreservedPollingVisualState();
     markPollingRowsStaleForActiveRange();
     redrawAllPollingTables();
-    refreshSignalCellsForCurrentRange();
+    refreshSignalCellsForCurrentRange(true);
 
     for (auto& sgitem : sgitemArr)
         sgitem->Disconnect();
