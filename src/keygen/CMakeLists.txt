@@ -7,6 +7,8 @@ set(KEYGEN_SOURCES
     mainwindow.cpp
     encrypt.cpp
     keygen.cpp
+    keygenconfig.cpp
+    keygensettingsdialog.cpp
     requester.cpp
 )
 
@@ -19,6 +21,8 @@ set(KEYGEN_HEADERS
     database.h
     encrypt.h
     keygen.h
+    keygenconfig.h
+    keygensettingsdialog.h
     requester.h
 )
 
@@ -42,8 +46,13 @@ set_target_properties(KeyGen PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
     LIBRARY_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
     ARCHIVE_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+    AUTOMOC OFF
     AUTOMOC_COMPILER_PREDEFINES OFF
 )
+
+if(MINGW)
+    target_compile_options(KeyGen PRIVATE -finput-charset=UTF-8 -fexec-charset=UTF-8)
+endif()
 
 target_include_directories(KeyGen PRIVATE
     ${CMAKE_SOURCE_DIR}

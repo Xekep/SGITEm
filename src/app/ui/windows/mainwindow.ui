@@ -1,9 +1,9 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
  <class>MainWindow</class>
  <widget class="QMainWindow" name="MainWindow">
   <property name="windowModality">
-   <enum>Qt::NonModal</enum>
+   <enum>Qt::WindowModality::NonModal</enum>
   </property>
   <property name="enabled">
    <bool>true</bool>
@@ -23,10 +23,10 @@
    </sizepolicy>
   </property>
   <property name="windowTitle">
-   <string />
+   <string/>
   </property>
   <property name="whatsThis">
-   <string />
+   <string/>
   </property>
   <property name="styleSheet">
    <string notr="true">QToolBar {
@@ -64,10 +64,10 @@
        </sizepolicy>
       </property>
       <property name="styleSheet">
-       <string notr="true" />
+       <string notr="true"/>
       </property>
       <property name="currentIndex">
-       <number>0</number>
+       <number>1</number>
       </property>
       <property name="documentMode">
        <bool>false</bool>
@@ -115,7 +115,7 @@
         </property>
         <layout class="QHBoxLayout" name="horizontalLayout_4">
          <property name="sizeConstraint">
-          <enum>QLayout::SetDefaultConstraint</enum>
+          <enum>QLayout::SizeConstraint::SetDefaultConstraint</enum>
          </property>
          <item>
           <widget class="QPushButton" name="readSettingsButton">
@@ -150,7 +150,7 @@
         </property>
         <layout class="QHBoxLayout" name="horizontalLayout_5">
          <property name="sizeConstraint">
-          <enum>QLayout::SetDefaultConstraint</enum>
+          <enum>QLayout::SizeConstraint::SetDefaultConstraint</enum>
          </property>
          <item>
           <widget class="QCheckBox" name="resetCheckBox">
@@ -162,7 +162,7 @@
          <item>
           <spacer name="horizontalSpacer">
            <property name="orientation">
-            <enum>Qt::Horizontal</enum>
+            <enum>Qt::Orientation::Horizontal</enum>
            </property>
            <property name="sizeHint" stdset="0">
             <size>
@@ -188,10 +188,10 @@
             </size>
            </property>
            <property name="alignment">
-            <set>Qt::AlignCenter</set>
+            <set>Qt::AlignmentFlag::AlignCenter</set>
            </property>
            <property name="buttonSymbols">
-            <enum>QAbstractSpinBox::NoButtons</enum>
+            <enum>QAbstractSpinBox::ButtonSymbols::NoButtons</enum>
            </property>
            <property name="minimum">
             <number>0</number>
@@ -236,27 +236,26 @@
         <property name="font">
          <font>
           <pointsize>12</pointsize>
-          <weight>50</weight>
           <bold>false</bold>
          </font>
         </property>
         <property name="verticalScrollBarPolicy">
-         <enum>Qt::ScrollBarAsNeeded</enum>
+         <enum>Qt::ScrollBarPolicy::ScrollBarAsNeeded</enum>
         </property>
         <property name="horizontalScrollBarPolicy">
-         <enum>Qt::ScrollBarAlwaysOff</enum>
+         <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
         </property>
         <property name="sizeAdjustPolicy">
-         <enum>QAbstractScrollArea::AdjustIgnored</enum>
+         <enum>QAbstractScrollArea::SizeAdjustPolicy::AdjustIgnored</enum>
         </property>
         <property name="autoScroll">
          <bool>false</bool>
         </property>
         <property name="editTriggers">
-         <set>QAbstractItemView::NoEditTriggers</set>
+         <set>QAbstractItemView::EditTrigger::NoEditTriggers</set>
         </property>
         <property name="selectionMode">
-         <enum>QAbstractItemView::NoSelection</enum>
+         <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
         </property>
         <attribute name="horizontalHeaderCascadingSectionResizes">
          <bool>true</bool>
@@ -372,9 +371,6 @@
            <pointsize>12</pointsize>
           </font>
          </property>
-         <property name="textAlignment">
-          <set>AlignCenter</set>
-         </property>
         </column>
         <column>
          <property name="text">
@@ -384,9 +380,6 @@
           <font>
            <pointsize>12</pointsize>
           </font>
-         </property>
-         <property name="textAlignment">
-          <set>AlignCenter</set>
          </property>
         </column>
         <column>
@@ -398,9 +391,6 @@
            <pointsize>12</pointsize>
           </font>
          </property>
-         <property name="textAlignment">
-          <set>AlignCenter</set>
-         </property>
         </column>
         <column>
          <property name="text">
@@ -410,9 +400,6 @@
           <font>
            <pointsize>12</pointsize>
           </font>
-         </property>
-         <property name="textAlignment">
-          <set>AlignCenter</set>
          </property>
         </column>
         <column>
@@ -424,9 +411,6 @@
            <pointsize>12</pointsize>
           </font>
          </property>
-         <property name="textAlignment">
-          <set>AlignCenter</set>
-         </property>
         </column>
         <column>
          <property name="text">
@@ -436,9 +420,6 @@
           <font>
            <pointsize>12</pointsize>
           </font>
-         </property>
-         <property name="textAlignment">
-          <set>AlignCenter</set>
          </property>
         </column>
         <column>
@@ -450,13 +431,10 @@
            <pointsize>12</pointsize>
           </font>
          </property>
-         <property name="textAlignment">
-          <set>AlignCenter</set>
-         </property>
         </column>
         <item row="0" column="0">
          <property name="text">
-          <string>CO</string>
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -464,7 +442,7 @@
         </item>
         <item row="0" column="1">
          <property name="text">
-          <string>9999</string>
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -472,7 +450,7 @@
         </item>
         <item row="0" column="2">
          <property name="text">
-          <string>0.0</string>
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -480,7 +458,7 @@
         </item>
         <item row="0" column="3">
          <property name="text">
-          <string>9.9</string>
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -488,7 +466,7 @@
         </item>
         <item row="0" column="4">
          <property name="text">
-          <string>25</string>
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -496,7 +474,7 @@
         </item>
         <item row="0" column="5">
          <property name="text">
-          <string>Пр</string>
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -504,7 +482,7 @@
         </item>
         <item row="0" column="6">
          <property name="text">
-          <string>123</string>
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -512,7 +490,7 @@
         </item>
         <item row="1" column="0">
          <property name="text">
-          <string>CH4</string>
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -520,7 +498,7 @@
         </item>
         <item row="1" column="1">
          <property name="text">
-          <string>1020</string>
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -528,7 +506,7 @@
         </item>
         <item row="1" column="2">
          <property name="text">
-          <string>0.0</string>
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -536,7 +514,7 @@
         </item>
         <item row="1" column="3">
          <property name="text">
-          <string>9.99</string>
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -544,7 +522,7 @@
         </item>
         <item row="1" column="4">
          <property name="text">
-          <string>25</string>
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -552,7 +530,7 @@
         </item>
         <item row="1" column="5">
          <property name="text">
-          <string>П1</string>
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -560,7 +538,7 @@
         </item>
         <item row="1" column="6">
          <property name="text">
-          <string>123</string>
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -568,7 +546,7 @@
         </item>
         <item row="2" column="0">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -576,7 +554,7 @@
         </item>
         <item row="2" column="1">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -584,7 +562,7 @@
         </item>
         <item row="2" column="2">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -592,7 +570,7 @@
         </item>
         <item row="2" column="3">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -600,7 +578,7 @@
         </item>
         <item row="2" column="4">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -608,7 +586,7 @@
         </item>
         <item row="2" column="5">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -616,7 +594,7 @@
         </item>
         <item row="2" column="6">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -624,7 +602,7 @@
         </item>
         <item row="3" column="0">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -632,7 +610,7 @@
         </item>
         <item row="3" column="1">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -640,7 +618,7 @@
         </item>
         <item row="3" column="2">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -648,7 +626,7 @@
         </item>
         <item row="3" column="3">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -656,7 +634,7 @@
         </item>
         <item row="3" column="4">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -664,7 +642,7 @@
         </item>
         <item row="3" column="5">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -672,7 +650,7 @@
         </item>
         <item row="3" column="6">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -680,7 +658,7 @@
         </item>
         <item row="4" column="0">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -688,7 +666,7 @@
         </item>
         <item row="4" column="1">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -696,7 +674,7 @@
         </item>
         <item row="4" column="2">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -704,7 +682,7 @@
         </item>
         <item row="4" column="3">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -712,7 +690,7 @@
         </item>
         <item row="4" column="4">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -720,7 +698,7 @@
         </item>
         <item row="4" column="5">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -728,7 +706,7 @@
         </item>
         <item row="4" column="6">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -736,7 +714,7 @@
         </item>
         <item row="5" column="0">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -744,7 +722,7 @@
         </item>
         <item row="5" column="1">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -752,7 +730,7 @@
         </item>
         <item row="5" column="2">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -760,7 +738,7 @@
         </item>
         <item row="5" column="3">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -768,7 +746,7 @@
         </item>
         <item row="5" column="4">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -776,7 +754,7 @@
         </item>
         <item row="5" column="5">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -784,7 +762,7 @@
         </item>
         <item row="5" column="6">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -848,19 +826,19 @@
           </font>
          </property>
          <property name="verticalScrollBarPolicy">
-          <enum>Qt::ScrollBarAlwaysOff</enum>
+          <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
          </property>
          <property name="horizontalScrollBarPolicy">
-          <enum>Qt::ScrollBarAlwaysOff</enum>
+          <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
          </property>
          <property name="autoScroll">
           <bool>false</bool>
          </property>
          <property name="editTriggers">
-          <set>QAbstractItemView::AllEditTriggers</set>
+          <set>QAbstractItemView::EditTrigger::AllEditTriggers</set>
          </property>
          <property name="selectionMode">
-          <enum>QAbstractItemView::NoSelection</enum>
+          <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
          </property>
          <attribute name="horizontalHeaderDefaultSectionSize">
           <number>67</number>
@@ -883,29 +861,20 @@
             <pointsize>8</pointsize>
            </font>
           </property>
-          <property name="textAlignment">
-           <set>AlignCenter</set>
-          </property>
          </column>
          <column>
           <property name="text">
            <string>ПГС 2</string>
-          </property>
-          <property name="textAlignment">
-           <set>AlignCenter</set>
           </property>
          </column>
          <column>
           <property name="text">
            <string>ПГС 3</string>
           </property>
-          <property name="textAlignment">
-           <set>AlignCenter</set>
-          </property>
          </column>
          <item row="0" column="0">
           <property name="text">
-           <string />
+           <string/>
           </property>
           <property name="textAlignment">
            <set>AlignCenter</set>
@@ -913,7 +882,7 @@
          </item>
          <item row="0" column="1">
           <property name="text">
-           <string />
+           <string/>
           </property>
           <property name="textAlignment">
            <set>AlignCenter</set>
@@ -921,7 +890,7 @@
          </item>
          <item row="0" column="2">
           <property name="text">
-           <string />
+           <string/>
           </property>
           <property name="textAlignment">
            <set>AlignCenter</set>
@@ -1024,22 +993,22 @@
           </font>
          </property>
          <property name="focusPolicy">
-          <enum>Qt::StrongFocus</enum>
+          <enum>Qt::FocusPolicy::StrongFocus</enum>
          </property>
          <property name="verticalScrollBarPolicy">
-          <enum>Qt::ScrollBarAlwaysOff</enum>
+          <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
          </property>
          <property name="horizontalScrollBarPolicy">
-          <enum>Qt::ScrollBarAlwaysOff</enum>
+          <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
          </property>
          <property name="autoScroll">
           <bool>false</bool>
          </property>
          <property name="editTriggers">
-          <set>QAbstractItemView::AllEditTriggers</set>
+          <set>QAbstractItemView::EditTrigger::AllEditTriggers</set>
          </property>
          <property name="selectionMode">
-          <enum>QAbstractItemView::NoSelection</enum>
+          <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
          </property>
          <attribute name="horizontalHeaderDefaultSectionSize">
           <number>100</number>
@@ -1056,21 +1025,15 @@
           <property name="text">
            <string>ПГС 1</string>
           </property>
-          <property name="textAlignment">
-           <set>AlignCenter</set>
-          </property>
          </column>
          <column>
           <property name="text">
            <string>ПГС 2</string>
           </property>
-          <property name="textAlignment">
-           <set>AlignCenter</set>
-          </property>
          </column>
          <item row="0" column="0">
           <property name="text">
-           <string />
+           <string/>
           </property>
           <property name="textAlignment">
            <set>AlignCenter</set>
@@ -1078,7 +1041,7 @@
          </item>
          <item row="0" column="1">
           <property name="text">
-           <string />
+           <string/>
           </property>
           <property name="textAlignment">
            <set>AlignCenter</set>
@@ -1107,16 +1070,16 @@
          </font>
         </property>
         <property name="focusPolicy">
-         <enum>Qt::StrongFocus</enum>
+         <enum>Qt::FocusPolicy::StrongFocus</enum>
         </property>
         <property name="autoScroll">
          <bool>false</bool>
         </property>
         <property name="editTriggers">
-         <set>QAbstractItemView::NoEditTriggers</set>
+         <set>QAbstractItemView::EditTrigger::NoEditTriggers</set>
         </property>
         <property name="selectionMode">
-         <enum>QAbstractItemView::NoSelection</enum>
+         <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
         </property>
         <attribute name="horizontalHeaderStretchLastSection">
          <bool>true</bool>
@@ -1208,9 +1171,6 @@
            <pointsize>10</pointsize>
           </font>
          </property>
-         <property name="textAlignment">
-          <set>AlignCenter</set>
-         </property>
         </column>
         <column>
          <property name="text">
@@ -1220,9 +1180,6 @@
           <font>
            <pointsize>12</pointsize>
           </font>
-         </property>
-         <property name="textAlignment">
-          <set>AlignCenter</set>
          </property>
         </column>
         <column>
@@ -1234,9 +1191,6 @@
            <pointsize>12</pointsize>
           </font>
          </property>
-         <property name="textAlignment">
-          <set>AlignCenter</set>
-         </property>
         </column>
         <column>
          <property name="text">
@@ -1247,13 +1201,10 @@
            <pointsize>12</pointsize>
           </font>
          </property>
-         <property name="textAlignment">
-          <set>AlignCenter</set>
-         </property>
         </column>
         <item row="0" column="0">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1261,7 +1212,7 @@
         </item>
         <item row="0" column="1">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1269,7 +1220,7 @@
         </item>
         <item row="0" column="2">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1277,7 +1228,7 @@
         </item>
         <item row="0" column="3">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1285,7 +1236,7 @@
         </item>
         <item row="1" column="0">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1293,7 +1244,7 @@
         </item>
         <item row="1" column="1">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1301,7 +1252,7 @@
         </item>
         <item row="1" column="2">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1309,7 +1260,7 @@
         </item>
         <item row="1" column="3">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1317,7 +1268,7 @@
         </item>
         <item row="2" column="0">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1325,7 +1276,7 @@
         </item>
         <item row="2" column="1">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1333,7 +1284,7 @@
         </item>
         <item row="2" column="2">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1341,7 +1292,7 @@
         </item>
         <item row="2" column="3">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1349,7 +1300,7 @@
         </item>
         <item row="3" column="0">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1357,7 +1308,7 @@
         </item>
         <item row="3" column="1">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1365,7 +1316,7 @@
         </item>
         <item row="3" column="2">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1373,7 +1324,7 @@
         </item>
         <item row="3" column="3">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1381,7 +1332,7 @@
         </item>
         <item row="4" column="0">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1389,7 +1340,7 @@
         </item>
         <item row="4" column="1">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1397,7 +1348,7 @@
         </item>
         <item row="4" column="2">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1405,7 +1356,7 @@
         </item>
         <item row="4" column="3">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1413,7 +1364,7 @@
         </item>
         <item row="5" column="0">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1421,7 +1372,7 @@
         </item>
         <item row="5" column="1">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1429,7 +1380,7 @@
         </item>
         <item row="5" column="2">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1437,7 +1388,7 @@
         </item>
         <item row="5" column="3">
          <property name="text">
-          <string />
+          <string/>
          </property>
          <property name="textAlignment">
           <set>AlignCenter</set>
@@ -1460,7 +1411,7 @@
          <item>
           <spacer name="horizontalSpacer_5">
            <property name="orientation">
-            <enum>Qt::Horizontal</enum>
+            <enum>Qt::Orientation::Horizontal</enum>
            </property>
            <property name="sizeHint" stdset="0">
             <size>
@@ -1476,7 +1427,7 @@
             <string>ПГС 1</string>
            </property>
            <property name="text">
-            <string />
+            <string/>
            </property>
            <property name="checked">
             <bool>true</bool>
@@ -1486,7 +1437,7 @@
          <item>
           <spacer name="horizontalSpacer_6">
            <property name="orientation">
-            <enum>Qt::Horizontal</enum>
+            <enum>Qt::Orientation::Horizontal</enum>
            </property>
            <property name="sizeHint" stdset="0">
             <size>
@@ -1502,14 +1453,14 @@
             <string>ПГС 2</string>
            </property>
            <property name="text">
-            <string />
+            <string/>
            </property>
           </widget>
          </item>
          <item>
           <spacer name="horizontalSpacer_7">
            <property name="orientation">
-            <enum>Qt::Horizontal</enum>
+            <enum>Qt::Orientation::Horizontal</enum>
            </property>
            <property name="sizeHint" stdset="0">
             <size>
@@ -1525,14 +1476,14 @@
             <string>ПГС 3</string>
            </property>
            <property name="text">
-            <string />
+            <string/>
            </property>
           </widget>
          </item>
          <item>
           <spacer name="horizontalSpacer_4">
            <property name="orientation">
-            <enum>Qt::Horizontal</enum>
+            <enum>Qt::Orientation::Horizontal</enum>
            </property>
            <property name="sizeHint" stdset="0">
             <size>
@@ -1616,7 +1567,6 @@ color: black;
         <property name="font">
          <font>
           <pointsize>11</pointsize>
-          <weight>75</weight>
           <bold>true</bold>
          </font>
         </property>
@@ -1624,7 +1574,6 @@ color: black;
          <string>Выбор ПГС</string>
         </property>
        </widget>
-       <zorder>calibrationLegacyBottomRowContainer</zorder>
        <zorder>calibrationTableWidget</zorder>
        <zorder>calibrationPgsSelectorContainer</zorder>
        <zorder>calibrationToolbarContainer</zorder>
@@ -1667,31 +1616,31 @@ color: black;
     <bool>false</bool>
    </property>
    <property name="contextMenuPolicy">
-    <enum>Qt::PreventContextMenu</enum>
+    <enum>Qt::ContextMenuPolicy::PreventContextMenu</enum>
    </property>
    <property name="windowTitle">
     <string>toolBar</string>
    </property>
    <property name="layoutDirection">
-    <enum>Qt::LeftToRight</enum>
+    <enum>Qt::LayoutDirection::LeftToRight</enum>
    </property>
    <property name="autoFillBackground">
     <bool>false</bool>
    </property>
    <property name="inputMethodHints">
-    <set>Qt::ImhNone</set>
+    <set>Qt::InputMethodHint::ImhNone</set>
    </property>
    <property name="movable">
     <bool>false</bool>
    </property>
    <property name="allowedAreas">
-    <set>Qt::NoToolBarArea</set>
+    <set>Qt::ToolBarArea::NoToolBarArea</set>
    </property>
    <property name="orientation">
-    <enum>Qt::Horizontal</enum>
+    <enum>Qt::Orientation::Horizontal</enum>
    </property>
    <property name="toolButtonStyle">
-    <enum>Qt::ToolButtonIconOnly</enum>
+    <enum>Qt::ToolButtonStyle::ToolButtonIconOnly</enum>
    </property>
    <attribute name="toolBarArea">
     <enum>TopToolBarArea</enum>
@@ -1699,12 +1648,12 @@ color: black;
    <attribute name="toolBarBreak">
     <bool>false</bool>
    </attribute>
-   <addaction name="actionStart" />
-   <addaction name="actionSettings" />
-   <addaction name="actionLicenseKey" />
-   <addaction name="actionAbout" />
-   <addaction name="separator" />
-   <addaction name="actionResetDevices" />
+   <addaction name="actionStart"/>
+   <addaction name="actionSettings"/>
+   <addaction name="actionLicenseKey"/>
+   <addaction name="actionAbout"/>
+   <addaction name="separator"/>
+   <addaction name="actionResetDevices"/>
   </widget>
   <widget class="QStatusBar" name="statusBar">
    <property name="font">
@@ -1718,7 +1667,7 @@ color: black;
   </widget>
   <action name="actionSettings">
    <property name="icon">
-    <iconset resource="res.qrc">
+    <iconset>
      <normaloff>:/icons/cogwheel.png</normaloff>:/icons/cogwheel.png</iconset>
    </property>
    <property name="text">
@@ -1741,7 +1690,7 @@ color: black;
     <bool>false</bool>
    </property>
    <property name="icon">
-    <iconset resource="res.qrc">
+    <iconset>
      <normaloff>:/icons/start.png</normaloff>
      <normalon>:/icons/stop.png</normalon>
      <activeoff>:/icons/start.png</activeoff>
@@ -1762,7 +1711,7 @@ color: black;
     <bool>true</bool>
    </property>
    <property name="icon">
-    <iconset resource="res.qrc">
+    <iconset>
      <normaloff>:/icons/key.png</normaloff>:/icons/key.png</iconset>
    </property>
    <property name="text">
@@ -1777,7 +1726,7 @@ color: black;
   </action>
   <action name="actionResetDevices">
    <property name="icon">
-    <iconset resource="res.qrc">
+    <iconset>
      <normaloff>:/icons/reset.png</normaloff>:/icons/reset.png</iconset>
    </property>
    <property name="text">
@@ -1792,7 +1741,7 @@ color: black;
   </action>
   <action name="actionAbout">
    <property name="icon">
-    <iconset resource="res.qrc">
+    <iconset>
      <normaloff>:/icons/info.png</normaloff>:/icons/info.png</iconset>
    </property>
    <property name="text">
@@ -1803,9 +1752,9 @@ color: black;
    </property>
   </action>
  </widget>
- <layoutdefault spacing="6" margin="11" />
+ <layoutdefault spacing="6" margin="11"/>
  <resources>
-  <include location="../../resources/res.qrc" />
+  <include location="../../resources/res.qrc"/>
  </resources>
- <connections />
+ <connections/>
 </ui>

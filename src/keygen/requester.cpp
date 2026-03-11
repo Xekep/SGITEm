@@ -1,206 +1,154 @@
-#include "requester.h"
+﻿#include "requester.h"
+
+#include <QJsonArray>
+#include <QSslConfiguration>
+#include <QUrl>
 
 namespace app::keygen
 {
-const QString Requester::httpTemplate = "http://%1:%2/api/%3";
-const QString Requester::httpsTemplate = "https://%1:%2/api/%3";
-const QString Requester::KEY_QNETWORK_REPLY_ERROR = "QNetworkReplyError";
-const QString Requester::KEY_CONTENT_NOT_FOUND = "ContentNotFoundError";
+const QString Requester::KeyNetworkReplyError = QStringLiteral("QNetworkReplyError");
+const QString Requester::KeyContentNotFound = QStringLiteral("ContentNotFoundError");
 
-Requester::Requester(QObject *parent) : QObject(parent)
+Requester::Requester(QObject* parent)
+    : QObject(parent)
+    , manager(new QNetworkAccessManager(this))
 {
-    manager = new QNetworkAccessManager(this);
 }
 
-void Requester::initRequester(const QString &host, int port, QSslConfiguration *value)
+void Requester::setConnectionSettings(const RequesterSettings& value)
 {
-    this->host = host;
-    this->port = port;
-    sslConfig = value;
-    if (sslConfig != nullptr)
-        pathTemplate = httpsTemplate;
-    else
-        pathTemplate = httpTemplate;
+    settings = value;
+    settings.host = settings.host.trimmed();
+    settings.token = settings.token.trimmed();
 }
 
-void Requester::sendRequest(const QString &apiStr,
-                            const handleFunc &funcSuccess,
-                            const handleFunc &funcError,
-                            Requester::Type type,
-                            const QVariantMap &data)
+bool Requester::isConfigured() const
 {
-    QNetworkRequest request = createRequest(apiStr);
+    return !settings.host.isEmpty() && settings.port > 0 && !settings.token.isEmpty();
+}
 
-    QNetworkReply *reply;
+void Requester::sendRequest(const QString& apiPath,
+                            const HandleFunc& onSuccess,
+                            const HandleFunc& onError,
+                            Type type,
+                            const QVariantMap& data)
+{
+    QNetworkRequest request = createRequest(apiPath);
+    QNetworkReply* reply = nullptr;
+
     switch (type) {
-    case Type::POST: {
-        QByteArray postDataByteArray = variantMapToJson(data);
-        reply = manager->post(request, postDataByteArray);
+    case Type::Post:
+        reply = manager->post(request, variantMapToJson(data));
         break;
-    } case Type::GET: {
+    case Type::Get:
         reply = manager->get(request);
         break;
-    } case Type::DELET: {
-        if (data.isEmpty())
-            reply = manager->deleteResource(request);
-        else
-            reply = sendCustomRequest(manager, request, "DELETE", data);
+    case Type::Delete:
+        reply = data.isEmpty() ? manager->deleteResource(request)
+                               : sendCustomRequest(request, QByteArrayLiteral("DELETE"), data);
         break;
-    } case Type::PATCH: {
-        reply = sendCustomRequest(manager, request, "PATCH", data);
+    case Type::Patch:
+        reply = sendCustomRequest(request, QByteArrayLiteral("PATCH"), data);
         break;
-    } default:
-        reply = nullptr;
-        Q_ASSERT(false);
     }
 
-    connect(reply, &QNetworkReply::finished, this,
-            [this, funcSuccess, funcError, reply]() {
-        QJsonObject obj = parseReply(reply);
-
-        if (onFinishRequest(reply)) {
-            if (funcSuccess != nullptr)
-                funcSuccess(obj);
-        } else {
-            if (funcError != nullptr) {
-                handleQtNetworkErrors(reply, obj);
-                funcError(obj);
-            }
+    if (reply == nullptr) {
+        if (onError != nullptr) {
+            QJsonObject obj;
+            obj["reason"] = QStringLiteral("Не удалось сформировать сетевой запрос");
+            onError(obj);
         }
-        reply->close();
-        reply->deleteLater();
-    } );
+        return;
+    }
 
-}
-
-void Requester::sendMulishGetRequest(const QString &apiStr, //а ничего что здесь нигде не проверяется func != nullptr?
-                                     const handleFunc &funcSuccess,
-                                     const handleFunc &funcError,
-                                     const finishFunc &funcFinish)
-{
-    QNetworkRequest request = createRequest(apiStr);
-    //    QNetworkReply *reply;
-    qInfo() << "GET REQUEST " << request.url().toString() << "\n";
-    auto reply = manager->get(request);
-
-    connect(reply, &QNetworkReply::finished, this,
-            [this, funcSuccess, funcError, funcFinish, reply]() {
+    connect(reply, &QNetworkReply::finished, this, [onSuccess, onError, reply]() {
         QJsonObject obj = parseReply(reply);
-        if (onFinishRequest(reply)) {
-            if (funcSuccess != nullptr)
-                funcSuccess(obj);
-            QString nextPage = obj.value("next").toString();
-            if (!nextPage.isEmpty()) {
-                QStringList apiMethodWithPage = nextPage.split("api/");
-                sendMulishGetRequest(apiMethodWithPage.value(1),
-                                     funcSuccess,
-                                     funcError,
-                                     funcFinish
-                                     );
-            } else {
-                if (funcFinish != nullptr)
-                    funcFinish();
-            }
-        } else {
-            handleQtNetworkErrors(reply, obj);
-            if (funcError != nullptr)
-                funcError(obj);
+        if (isSuccessfulReply(reply)) {
+            if (onSuccess != nullptr)
+                onSuccess(obj);
+        } else if (onError != nullptr) {
+            enrichNetworkErrors(reply, obj);
+            onError(obj);
         }
         reply->close();
         reply->deleteLater();
     });
 }
 
-
-QString Requester::getToken() const
+QByteArray Requester::variantMapToJson(const QVariantMap& data)
 {
-    return token;
+    return QJsonDocument::fromVariant(data).toJson(QJsonDocument::Compact);
 }
 
-void Requester::setToken(const QString &value)
+QNetworkRequest Requester::createRequest(const QString& apiPath) const
 {
-    token = value;
-}
+    const QString scheme = settings.useHttps ? QStringLiteral("https") : QStringLiteral("http");
+    const QString url = QStringLiteral("%1://%2:%3/api/%4").arg(scheme, settings.host).arg(settings.port).arg(apiPath);
 
-QByteArray Requester::variantMapToJson(QVariantMap data)
-{
-    QJsonDocument postDataDoc = QJsonDocument::fromVariant(data);
-    QByteArray postDataByteArray = postDataDoc.toJson();
+    QNetworkRequest request{QUrl(url)};
+    request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    request.setRawHeader("Authorization", QStringLiteral("token %1").arg(settings.token).toUtf8());
+    request.setTransferTimeout(5000);
 
-    return postDataByteArray;
-}
-
-QNetworkRequest Requester::createRequest(const QString &apiStr)
-{
-    QNetworkRequest request;
-    QString url = pathTemplate.arg(host).arg(port).arg(apiStr);
-    request.setUrl(QUrl(url));
-    request.setRawHeader("Content-Type","application/json");
-    if(!token.isEmpty())
-        request.setRawHeader("Authorization",QString("token %1").arg(token).toUtf8());
-    if (sslConfig != nullptr)
-        request.setSslConfiguration(*sslConfig);
+    if (settings.useHttps)
+        request.setSslConfiguration(QSslConfiguration::defaultConfiguration());
 
     return request;
 }
 
-QNetworkReply* Requester::sendCustomRequest(QNetworkAccessManager* manager,
-                                            QNetworkRequest &request,
-                                            const QString &type,
-                                            const QVariantMap &data)
+QNetworkReply* Requester::sendCustomRequest(QNetworkRequest& request,
+                                            const QByteArray& method,
+                                            const QVariantMap& data)
 {
-    request.setRawHeader("HTTP", type.toUtf8());
-    QByteArray postDataByteArray = variantMapToJson(data);
-    QBuffer *buff = new QBuffer;
-    buff->setData(postDataByteArray);
-    buff->open(QIODevice::ReadOnly);
-    QNetworkReply* reply =  manager->sendCustomRequest(request, type.toUtf8(), buff);
-    buff->setParent(reply);
+    auto* buffer = new QBuffer;
+    buffer->setData(variantMapToJson(data));
+    buffer->open(QIODevice::ReadOnly);
+    QNetworkReply* reply = manager->sendCustomRequest(request, method, buffer);
+    buffer->setParent(reply);
     return reply;
 }
 
-QJsonObject Requester::parseReply(QNetworkReply *reply)
+QJsonObject Requester::parseReply(QNetworkReply* reply)
 {
     QJsonObject jsonObj;
-    QJsonDocument jsonDoc;
     QJsonParseError parseError;
-    auto replyText = reply->readAll();
-    jsonDoc = QJsonDocument::fromJson(replyText, &parseError);
-    if(parseError.error != QJsonParseError::NoError){
-        qDebug() << replyText;
-        qWarning() << "Json parse error: " << parseError.errorString();
-    }else{
-        if(jsonDoc.isObject())
-            jsonObj  = jsonDoc.object();
-        else if (jsonDoc.isArray())
-            jsonObj["non_field_errors"] = jsonDoc.array();
+    const QByteArray replyText = reply->readAll();
+    const QJsonDocument jsonDoc = QJsonDocument::fromJson(replyText, &parseError);
+    if (parseError.error != QJsonParseError::NoError) {
+        if (!replyText.trimmed().isEmpty())
+            qWarning() << "JSON parse error:" << parseError.errorString() << replyText;
+        return jsonObj;
     }
+
+    if (jsonDoc.isObject())
+        jsonObj = jsonDoc.object();
+    else if (jsonDoc.isArray())
+        jsonObj["non_field_errors"] = jsonDoc.array();
+
     return jsonObj;
 }
 
-bool Requester::onFinishRequest(QNetworkReply *reply)
+bool Requester::isSuccessfulReply(QNetworkReply* reply)
 {
-    auto replyError = reply->error();
-    if (replyError == QNetworkReply::NoError ) {
-        int code = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if ((code >=200) && (code < 300)) {
-            return true;
-        }
-    }
-    return false;
+    if (reply->error() != QNetworkReply::NoError)
+        return false;
+
+    const int code = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    return code >= 200 && code < 300;
 }
 
-void Requester::handleQtNetworkErrors(QNetworkReply *reply, QJsonObject &obj)
+void Requester::enrichNetworkErrors(QNetworkReply* reply, QJsonObject& obj)
 {
-    auto replyError = reply->error();
-    if (!(replyError == QNetworkReply::NoError ||
-          replyError == QNetworkReply::ContentNotFoundError ||
-          replyError == QNetworkReply::ContentAccessDenied ||
-          replyError == QNetworkReply::ProtocolInvalidOperationError
-          ) ) {
-        qDebug() << reply->error();
-        obj[KEY_QNETWORK_REPLY_ERROR] = reply->errorString();
-    } else if (replyError == QNetworkReply::ContentNotFoundError)
-        obj[KEY_CONTENT_NOT_FOUND] = reply->errorString();
+    const auto replyError = reply->error();
+    if (replyError == QNetworkReply::ContentNotFoundError) {
+        obj[KeyContentNotFound] = reply->errorString();
+        return;
+    }
+
+    if (replyError != QNetworkReply::NoError &&
+        replyError != QNetworkReply::ContentAccessDenied &&
+        replyError != QNetworkReply::ProtocolInvalidOperationError) {
+        obj[KeyNetworkReplyError] = reply->errorString();
+    }
 }
 } // namespace app::keygen

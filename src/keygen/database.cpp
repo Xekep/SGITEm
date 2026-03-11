@@ -1,30 +1,43 @@
-﻿#include "database.h"
+#include "database.h"
 
 namespace app::keygen
 {
-void Database::AddKey(KeyInfo key)
+Database::Database(QObject* parent)
+    : QObject(parent)
+    , requester(this)
 {
-    handleFunc f ([this](const QJsonObject & obj)
-    {
-        if (obj["status"].toInt() == 200)
-        {
-            emit KeySuccess();
+}
+
+void Database::setConnectionSettings(const RequesterSettings& settings)
+{
+    requester.setConnectionSettings(settings);
+}
+
+bool Database::isConfigured() const
+{
+    return requester.isConfigured();
+}
+
+void Database::AddKey(const KeyInfo& key)
+{
+    const HandleFunc requestSuccess = [this](const QJsonObject& obj) {
+        if (obj["status"].toInt() == 200) {
+            if (onKeySuccess != nullptr)
+                onKeySuccess();
+            return;
         }
-        else
-        {
-            if(obj["reason"].isUndefined())
-                emit ErrorConnect();
-            else
-                emit Error(obj["reason"].toString());
+        if (obj["reason"].isUndefined()) {
+            if (onErrorConnect != nullptr)
+                onErrorConnect();
+        } else if (onError != nullptr) {
+            onError(obj["reason"].toString());
         }
-        return;
-    });
+    };
 
     QJsonObject json;
     json["SN"] = key.SN;
     json["HWID"] = key.HWID;
     json["OrgID"] = key.OrgID;
-    json["Valve"] = key.Valve;
     json["SysInfo"] = key.SysInfo;
     json["Thresholds"] = key.Thresholds;
     json["Expire"] = key.Expire;
@@ -37,174 +50,183 @@ void Database::AddKey(KeyInfo key)
     json["TempCompensation"] = key.TempCompensation;
     json["Comment"] = key.Comment;
 
-    SendRequest("addkey", f, nullptr, Requester::Type::POST, json.toVariantMap());
+    SendRequest("addkey", requestSuccess, nullptr, Requester::Type::Post, json.toVariantMap());
 }
 
 void Database::DeleteKey(int keyID)
 {
-    handleFunc f ([this](const QJsonObject & obj)
-    {
-        if (obj["status"].toInt() == 200)
-        {
-            emit KeySuccess();
+    const HandleFunc requestSuccess = [this](const QJsonObject& obj) {
+        if (obj["status"].toInt() == 200) {
+            if (onKeySuccess != nullptr)
+                onKeySuccess();
+            return;
         }
-        else
-        {
-            if(obj["reason"].isUndefined())
-                emit ErrorConnect();
-            else
-                emit Error(obj["reason"].toString());
+        if (obj["reason"].isUndefined()) {
+            if (onErrorConnect != nullptr)
+                onErrorConnect();
+        } else if (onError != nullptr) {
+            onError(obj["reason"].toString());
         }
-        return;
-    });
+    };
+
     QVariantMap data;
     data.insert("keyid", keyID);
-    SendRequest("delkey", f, nullptr, Requester::Type::POST, data);
+    SendRequest("delkey", requestSuccess, nullptr, Requester::Type::Post, data);
 }
 
 void Database::DeleteOrganisation(int orgID)
 {
-    handleFunc f ([this](const QJsonObject & obj)
-    {
-        if (obj["status"].toInt() == 200)
-        {
-            emit OrgSuccess();
+    const HandleFunc requestSuccess = [this](const QJsonObject& obj) {
+        if (obj["status"].toInt() == 200) {
+            if (onOrgSuccess != nullptr)
+                onOrgSuccess();
+            return;
         }
-        else
-        {
-            if(obj["reason"].isUndefined())
-                emit ErrorConnect();
-            else
-                emit Error(obj["reason"].toString());
+        if (obj["reason"].isUndefined()) {
+            if (onErrorConnect != nullptr)
+                onErrorConnect();
+        } else if (onError != nullptr) {
+            onError(obj["reason"].toString());
         }
-        return;
-    });
+    };
+
     QVariantMap data;
     data.insert("orgid", orgID);
-    SendRequest("delorg", f, nullptr, Requester::Type::POST, data);
+    SendRequest("delorg", requestSuccess, nullptr, Requester::Type::Post, data);
 }
 
 void Database::AddOrganisation(const QString& name)
 {
-    handleFunc f ([this](const QJsonObject & obj)
-    {
-        if (obj["status"].toInt() == 200)
-        {
-            emit OrgSuccess();
+    const HandleFunc requestSuccess = [this](const QJsonObject& obj) {
+        if (obj["status"].toInt() == 200) {
+            if (onOrgSuccess != nullptr)
+                onOrgSuccess();
+            return;
         }
-        else
-        {
-            if(obj["reason"].isUndefined())
-                emit ErrorConnect();
-            else
-                emit Error(obj["reason"].toString());
+        if (obj["reason"].isUndefined()) {
+            if (onErrorConnect != nullptr)
+                onErrorConnect();
+        } else if (onError != nullptr) {
+            onError(obj["reason"].toString());
         }
-        return;
-    });
+    };
+
     QVariantMap data;
-    data.insert("name", name);
-    SendRequest("addorg", f, nullptr, Requester::Type::POST, data);
+    data.insert("name", name.trimmed());
+    SendRequest("addorg", requestSuccess, nullptr, Requester::Type::Post, data);
 }
 
 void Database::ReadKeys(int orgID)
 {
-    handleFunc f ([this](const QJsonObject & obj)
-    {
-        if (obj["status"].toInt() == 200)
-        {
-            auto array = obj["result"].toArray();
-            keys.clear();
-            for(QJsonValue item : array)
-            {
-                KeyInfo key;
-                key.KeyID = item["KeyID"].toInt();
-                key.OrgID = item["OrgID"].toInt();
-                key.HWID = item["HWID"].toString();
-                key.Expire = item["Expire"].toInt();
-                key.ExpireDate = item["ExpireDate"].toString();
-                key.SN = item["SN"].toInt();
-                key.Thresholds = item["Thresholds"].toInt();
-                key.LifeCounter = item["LifeCounter"].toInt();
-                key.Valve = item["Valve"].toInt();
-                key.SensorType = item["SensorType"].toInt();
-                key.DeviceClass = item["DeviceClass"].toInt();
-                key.Calibration = item["Calibration"].toInt();
-                key.SysInfo = item["SysInfo"].toInt();
-                key.TempThresholds = item["TempThresholds"].toInt();
-                key.TempCompensation = item["TempCompensation"].toInt();
-                key.CreateDate = item["CreateDate"].toString();
-                key.Comment = item["Comment"].toString();
-                keys.push_back(key);
+    const HandleFunc requestSuccess = [this](const QJsonObject& obj) {
+        if (obj["status"].toInt() != 200) {
+            if (obj["reason"].isUndefined()) {
+                if (onErrorConnect != nullptr)
+                    onErrorConnect();
+            } else if (onError != nullptr) {
+                onError(obj["reason"].toString());
             }
-            emit ReadKeysFinish();
+            return;
         }
-        else
-        {
-            if(obj["reason"].isUndefined())
-                emit ErrorConnect();
-            else
-                emit Error(obj["reason"].toString());
+
+        const auto array = obj["result"].toArray();
+        keys.clear();
+        keys.reserve(array.size());
+        for (const QJsonValue& item : array) {
+            KeyInfo key;
+            key.KeyID = item["KeyID"].toInt();
+            key.OrgID = item["OrgID"].toInt();
+            key.HWID = item["HWID"].toString();
+            key.Expire = item["Expire"].toBool();
+            key.ExpireDate = item["ExpireDate"].toString();
+            key.SN = item["SN"].toBool();
+            key.Thresholds = item["Thresholds"].toBool();
+            key.LifeCounter = item["LifeCounter"].toBool();
+            key.SensorType = item["SensorType"].toBool();
+            key.DeviceClass = item["DeviceClass"].toBool();
+            key.Calibration = item["Calibration"].toBool();
+            key.SysInfo = item["SysInfo"].toBool();
+            key.TempThresholds = item["TempThresholds"].toBool();
+            key.TempCompensation = item["TempCompensation"].toBool();
+            key.CreateDate = item["CreateDate"].toString();
+            key.Comment = item["Comment"].toString();
+            keys.push_back(key);
         }
-        return;
-    });
+        if (onReadKeysFinish != nullptr)
+            onReadKeysFinish();
+    };
+
     QVariantMap data;
     data.insert("orgid", orgID);
-    SendRequest("keyslist", f, nullptr, Requester::Type::POST, data);
+    SendRequest("keyslist", requestSuccess, nullptr, Requester::Type::Post, data);
 }
 
 void Database::ReadOrganisations()
 {
-    handleFunc f ([this](const QJsonObject & obj)
-    {
-        if (obj["status"].toInt() == 200)
-        {
-            auto array = obj["result"].toArray();
-            organisdations.clear();
-            for(QJsonValue item : array)
-            {
-                int id = item["ID"].toInt();
-                QString name = item["Name"].toString();
-                organisdations.push_back({id, name});
+    const HandleFunc requestSuccess = [this](const QJsonObject& obj) {
+        if (obj["status"].toInt() != 200) {
+            if (obj["reason"].isUndefined()) {
+                if (onErrorConnect != nullptr)
+                    onErrorConnect();
+            } else if (onError != nullptr) {
+                onError(obj["reason"].toString());
             }
-            emit ReadOrgsFinish();
+            return;
         }
-        else
-        {
-            if(obj["reason"].isUndefined())
-                emit ErrorConnect();
-            else
-                emit Error(obj["reason"].toString());
-        }
-        return;
-    });    
 
-    SendRequest("orgslist", f, nullptr, Requester::Type::GET);
+        const auto array = obj["result"].toArray();
+        organisations.clear();
+        organisations.reserve(array.size());
+        for (const QJsonValue& item : array)
+            organisations.push_back({item["ID"].toInt(), item["Name"].toString()});
+
+        if (onReadOrgsFinish != nullptr)
+            onReadOrgsFinish();
+    };
+
+    SendRequest("orgslist", requestSuccess, nullptr, Requester::Type::Get);
 }
 
-void Database::SendRequest(const QString& apiStr, const handleFunc& funcSuccess,
-                           const handleFunc& funcErr, Requester::Type type, const QVariantMap& data)
+void Database::SendRequest(const QString& apiPath,
+                           const HandleFunc& requestSuccess,
+                           const HandleFunc& requestError,
+                           Requester::Type type,
+                           const QVariantMap& data)
 {
-    auto* r = new Requester(this);
-    //QSslConfiguration sslConfiguration(QSslConfiguration::defaultConfiguration());
-    //sslConfiguration.setProtocol(QSsl::TlsV1_0);
-    bool portOk = false;
-    const int envPort = qEnvironmentVariableIntValue("SGITEM_KEYGEN_API_PORT", &portOk);
-    const int apiPort = portOk ? envPort : 8080;
-    const QString apiHost = qEnvironmentVariable("SGITEM_KEYGEN_API_HOST", "192.168.0.89");
-    r->initRequester(apiHost, apiPort, nullptr);
+    if (!requester.isConfigured()) {
+        if (requestError != nullptr) {
+            QJsonObject obj;
+            obj["reason"] = QStringLiteral("API connection settings are missing");
+            requestError(obj);
+        } else if (onError != nullptr) {
+            onError(QStringLiteral("API connection settings are missing"));
+        }
+        return;
+    }
 
-    r->setToken(token);
-    const handleFunc successWrapper = [funcSuccess, r](const QJsonObject& obj) {
-        if (funcSuccess != nullptr)
-            funcSuccess(obj);
-        r->deleteLater();
+    const HandleFunc fallbackError = [this, requestError](const QJsonObject& obj) {
+        if (requestError != nullptr) {
+            requestError(obj);
+            return;
+        }
+
+        if (obj[Requester::KeyNetworkReplyError].isString()) {
+            if (onErrorConnect != nullptr)
+                onErrorConnect();
+            return;
+        }
+
+        if (obj["reason"].isString()) {
+            if (onError != nullptr)
+                onError(obj["reason"].toString());
+            return;
+        }
+
+        if (onErrorConnect != nullptr)
+            onErrorConnect();
     };
-    const handleFunc errorWrapper = [funcErr, r](const QJsonObject& obj) {
-        if (funcErr != nullptr)
-            funcErr(obj);
-        r->deleteLater();
-    };
-    r->sendRequest(apiStr, successWrapper, errorWrapper, type, data);
+
+    requester.sendRequest(apiPath, requestSuccess, fallbackError, type, data);
 }
 } // namespace app::keygen
 

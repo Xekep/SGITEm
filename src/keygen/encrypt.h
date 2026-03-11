@@ -1,15 +1,22 @@
 #ifndef ENCRYPT_H
 #define ENCRYPT_H
-#include <qrsaencryption.h>
+
 #include <QtCore>
+#include <qrsaencryption.h>
 
 namespace app::keygen
 {
-class encrypt
+class KeyCryptor
 {
 public:
-    static QString decryptData(const QString &data);
-    static QString encryptData(const QString &data);
+    static bool decryptData(const QString& data,
+                            const QString& publicKey,
+                            QString* decoded,
+                            QString* error = nullptr);
+    static bool encryptData(const QString& data,
+                            const QString& privateKey,
+                            QString* encoded,
+                            QString* error = nullptr);
 };
 } // namespace app::keygen
 

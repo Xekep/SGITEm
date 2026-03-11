@@ -1,85 +1,63 @@
 #ifndef REQUESTER_H
 #define REQUESTER_H
 
-#include <QObject>
 #include <QBuffer>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QNetworkReply>
 #include <QNetworkRequest>
-#include <QJsonObject>
-#include <QJsonArray>
-#include <QJsonDocument>
+#include <QObject>
 #include <functional>
 
 namespace app::keygen
 {
+struct RequesterSettings
+{
+    QString host;
+    int port = 443;
+    bool useHttps = true;
+    QString token;
+};
+
 class Requester : public QObject
 {
-    Q_OBJECT
 public:
-    typedef std::function<void(const QJsonObject &)> handleFunc;
-    typedef std::function<void()> finishFunc;
-
-    static const QString KEY_QNETWORK_REPLY_ERROR;
-    static const QString KEY_CONTENT_NOT_FOUND;
+    using HandleFunc = std::function<void(const QJsonObject&)>;
 
     enum class Type {
-        POST,
-        GET,
-        PATCH,
-        DELET
+        Post,
+        Get,
+        Patch,
+        Delete
     };
 
-    explicit Requester(QObject *parent = 0);
+    static const QString KeyNetworkReplyError;
+    static const QString KeyContentNotFound;
 
-    void initRequester(const QString& host, int port, QSslConfiguration *value);
+    explicit Requester(QObject* parent = nullptr);
 
-    void sendRequest(const QString &apiStr,
-                     const handleFunc &funcSuccess,
-                     const handleFunc &funcError,
-                     Type type = Type::GET,
-                     const QVariantMap &data = QVariantMap());
+    void setConnectionSettings(const RequesterSettings& value);
+    bool isConfigured() const;
 
-
-    void sendMulishGetRequest(const QString &apiStr,
-                              const handleFunc &funcSuccess,
-                              const handleFunc &funcError,
-                              const finishFunc &funcFinish);
-
-    QString getToken() const;
-    void setToken(const QString &value);
+    void sendRequest(const QString& apiPath,
+                     const HandleFunc& onSuccess,
+                     const HandleFunc& onError,
+                     Type type = Type::Get,
+                     const QVariantMap& data = QVariantMap());
 
 private:
-    static const QString httpTemplate;
-    static const QString httpsTemplate;
+    static QByteArray variantMapToJson(const QVariantMap& data);
 
-    QString host;
-    int port;
-    QString token;
-    QSslConfiguration *sslConfig;
+    QNetworkRequest createRequest(const QString& apiPath) const;
+    QNetworkReply* sendCustomRequest(QNetworkRequest& request,
+                                     const QByteArray& method,
+                                     const QVariantMap& data);
+    static QJsonObject parseReply(QNetworkReply* reply);
+    static bool isSuccessfulReply(QNetworkReply* reply);
+    static void enrichNetworkErrors(QNetworkReply* reply, QJsonObject& obj);
 
-    QString pathTemplate;
-
-    QByteArray variantMapToJson(QVariantMap data);
-
-    QNetworkRequest createRequest(const QString &apiStr);
-
-    QNetworkReply *sendCustomRequest(QNetworkAccessManager *manager,
-                                     QNetworkRequest &request,
-                                     const QString &type,
-                                     const QVariantMap &data);
-
-    QJsonObject parseReply(QNetworkReply *reply);
-
-    bool onFinishRequest(QNetworkReply *reply);
-
-    void handleQtNetworkErrors(QNetworkReply *reply, QJsonObject &obj);
-    QNetworkAccessManager *manager;
-
-signals:
-    void networkError();
-
-
-public slots:
+    RequesterSettings settings;
+    QNetworkAccessManager* manager = nullptr;
 };
 } // namespace app::keygen
 

@@ -1,105 +1,220 @@
 ﻿#include "keygen.h"
 
+#include <QJsonValue>
+#include <QRegularExpression>
+
 namespace app::keygen
 {
-void keygen::SetOrganisationID(int id)
+void KeyGenerator::SetOrganisationID(int id)
 {
-    this->orgID = id;
+    organisationId = id;
 }
 
-void keygen::SetOrganisationName(const QString &orgName)
+void KeyGenerator::SetOrganisationName(const QString& orgName)
 {
-    this->orgName = orgName;
+    organisationName = orgName;
 }
 
-void keygen::SetHWID(const QString &HWID)
+void KeyGenerator::SetHWID(const QString& value)
 {
-    this->HWID = HWID;
+    hwid = value.trimmed();
 }
 
-void keygen::SetExpireDate(const QString &date)
+void KeyGenerator::SetExpireDate(const QString& date)
 {
     expireDate = date;
 }
 
-std::map<int,bool> keygen::GetOptions()
+void KeyGenerator::SetOptions(const QMap<Option, bool>& value)
+{
+    options = value;
+}
+
+const QMap<KeyGenerator::Option, bool>& KeyGenerator::GetOptions() const
 {
     return options;
 }
 
-void keygen::SetOptions(const std::map<int,bool> options)
+QString KeyGenerator::BuildKey(const KeyGenConfig& config, QString* error) const
 {
-    this->options = options;
-}
+    if (!config.canGenerateKeys()) {
+        if (error != nullptr)
+            *error = QStringLiteral("Не задан приватный ключ в настройках генератора");
+        return QString();
+    }
 
-QString keygen::GetKey()
-{
     QJsonObject json;
-    json["sn"] = options[SN];
-    json["Thresholds"] = options[Thresholds];
-    json["lifecounter"] = options[LifeCounter];
-    json["sensortype"] = options[SensorType];
-    json["deviceclass"] = options[DeviceClass];
-    json["calibration"] = options[Calibration];
-    json["sysinfo"] = options[SysInfo];
-    json["tThresholds"] = options[TempThresholds];
-    json["tcomp"] = options[TempCompensation];
-    json["hwid"] = HWID;
-    json["orgname"] = orgName;
+    json["version"] = CurrentFormatVersion;
+    json["sn"] = options.value(SN, false);
+    json["Thresholds"] = options.value(Thresholds, false);
+    json["lifecounter"] = options.value(LifeCounter, false);
+    json["sensortype"] = options.value(SensorType, false);
+    json["deviceclass"] = options.value(DeviceClass, false);
+    json["calibration"] = options.value(Calibration, false);
+    json["sysinfo"] = options.value(SysInfo, false);
+    json["tThresholds"] = options.value(TempThresholds, false);
+    json["tcomp"] = options.value(TempCompensation, false);
+    json["hwid"] = hwid;
+    json["orgname"] = organisationName;
     json["expiredate"] = expireDate;
-    json["orgid"] = orgID;
-    QString text = QJsonDocument(json).toJson(QJsonDocument::Indented);
-    return encrypt::encryptData(text);
+    json["orgid"] = organisationId;
+
+    QString encoded;
+    if (!KeyCryptor::encryptData(QString::fromUtf8(QJsonDocument(json).toJson(QJsonDocument::Compact)),
+                                 config.privateKey,
+                                 &encoded,
+                                 error)) {
+        return QString();
+    }
+    return encoded;
 }
 
-bool keygen::ParseKey(QString key)
+bool KeyGenerator::ParseKey(const QString& key, const KeyGenConfig& config, QString* error)
 {
-    QString buff = encrypt::decryptData(key);
+    if (!config.canCheckKeys()) {
+        if (error != nullptr)
+            *error = QStringLiteral("Не задан публичный ключ в настройках генератора");
+        return false;
+    }
 
-    QJsonDocument doc = QJsonDocument::fromJson(buff.toUtf8());
-    if(doc.isNull())
+    QString decoded;
+    if (!KeyCryptor::decryptData(key, config.publicKey, &decoded, error))
         return false;
 
-    QJsonObject json = doc.object();
+    QJsonParseError parseError;
+    const QJsonDocument doc = QJsonDocument::fromJson(decoded.toUtf8(), &parseError);
+    if (!doc.isObject()) {
+        if (error != nullptr) {
+            *error = parseError.error == QJsonParseError::NoError
+                ? QStringLiteral("Содержимое ключа не является JSON-объектом")
+                : parseError.errorString();
+        }
+        return false;
+    }
 
-    options.clear();
+    const QJsonObject json = doc.object();
+    const int version = json.contains("version") ? json.value("version").toInt(-1) : 1;
+    if (version != 1 && version != CurrentFormatVersion) {
+        if (error != nullptr)
+            *error = QStringLiteral("Неподдерживаемая версия формата ключа");
+        return false;
+    }
 
-    options.insert({ SN, json["sn"].toBool() });
-    options.insert({ Thresholds, json["Thresholds"].toBool() });
-    options.insert({ LifeCounter, json["lifecounter"].toBool() });
-    options.insert({ SensorType, json["sensortype"].toBool() });
-    options.insert({ DeviceClass, json["deviceclass"].toBool() });
-    options.insert({ Calibration, json["calibration"].toBool() });
-    options.insert({ SysInfo, json["sysinfo"].toBool() });
-    options.insert({ TempThresholds, json["tThresholds"].toBool() });
-    options.insert({ TempCompensation, json["tcomp"].toBool() });
-    orgName = json["orgname"].toString();
-    HWID = json["hwid"].toString();
-    expireDate = json["expiredate"].toString();
-    orgID = json["orgid"].toInt();
-    return true;
-
+    return parseJson(json, version, error);
 }
 
-int keygen::GetOrganisationID()
+int KeyGenerator::GetOrganisationID() const
 {
-    return orgID;
+    return organisationId;
 }
 
-QString keygen::GetOrganisationName()
+QString KeyGenerator::GetOrganisationName() const
 {
-    return orgName;
+    return organisationName;
 }
 
-QString keygen::GetHWID()
+QString KeyGenerator::GetHWID() const
 {
-    return HWID;
+    return hwid;
 }
 
-QString keygen::GetExpireDate()
+QString KeyGenerator::GetExpireDate() const
 {
     return expireDate;
 }
+
+bool KeyGenerator::IsValidHwid(const QString& hwid)
+{
+    static const QRegularExpression expression(QStringLiteral("^[0-9a-f]{40}$"));
+    return expression.match(hwid.trimmed()).hasMatch();
+}
+
+bool KeyGenerator::parseJson(const QJsonObject& json, int version, QString* error)
+{
+    Q_UNUSED(version);
+
+    bool value = false;
+    if (!readRequiredBool(json, QStringLiteral("sn"), &value, error))
+        return false;
+    options[SN] = value;
+    if (!readRequiredBool(json, QStringLiteral("Thresholds"), &value, error))
+        return false;
+    options[Thresholds] = value;
+    if (!readRequiredBool(json, QStringLiteral("lifecounter"), &value, error))
+        return false;
+    options[LifeCounter] = value;
+    if (!readRequiredBool(json, QStringLiteral("sensortype"), &value, error))
+        return false;
+    options[SensorType] = value;
+    if (!readRequiredBool(json, QStringLiteral("deviceclass"), &value, error))
+        return false;
+    options[DeviceClass] = value;
+    if (!readRequiredBool(json, QStringLiteral("calibration"), &value, error))
+        return false;
+    options[Calibration] = value;
+    if (!readRequiredBool(json, QStringLiteral("sysinfo"), &value, error))
+        return false;
+    options[SysInfo] = value;
+    if (!readRequiredBool(json, QStringLiteral("tThresholds"), &value, error))
+        return false;
+    options[TempThresholds] = value;
+    if (!readRequiredBool(json, QStringLiteral("tcomp"), &value, error))
+        return false;
+    options[TempCompensation] = value;
+
+    if (!readRequiredString(json, QStringLiteral("orgname"), &organisationName, error))
+        return false;
+    if (!readRequiredString(json, QStringLiteral("hwid"), &hwid, error))
+        return false;
+    if (!readRequiredString(json, QStringLiteral("expiredate"), &expireDate, error))
+        return false;
+    if (!readRequiredInt(json, QStringLiteral("orgid"), &organisationId, error))
+        return false;
+
+    if (!IsValidHwid(hwid)) {
+        if (error != nullptr)
+            *error = QStringLiteral("HWID в ключе имеет неверный формат");
+        return false;
+    }
+    if (organisationId <= 0) {
+        if (error != nullptr)
+            *error = QStringLiteral("ID организации в ключе должен быть положительным");
+        return false;
+    }
+
+    return true;
+}
+
+bool KeyGenerator::readRequiredBool(const QJsonObject& json, const QString& key, bool* value, QString* error)
+{
+    if (!json.contains(key) || !json.value(key).isBool()) {
+        if (error != nullptr)
+            *error = QStringLiteral("В ключе отсутствует корректное поле '%1'").arg(key);
+        return false;
+    }
+    *value = json.value(key).toBool();
+    return true;
+}
+
+bool KeyGenerator::readRequiredString(const QJsonObject& json, const QString& key, QString* value, QString* error)
+{
+    if (!json.contains(key) || !json.value(key).isString()) {
+        if (error != nullptr)
+            *error = QStringLiteral("В ключе отсутствует корректное поле '%1'").arg(key);
+        return false;
+    }
+    *value = json.value(key).toString();
+    return true;
+}
+
+bool KeyGenerator::readRequiredInt(const QJsonObject& json, const QString& key, int* value, QString* error)
+{
+    if (!json.contains(key) || !json.value(key).isDouble()) {
+        if (error != nullptr)
+            *error = QStringLiteral("В ключе отсутствует корректное поле '%1'").arg(key);
+        return false;
+    }
+    *value = json.value(key).toInt();
+    return true;
+}
 } // namespace app::keygen
-
-

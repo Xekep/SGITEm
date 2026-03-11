@@ -1,39 +1,36 @@
-п»їCREATE TABLE `organisations` (
+CREATE TABLE `organisations` (
   `ID` int(11) NOT NULL,
-  `Name` varchar(255) COLLATE utf8_unicode_ci NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
+  `Name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `ids` (
   `ID` int(11) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `sgitemkeys` (
-  `ID` int(11) NOT NULL COMMENT 'ID Р С”Р В»РЎР‹РЎвЂЎР В°',
-  `OrgID` int(11) NOT NULL COMMENT 'ID Р С•РЎР‚Р С–Р В°Р Р…Р С‘Р В·Р В°РЎвЂ Р С‘Р С‘',
-  `hwid` text COLLATE utf8_unicode_ci NOT NULL COMMENT 'ID Р СР В°РЎв‚¬Р С‘Р Р…РЎвЂ№',
-  `comment` text COLLATE utf8_unicode_ci COMMENT 'Р С™Р С•Р СР СР ВµР Р…РЎвЂљР В°РЎР‚Р С‘Р в„–',
-  `expiration` date NOT NULL COMMENT 'Р вЂќР В°РЎвЂљР В° Р С‘РЎРѓРЎвЂљР ВµРЎвЂЎР ВµР Р…Р С‘РЎРЏ Р С”Р В»РЎР‹РЎвЂЎР В°',
-  `createdate` datetime NOT NULL COMMENT 'Р вЂќР В°РЎвЂљР В° Р С–Р ВµР Р…Р ВµРЎР‚Р В°РЎвЂ Р С‘Р С‘ Р С”Р В»РЎР‹РЎвЂЎР В°',
+  `ID` int(11) NOT NULL COMMENT 'ID ключа',
+  `OrgID` int(11) NOT NULL COMMENT 'ID организации',
+  `hwid` text COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ID машины',
+  `comment` text COLLATE utf8mb4_unicode_ci COMMENT 'Комментарий',
+  `expiration` date NOT NULL COMMENT 'Дата истечения ключа',
+  `createdate` datetime NOT NULL COMMENT 'Дата генерации ключа',
   `expire` tinyint(1) NOT NULL,
-  `sn` tinyint(1) NOT NULL COMMENT 'Р РЋР ВµРЎР‚Р С‘Р в„–Р Р…РЎвЂ№Р в„– Р Р…Р С•Р СР ВµРЎР‚',
-  `Thresholds` tinyint(1) NOT NULL COMMENT 'Р СџР С•РЎР‚Р С•Р С–Р С‘',
-  `lifecounter` tinyint(1) NOT NULL COMMENT 'Р вЂ™РЎР‚Р ВµР СРЎРЏ Р В¶Р С‘Р В·Р Р…Р С‘',
-  `sensortype` tinyint(1) NOT NULL COMMENT 'Р СћР С‘Р С— РЎРѓР ВµР Р…РЎРѓР С•РЎР‚Р В°',
-  `deviceclass` tinyint(1) NOT NULL COMMENT 'Р С™Р В»Р В°РЎРѓРЎРѓ Р С—РЎР‚Р С‘Р В±Р С•РЎР‚Р В°',
-  `sysinfo` tinyint(1) NOT NULL COMMENT 'Р РЋР С‘РЎРѓРЎвЂљР ВµР СР Р…РЎвЂ№Р Вµ Р Р…Р В°РЎРѓРЎвЂљРЎР‚Р С•Р в„–Р С”Р С‘',
-  `tThresholds` tinyint(1) NOT NULL COMMENT 'Р СћР ВµР СР С—Р ВµРЎР‚Р В°РЎвЂљРЎС“РЎР‚Р Р…РЎвЂ№Р Вµ Р С—Р С•РЎР‚Р С•Р С–Р С‘',
-  `tcomp` tinyint(1) NOT NULL COMMENT 'Р СћР ВµР СР С—Р ВµРЎР‚Р В°РЎвЂљРЎС“РЎР‚Р Р…Р В°РЎРЏ Р С”Р С•Р СР С—Р ВµР Р…РЎРѓР В°РЎвЂ Р С‘РЎРЏ',
-  `calibration` tinyint(1) NOT NULL COMMENT 'Р С™Р В°Р В»Р С‘Р В±РЎР‚Р С•Р Р†Р С”Р В°',
-  `hash` text COLLATE utf8_unicode_ci NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
+  `sn` tinyint(1) NOT NULL COMMENT 'Серийный номер',
+  `Thresholds` tinyint(1) NOT NULL COMMENT 'Пороги',
+  `lifecounter` tinyint(1) NOT NULL COMMENT 'Время жизни',
+  `sensortype` tinyint(1) NOT NULL COMMENT 'Тип сенсора',
+  `deviceclass` tinyint(1) NOT NULL COMMENT 'Класс прибора',
+  `sysinfo` tinyint(1) NOT NULL COMMENT 'Системные настройки',
+  `tThresholds` tinyint(1) NOT NULL COMMENT 'Температурные пороги',
+  `tcomp` tinyint(1) NOT NULL COMMENT 'Температурная компенсация',
+  `calibration` tinyint(1) NOT NULL COMMENT 'Градуировка',
+  `hash` char(32) COLLATE utf8mb4_unicode_ci NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `tokens` (
   `ID` int(11) NOT NULL,
-  `Token` text COLLATE utf8_unicode_ci NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
-
-INSERT INTO `tokens` (`ID`, `Token`) VALUES
-(1, 'lolkek');
+  `Token` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 ALTER TABLE `organisations`
   ADD PRIMARY KEY (`ID`),
@@ -41,12 +38,12 @@ ALTER TABLE `organisations`
 
 ALTER TABLE `sgitemkeys`
   ADD PRIMARY KEY (`ID`),
-  ADD UNIQUE KEY `ID` (`ID`),
-  ADD UNIQUE KEY `hash` (`hash`(32));
+  ADD UNIQUE KEY `hash` (`hash`);
 
 ALTER TABLE `tokens`
-  ADD PRIMARY KEY (`ID`);
-  
+  ADD PRIMARY KEY (`ID`),
+  ADD UNIQUE KEY `Token` (`Token`);
+
 ALTER TABLE `ids`
   ADD UNIQUE KEY `ID` (`ID`);
 
@@ -54,9 +51,9 @@ ALTER TABLE `organisations`
   MODIFY `ID` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1;
 
 ALTER TABLE `sgitemkeys`
-  MODIFY `ID` int(11) NOT NULL AUTO_INCREMENT COMMENT 'ID Р С”Р В»РЎР‹РЎвЂЎР В°', AUTO_INCREMENT=1;
+  MODIFY `ID` int(11) NOT NULL AUTO_INCREMENT COMMENT 'ID ключа', AUTO_INCREMENT=1;
 
 ALTER TABLE `tokens`
-  MODIFY `ID` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
-COMMIT;
+  MODIFY `ID` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1;
 
+COMMIT;

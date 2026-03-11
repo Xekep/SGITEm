@@ -1,135 +1,140 @@
-ï»¿<?php
-error_reporting(0);
-require_once ('class.database.php');
+<?php
+declare(strict_types=1);
+
+require_once 'class.database.php';
+
 header('Content-Type: application/json; charset=utf-8');
+
 $db = new database();
-$token = $_SERVER['HTTP_AUTHORIZATION'];
-$token = str_replace("token ", "", $token);
-
+$token = getBearerToken();
 $data = json_decode(file_get_contents('php://input'), true);
-
-if ($token != null &&
-$db->validtoken($token))
-{
-    $param = $_GET['p'];
-    if ($param == 'orgslist')
-    {
-        ok($db->getorganisations());
-    }
-    else if ($param == 'addorg' && isset($data['name']))
-    {
-        try
-        {
-            ok($db->addorganisation($data['name']));
-        }
-        catch(Exception $e)
-        {
-            err(0, $e->getMessage());
-        }
-    }
-    else if ($param == 'delorg' && isset($data['orgid']))
-    {
-        try
-        {
-            ok($db->deleteorganisation($data['orgid']));
-        }
-        catch(Exception $e)
-        {
-            err(0, $e->getMessage());
-        }
-    }
-    else if ($param == 'keyslist' && isset($data['orgid']))
-    {
-        try
-        {
-            $db = $db->getkeys($data['orgid']);
-
-            $result = new ArrayObject();
-            foreach ($db as $k)
-            {
-                $i = Array(
-                    'KeyID' => $k['ID'],
-                    'OrgID' => $k['OrgID'],
-                    'HWID' => $k['hwid'],
-                    'ExpireDate' => $k['expiration'],
-                    'Expire' => $k['expire'],
-                    'SN' => $k['sn'],
-                    'Thresholds' => $k['Thresholds'],
-                    'LifeCounter' => $k['lifecounter'],
-                    'SensorType' => $k['sensortype'],
-                    'DeviceClass' => $k['deviceclass'],
-                    'SysInfo' => $k['sysinfo'],
-                    'TempThresholds' => $k['tThresholds'],
-                    'TempCompensation' => $k['tcomp'],
-                    'Calibration' => $k['calibration'],
-					'CreateDate' => $k['createdate'],
-					'Comment' => $k['comment']
-                );
-                $result->append($i);
-            }
-            ok((array)$result);
-        }
-        catch(Exception $e)
-        {
-            err(0, $e->getMessage());
-        }
-    }
-    else if ($param == 'delkey' && isset($data['keyid']))
-    {
-        if($db->deletekey($data['keyid']))
-            ok(null);
-        else
-            err(0, "Ð ÑœÐ ÂµÐ Ð†Ð Ñ•Ð Â·Ð Ñ˜Ð Ñ•Ð Â¶Ð Ð…Ð Ñ• Ð¡Ñ“Ð Ò‘Ð Â°Ð Â»Ð Ñ‘Ð¡â€šÐ¡ÐŠ Ð Ñ”Ð Â»Ð¡Ð‹Ð¡â€¡");
-    }
-    else if ($param == 'addkey')
-    {
-        try
-        {
-            $arr= Array(
-               'OrgID' => $data['OrgID'],
-               'hwid' => $data['HWID'],
-               'expiration' => $data['ExpireDate'],
-               'expire' => $data['Expire'],
-               'sn' => $data['SN'],
-               'Thresholds' => $data['Thresholds'],
-               'lifecounter' => $data['LifeCounter'],
-               'sensortype' => $data['SensorType'],
-               'deviceclass' => $data['DeviceClass'],
-               'sysinfo' => $data['SysInfo'],
-               'tThresholds' => $data['TempThresholds'],
-               'tcomp' => $data['TempCompensation'],
-               'calibration' => $data['Calibration'],
-			   'comment' => $data['Comment'] 
-               );
-			if($db->addkey($arr) > 0)
-				ok(null);
-			else
-				err(0, "Ð ÑœÐ Âµ Ð¡Ñ“Ð Ò‘Ð Â°Ð Â»Ð Ñ•Ð¡ÐƒÐ¡ÐŠ Ð Ò‘Ð Ñ•Ð Â±Ð Â°Ð Ð†Ð Ñ‘Ð¡â€šÐ¡ÐŠ Ð Ñ”Ð Â»Ð¡Ð‹Ð¡â€¡");
-        }
-        catch(Exception $e)
-        {
-            err(0, $e->getMessage());
-        }
-    } 
-    else
-    {
-        err(3, 'Ð ÑœÐ ÂµÐ¡â€š Ð Ò‘Ð Ñ•Ð¡ÐƒÐ¡â€šÐ¡Ñ“Ð Ñ—Ð Â°');
-    }
-}
-else
-{
-    err(3, 'Ð ÑœÐ ÂµÐ¡â€š Ð Ò‘Ð Ñ•Ð¡ÐƒÐ¡â€šÐ¡Ñ“Ð Ñ—Ð Â°');
+if (!is_array($data)) {
+    $data = [];
 }
 
-function err($code, $reason)
-{
-    $d = Array('status' => 400 + $code, 'reason' => $reason);
-    echo json_encode($d);
+if ($token === '' || !$db->validtoken($token)) {
+    respondError(403, 'Íåò äîñòóïà');
 }
 
-function ok($data)
-{
-    $d = Array('status' => 200, 'result' => $data);
-    echo json_encode($d);
+$param = $_GET['p'] ?? '';
+
+try {
+    switch ($param) {
+    case 'orgslist':
+        respondOk($db->getorganisations());
+        break;
+
+    case 'addorg':
+        requireField($data, 'name');
+        respondOk($db->addorganisation(trim((string) $data['name'])));
+        break;
+
+    case 'delorg':
+        requireField($data, 'orgid');
+        respondOk($db->deleteorganisation((int) $data['orgid']));
+        break;
+
+    case 'keyslist':
+        requireField($data, 'orgid');
+        $keys = $db->getkeys((int) $data['orgid']);
+        $result = [];
+        foreach ($keys as $key) {
+            $result[] = [
+                'KeyID' => (int) $key['ID'],
+                'OrgID' => (int) $key['OrgID'],
+                'HWID' => (string) $key['hwid'],
+                'ExpireDate' => (string) $key['expiration'],
+                'Expire' => (bool) $key['expire'],
+                'SN' => (bool) $key['sn'],
+                'Thresholds' => (bool) $key['Thresholds'],
+                'LifeCounter' => (bool) $key['lifecounter'],
+                'SensorType' => (bool) $key['sensortype'],
+                'DeviceClass' => (bool) $key['deviceclass'],
+                'SysInfo' => (bool) $key['sysinfo'],
+                'TempThresholds' => (bool) $key['tThresholds'],
+                'TempCompensation' => (bool) $key['tcomp'],
+                'Calibration' => (bool) $key['calibration'],
+                'CreateDate' => (string) $key['createdate'],
+                'Comment' => (string) $key['comment'],
+            ];
+        }
+        respondOk($result);
+        break;
+
+    case 'delkey':
+        requireField($data, 'keyid');
+        if ($db->deletekey((int) $data['keyid'])) {
+            respondOk(null);
+            break;
+        }
+        respondError(400, 'Íåâîçìîæíî óäàëèòü êëþ÷');
+        break;
+
+    case 'addkey':
+        $required = ['OrgID', 'HWID', 'ExpireDate', 'Expire', 'SN', 'Thresholds', 'LifeCounter', 'SensorType',
+            'DeviceClass', 'SysInfo', 'TempThresholds', 'TempCompensation', 'Calibration', 'Comment'];
+        foreach ($required as $field) {
+            requireField($data, $field);
+        }
+
+        $payload = [
+            'OrgID' => (int) $data['OrgID'],
+            'hwid' => (string) $data['HWID'],
+            'expiration' => (string) $data['ExpireDate'],
+            'expire' => (bool) $data['Expire'],
+            'sn' => (bool) $data['SN'],
+            'Thresholds' => (bool) $data['Thresholds'],
+            'lifecounter' => (bool) $data['LifeCounter'],
+            'sensortype' => (bool) $data['SensorType'],
+            'deviceclass' => (bool) $data['DeviceClass'],
+            'sysinfo' => (bool) $data['SysInfo'],
+            'tThresholds' => (bool) $data['TempThresholds'],
+            'tcomp' => (bool) $data['TempCompensation'],
+            'calibration' => (bool) $data['Calibration'],
+            'comment' => (string) $data['Comment'],
+        ];
+
+        if ($db->addkey($payload) > 0) {
+            respondOk(null);
+            break;
+        }
+
+        respondError(400, 'Íå óäàëîñü äîáàâèòü êëþ÷');
+        break;
+
+    default:
+        respondError(403, 'Íåò äîñòóïà');
+    }
+} catch (Throwable $exception) {
+    respondError(400, $exception->getMessage());
 }
-?>
+
+function getBearerToken(): string
+{
+    $header = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+    if (stripos($header, 'token ') === 0) {
+        return trim(substr($header, 6));
+    }
+    return trim($header);
+}
+
+function requireField(array $data, string $field): void
+{
+    if (!array_key_exists($field, $data)) {
+        throw new RuntimeException("Îòñóòñòâóåò ïîëå {$field}");
+    }
+}
+
+function respondError(int $httpCode, string $reason): void
+{
+    http_response_code($httpCode);
+    echo json_encode(['status' => $httpCode, 'reason' => $reason], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+function respondOk($data): void
+{
+    http_response_code(200);
+    echo json_encode(['status' => 200, 'result' => $data], JSON_UNESCAPED_UNICODE);
+    exit;
+}

@@ -1,30 +1,79 @@
-#include "encrypt.h"
+﻿#include "encrypt.h"
+#include "keygenconfig.h"
 
 namespace
 {
-constexpr const char* kPublicKey =
-    "ABg95LVCuqrK5U1UO3sNj7xCPGDMYnSUU42seb6+IDgVkeAIUsRBQX8tlbRyV4YvEH8TQRSzj57ZFmckCmD40DxRz6oqgDz47JvnZqX/jvorr+fn/N+1tc35l5dt9k1oztFanGQi/L6lOrWfn+/itVOlNbWZnezSaHT4ajU2abkF5QV6O9fWYTc3jXNygehPVeWttCvo342JZsggaNZ6YbznRsvHFQ9gmwGM4z2MHsciY9iFEA1JxH6M7qNHL3Wi7gGRTiifHop2HLil/63X4gGjqFrT9WvkV0eLcx2fXuoapFBU4U1oTIvne1qbpW4eME9E8/l+u1hPnIPq2rvb9w==";
-constexpr const char* kPrivateKey =
-    "AgLc3ZMcoZD9YGlyzhOi9EhNgdV8UnK2rJe16K22cKLD6sOVHCA/Ttpo0EDQ2mbc+0rJXwEyKl0ZExpIF1fFGLb7y9EH0033Anav7FbNdtSAzhypaaCQj2BEw/gwoR2mLeDet0BA88OyoSfYWKj1IERvF+QKxwvpPud3IlUtLgkF5QV6O9fWYTc3jXNygehPVeWttCvo342JZsggaNZ6YbznRsvHFQ9gmwGM4z2MHsciY9iFEA1JxH6M7qNHL3Wi7gGRTiifHop2HLil/63X4gGjqFrT9WvkV0eLcx2fXuoapFBU4U1oTIvne1qbpW4eME9E8/l+u1hPnIPq2rvb9w==";
+bool decodeKeyMaterial(const QString& keyMaterial, QByteArray* output, QString* error)
+{
+    const QString normalized = app::keygen::KeyGenConfig::NormalizeKeyMaterial(keyMaterial);
+    if (normalized.isEmpty()) {
+        if (error != nullptr)
+            *error = QStringLiteral("Ключевой материал не задан");
+        return false;
+    }
+
+    const QByteArray decoded = QByteArray::fromBase64(normalized.toUtf8());
+    if (decoded.isEmpty()) {
+        if (error != nullptr)
+            *error = QStringLiteral("Ключевой материал имеет неверный формат Base64");
+        return false;
+    }
+
+    *output = decoded;
+    return true;
 }
+} // namespace
 
 namespace app::keygen
 {
-QString encrypt::decryptData(const QString &data)
+bool KeyCryptor::decryptData(const QString& data,
+                             const QString& publicKey,
+                             QString* decoded,
+                             QString* error)
 {
-    QRSAEncryption e(QRSAEncryption::Rsa::RSA_1024);
-    QByteArray pub = QByteArray::fromBase64(QByteArray(kPublicKey));
-    QByteArray _data = QByteArray::fromBase64(data.toUtf8());
-    QByteArray decoded = e.decode(_data, pub);
-    return QString(decoded);
+    QByteArray publicBytes;
+    if (!decodeKeyMaterial(publicKey, &publicBytes, error))
+        return false;
+
+    const QByteArray encoded = QByteArray::fromBase64(data.toUtf8());
+    if (encoded.isEmpty()) {
+        if (error != nullptr)
+            *error = QStringLiteral("Ключ имеет неверный формат Base64");
+        return false;
+    }
+
+    QRSAEncryption encryption(QRSAEncryption::Rsa::RSA_1024);
+    const QByteArray plain = encryption.decode(encoded, publicBytes);
+    if (plain.isEmpty()) {
+        if (error != nullptr)
+            *error = QStringLiteral("Не удалось расшифровать ключ публичным ключом");
+        return false;
+    }
+
+    if (decoded != nullptr)
+        *decoded = QString::fromUtf8(plain);
+    return true;
 }
 
-QString encrypt::encryptData(const QString &data)
+bool KeyCryptor::encryptData(const QString& data,
+                             const QString& privateKey,
+                             QString* encoded,
+                             QString* error)
 {
-    QRSAEncryption e(QRSAEncryption::Rsa::RSA_1024);
-    QByteArray priv = QByteArray::fromBase64(QByteArray(kPrivateKey));
-    QByteArray _data = QByteArray(data.toUtf8());
-    QByteArray encoded = e.encode(_data, priv);
-    return QString(encoded.toBase64());
+    QByteArray privateBytes;
+    if (!decodeKeyMaterial(privateKey, &privateBytes, error))
+        return false;
+
+    QRSAEncryption encryption(QRSAEncryption::Rsa::RSA_1024);
+    const QByteArray cipher = encryption.encode(data.toUtf8(), privateBytes);
+    if (cipher.isEmpty()) {
+        if (error != nullptr)
+            *error = QStringLiteral("Не удалось зашифровать данные приватным ключом");
+        return false;
+    }
+
+    if (encoded != nullptr)
+        *encoded = QString::fromUtf8(cipher.toBase64());
+    return true;
 }
 } // namespace app::keygen

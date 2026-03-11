@@ -1,16 +1,15 @@
 #include "mainwindow.h"
+
 #include <QApplication>
 
-int main(int argc, char *argv[])
+int main(int argc, char* argv[])
 {
-    QApplication a(argc, argv);
-    QApplication::setStyle("fusion");
-    app::keygen::MainWindow w;
-    w.show();
+    QApplication app(argc, argv);
+    QApplication::setOrganizationName(QStringLiteral("SGITEm"));
+    QApplication::setApplicationName(QStringLiteral("KeyGen"));
+    QApplication::setStyle(QStringLiteral("fusion"));
 
-    return a.exec();
+    app::keygen::MainWindow window;
+    window.show();
+    return app.exec();
 }
-
-
-
-
