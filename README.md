@@ -33,3 +33,41 @@ cmake --build .\src\.state\cmake --config Release -j 8
 - Основные файлы:
   - `src/build/SGITEM.exe`
   - `src/build/KeyGen.exe`
+
+## Метрики
+
+Cmin      = min(Ci)
+Cmax      = max(Ci)
+Cavg      = (1/N) * sum(Ci)
+RangeC    = Cmax - Cmin
+dC        = Clast - Cfirst
+dCdt      = (Clast - Cfirst) / (tlast - tfirst)
+
+Umin      = min(Ui)
+Umax      = max(Ui)
+Uavg      = (1/N) * sum(Ui)
+RangeU    = Umax - Umin
+dU        = Ulast - Ufirst
+dUdt      = (Ulast - Ufirst) / (tlast - tfirst)
+
+StdC      = sqrt((1/N) * sum((Ci - Cavg)^2))
+StdU      = sqrt((1/N) * sum((Ui - Uavg)^2))
+NoiseRMS  = sqrt((1/N) * sum((Ui - Uref)^2))
+DriftC    = (Clast - Cfirst) / (tlast - tfirst)
+DriftU    = (Ulast - Ufirst) / (tlast - tfirst)
+
+Sensitivity = (Umax - Umin) / (Cmax - Cmin)
+SNR         = (Umax - Umin) / NoiseRMS
+CorrCU      = corr(C, U)
+R2          = 1 - sum((Ci - Ĉi)^2) / sum((Ci - Cavg)^2)
+
+GasOn     : C(t) > Cbase + ThresholdC
+T10       = t(U = Ubase + 0.1*(Ufinal - Ubase)) - ton
+T50       = t(U = Ubase + 0.5*(Ufinal - Ubase)) - ton
+T90       = t(U = Ubase + 0.9*(Ufinal - Ubase)) - ton
+RecoveryTime = t(U = Ubase + 0.1*(Ufinal - Ubase)) - toff
+
+Err       = Ccalc - Cref
+MAE       = (1/N) * sum(abs(Ccalc - Cref))
+RMSE      = sqrt((1/N) * sum((Ccalc - Cref)^2))
+MaxErr    = max(abs(Ccalc - Cref))

@@ -5,13 +5,16 @@
 #include <QContextMenuEvent>
 #include <QFileDialog>
 #include <QHBoxLayout>
+#include <QHash>
 #include <QLabel>
 #include <QMenu>
+#include <QMessageBox>
 #include <QMouseEvent>
 #include <QOpenGLWidget>
 #include <QPainter>
 #include <QPainterPath>
 #include <QTimer>
+#include <QToolButton>
 #include <QToolTip>
 #include <QVBoxLayout>
 #include <QWheelEvent>
@@ -75,6 +78,131 @@ bool ShouldSnapEventToThreshold(const TrendEventPoint& eventPoint)
     if(IsOverloadEvent(eventPoint))
         return false;
     return (eventPoint.thresholdLevel == 1 || eventPoint.thresholdLevel == 2);
+}
+
+QString BuildMetricsHelpHtml(const QString& concentrationUnits)
+{
+    return QString(
+        "<html><body>"
+        "<div style='min-width:760px;'>"
+        "<h3>Метрики окна тренда</h3>"
+        "<p>Все метрики считаются <b>только по видимому окну графика</b>. "
+        "Если окно сдвинуть или изменить масштаб, значения пересчитываются заново.</p>"
+
+        "<h4>Концентрация C</h4>"
+        "<table cellspacing='0' cellpadding='4' border='0'>"
+        "<tr><td><b>C[min/max/avg]</b></td>"
+        "<td><code>C<sub>min</sub> = min(C<sub>i</sub>), "
+        "C<sub>max</sub> = max(C<sub>i</sub>), "
+        "C<sub>avg</sub> = (1/N) * &Sigma;C<sub>i</sub></code></td>"
+        "<td>Минимум, максимум и среднее значение концентрации в текущем окне.</td></tr>"
+
+        "<tr><td><b>rC</b></td>"
+        "<td><code>RangeC = C<sub>max</sub> - C<sub>min</sub></code></td>"
+        "<td>Размах концентрации. Показывает, насколько сигнал гулял внутри окна.</td></tr>"
+
+        "<tr><td><b>dC</b></td>"
+        "<td><code>dC = C<sub>last</sub> - C<sub>first</sub></code></td>"
+        "<td>Смещение концентрации от начала окна к концу. Полезно для оценки дрейфа.</td></tr>"
+
+        "<tr><td><b>dCdt</b></td>"
+        "<td><code>dCdt = (C<sub>last</sub> - C<sub>first</sub>) / (t<sub>last</sub> - t<sub>first</sub>)</code>, %1/мин</td>"
+        "<td>Средняя скорость изменения концентрации в окне. Показывает общий тренд роста или падения.</td></tr>"
+
+        "<tr><td><b>sC</b></td>"
+        "<td><code>StdC = &radic;((1/N) * &Sigma;(C<sub>i</sub> - C<sub>avg</sub>)<sup>2</sup>)</code></td>"
+        "<td>Стандартное отклонение концентрации. Характеризует разброс и \"дрожание\" сигнала относительно среднего.</td></tr>"
+        "</table>"
+
+        "<h4>Напряжение U</h4>"
+        "<table cellspacing='0' cellpadding='4' border='0'>"
+        "<tr><td><b>U[min/max/avg]</b></td>"
+        "<td><code>U<sub>min</sub> = min(U<sub>i</sub>), "
+        "U<sub>max</sub> = max(U<sub>i</sub>), "
+        "U<sub>avg</sub> = (1/N) * &Sigma;U<sub>i</sub></code></td>"
+        "<td>Минимум, максимум и среднее напряжение в текущем окне.</td></tr>"
+
+        "<tr><td><b>rU</b></td>"
+        "<td><code>RangeU = U<sub>max</sub> - U<sub>min</sub></code></td>"
+        "<td>Размах напряжения. Показывает амплитуду колебаний сигнала.</td></tr>"
+
+        "<tr><td><b>dU</b></td>"
+        "<td><code>dU = U<sub>last</sub> - U<sub>first</sub></code></td>"
+        "<td>Смещение напряжения от начала окна к концу. Полезно для оценки медленного ухода сигнала.</td></tr>"
+
+        "<tr><td><b>dUdt</b></td>"
+        "<td><code>dUdt = (U<sub>last</sub> - U<sub>first</sub>) / (t<sub>last</sub> - t<sub>first</sub>)</code>, V/мин</td>"
+        "<td>Средняя скорость изменения напряжения в окне.</td></tr>"
+
+        "<tr><td><b>sU</b></td>"
+        "<td><code>StdU = &radic;((1/N) * &Sigma;(U<sub>i</sub> - U<sub>avg</sub>)<sup>2</sup>)</code></td>"
+        "<td>Стандартное отклонение напряжения. Показывает уровень разброса и шумоподобных колебаний.</td></tr>"
+        "</table>"
+
+        "<p><b>Практически:</b> "
+        "<b>rC/rU</b> полезны для оценки размаха, "
+        "<b>dC/dU</b> и <b>dCdt/dUdt</b> показывают направленный дрейф, "
+        "<b>sC/sU</b> помогают понять, насколько сигнал стабилен.</p>"
+        "</div></body></html>")
+        .arg(concentrationUnits);
+}
+
+QString MetricBadgeStyle(bool highlighted)
+{
+    if(highlighted)
+        return "display:inline-block; min-width:112px; padding:3px 8px; border-radius:5px; "
+               "background:#ffe7a3; color:#7a4b00; border:1px solid #e1b12c; font-weight:600;";
+    return "display:inline-block; min-width:112px; padding:3px 8px; border-radius:5px; "
+           "background:#f7f7f7; color:#202020; border:1px solid #e5e7eb;";
+}
+
+QString MetricCellHtml(const QString& title, const QString& valueHtml)
+{
+    return QString(
+        "<td width='132' style='padding:2px 6px 4px 6px; vertical-align:top;'>"
+        "<div style='font-size:11px; color:#6b7280; margin-bottom:2px;'>%1</div>"
+        "%2"
+        "</td>")
+        .arg(title.toHtmlEscaped(), valueHtml);
+}
+
+QString MetricRowHeaderHtml(const QString& label, const QString& units)
+{
+    return QString(
+        "<td width='74' style='padding:2px 6px 4px 0; vertical-align:top;'>"
+        "<div style='font-weight:700; color:#1f2937;'>%1</div>"
+        "<div style='font-size:11px; color:#6b7280;'>%2</div>"
+        "</td>")
+        .arg(label.toHtmlEscaped(), units.toHtmlEscaped());
+}
+
+QString MetricRowHtml(const QString& label,
+                      const QString& units,
+                      const QString& minValueHtml,
+                      const QString& maxValueHtml,
+                      const QString& avgValueHtml,
+                      const QString& rangeValueHtml,
+                      const QString& deltaValueHtml,
+                      const QString& rateValueHtml,
+                      const QString& stdValueHtml)
+{
+    return QString(
+        "<tr>"
+        "%1%2%3%4%5%6%7%8"
+        "</tr>")
+        .arg(MetricRowHeaderHtml(label, units))
+        .arg(MetricCellHtml("min", minValueHtml))
+        .arg(MetricCellHtml("max", maxValueHtml))
+        .arg(MetricCellHtml("avg", avgValueHtml))
+        .arg(MetricCellHtml("range", rangeValueHtml))
+        .arg(MetricCellHtml("Δ", deltaValueHtml))
+        .arg(MetricCellHtml("Δ/t", rateValueHtml))
+        .arg(MetricCellHtml("σ", stdValueHtml));
+}
+
+QString EmptyMetricBadgeHtml()
+{
+    return QString("<span style='%1'>-</span>").arg(MetricBadgeStyle(false));
 }
 
 } // namespace
@@ -1109,14 +1237,32 @@ private:
         return {threshold1, threshold2};
     }
 
-    void UpdateStatsLabel(const QVector<TrendSample>& samples) const
+    QString FormatMetricValue(const QString& key, const QString& text, qint64 nowMs)
+    {
+        const auto it = previousMetricTexts.constFind(key);
+        if (it != previousMetricTexts.cend() && it.value() != text)
+            metricHighlightUntilMs.insert(key, nowMs + kMetricHighlightMs);
+
+        previousMetricTexts.insert(key, text);
+
+        const bool highlighted = metricHighlightUntilMs.value(key, 0) > nowMs;
+        return QString("<span style='%1'>%2</span>")
+            .arg(MetricBadgeStyle(highlighted), text.toHtmlEscaped());
+    }
+
+    void UpdateStatsLabel(const QVector<TrendSample>& samples)
     {
         if(!statsCallback)
             return;
 
-        double statsMin = std::numeric_limits<double>::max();
-        double statsMax = std::numeric_limits<double>::lowest();
-        double sum = 0.0;
+        double concentrationMin = std::numeric_limits<double>::max();
+        double concentrationMax = std::numeric_limits<double>::lowest();
+        double concentrationSum = 0.0;
+        double concentrationSumSq = 0.0;
+        double voltageMin = std::numeric_limits<double>::max();
+        double voltageMax = std::numeric_limits<double>::lowest();
+        double voltageSum = 0.0;
+        double voltageSumSq = 0.0;
         int count = 0;
         bool haveFirst = false;
         double firstValue = 0.0;
@@ -1132,55 +1278,134 @@ private:
             if(t < viewMinTime || t > viewMaxTime)
                 continue;
 
-            const double v = sample.concentration;
-            statsMin = std::min(statsMin, v);
-            statsMax = std::max(statsMax, v);
-            sum += v;
+            const double concentration = sample.concentration;
+            const double voltage = sample.voltage;
+            concentrationMin = std::min(concentrationMin, concentration);
+            concentrationMax = std::max(concentrationMax, concentration);
+            concentrationSum += concentration;
+            concentrationSumSq += concentration * concentration;
+            voltageMin = std::min(voltageMin, voltage);
+            voltageMax = std::max(voltageMax, voltage);
+            voltageSum += voltage;
+            voltageSumSq += voltage * voltage;
             ++count;
 
             if(!haveFirst)
             {
                 haveFirst = true;
-                firstValue = v;
-                firstVoltage = sample.voltage;
+                firstValue = concentration;
+                firstVoltage = voltage;
                 firstTime = t;
             }
-            lastValue = v;
-            lastVoltage = sample.voltage;
+            lastValue = concentration;
+            lastVoltage = voltage;
             lastTime = t;
         }
 
         if(count == 0)
         {
-            statsCallback("Min: - | Max: - | Avg: - | dC: - | d/dt: - | dU: -");
+            previousMetricTexts.clear();
+            metricHighlightUntilMs.clear();
+            const QString concentrationRow = MetricRowHtml("C",
+                                                           yUnits,
+                                                           EmptyMetricBadgeHtml(),
+                                                           EmptyMetricBadgeHtml(),
+                                                           EmptyMetricBadgeHtml(),
+                                                           EmptyMetricBadgeHtml(),
+                                                           EmptyMetricBadgeHtml(),
+                                                           EmptyMetricBadgeHtml(),
+                                                           EmptyMetricBadgeHtml());
+            const QString voltageRow = showVoltage
+                ? MetricRowHtml("U",
+                                "V",
+                                EmptyMetricBadgeHtml(),
+                                EmptyMetricBadgeHtml(),
+                                EmptyMetricBadgeHtml(),
+                                EmptyMetricBadgeHtml(),
+                                EmptyMetricBadgeHtml(),
+                                EmptyMetricBadgeHtml(),
+                                EmptyMetricBadgeHtml())
+                : QString();
+            statsCallback(
+                QString(
+                "<table style='border-collapse:separate; border-spacing:0 3px; color:#404040;'>"
+                "%1%2"
+                "</table>")
+                    .arg(concentrationRow, voltageRow));
             return;
         }
 
-        const double avg = sum / static_cast<double>(count);
-        QString deltaText = "-";
-        QString rateText = "-";
+        const double avgConcentration = concentrationSum / static_cast<double>(count);
+        const double avgVoltage = voltageSum / static_cast<double>(count);
+        const double rangeConcentration = concentrationMax - concentrationMin;
+        const double rangeVoltage = voltageMax - voltageMin;
+        const double varianceConcentration = std::max(0.0,
+                                                      (concentrationSumSq / static_cast<double>(count)) -
+                                                      (avgConcentration * avgConcentration));
+        const double varianceVoltage = std::max(0.0,
+                                                (voltageSumSq / static_cast<double>(count)) -
+                                                (avgVoltage * avgVoltage));
+        const double stdConcentration = std::sqrt(varianceConcentration);
+        const double stdVoltage = std::sqrt(varianceVoltage);
+
+        QString concentrationDeltaText = "-";
+        QString concentrationRateText = "-";
         QString voltageDeltaText = "-";
+        QString voltageRateText = "-";
         if(haveFirst && lastTime > firstTime)
         {
-            const double delta = lastValue - firstValue;
+            const double concentrationDelta = lastValue - firstValue;
+            const double voltageDelta = lastVoltage - firstVoltage;
             const double minutes = static_cast<double>(lastTime - firstTime) / 60000.0;
-            deltaText = QString("%1 %2").arg(delta, 0, 'f', 3).arg(yUnits);
-            voltageDeltaText = QString("%1 V").arg(lastVoltage - firstVoltage, 0, 'f', 3);
+            concentrationDeltaText = QString("%1 %2").arg(concentrationDelta, 0, 'f', 3).arg(yUnits);
+            voltageDeltaText = QString("%1 V").arg(voltageDelta, 0, 'f', 3);
             if(minutes > 1e-9)
             {
-                const double slope = delta / minutes;
-                rateText = QString("%1 %2/min").arg(slope, 0, 'f', 3).arg(yUnits);
+                const double concentrationSlope = concentrationDelta / minutes;
+                const double voltageSlope = voltageDelta / minutes;
+                concentrationRateText = QString("%1 %2/min").arg(concentrationSlope, 0, 'f', 3).arg(yUnits);
+                voltageRateText = QString("%1 V/min").arg(voltageSlope, 0, 'f', 3);
             }
         }
 
+        const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+        const QString concentrationMinText = QString("%1 %2").arg(concentrationMin, 0, 'f', 3).arg(yUnits);
+        const QString concentrationMaxText = QString("%1 %2").arg(concentrationMax, 0, 'f', 3).arg(yUnits);
+        const QString concentrationAvgText = QString("%1 %2").arg(avgConcentration, 0, 'f', 3).arg(yUnits);
+        const QString concentrationRangeText = QString("%1 %2").arg(rangeConcentration, 0, 'f', 3).arg(yUnits);
+        const QString concentrationStdText = QString("%1 %2").arg(stdConcentration, 0, 'f', 3).arg(yUnits);
+        const QString voltageMinText = QString("%1 V").arg(voltageMin, 0, 'f', 3);
+        const QString voltageMaxText = QString("%1 V").arg(voltageMax, 0, 'f', 3);
+        const QString voltageAvgText = QString("%1 V").arg(avgVoltage, 0, 'f', 3);
+        const QString voltageRangeText = QString("%1 V").arg(rangeVoltage, 0, 'f', 3);
+        const QString voltageStdText = QString("%1 V").arg(stdVoltage, 0, 'f', 3);
+        const QString concentrationRow = MetricRowHtml("C",
+                                                       yUnits,
+                                                       FormatMetricValue("c_min", concentrationMinText, nowMs),
+                                                       FormatMetricValue("c_max", concentrationMaxText, nowMs),
+                                                       FormatMetricValue("c_avg", concentrationAvgText, nowMs),
+                                                       FormatMetricValue("c_range", concentrationRangeText, nowMs),
+                                                       FormatMetricValue("c_delta", concentrationDeltaText, nowMs),
+                                                       FormatMetricValue("c_rate", concentrationRateText, nowMs),
+                                                       FormatMetricValue("c_std", concentrationStdText, nowMs));
+        const QString voltageRow = showVoltage
+            ? MetricRowHtml("U",
+                            "V",
+                            FormatMetricValue("u_min", voltageMinText, nowMs),
+                            FormatMetricValue("u_max", voltageMaxText, nowMs),
+                            FormatMetricValue("u_avg", voltageAvgText, nowMs),
+                            FormatMetricValue("u_range", voltageRangeText, nowMs),
+                            FormatMetricValue("u_delta", voltageDeltaText, nowMs),
+                            FormatMetricValue("u_rate", voltageRateText, nowMs),
+                            FormatMetricValue("u_std", voltageStdText, nowMs))
+            : QString();
+
         statsCallback(
-            QString("Min: %1 %2 | Max: %3 %4 | Avg: %5 %6 | dC: %7 | d/dt: %8 | dU: %9")
-                .arg(statsMin, 0, 'f', 3).arg(yUnits)
-                .arg(statsMax, 0, 'f', 3).arg(yUnits)
-                .arg(avg, 0, 'f', 3).arg(yUnits)
-                .arg(deltaText)
-                .arg(rateText)
-                .arg(voltageDeltaText));
+            QString(
+                "<table style='border-collapse:separate; border-spacing:0 3px; color:#404040;'>"
+                "%1%2"
+                "</table>")
+                .arg(concentrationRow, voltageRow));
     }
 
     const QVector<TrendSample>* samplesPtr = nullptr;
@@ -1207,9 +1432,12 @@ private:
     bool showVoltage = false;
     std::function<void(const QString&)> statsCallback;
     std::function<void()> exportCsvCallback;
+    QHash<QString, QString> previousMetricTexts;
+    QHash<QString, qint64> metricHighlightUntilMs;
 
     static constexpr qint64 kMinWindowMs = 30 * 1000;
     static constexpr qint64 kMaxWindowMs = 60 * 60 * 1000;
+    static constexpr qint64 kMetricHighlightMs = 1200;
 };
 
 TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
@@ -1227,9 +1455,43 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
     auto* hint = new QLabel("Данные хранятся только в памяти до закрытия этого окна.", this);
     hint->setStyleSheet("color: #5a5a5a;");
     rootLayout->addWidget(hint);
-    statsLabel = new QLabel("Min: - | Max: - | Avg: - | dC: - | d/dt: - | dU: -", this);
+
+    auto* statsLayout = new QHBoxLayout();
+    statsLabel = new QLabel(this);
+    statsLabel->setTextFormat(Qt::RichText);
     statsLabel->setStyleSheet("color: #404040;");
-    rootLayout->addWidget(statsLabel);
+    statsLabel->setWordWrap(true);
+    statsLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    statsLabel->setText(
+        QString(
+            "<table style='border-collapse:separate; border-spacing:0 3px; color:#404040;'>"
+            "%1"
+            "</table>")
+            .arg(MetricRowHtml("C",
+                               SensorUnits(),
+                               EmptyMetricBadgeHtml(),
+                               EmptyMetricBadgeHtml(),
+                               EmptyMetricBadgeHtml(),
+                               EmptyMetricBadgeHtml(),
+                               EmptyMetricBadgeHtml(),
+                               EmptyMetricBadgeHtml(),
+                               EmptyMetricBadgeHtml())));
+    statsLayout->addWidget(statsLabel, 1);
+
+    auto* metricsHelpButton = new QToolButton(this);
+    metricsHelpButton->setText("?");
+    metricsHelpButton->setAutoRaise(true);
+    metricsHelpButton->setToolTip("Пояснение метрик");
+    metricsHelpButton->setFixedWidth(24);
+    connect(metricsHelpButton, &QToolButton::clicked, this, [this]() {
+        QMessageBox box(QMessageBox::Information, "Метрики", BuildMetricsHelpHtml(SensorUnits()), QMessageBox::Ok, this);
+        box.setTextFormat(Qt::RichText);
+        box.setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::LinksAccessibleByMouse);
+        box.exec();
+    });
+    statsLayout->addWidget(metricsHelpButton, 0, Qt::AlignTop);
+
+    rootLayout->addLayout(statsLayout);
     auto* voltageCheckBox = new QCheckBox("Показывать напряжение", this);
     voltageCheckBox->setChecked(false);
     rootLayout->addWidget(voltageCheckBox);
