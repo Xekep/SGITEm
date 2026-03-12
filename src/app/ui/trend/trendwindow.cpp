@@ -1,7 +1,6 @@
 ﻿#include "app/ui/trend/trendwindow.h"
 
 #include <QColor>
-#include <QCheckBox>
 #include <QContextMenuEvent>
 #include <QFileDialog>
 #include <QHBoxLayout>
@@ -266,6 +265,22 @@ private:
         bool showConcentrationMarkers = false;
         int averageWindow = 3;
     };
+
+    QRectF VoltageToggleRect() const
+    {
+        if(plotArea.isEmpty())
+            return {};
+
+        const qreal rightSpace = std::max<qreal>(16.0, rect().right() - plotArea.right());
+        return QRectF(plotArea.right(), plotArea.top(), rightSpace, plotArea.height());
+    }
+
+    QString VoltageToggleTooltip() const
+    {
+        return showVoltage
+            ? QStringLiteral("Двойной щелчок: скрыть напряжение")
+            : QStringLiteral("Двойной щелчок: показать напряжение");
+    }
 
 protected:
     void paintGL() override
@@ -668,6 +683,9 @@ protected:
         {
             hoveredVoltageY.reset();
             hoveredVoltageValue.reset();
+            const QRectF toggleRect = VoltageToggleRect();
+            p.setPen(QPen(QColor(175, 180, 188), 1));
+            p.drawText(toggleRect.adjusted(0, 0, -2, 0), Qt::AlignCenter, "U");
         }
 
         QString renderHintText;
@@ -817,9 +835,33 @@ protected:
                 return;
             }
         }
+        if(VoltageToggleRect().contains(cursor))
+        {
+            setHoveredVoltage(std::nullopt, std::nullopt);
+            if(!dragging)
+                setCursor(Qt::PointingHandCursor);
+            QToolTip::showText(event->globalPosition().toPoint(), VoltageToggleTooltip(), this);
+            return;
+        }
+        if(!dragging && QWidget::cursor().shape() == Qt::PointingHandCursor)
+            unsetCursor();
         setHoveredVoltage(std::nullopt, std::nullopt);
         QToolTip::hideText();
         QWidget::mouseMoveEvent(event);
+    }
+
+    void mouseDoubleClickEvent(QMouseEvent* event) override
+    {
+        if(event->button() == Qt::LeftButton && VoltageToggleRect().contains(event->position()))
+        {
+            showVoltage = !showVoltage;
+            unsetCursor();
+            update();
+            QToolTip::showText(event->globalPosition().toPoint(), VoltageToggleTooltip(), this);
+            event->accept();
+            return;
+        }
+        QWidget::mouseDoubleClickEvent(event);
     }
 
     void wheelEvent(QWheelEvent* event) override
@@ -1492,20 +1534,12 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
     statsLayout->addWidget(metricsHelpButton, 0, Qt::AlignTop);
 
     rootLayout->addLayout(statsLayout);
-    auto* voltageCheckBox = new QCheckBox("Показывать напряжение", this);
-    voltageCheckBox->setChecked(false);
-    rootLayout->addWidget(voltageCheckBox);
-
     plotWidget = new TrendPlotWidget(this);
     plotWidget->SetStatsCallback([this](const QString& text) {
         if (statsLabel != nullptr)
             statsLabel->setText(text);
     });
     plotWidget->SetExportCsvCallback([this]() { ExportToCsv(); });
-    connect(voltageCheckBox, &QCheckBox::toggled, plotWidget, [this](bool enabled) {
-        if (plotWidget != nullptr)
-            plotWidget->SetShowVoltage(enabled);
-    });
     rootLayout->addWidget(plotWidget, 1);
 }
 
