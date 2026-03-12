@@ -12,6 +12,15 @@ void dispatchNoReply(PollingPresenter::Context& context, int index)
 {
     context.onNoReply(index);
 }
+
+bool consumeWarmupBudget(int& budget)
+{
+    if (budget <= 0)
+        return false;
+
+    --budget;
+    return true;
+}
 }
 
 bool PollingPresenter::Tick(Context& context) const
@@ -48,14 +57,15 @@ void PollingPresenter::HandleWaitConnect(Context& context) const
 
     if (!state.Connected)
     {
-        const int absoluteAddr = context.baseAddr + context.workflow.pollIndex;
         ++context.workflow.state.waitConnectTicks;
         if (context.workflow.state.waitConnectTicks < kWaitConnectGraceTicks)
             return;
 
         context.workflow.state.waitConnectTicks = 0;
         context.workflow.state.waitConnectProbeState = 0;
-        if (!context.excluded.contains(context.workflow.pollIndex))
+        const bool suppressTransientNoReply = consumeWarmupBudget(context.workflow.state.connectProbeBudget);
+        if (!suppressTransientNoReply &&
+            !context.excluded.contains(context.workflow.pollIndex))
             dispatchNoReply(context, context.workflow.pollIndex);
 
         context.pollingController.CompleteCycle(false);
@@ -66,6 +76,7 @@ void PollingPresenter::HandleWaitConnect(Context& context) const
     {
         context.workflow.state.waitConnectTicks = 0;
         context.workflow.state.waitConnectProbeState = 0;
+        consumeWarmupBudget(context.workflow.state.connectProbeBudget);
         context.workflow.currentMode = app::workflow::Mode::SendRequestData;
     }
 }
@@ -135,7 +146,6 @@ void PollingPresenter::HandleWaitResponse(Context& context) const
             return;
         }
 
-        const int absoluteAddr = context.baseAddr + context.workflow.pollIndex;
         if (state.NoError)
         {
             context.workflow.state.waitConnectTicks = 0;
@@ -143,19 +153,26 @@ void PollingPresenter::HandleWaitResponse(Context& context) const
             if (data != nullptr)
             {
                 cycleSuccess = true;
+                consumeWarmupBudget(context.workflow.state.transientNoReplyBudget);
                 const auto capabilities = context.getCapabilities(context.workflow.pollIndex);
                 const bool deprecated = context.isDeprecatedProtocol(context.workflow.pollIndex);
                 context.onDataSuccess(context.workflow.pollIndex, *data, capabilities, deprecated);
             }
             else
             {
-                dispatchNoReply(context, context.workflow.pollIndex);
+                const bool suppressTransientNoReply =
+                    consumeWarmupBudget(context.workflow.state.transientNoReplyBudget);
+                if (!suppressTransientNoReply)
+                    dispatchNoReply(context, context.workflow.pollIndex);
             }
         }
         else
         {
             context.workflow.state.waitConnectTicks = 0;
-            dispatchNoReply(context, context.workflow.pollIndex);
+            const bool suppressTransientNoReply =
+                consumeWarmupBudget(context.workflow.state.transientNoReplyBudget);
+            if (!suppressTransientNoReply)
+                dispatchNoReply(context, context.workflow.pollIndex);
         }
 
         context.onAfterResponse(context.workflow.pollIndex);
