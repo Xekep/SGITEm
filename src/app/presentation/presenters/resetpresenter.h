@@ -19,6 +19,7 @@ public:
         int sessionCount = 0;
         int timeoutTicks = 0;
         std::function<domain::DeviceState(int)> getState;
+        std::function<void(int)> disconnectSession;
         std::function<void(int)> resetDevice;
         std::function<void(const QString&, bool)> onDataSent;
         std::function<void()> onEndSending;

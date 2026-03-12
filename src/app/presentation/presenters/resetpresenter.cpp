@@ -32,6 +32,7 @@ void ResetPresenter::TickResetDevice(ResetDeviceContext& context) const
             return;
         }
 
+        context.disconnectSession(index);
         context.resetDevice(index);
         resetState = 1;
         waitTicks = 0;

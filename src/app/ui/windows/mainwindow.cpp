@@ -2869,6 +2869,20 @@ void MainWindow::appendTrendSample(int absoluteAddr, const domain::SgitemData& d
                          data.iFlags.raw());
 }
 
+void MainWindow::disconnectSessionForReset(int index)
+{
+    if (index < 0 || index >= static_cast<int>(sgitemArr.size()))
+        return;
+
+    sgitemArr.at(index)->Disconnect();
+}
+
+void MainWindow::disconnectAllSessionsForReset()
+{
+    for (auto& sgitem : sgitemArr)
+        sgitem->Disconnect();
+}
+
 void MainWindow::workOrCalibTableDoubleClicked(int row, int column)
 {
     Q_UNUSED(column)
@@ -2958,6 +2972,7 @@ void MainWindow::handleResetDeviceMode(int baseAddr)
         static_cast<int>(sgitemArr.size()),
         kResetDeviceTimeoutTicks,
         [this](int index) { return sessionStateAt(index); },
+        [this](int index) { disconnectSessionForReset(index); },
         [this](int index) { sgitemArr.at(index)->ResetDevice(); },
         [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
         [this]() { emitEndDataSendingForCurrentOperation(); },
@@ -3081,11 +3096,9 @@ void MainWindow::handleResetAllDevicesMode()
     redrawAllPollingTables();
     refreshSignalCellsForCurrentRange(true);
 
-    for (auto& sgitem : sgitemArr)
-        sgitem->Disconnect();
+    disconnectAllSessionsForReset();
     deviceBackend->ResetDeviceBroadcast();
-    for (auto& sgitem : sgitemArr)
-        sgitem->Disconnect();
+    disconnectAllSessionsForReset();
 
     broadcastResetPollTimerWasActive = (pollTimer != nullptr && pollTimer->isActive());
     if (pollTimer != nullptr && !pollTimer->isActive())

@@ -255,6 +255,8 @@ private:
     void showWorkContextMenuForRow(int row, QTableWidget* table, const QPoint& pos);
     void showCalibrationContextMenuForRow(int row, QTableWidget* table, const QPoint& pos);
     void appendTrendSample(int absoluteAddr, const domain::SgitemData& data);
+    void disconnectSessionForReset(int index);
+    void disconnectAllSessionsForReset();
     void setResponseOk();
     void setResponseNoReply();
     void setResponseNA();

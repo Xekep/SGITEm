@@ -327,6 +327,99 @@ bool runSingleLegacyAddressSafeWrite(device::DeviceBackend& backend,
            afterData != nullptr;
 }
 
+bool runModernResetExchangeCheck(device::DeviceBackend& backend,
+                                 int sessionIndex,
+                                 std::optional<int> forcedAddr)
+{
+    logInfo(QString("%1 Modern reset exchange check started").arg(nowTs()));
+
+    std::optional<int> modernAddr = forcedAddr;
+    const int addr = modernAddr.value_or(0);
+    backend.SetLegacyFallbackEnabled(sessionIndex, true);
+    backend.DisconnectDevice(sessionIndex);
+    pumpEvents(50);
+
+    backend.ConnectDevice(sessionIndex, static_cast<uint8_t>(addr));
+    const bool connectDone = waitNotBusy(backend, sessionIndex, 5000);
+    const auto connectState = backend.GetState(sessionIndex);
+    logInfo(QString("%1 initial connect done=%2 connected=%3 noError=%4 protocol=%5 deprecated=%6 addr=%7")
+                .arg(nowTs())
+                .arg(connectDone)
+                .arg(connectState.Connected)
+                .arg(connectState.NoError)
+                .arg(backend.ProtocolName(sessionIndex))
+                .arg(backend.IsDeprecatedProtocol(sessionIndex))
+                .arg(addr));
+
+    backend.GetData(sessionIndex);
+    const bool readDone = waitNotBusy(backend, sessionIndex, 5000);
+    const auto readState = backend.GetState(sessionIndex);
+    const auto beforeData = backend.Result(sessionIndex);
+    logInfo(QString("%1 initial read done=%2 connected=%3 noError=%4 data=%5")
+                .arg(nowTs())
+                .arg(readDone)
+                .arg(readState.Connected)
+                .arg(readState.NoError)
+                .arg(beforeData != nullptr));
+
+    if (beforeData == nullptr || !readState.Connected || !readState.NoError)
+    {
+        logErr(QString("%1 modern device is not stable before reset").arg(nowTs()));
+        return false;
+    }
+
+    logInfo(QString("%1 issuing ResetDevice to addr=%2").arg(nowTs()).arg(addr));
+    backend.ResetDevice(sessionIndex);
+    const bool resetDone = waitNotBusy(backend, sessionIndex, 3000);
+    const auto resetState = backend.GetState(sessionIndex);
+    logInfo(QString("%1 reset done=%2 connected=%3 noError=%4 writeResult=%5")
+                .arg(nowTs())
+                .arg(resetDone)
+                .arg(resetState.Connected)
+                .arg(resetState.NoError)
+                .arg(static_cast<int>(resetState.lastWriteResult)));
+
+    pumpEvents(1500);
+
+    logInfo(QString("%1 trying read without reconnect").arg(nowTs()));
+    backend.GetData(sessionIndex);
+    const bool readWithoutReconnectDone = waitNotBusy(backend, sessionIndex, 4000);
+    const auto readWithoutReconnectState = backend.GetState(sessionIndex);
+    const auto readWithoutReconnectData = backend.Result(sessionIndex);
+    logInfo(QString("%1 read without reconnect done=%2 connected=%3 noError=%4 protocol=%5 data=%6")
+                .arg(nowTs())
+                .arg(readWithoutReconnectDone)
+                .arg(readWithoutReconnectState.Connected)
+                .arg(readWithoutReconnectState.NoError)
+                .arg(backend.ProtocolName(sessionIndex))
+                .arg(readWithoutReconnectData != nullptr));
+
+    logInfo(QString("%1 trying reconnect after reset").arg(nowTs()));
+    backend.ConnectDevice(sessionIndex, static_cast<uint8_t>(addr));
+    const bool reconnectDone = waitNotBusy(backend, sessionIndex, 5000);
+    const auto reconnectState = backend.GetState(sessionIndex);
+    logInfo(QString("%1 reconnect done=%2 connected=%3 noError=%4 protocol=%5")
+                .arg(nowTs())
+                .arg(reconnectDone)
+                .arg(reconnectState.Connected)
+                .arg(reconnectState.NoError)
+                .arg(backend.ProtocolName(sessionIndex)));
+
+    backend.GetData(sessionIndex);
+    const bool readAfterReconnectDone = waitNotBusy(backend, sessionIndex, 5000);
+    const auto readAfterReconnectState = backend.GetState(sessionIndex);
+    const auto readAfterReconnectData = backend.Result(sessionIndex);
+    logInfo(QString("%1 read after reconnect done=%2 connected=%3 noError=%4 protocol=%5 data=%6")
+                .arg(nowTs())
+                .arg(readAfterReconnectDone)
+                .arg(readAfterReconnectState.Connected)
+                .arg(readAfterReconnectState.NoError)
+                .arg(backend.ProtocolName(sessionIndex))
+                .arg(readAfterReconnectData != nullptr));
+
+    return readAfterReconnectState.Connected && readAfterReconnectState.NoError && readAfterReconnectData != nullptr;
+}
+
 ProbeResult probeAddress(device::DeviceBackend& backend, int sessionIndex, int addr, bool legacyEnabled)
 {
     backend.SetLegacyFallbackEnabled(sessionIndex, legacyEnabled);
@@ -767,6 +860,7 @@ int main(int argc, char* argv[])
     const bool waitConnectSmoke = args.contains("--waitconnect-smoke");
     const bool singleLegacyBroadcastSafeWrite = args.contains("--single-legacy-broadcast-safe-write");
     const bool singleLegacyAddressSafeWrite = args.contains("--single-legacy-address-safe-write");
+    const bool modernResetExchangeCheck = args.contains("--modern-reset-exchange-check");
     int iterationsPerDelay = 10;
     const int sweepArgIndex = args.indexOf("--sweep-iterations");
     if (sweepArgIndex >= 0 && (sweepArgIndex + 1) < args.size())
@@ -840,6 +934,8 @@ int main(int argc, char* argv[])
         logInfo(QString("%1 Single legacy broadcast safe-write mode enabled").arg(nowTs()));
     if (singleLegacyAddressSafeWrite)
         logInfo(QString("%1 Single legacy address safe-write mode enabled").arg(nowTs()));
+    if (modernResetExchangeCheck)
+        logInfo(QString("%1 Modern reset exchange check mode enabled").arg(nowTs()));
 
     device::DeviceBackend backend;
     if (!backend.OpenPort(portName))
@@ -870,6 +966,12 @@ int main(int argc, char* argv[])
     {
         const bool ok = runSingleLegacyAddressSafeWrite(backend, 0, forcedLegacyAddr);
         return ok ? 0 : 14;
+    }
+
+    if (modernResetExchangeCheck)
+    {
+        const bool ok = runModernResetExchangeCheck(backend, 0, forcedModernAddr);
+        return ok ? 0 : 15;
     }
 
     std::optional<int> modernAddr = forcedModernAddr;
