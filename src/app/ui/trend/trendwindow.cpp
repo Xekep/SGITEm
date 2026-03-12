@@ -1121,6 +1121,8 @@ private:
         bool haveFirst = false;
         double firstValue = 0.0;
         double lastValue = 0.0;
+        double firstVoltage = 0.0;
+        double lastVoltage = 0.0;
         qint64 firstTime = 0;
         qint64 lastTime = 0;
 
@@ -1140,26 +1142,30 @@ private:
             {
                 haveFirst = true;
                 firstValue = v;
+                firstVoltage = sample.voltage;
                 firstTime = t;
             }
             lastValue = v;
+            lastVoltage = sample.voltage;
             lastTime = t;
         }
 
         if(count == 0)
         {
-            statsCallback("Min: - | Max: - | Avg: - | dC: - | d/dt: -");
+            statsCallback("Min: - | Max: - | Avg: - | dC: - | d/dt: - | dU: -");
             return;
         }
 
         const double avg = sum / static_cast<double>(count);
         QString deltaText = "-";
         QString rateText = "-";
+        QString voltageDeltaText = "-";
         if(haveFirst && lastTime > firstTime)
         {
             const double delta = lastValue - firstValue;
             const double minutes = static_cast<double>(lastTime - firstTime) / 60000.0;
             deltaText = QString("%1 %2").arg(delta, 0, 'f', 3).arg(yUnits);
+            voltageDeltaText = QString("%1 V").arg(lastVoltage - firstVoltage, 0, 'f', 3);
             if(minutes > 1e-9)
             {
                 const double slope = delta / minutes;
@@ -1168,12 +1174,13 @@ private:
         }
 
         statsCallback(
-            QString("Min: %1 %2 | Max: %3 %4 | Avg: %5 %6 | dC: %7 | d/dt: %8")
+            QString("Min: %1 %2 | Max: %3 %4 | Avg: %5 %6 | dC: %7 | d/dt: %8 | dU: %9")
                 .arg(statsMin, 0, 'f', 3).arg(yUnits)
                 .arg(statsMax, 0, 'f', 3).arg(yUnits)
                 .arg(avg, 0, 'f', 3).arg(yUnits)
                 .arg(deltaText)
-                .arg(rateText));
+                .arg(rateText)
+                .arg(voltageDeltaText));
     }
 
     const QVector<TrendSample>* samplesPtr = nullptr;
@@ -1220,7 +1227,7 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
     auto* hint = new QLabel("Данные хранятся только в памяти до закрытия этого окна.", this);
     hint->setStyleSheet("color: #5a5a5a;");
     rootLayout->addWidget(hint);
-    statsLabel = new QLabel("Min: - | Max: - | Avg: - | dC: - | d/dt: -", this);
+    statsLabel = new QLabel("Min: - | Max: - | Avg: - | dC: - | d/dt: - | dU: -", this);
     statsLabel->setStyleSheet("color: #404040;");
     rootLayout->addWidget(statsLabel);
     auto* voltageCheckBox = new QCheckBox("Показывать напряжение", this);
