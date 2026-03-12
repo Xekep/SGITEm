@@ -1,4 +1,5 @@
 ﻿#include "app/ui/windows/mainwindow.h"
+#include "protocol/tracelogutils.h"
 #include "ui_mainwindow.h"
 #include "app/ui/windowchrome.h"
 #include "app/ui/widgets/linkqualitybarwidget.h"
@@ -202,6 +203,7 @@ constexpr int kStatusIndicatorWidthPx = 14;
 constexpr int kStatusIndicatorOffGray = 78;
 constexpr int kPrimarySpinButtonWidthPx = 24;
 constexpr qint64 kSignalTooltipRefreshIntervalMs = 350;
+constexpr qint64 kPollingTabEntryIdleWaitMs = 300;
 } // namespace
 
 MainWindow::MainWindow(QWidget *parent) :
@@ -1280,6 +1282,13 @@ void MainWindow::setPrimaryReadInProgress(bool active)
             primaryReadOverlay->hide();
         }
     }
+}
+
+void MainWindow::cancelPrimaryReadRequest()
+{
+    ++primaryReadRequestSeq;
+    setPrimaryReadInProgress(false);
+    releaseExclusiveWriteWindow();
 }
 
 void MainWindow::applyPrimarySensorVisuals()
@@ -3376,6 +3385,9 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 
 void MainWindow::tabChanged(int index)
 {
+    if (index != Tabs::settingsTab)
+        cancelPrimaryReadRequest();
+
     app::ui::controllers::TabFlowCoordinator::Context context{
         index,
         lastTabIndex,
@@ -3399,13 +3411,22 @@ void MainWindow::tabChanged(int index)
         [this]() { pollingController.Reset(); },
         [this]() { workflow.currentMode = app::workflow::Mode::SendRequestData; },
         [this](int intervalMs) { pollTimer->start(intervalMs); },
-        [this]() {
+        [this, index]() {
             markPollingRowsStaleForActiveRange();
             redrawAllPollingTables();
             refreshSignalCellsForCurrentRange();
+            pollingTabEntryWarmupInProgress = true;
+            pollingTabEntryIdleDeadlineMs =
+                QDateTime::currentMSecsSinceEpoch() + kPollingTabEntryIdleWaitMs;
+            protocol::TraceLogUtils::TraceLog("tabflow",
+                QString("polling-tab-enter tab=%1 base=%2 active=%3")
+                    .arg(index)
+                    .arg(pollBaseAddressCurrent)
+                    .arg(activePollDeviceCount()));
         },
         [this](int tabIndex, QTableWidget* table) {
-            workflow.primePollingWarmupBudgets(activePollDeviceCount());
+            workflow.state.connectProbeBudget = 0;
+            workflow.state.transientNoReplyBudget = 0;
             pollingProbeScheduler.ResetAll();
             redrawPollingRows(table);
             syncExcludedRowInteractivity();
@@ -3619,6 +3640,15 @@ void MainWindow::readSettingsButton()
         return;
 
     const int targetAddr = settingsAddressCurrent;
+    if (targetAddr <= 0)
+    {
+        setPrimaryReadInProgress(false);
+        releaseExclusiveWriteWindow();
+        emit verifyData(0, false);
+        statusBarCoordinator.SetQuery(
+            QString("<span style=\"color:#b26a00; font-weight:600;\">Выберите сетевой адрес датчика</span>"));
+        return;
+    }
     ++primaryReadRequestSeq;
     const int requestId = primaryReadRequestSeq;
     setPrimaryReadInProgress(true);
@@ -3629,6 +3659,12 @@ void MainWindow::tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, 
 {
     if (requestId != primaryReadRequestSeq)
         return;
+
+    if (ui->tabWidget->currentIndex() != Tabs::settingsTab)
+    {
+        cancelPrimaryReadRequest();
+        return;
+    }
 
     const int index = kDedicatedDeviceSessionIndex;
     if (index < 0 || index >= static_cast<int>(sgitemArr.size()))
@@ -4307,7 +4343,8 @@ void MainWindow::processBroadcastResetProgress()
         return;
 
     pollingProbeScheduler.ResetAll();
-    workflow.primePollingWarmupBudgets(broadcastResetActiveDeviceCount);
+    workflow.state.connectProbeBudget = 0;
+    workflow.state.transientNoReplyBudget = 0;
     resetSignalStats();
     emitDataSentForCurrentOperation("Широковещательный сброс всех датчиков", true);
     emitEndDataSendingForCurrentOperation();
@@ -4344,6 +4381,24 @@ void MainWindow::timerOverflow()
         auto rangeContext = makeInactiveRangeTickContext(portOpen);
         pollingEngineController.TickRange(rangeContext);
         return;
+    }
+
+    if (pollingTabEntryWarmupInProgress)
+    {
+        const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+        if (!deviceBackend->IsTransportIdle(kDeviceSessionCount) &&
+            nowMs < pollingTabEntryIdleDeadlineMs)
+        {
+            refreshActionButtonsState();
+            return;
+        }
+
+        pollingTabEntryWarmupInProgress = false;
+        pollingTabEntryIdleDeadlineMs = 0;
+        protocol::TraceLogUtils::TraceLog("tabflow",
+            QString("polling-tab-idle-ready tab=%1 base=%2")
+                .arg(tabIndex)
+                .arg(pollBaseAddressCurrent));
     }
 
     auto rangeContext = makeActiveRangeTickContext(portOpen, tabIndex);
@@ -4449,6 +4504,7 @@ MainWindow::makeActiveRangeTickContext(bool portOpen, int tabIndex)
                     setPollingIdleStatus();
                     setResponseNA();
                 },
+                [this](int index) { return currentRowVisualState(index).stale; },
                 [this, addr, activeDeviceCount](int index) {
                     return shouldDeferPollingAddrInRange(addr + index, addr, activeDeviceCount);
                 },
@@ -4469,19 +4525,7 @@ MainWindow::makeActiveRangeTickContext(bool portOpen, int tabIndex)
                     handlePollingDataSuccess(tabIndex, addr, table, index, data, caps, deprecated);
                 },
                 [this, addr, table](int index) {
-                    const int absoluteAddr = addr + index;
-                    if (pollingRowHasVisibleData(index))
-                    {
-                        setNoReplyRowFlag(index, false);
-                        markPollingRowStale(index);
-                        redrawPollingRows(table);
-                        updateSignalCell(ui->workModeTableWidget, index, absoluteAddr);
-                        updateSignalCell(ui->calibrationTableWidget, index, absoluteAddr);
-                    }
-                    else
-                    {
-                        handlePollingNoReply(addr, table, index);
-                    }
+                    handlePollingNoReply(addr, table, index);
                 },
                 [this, addr, table](int index) { handlePollingNoReply(addr, table, index); },
                 [this, tabIndex](int index) { handlePollingAfterResponse(tabIndex, index); }

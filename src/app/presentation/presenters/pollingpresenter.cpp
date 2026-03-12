@@ -1,4 +1,5 @@
 ﻿#include "app/presentation/presenters/pollingpresenter.h"
+#include "protocol/tracelogutils.h"
 
 namespace app::ui::presenters
 {
@@ -20,6 +21,11 @@ bool consumeWarmupBudget(int& budget)
 
     --budget;
     return true;
+}
+
+void tracePolling(const QString& line)
+{
+    protocol::TraceLogUtils::TraceLog("polling", line);
 }
 }
 
@@ -49,6 +55,9 @@ bool PollingPresenter::Tick(Context& context) const
 void PollingPresenter::HandleWaitConnect(Context& context) const
 {
     const auto state = context.getState(context.workflow.pollIndex);
+    const int absoluteAddr = context.baseAddr + context.workflow.pollIndex;
+    const bool staleRow =
+        context.isStaleRow && context.isStaleRow(context.workflow.pollIndex);
     if (state.Busy)
     {
         context.onBusy();
@@ -61,18 +70,39 @@ void PollingPresenter::HandleWaitConnect(Context& context) const
         if (context.workflow.state.waitConnectTicks < kWaitConnectGraceTicks)
             return;
 
+        tracePolling(QString("wait-connect-timeout row=%1 addr=%2 stale=%3 probeState=%4")
+                         .arg(context.workflow.pollIndex)
+                         .arg(absoluteAddr)
+                         .arg(staleRow)
+                         .arg(context.workflow.state.waitConnectProbeState));
+
         context.workflow.state.waitConnectTicks = 0;
+        if (staleRow && context.workflow.state.waitConnectProbeState == 0)
+        {
+            context.workflow.state.waitConnectProbeState = 1;
+            context.requestData(context.workflow.pollIndex);
+            context.onRequestIssued(absoluteAddr);
+            tracePolling(QString("wait-connect-followup-read row=%1 addr=%2")
+                             .arg(context.workflow.pollIndex)
+                             .arg(absoluteAddr));
+            context.workflow.currentMode = app::workflow::Mode::WaitResponse;
+            return;
+        }
+
         context.workflow.state.waitConnectProbeState = 0;
         const bool suppressTransientNoReply = consumeWarmupBudget(context.workflow.state.connectProbeBudget);
         if (!context.excluded.contains(context.workflow.pollIndex))
         {
             if (suppressTransientNoReply)
             {
-                if (context.onTransientNoReply)
+                if (!staleRow && context.onTransientNoReply)
                     context.onTransientNoReply(context.workflow.pollIndex);
             }
             else
             {
+                tracePolling(QString("wait-connect-final-noreply row=%1 addr=%2")
+                                 .arg(context.workflow.pollIndex)
+                                 .arg(absoluteAddr));
                 dispatchNoReply(context, context.workflow.pollIndex);
             }
         }
@@ -125,19 +155,61 @@ void PollingPresenter::HandleSendRequestData(Context& context) const
     context.pollingController.BeginCycle();
 
     const int absoluteAddr = context.baseAddr + context.workflow.pollIndex;
-    if (!context.getState(context.workflow.pollIndex).Connected)
+    const auto state = context.getState(context.workflow.pollIndex);
+    const bool staleRow =
+        context.isStaleRow && context.isStaleRow(context.workflow.pollIndex);
+    const bool legacyPreferred =
+        staleRow && context.isDeprecatedProtocol &&
+        context.isDeprecatedProtocol(context.workflow.pollIndex);
+
+    if (staleRow && !legacyPreferred && !state.Connected)
     {
         context.workflow.state.waitConnectTicks = 0;
         context.workflow.state.waitConnectProbeState = 0;
         context.connectDevice(context.workflow.pollIndex);
         context.onConnectIssued(absoluteAddr);
+        tracePolling(QString("send row=%1 addr=%2 stale=%3 action=force-connect-modern")
+                         .arg(context.workflow.pollIndex)
+                         .arg(absoluteAddr)
+                         .arg(staleRow));
         context.workflow.currentMode = app::workflow::Mode::WaitConnect;
+    }
+    else if (!state.Connected)
+    {
+        if (legacyPreferred)
+        {
+            context.workflow.state.waitConnectTicks = 0;
+            context.workflow.state.waitConnectProbeState = 0;
+            context.requestData(context.workflow.pollIndex);
+            context.onRequestIssued(absoluteAddr);
+            tracePolling(QString("send row=%1 addr=%2 stale=%3 action=direct-read legacyPreferred=1")
+                             .arg(context.workflow.pollIndex)
+                             .arg(absoluteAddr)
+                             .arg(staleRow));
+            context.workflow.currentMode = app::workflow::Mode::WaitResponse;
+        }
+        else
+        {
+            context.workflow.state.waitConnectTicks = 0;
+            context.workflow.state.waitConnectProbeState = 0;
+            context.connectDevice(context.workflow.pollIndex);
+            context.onConnectIssued(absoluteAddr);
+            tracePolling(QString("send row=%1 addr=%2 stale=%3 action=connect legacyPreferred=0")
+                             .arg(context.workflow.pollIndex)
+                             .arg(absoluteAddr)
+                             .arg(staleRow));
+            context.workflow.currentMode = app::workflow::Mode::WaitConnect;
+        }
     }
     else
     {
         context.workflow.state.waitConnectProbeState = 0;
         context.requestData(context.workflow.pollIndex);
         context.onRequestIssued(absoluteAddr);
+        tracePolling(QString("send row=%1 addr=%2 stale=%3 action=read connected=1")
+                         .arg(context.workflow.pollIndex)
+                         .arg(absoluteAddr)
+                         .arg(context.isStaleRow && context.isStaleRow(context.workflow.pollIndex)));
         context.workflow.currentMode = app::workflow::Mode::WaitResponse;
     }
 }
@@ -145,6 +217,9 @@ void PollingPresenter::HandleSendRequestData(Context& context) const
 void PollingPresenter::HandleWaitResponse(Context& context) const
 {
     bool cycleSuccess = false;
+    const int absoluteAddr = context.baseAddr + context.workflow.pollIndex;
+    const bool staleRow =
+        context.isStaleRow && context.isStaleRow(context.workflow.pollIndex);
 
     if (!context.excluded.contains(context.workflow.pollIndex))
     {
@@ -165,10 +240,26 @@ void PollingPresenter::HandleWaitResponse(Context& context) const
                 consumeWarmupBudget(context.workflow.state.transientNoReplyBudget);
                 const auto capabilities = context.getCapabilities(context.workflow.pollIndex);
                 const bool deprecated = context.isDeprecatedProtocol(context.workflow.pollIndex);
+                tracePolling(QString("wait-response-success row=%1 addr=%2 stale=%3 deprecated=%4")
+                                 .arg(context.workflow.pollIndex)
+                                 .arg(absoluteAddr)
+                                 .arg(staleRow)
+                                 .arg(deprecated));
                 context.onDataSuccess(context.workflow.pollIndex, *data, capabilities, deprecated);
             }
             else
             {
+                if (staleRow && context.workflow.state.waitConnectProbeState == 0)
+                {
+                    context.workflow.state.waitConnectProbeState = 1;
+                    context.requestData(context.workflow.pollIndex);
+                    context.onRequestIssued(absoluteAddr);
+                    tracePolling(QString("wait-response-retry-null row=%1 addr=%2")
+                                     .arg(context.workflow.pollIndex)
+                                     .arg(absoluteAddr));
+                    return;
+                }
+
                 const bool suppressTransientNoReply =
                     consumeWarmupBudget(context.workflow.state.transientNoReplyBudget);
                 if (suppressTransientNoReply)
@@ -178,6 +269,9 @@ void PollingPresenter::HandleWaitResponse(Context& context) const
                 }
                 else
                 {
+                    tracePolling(QString("wait-response-final-noreply-null row=%1 addr=%2")
+                                     .arg(context.workflow.pollIndex)
+                                     .arg(absoluteAddr));
                     dispatchNoReply(context, context.workflow.pollIndex);
                 }
             }
@@ -185,6 +279,17 @@ void PollingPresenter::HandleWaitResponse(Context& context) const
         else
         {
             context.workflow.state.waitConnectTicks = 0;
+            if (staleRow && context.workflow.state.waitConnectProbeState == 0)
+            {
+                context.workflow.state.waitConnectProbeState = 1;
+                context.requestData(context.workflow.pollIndex);
+                context.onRequestIssued(absoluteAddr);
+                tracePolling(QString("wait-response-retry-error row=%1 addr=%2")
+                                 .arg(context.workflow.pollIndex)
+                                 .arg(absoluteAddr));
+                return;
+            }
+
             const bool suppressTransientNoReply =
                 consumeWarmupBudget(context.workflow.state.transientNoReplyBudget);
             if (suppressTransientNoReply)
@@ -194,6 +299,9 @@ void PollingPresenter::HandleWaitResponse(Context& context) const
             }
             else
             {
+                tracePolling(QString("wait-response-final-noreply-error row=%1 addr=%2")
+                                 .arg(context.workflow.pollIndex)
+                                 .arg(absoluteAddr));
                 dispatchNoReply(context, context.workflow.pollIndex);
             }
         }

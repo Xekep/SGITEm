@@ -32,6 +32,7 @@ public:
 
         std::function<void()> onBusy;
         std::function<void()> onAllExcluded;
+        std::function<bool(int)> isStaleRow;
         std::function<bool(int)> shouldDeferPoll;
         std::function<void(int)> onPollDeferred;
         std::function<void(int)> onBeforeSend;

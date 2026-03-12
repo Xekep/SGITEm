@@ -40,6 +40,22 @@ void SettingsPresenter::Tick(Context& context) const
     if (!IsSettingsMode(context.workflow.currentMode))
         context.workflow.currentMode = app::workflow::Mode::SendRequestData;
 
+    if (context.addr <= 0 &&
+        context.workflow.currentMode != app::workflow::Mode::WriteSettings &&
+        context.workflow.currentMode != app::workflow::Mode::WriteSettings2 &&
+        context.workflow.currentMode != app::workflow::Mode::WriteData &&
+        context.workflow.currentMode != app::workflow::Mode::WaitWriteOk)
+    {
+        const auto state = context.session.GetState();
+        if (state.Busy || state.Connected)
+            context.session.Disconnect();
+        context.setResponseNA();
+        context.setQueryStatus(
+            QString("<span style=\"color:#6b7280; font-weight:600;\">Выберите сетевой адрес датчика</span>"));
+        context.workflow.currentMode = app::workflow::Mode::SendRequestData;
+        return;
+    }
+
     if (context.workflow.currentMode == app::workflow::Mode::WriteSettings)
     {
         context.workflow.state.settingsWritePrepRetries = 0;

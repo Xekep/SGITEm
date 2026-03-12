@@ -351,6 +351,7 @@ private:
     void tryAutoReconnectPort();
     void processBroadcastResetProgress();
     void tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, int attemptsLeft);
+    void cancelPrimaryReadRequest();
     int allocateUiOperationId();
     void emitVerifyDataForCurrentOperation(bool success);
     void emitDataSentForCurrentOperation(const QString& text, bool success);
@@ -420,6 +421,8 @@ private:
     bool broadcastResetPollTimerWasActive = false;
     qint64 broadcastResetIdleDeadlineMs = 0;
     qint64 broadcastResetResumeAtMs = 0;
+    bool pollingTabEntryWarmupInProgress = false;
+    qint64 pollingTabEntryIdleDeadlineMs = 0;
     qint64 signalTooltipLastRefreshMs = 0;
     int broadcastResetActiveDeviceCount = 0;
     QVector<bool> stalePollingRows;
