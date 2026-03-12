@@ -64,9 +64,18 @@ void PollingPresenter::HandleWaitConnect(Context& context) const
         context.workflow.state.waitConnectTicks = 0;
         context.workflow.state.waitConnectProbeState = 0;
         const bool suppressTransientNoReply = consumeWarmupBudget(context.workflow.state.connectProbeBudget);
-        if (!suppressTransientNoReply &&
-            !context.excluded.contains(context.workflow.pollIndex))
-            dispatchNoReply(context, context.workflow.pollIndex);
+        if (!context.excluded.contains(context.workflow.pollIndex))
+        {
+            if (suppressTransientNoReply)
+            {
+                if (context.onTransientNoReply)
+                    context.onTransientNoReply(context.workflow.pollIndex);
+            }
+            else
+            {
+                dispatchNoReply(context, context.workflow.pollIndex);
+            }
+        }
 
         context.pollingController.CompleteCycle(false);
         context.workflow.advancePollIndex(context.excluded, context.activeMaxIndex);
@@ -162,8 +171,15 @@ void PollingPresenter::HandleWaitResponse(Context& context) const
             {
                 const bool suppressTransientNoReply =
                     consumeWarmupBudget(context.workflow.state.transientNoReplyBudget);
-                if (!suppressTransientNoReply)
+                if (suppressTransientNoReply)
+                {
+                    if (context.onTransientNoReply)
+                        context.onTransientNoReply(context.workflow.pollIndex);
+                }
+                else
+                {
                     dispatchNoReply(context, context.workflow.pollIndex);
+                }
             }
         }
         else
@@ -171,8 +187,15 @@ void PollingPresenter::HandleWaitResponse(Context& context) const
             context.workflow.state.waitConnectTicks = 0;
             const bool suppressTransientNoReply =
                 consumeWarmupBudget(context.workflow.state.transientNoReplyBudget);
-            if (!suppressTransientNoReply)
+            if (suppressTransientNoReply)
+            {
+                if (context.onTransientNoReply)
+                    context.onTransientNoReply(context.workflow.pollIndex);
+            }
+            else
+            {
                 dispatchNoReply(context, context.workflow.pollIndex);
+            }
         }
 
         context.onAfterResponse(context.workflow.pollIndex);

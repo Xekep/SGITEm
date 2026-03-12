@@ -4468,9 +4468,20 @@ MainWindow::makeActiveRangeTickContext(bool portOpen, int tabIndex)
                                               bool deprecated) {
                     handlePollingDataSuccess(tabIndex, addr, table, index, data, caps, deprecated);
                 },
-                [this, table](int index) {
-                    setNoReplyRowFlag(index, false);
-                    redrawPollingRows(table);
+                [this, addr, table](int index) {
+                    const int absoluteAddr = addr + index;
+                    if (pollingRowHasVisibleData(index))
+                    {
+                        setNoReplyRowFlag(index, false);
+                        markPollingRowStale(index);
+                        redrawPollingRows(table);
+                        updateSignalCell(ui->workModeTableWidget, index, absoluteAddr);
+                        updateSignalCell(ui->calibrationTableWidget, index, absoluteAddr);
+                    }
+                    else
+                    {
+                        handlePollingNoReply(addr, table, index);
+                    }
                 },
                 [this, addr, table](int index) { handlePollingNoReply(addr, table, index); },
                 [this, tabIndex](int index) { handlePollingAfterResponse(tabIndex, index); }
