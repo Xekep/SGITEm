@@ -343,7 +343,8 @@ private:
     void openSystemInfoWindowForRow(int row);
     void updateOpenSystemInfoWindow(int absoluteAddr,
                                     const domain::SgitemData& data,
-                                    const device::DeviceCapabilities& caps);
+                                    const device::DeviceCapabilities& caps,
+                                    const QString& protocolName);
     void clearOpenSystemInfoWindow(int absoluteAddr);
     void handleSystemInfoContextAction(int requestedAbsoluteAddr,
                                        app::ui::systeminfo::SystemInfoWindow::ContextAction action,

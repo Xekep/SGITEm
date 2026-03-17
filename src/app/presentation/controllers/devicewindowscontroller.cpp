@@ -8,23 +8,37 @@
 
 namespace app::ui::controllers
 {
+namespace
+{
+template <typename WindowT>
+void pruneNullWindows(QHash<int, QPointer<WindowT>>& windows)
+{
+    for (auto it = windows.begin(); it != windows.end();)
+    {
+        if (it.value().isNull())
+            it = windows.erase(it);
+        else
+            ++it;
+    }
+}
+} // namespace
+
 app::ui::trend::TrendWindow* DeviceWindowsController::EnsureTrendWindow(int absoluteAddr, int sensorType)
 {
+    pruneNullWindows(trendWindows_);
     auto window = trendWindows_.value(absoluteAddr);
     if (window == nullptr)
     {
         window = new app::ui::trend::TrendWindow(absoluteAddr, sensorType, nullptr);
         window->setAttribute(Qt::WA_DeleteOnClose);
         trendWindows_.insert(absoluteAddr, window);
-        QObject::connect(window, &QObject::destroyed, [this, absoluteAddr]() {
-            trendWindows_.remove(absoluteAddr);
-        });
     }
     return window;
 }
 
 app::ui::trend::TrendWindow* DeviceWindowsController::TrendWindowAt(int absoluteAddr) const
 {
+    pruneNullWindows(const_cast<DeviceWindowsController*>(this)->trendWindows_);
     return trendWindows_.value(absoluteAddr);
 }
 
@@ -33,6 +47,7 @@ app::ui::systeminfo::SystemInfoWindow* DeviceWindowsController::EnsureSystemInfo
     QWidget* parent,
     const SystemInfoActionHandler& onAction)
 {
+    pruneNullWindows(systemInfoWindows_);
     auto window = systemInfoWindows_.value(absoluteAddr);
     if (window == nullptr)
     {
@@ -45,20 +60,19 @@ app::ui::systeminfo::SystemInfoWindow* DeviceWindowsController::EnsureSystemInfo
                                  onAction(requestedAbsoluteAddr, action, window);
                          });
         systemInfoWindows_.insert(absoluteAddr, window);
-        QObject::connect(window, &QObject::destroyed, [this, absoluteAddr]() {
-            systemInfoWindows_.remove(absoluteAddr);
-        });
     }
     return window;
 }
 
 app::ui::systeminfo::SystemInfoWindow* DeviceWindowsController::SystemInfoWindowAt(int absoluteAddr) const
 {
+    pruneNullWindows(const_cast<DeviceWindowsController*>(this)->systemInfoWindows_);
     return systemInfoWindows_.value(absoluteAddr);
 }
 
 void DeviceWindowsController::CloseAll()
 {
+    pruneNullWindows(trendWindows_);
     const auto trendList = trendWindows_.values();
     for (const auto& window : trendList)
     {
@@ -67,6 +81,7 @@ void DeviceWindowsController::CloseAll()
     }
     trendWindows_.clear();
 
+    pruneNullWindows(systemInfoWindows_);
     const auto sysInfoList = systemInfoWindows_.values();
     for (const auto& window : sysInfoList)
     {

@@ -2762,7 +2762,11 @@ void MainWindow::openSystemInfoWindowForRow(int row)
     auto data = sgitemArr.at(row)->Result();
     if (data != nullptr)
     {
-        updateOpenSystemInfoWindow(absoluteAddr, *data, sgitemArr.at(row)->Capabilities());
+        updateOpenSystemInfoWindow(
+            absoluteAddr,
+            *data,
+            sgitemArr.at(row)->Capabilities(),
+            sgitemArr.at(row)->ProtocolName());
     }
     else
     {
@@ -2776,7 +2780,8 @@ void MainWindow::openSystemInfoWindowForRow(int row)
 
 void MainWindow::updateOpenSystemInfoWindow(int absoluteAddr,
                                             const domain::SgitemData& data,
-                                            const device::DeviceCapabilities& caps)
+                                            const device::DeviceCapabilities& caps,
+                                            const QString& protocolName)
 {
     auto* window = deviceWindowsFeature.SystemInfoWindowAt(absoluteAddr);
     if (window == nullptr)
@@ -2785,14 +2790,6 @@ void MainWindow::updateOpenSystemInfoWindow(int absoluteAddr,
     auto* table = window->table();
     if (table == nullptr)
         return;
-
-    const int baseAddr = pollBaseAddressCurrent;
-    const int index = absoluteAddr - baseAddr;
-    QString protocolName = "UNKNOWN";
-    if (index >= 0 && index < static_cast<int>(sgitemArr.size()))
-    {
-        protocolName = sgitemArr.at(index)->ProtocolName();
-    }
 
     deviceWindowsFeature.PopulateSystemInfoTable(table, data, caps, protocolName);
     window->setDeviceSerial(data.Snum);
@@ -3030,7 +3027,13 @@ void MainWindow::handlePollingDataSuccess(int tabIndex,
         [this](int row, bool noReply) { setNoReplyRowFlag(row, noReply); },
         [this](int absoluteAddr, const domain::SgitemData& rowData, const device::DeviceCapabilities& rowCaps) {
             appendTrendSample(absoluteAddr, rowData);
-            updateOpenSystemInfoWindow(absoluteAddr, rowData, rowCaps);
+            const int baseAddr = pollBaseAddressCurrent;
+            const int rowIndex = absoluteAddr - baseAddr;
+            const QString protocolName =
+                (rowIndex >= 0 && rowIndex < static_cast<int>(sgitemArr.size()))
+                    ? sgitemArr.at(rowIndex)->ProtocolName()
+                    : QStringLiteral("UNKNOWN");
+            updateOpenSystemInfoWindow(absoluteAddr, rowData, rowCaps, protocolName);
             app::ui::services::TempCompChartService::Context chartContext;
             chartContext.parent = this;
             chartContext.absoluteAddr = absoluteAddr;
