@@ -16,7 +16,7 @@ public:
         app::features::primarysettings::PrimarySettingsFeature* feature = nullptr;
         std::function<bool()> verifySettings;
         std::function<QString(int)> textAtRow;
-        std::function<app::ui::presenters::PrimarySettingsWritePresenter::Context(
+        std::function<app::ui::presenters::SettingsWritePresenter::Context(
             const std::function<QString(int)>&)> makeWriteContext;
         std::function<void(const app::features::primarysettings::PrimarySettingsFeature::WriteResult&)>
             onWriteResult;
@@ -28,7 +28,7 @@ public:
     {
         app::features::primarysettings::PrimarySettingsFeature* feature = nullptr;
         device::DeviceSnapshot snapshot;
-        std::function<app::ui::presenters::PrimarySettingsReadPresenter::Context(bool)>
+        std::function<app::ui::presenters::SettingsReadPresenter::Context(bool)>
             makeReadContext;
         std::function<void(const app::features::primarysettings::PrimarySettingsFeature::ReadResult&)>
             onReadResult;

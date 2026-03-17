@@ -1,5 +1,5 @@
-#include "protocol/modern/modbusprotocol.h"
-#include "protocol/tracelogutils.h"
+﻿#include "protocol/modern/modbusprotocol.h"
+#include "utils/tracelogger.h"
 
 namespace protocol
 {
@@ -15,17 +15,17 @@ inline bool hasFlag(RequestFlags flags, RequestFlag flag)
 
 QString toHex(const QByteArray& data)
 {
-    return TraceLogUtils::ToHex(data);
+    return utils::TraceLogger::ToHex(data);
 }
 
 QString toHexPreview(const QByteArray& data, int maxBytes = 64)
 {
-    return TraceLogUtils::ToHexPreview(data, maxBytes);
+    return utils::TraceLogger::ToHexPreview(data, maxBytes);
 }
 
 void traceLog(const QString& line)
 {
-    TraceLogUtils::TraceLog("modbus", line);
+    utils::TraceLogger::Write("modbus", line);
 }
 }
 
@@ -421,3 +421,4 @@ QByteArray& ModbusProtocol::ArrayTrimEnd(QByteArray& arr)
     return arr;
 }
 } // namespace protocol
+

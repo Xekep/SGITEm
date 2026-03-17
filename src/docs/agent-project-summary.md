@@ -34,7 +34,7 @@
 - `MainWindow` запускает 2 тика (`timerOverflow1`, `timerOverflow2`):
   - settings-поток (dedicated session index = 16),
   - range/polling-поток (таблицы work/calibration).
-- Оба потока проходят через `PollingOrchestrationController` -> `PollingFeature` -> `PollingEngineController`.
+- Оба потока проходят через `PollingOrchestrationController` -> `PollingFeature` -> `PollEngineController`.
 - Операции записи/сбросов ставятся в `OperationQueueController`; запуск через `OperationQueuePresenter`.
 - Текущий режим хранится в `workflow.currentMode` (`workflow/workflowtypes.h`).
 
@@ -70,6 +70,6 @@
 
 ## Где смотреть в первую очередь при типовых задачах
 - Проблемы UI-потоков/кнопок/табов: `app/ui/windows/mainwindow.cpp` + `app/presentation/controllers/*`.
-- Проблемы опроса/режимов: `workflow/*`, `pollingfeature.*`, `pollingenginecontroller.*`.
+- Проблемы опроса/режимов: `workflow/*`, `pollingfeature.*`, `pollenginecontroller.*`.
 - Проблемы COM/подвисаний/параллелизма: `device/devicebackend.*`, `device/threadeddevicesession.*`.
 - Проблемы modern/legacy/fallback/записи: `protocol/sgitemprotocol.*`.

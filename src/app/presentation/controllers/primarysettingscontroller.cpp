@@ -2,7 +2,7 @@
 
 namespace app::ui::controllers
 {
-std::optional<app::ui::presenters::PrimarySettingsReadPresenter::Result>
+std::optional<app::ui::presenters::SettingsReadPresenter::Result>
 PrimarySettingsController::BuildReadResult(const ReadContext& context) const
 {
     const auto& state = context.snapshot.state;
@@ -11,23 +11,23 @@ PrimarySettingsController::BuildReadResult(const ReadContext& context) const
 
     if (context.snapshot.data != nullptr)
     {
-        return app::ui::presenters::PrimarySettingsReadPresenter::BuildFromDevice(
+        return app::ui::presenters::SettingsReadPresenter::BuildFromDevice(
             context.presenterContext,
             *context.snapshot.data,
             context.snapshot.capabilities);
     }
 
-    return app::ui::presenters::PrimarySettingsReadPresenter::BuildNoData(
+    return app::ui::presenters::SettingsReadPresenter::BuildNoData(
         context.presenterContext);
 }
 
-std::optional<app::ui::presenters::PrimarySettingsWritePresenter::Result>
+std::optional<app::ui::presenters::SettingsWritePresenter::Result>
 PrimarySettingsController::BuildSettingsWriteResult(const SettingsWriteContext& context) const
 {
     if (!context.settingsTableOk)
         return std::nullopt;
 
-    return app::ui::presenters::PrimarySettingsWritePresenter::Build(
+    return app::ui::presenters::SettingsWritePresenter::Build(
         context.presenterContext);
 }
 } // namespace app::ui::controllers

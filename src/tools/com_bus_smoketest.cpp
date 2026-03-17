@@ -1,17 +1,16 @@
-#include <QCoreApplication>
+﻿#include <QCoreApplication>
 #include <QDateTime>
+#include <QFile>
 #include <QThread>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
-#include <QDir>
-#include <QFile>
-#include <QStandardPaths>
 #include <optional>
 #include <vector>
 #include <cstdio>
 
 #include "device/devicebackend.h"
+#include "utils/tracelogger.h"
 
 namespace
 {
@@ -22,12 +21,7 @@ QString nowTs()
 
 QString traceLogPath()
 {
-    QString logDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
-    if (logDir.isEmpty())
-        logDir = QCoreApplication::applicationDirPath();
-    if (!QDir(logDir).exists())
-        QDir().mkpath(logDir);
-    return logDir + "/sgitem-trace.log";
+    return utils::TraceLogger::LogPath();
 }
 
 void logInfo(const QString& text)
@@ -1232,3 +1226,4 @@ int main(int argc, char* argv[])
     logInfo(QString("%1 Smoke test finished").arg(nowTs()));
     return 0;
 }
+

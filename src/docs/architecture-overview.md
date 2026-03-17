@@ -9,13 +9,13 @@
 - `app/presentation/controllers`
   - UI orchestration and routing:
     - `TabFlowCoordinator`
-    - `ContextMenuCoordinator`
-    - `WorkTabController`
-    - `CalibrationTabController`
+    - `MenuCoordinator`
+    - `WorkMenuController`
+    - `CalibrationMenuController`
     - `HeaderDragSelectionController`
     - `StatusBarCoordinator`
     - `PrimarySettingsCoordinator`
-    - `PollingOrchestrationController`
+    - `PollEngineController`
     - `OperationQueueController`
 
 - `app/presentation/presenters`
@@ -51,8 +51,8 @@
 
 ## Tab split status
 
-- Work tab actions are routed via `WorkTabController`.
-- Calibration tab actions are routed via `CalibrationTabController`.
+- Work tab actions are routed via `WorkMenuController`.
+- Calibration tab actions are routed via `CalibrationMenuController`.
 - Primary settings read/write/finalize flow is routed via `PrimarySettingsCoordinator`.
 - Temp compensation chart dialog creation is moved to `TempCompChartService`.
 
@@ -61,3 +61,4 @@
 - Move chart dialog construction from `MainWindow::showTempCompChartFromContext` into a dedicated UI factory/service.
 - Move remaining table interaction handlers into focused controllers.
 - Add unit tests around coordinator decision branches.
+

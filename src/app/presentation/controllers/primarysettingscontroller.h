@@ -3,8 +3,8 @@
 
 #include <optional>
 
-#include "app/presentation/presenters/primarysettingsreadpresenter.h"
-#include "app/presentation/presenters/primarysettingswritepresenter.h"
+#include "app/presentation/presenters/settings/settingsreadpresenter.h"
+#include "app/presentation/presenters/settings/settingswritepresenter.h"
 #include "device/devicesession.h"
 
 namespace app::ui::controllers
@@ -15,19 +15,19 @@ public:
     struct ReadContext
     {
         device::DeviceSnapshot snapshot;
-        app::ui::presenters::PrimarySettingsReadPresenter::Context presenterContext;
+        app::ui::presenters::SettingsReadPresenter::Context presenterContext;
     };
 
     struct SettingsWriteContext
     {
         bool settingsTableOk = false;
-        app::ui::presenters::PrimarySettingsWritePresenter::Context presenterContext;
+        app::ui::presenters::SettingsWritePresenter::Context presenterContext;
     };
 
-    std::optional<app::ui::presenters::PrimarySettingsReadPresenter::Result>
+    std::optional<app::ui::presenters::SettingsReadPresenter::Result>
     BuildReadResult(const ReadContext& context) const;
 
-    std::optional<app::ui::presenters::PrimarySettingsWritePresenter::Result>
+    std::optional<app::ui::presenters::SettingsWritePresenter::Result>
     BuildSettingsWriteResult(const SettingsWriteContext& context) const;
 };
 } // namespace app::ui::controllers

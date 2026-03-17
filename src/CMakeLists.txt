@@ -1,4 +1,4 @@
-﻿cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.21)
 
 project(calibrate-sgitem LANGUAGES C CXX)
 
@@ -120,43 +120,43 @@ set(SGITEM_SOURCES
     protocol/protocolreadcycle.cpp
     protocol/protocolsessionstate.cpp
     protocol/sgitemwriteplanner.cpp
-    protocol/tracelogutils.cpp
+    utils/tracelogger.cpp
     app/ui/windows/aboutwindow.cpp
     app/ui/trend/trendwindow.cpp
     app/ui/systeminfo/systeminfowindow.cpp
     app/ui/services/tempcompchartservice.cpp
     app/ui/services/trendcsvexporter.cpp
-    app/presentation/controllers/devicepollingcontroller.cpp
-    app/presentation/controllers/worktabcontroller.cpp
-    app/presentation/controllers/calibrationtabcontroller.cpp
+    app/presentation/controllers/polling/pollcadencecontroller.cpp
+    app/presentation/controllers/contextmenu/workmenucontroller.cpp
+    app/presentation/controllers/contextmenu/calibrationmenucontroller.cpp
     app/presentation/controllers/headerdragselectioncontroller.cpp
-    app/presentation/controllers/contextmenucoordinator.cpp
+    app/presentation/controllers/contextmenu/menucoordinator.cpp
     app/presentation/controllers/statusbarcoordinator.cpp
     app/presentation/controllers/primarysettingscoordinator.cpp
     app/presentation/controllers/devicewindowscontroller.cpp
     app/presentation/controllers/operationqueuecontroller.cpp
-    app/presentation/controllers/pollingenginecontroller.cpp
+    app/presentation/controllers/polling/pollenginecontroller.cpp
     app/presentation/controllers/primarysettingscontroller.cpp
     app/presentation/controllers/rangeoperationdispatcher.cpp
     app/presentation/controllers/tabflowcoordinator.cpp
-    app/presentation/presenters/settingspresenter.cpp
-    app/presentation/presenters/pollingpresenter.cpp
+    app/presentation/presenters/settings/settingspresenter.cpp
+    app/presentation/presenters/polling/pollpresenter.cpp
     app/presentation/presenters/writeoperationspresenter.cpp
-    app/presentation/presenters/calibrationwritepresenter.cpp
+    app/presentation/presenters/calibration/calibrationwritepresenter.cpp
     app/presentation/presenters/operationqueuepresenter.cpp
     app/presentation/presenters/statusbarpresenter.cpp
     app/presentation/presenters/resetpresenter.cpp
-    app/presentation/presenters/pollingviewpresenter.cpp
+    app/presentation/presenters/polling/pollviewpresenter.cpp
     app/presentation/presenters/systeminfotablepresenter.cpp
     app/presentation/presenters/tablerowstatepresenter.cpp
     app/presentation/presenters/devicecontextmenupresenter.cpp
     app/presentation/presenters/devicetablepresenter.cpp
-    app/presentation/presenters/primarysettingstempcomppresenter.cpp
-    app/presentation/presenters/primarysettingswritepresenter.cpp
-    app/presentation/presenters/primarysettingsvalidationpresenter.cpp
-    app/presentation/presenters/primarysettingsreadpresenter.cpp
-    app/presentation/presenters/pollingrowstylepresenter.cpp
-    app/presentation/presenters/pollingheaderhighlightpresenter.cpp
+    app/presentation/presenters/settings/settingstempcomppresenter.cpp
+    app/presentation/presenters/settings/settingswritepresenter.cpp
+    app/presentation/presenters/settings/settingsvalidationpresenter.cpp
+    app/presentation/presenters/settings/settingsreadpresenter.cpp
+    app/presentation/presenters/polling/pollrowstylepresenter.cpp
+    app/presentation/presenters/polling/pollheaderpresenter.cpp
     protocol/protocolcodec.cpp
 )
 
@@ -207,44 +207,44 @@ set(SGITEM_HEADERS
     protocol/protocolsessionstate.h
     protocol/protocoltransport.h
     protocol/sgitemwriteplanner.h
-    protocol/tracelogutils.h
+    utils/tracelogger.h
     device/protocolinfo.h
     app/ui/windows/aboutwindow.h
     app/ui/trend/trendwindow.h
     app/ui/systeminfo/systeminfowindow.h
     app/ui/services/tempcompchartservice.h
     app/ui/services/trendcsvexporter.h
-    app/presentation/controllers/devicepollingcontroller.h
-    app/presentation/controllers/worktabcontroller.h
-    app/presentation/controllers/calibrationtabcontroller.h
+    app/presentation/controllers/polling/pollcadencecontroller.h
+    app/presentation/controllers/contextmenu/workmenucontroller.h
+    app/presentation/controllers/contextmenu/calibrationmenucontroller.h
     app/presentation/controllers/headerdragselectioncontroller.h
-    app/presentation/controllers/contextmenucoordinator.h
+    app/presentation/controllers/contextmenu/menucoordinator.h
     app/presentation/controllers/statusbarcoordinator.h
     app/presentation/controllers/primarysettingscoordinator.h
     app/presentation/controllers/devicewindowscontroller.h
     app/presentation/controllers/operationqueuecontroller.h
-    app/presentation/controllers/pollingenginecontroller.h
+    app/presentation/controllers/polling/pollenginecontroller.h
     app/presentation/controllers/primarysettingscontroller.h
     app/presentation/controllers/rangeoperationdispatcher.h
     app/presentation/controllers/tabflowcoordinator.h
-    app/presentation/presenters/settingspresenter.h
-    app/presentation/presenters/pollingpresenter.h
+    app/presentation/presenters/settings/settingspresenter.h
+    app/presentation/presenters/polling/pollpresenter.h
     app/presentation/presenters/writeoperationspresenter.h
-    app/presentation/presenters/calibrationwritepresenter.h
+    app/presentation/presenters/calibration/calibrationwritepresenter.h
     app/presentation/presenters/operationqueuepresenter.h
     app/presentation/presenters/statusbarpresenter.h
     app/presentation/presenters/resetpresenter.h
-    app/presentation/presenters/pollingviewpresenter.h
+    app/presentation/presenters/polling/pollviewpresenter.h
     app/presentation/presenters/systeminfotablepresenter.h
     app/presentation/presenters/tablerowstatepresenter.h
     app/presentation/presenters/devicecontextmenupresenter.h
     app/presentation/presenters/devicetablepresenter.h
-    app/presentation/presenters/primarysettingstempcomppresenter.h
-    app/presentation/presenters/primarysettingswritepresenter.h
-    app/presentation/presenters/primarysettingsvalidationpresenter.h
-    app/presentation/presenters/primarysettingsreadpresenter.h
-    app/presentation/presenters/pollingrowstylepresenter.h
-    app/presentation/presenters/pollingheaderhighlightpresenter.h
+    app/presentation/presenters/settings/settingstempcomppresenter.h
+    app/presentation/presenters/settings/settingswritepresenter.h
+    app/presentation/presenters/settings/settingsvalidationpresenter.h
+    app/presentation/presenters/settings/settingsreadpresenter.h
+    app/presentation/presenters/polling/pollrowstylepresenter.h
+    app/presentation/presenters/polling/pollheaderpresenter.h
     app/presentation/models/deviceuistate.h
     app/ui/theme.h
     protocol/protocolcodec.h
@@ -319,7 +319,7 @@ set(COM_SMOKETEST_SOURCES
     protocol/protocolreadcycle.cpp
     protocol/protocolsessionstate.cpp
     protocol/sgitemwriteplanner.cpp
-    protocol/tracelogutils.cpp
+    utils/tracelogger.cpp
     protocol/protocolcodec.cpp
 )
 
@@ -351,6 +351,8 @@ target_link_libraries(com_bus_smoketest PRIVATE
 )
 
 add_subdirectory(keygen)
+
+
 
 
 

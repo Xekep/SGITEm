@@ -4,8 +4,8 @@
 #include <optional>
 
 #include "app/presentation/controllers/primarysettingscontroller.h"
-#include "app/presentation/presenters/primarysettingstempcomppresenter.h"
-#include "app/presentation/presenters/primarysettingsvalidationpresenter.h"
+#include "app/presentation/presenters/settings/settingstempcomppresenter.h"
+#include "app/presentation/presenters/settings/settingsvalidationpresenter.h"
 
 namespace app::features::primarysettings
 {
@@ -15,12 +15,12 @@ public:
     using ReadContext = app::ui::controllers::PrimarySettingsController::ReadContext;
     using SettingsWriteContext = app::ui::controllers::PrimarySettingsController::SettingsWriteContext;
 
-    using ReadResult = app::ui::presenters::PrimarySettingsReadPresenter::Result;
-    using WriteResult = app::ui::presenters::PrimarySettingsWritePresenter::Result;
-    using ValidationContext = app::ui::presenters::PrimarySettingsValidationPresenter::Context;
-    using ValidationResult = app::ui::presenters::PrimarySettingsValidationPresenter::Result;
-    using TempCompContext = app::ui::presenters::PrimarySettingsTempCompPresenter::Context;
-    using TempCompResult = app::ui::presenters::PrimarySettingsTempCompPresenter::Result;
+    using ReadResult = app::ui::presenters::SettingsReadPresenter::Result;
+    using WriteResult = app::ui::presenters::SettingsWritePresenter::Result;
+    using ValidationContext = app::ui::presenters::SettingsValidationPresenter::Context;
+    using ValidationResult = app::ui::presenters::SettingsValidationPresenter::Result;
+    using TempCompContext = app::ui::presenters::SettingsTempCompPresenter::Context;
+    using TempCompResult = app::ui::presenters::SettingsTempCompPresenter::Result;
 
     std::optional<ReadResult> BuildReadResult(const ReadContext& context) const;
     std::optional<WriteResult> BuildSettingsWriteResult(const SettingsWriteContext& context) const;

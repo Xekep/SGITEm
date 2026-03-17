@@ -1,5 +1,5 @@
-#include "protocol/legacy/legacyprotocol.h"
-#include "protocol/tracelogutils.h"
+﻿#include "protocol/legacy/legacyprotocol.h"
+#include "utils/tracelogger.h"
 #include <QDebug>
 
 namespace protocol
@@ -40,17 +40,17 @@ bool isLikelyLegacyPayload(const QByteArray& payload, uint8_t requestedAddr, uin
 
 QString toHex(const QByteArray& data)
 {
-    return TraceLogUtils::ToHex(data);
+    return utils::TraceLogger::ToHex(data);
 }
 
 QString toHexPreview(const QByteArray& data, int maxBytes = 64)
 {
-    return TraceLogUtils::ToHexPreview(data, maxBytes);
+    return utils::TraceLogger::ToHexPreview(data, maxBytes);
 }
 
 void traceLog(const QString& line)
 {
-    TraceLogUtils::TraceLog("legacy", line);
+    utils::TraceLogger::Write("legacy", line);
 }
 }
 
@@ -510,3 +510,4 @@ void LegacyProtocol::Timeout()
         emit ReadFinished();
 }
 } // namespace protocol
+

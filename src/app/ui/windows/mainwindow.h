@@ -1,4 +1,4 @@
-﻿#ifndef MAINWINDOW_H
+#ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
 #include <array>
@@ -45,28 +45,28 @@
 #include "app/ui/trend/trendwindow.h"
 #include "app/ui/systeminfo/systeminfowindow.h"
 #include "app/ui/services/tempcompchartservice.h"
-#include "app/presentation/controllers/devicepollingcontroller.h"
+#include "app/presentation/controllers/polling/pollcadencecontroller.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
-#include "app/presentation/controllers/pollingenginecontroller.h"
+#include "app/presentation/controllers/polling/pollenginecontroller.h"
 #include "app/presentation/controllers/primarysettingscoordinator.h"
 #include "app/presentation/controllers/rangeoperationdispatcher.h"
 #include "app/presentation/controllers/statusbarcoordinator.h"
 #include "app/presentation/controllers/tabflowcoordinator.h"
-#include "app/presentation/controllers/worktabcontroller.h"
-#include "app/presentation/controllers/calibrationtabcontroller.h"
+#include "app/presentation/controllers/contextmenu/workmenucontroller.h"
+#include "app/presentation/controllers/contextmenu/calibrationmenucontroller.h"
 #include "app/presentation/controllers/headerdragselectioncontroller.h"
-#include "app/presentation/presenters/settingspresenter.h"
-#include "app/presentation/presenters/pollingpresenter.h"
+#include "app/presentation/presenters/settings/settingspresenter.h"
+#include "app/presentation/presenters/polling/pollpresenter.h"
 #include "app/presentation/presenters/writeoperationspresenter.h"
-#include "app/presentation/presenters/calibrationwritepresenter.h"
+#include "app/presentation/presenters/calibration/calibrationwritepresenter.h"
 #include "app/presentation/presenters/operationqueuepresenter.h"
 #include "app/presentation/presenters/resetpresenter.h"
-#include "app/presentation/presenters/pollingviewpresenter.h"
-#include "app/presentation/presenters/pollingrowstylepresenter.h"
-#include "app/presentation/presenters/primarysettingsreadpresenter.h"
-#include "app/presentation/presenters/primarysettingswritepresenter.h"
-#include "app/presentation/presenters/primarysettingsvalidationpresenter.h"
-#include "app/presentation/presenters/pollingheaderhighlightpresenter.h"
+#include "app/presentation/presenters/polling/pollviewpresenter.h"
+#include "app/presentation/presenters/polling/pollrowstylepresenter.h"
+#include "app/presentation/presenters/settings/settingsreadpresenter.h"
+#include "app/presentation/presenters/settings/settingswritepresenter.h"
+#include "app/presentation/presenters/settings/settingsvalidationpresenter.h"
+#include "app/presentation/presenters/polling/pollheaderpresenter.h"
 #include "app/presentation/models/deviceuistate.h"
 
 enum GasType                    { Methane, CarbonMonoxide };
@@ -154,27 +154,27 @@ private:
     bool primarySerialSpinSyncArmed = false;
     QShortcut* keyCtrlTab;
     QTimer* pollTimer = nullptr;
-    app::ui::controllers::DevicePollingController pollingController;
+    app::ui::controllers::PollCadenceController pollCadenceController;
     app::ui::controllers::OperationQueueController operationQueue;
-    app::ui::controllers::PollingEngineController pollingEngineController;
+    app::ui::controllers::PollEngineController pollEngineController;
     app::ui::controllers::PrimarySettingsCoordinator primarySettingsCoordinator;
     app::ui::controllers::RangeOperationDispatcher rangeOperationDispatcher;
-    app::ui::controllers::WorkTabController workTabController;
-    app::ui::controllers::CalibrationTabController calibrationTabController;
+    app::ui::controllers::WorkMenuController workMenuController;
+    app::ui::controllers::CalibrationMenuController calibrationMenuController;
     app::ui::controllers::HeaderDragSelectionController headerDragSelectionController;
     app::ui::services::TempCompChartService tempCompChartService;
     app::ui::controllers::TabFlowCoordinator tabFlowCoordinator;
     app::features::primarysettings::PrimarySettingsFeature primarySettingsFeature;
     app::ui::presenters::SettingsPresenter settingsPresenter;
-    app::ui::presenters::PollingPresenter pollingPresenter;
+    app::ui::presenters::PollPresenter pollPresenter;
     app::ui::presenters::WriteOperationsPresenter writeOperationsPresenter;
     app::ui::presenters::CalibrationWritePresenter calibrationWritePresenter;
     app::ui::presenters::OperationQueuePresenter operationQueuePresenter;
     app::ui::controllers::StatusBarCoordinator statusBarCoordinator;
     app::ui::presenters::ResetPresenter resetPresenter;
-    app::ui::presenters::PollingViewPresenter pollingViewPresenter;
-    app::ui::presenters::PollingRowStylePresenter pollingRowStylePresenter;
-    app::ui::presenters::PollingHeaderHighlightPresenter pollingHeaderHighlightPresenter;
+    app::ui::presenters::PollViewPresenter pollViewPresenter;
+    app::ui::presenters::PollRowStylePresenter pollRowStylePresenter;
+    app::ui::presenters::PollHeaderPresenter pollHeaderPresenter;
     QVector<int> excluded;
     QVector<bool> noReplyRows;
     app::core::PollingProbeScheduler pollingProbeScheduler;
@@ -235,15 +235,15 @@ private:
     void handlePollingNoReply(int baseAddr, QTableWidget* table, int index);
     void handlePollingAfterResponse(int tabIndex, int index);
     void handleRangeOperationMode(int addr);
-    app::ui::presenters::PollingRowStylePresenter::RedrawContext makePollingRowStyleContext(
+    app::ui::presenters::PollRowStylePresenter::RedrawContext makePollingRowStyleContext(
         QTableWidget* table);
     void redrawPollingTableForTab(int tabIndex);
     void redrawPollingRows(QTableWidget* table);
     void redrawAllPollingTables();
-    app::ui::controllers::PollingEngineController::SettingsContext makeSettingsTickContext(
+    app::ui::controllers::PollEngineController::SettingsContext makeSettingsTickContext(
         bool portOpen, bool settingsTabActive, int index, int addr);
-    app::ui::controllers::PollingEngineController::RangeContext makeInactiveRangeTickContext(bool portOpen);
-    app::ui::controllers::PollingEngineController::RangeContext makeActiveRangeTickContext(
+    app::ui::controllers::PollEngineController::RangeContext makeInactiveRangeTickContext(bool portOpen);
+    app::ui::controllers::PollEngineController::RangeContext makeActiveRangeTickContext(
         bool portOpen, int tabIndex);
     void handleResetCalibrationMode();
     void handleResetCountersMode();
@@ -274,16 +274,16 @@ private:
     void setupCalibrationTabLayout();
     void applyTableTypography();
     void buildPrimarySettingsUnifiedTable();
-    app::ui::presenters::PrimarySettingsReadPresenter::Context makePrimarySettingsReadContext(
+    app::ui::presenters::SettingsReadPresenter::Context makePrimarySettingsReadContext(
         bool disableTempComp) const;
-    app::ui::presenters::PrimarySettingsWritePresenter::Context makePrimarySettingsWriteContext(
+    app::ui::presenters::SettingsWritePresenter::Context makePrimarySettingsWriteContext(
         const std::function<QString(int)>& textAtRow) const;
-    app::ui::presenters::PrimarySettingsValidationPresenter::Context
+    app::ui::presenters::SettingsValidationPresenter::Context
     makePrimarySettingsValidationContext(
         const std::function<QString(int)>& textAtRow,
         const std::function<void(int, const QColor&)>& setRowColor) const;
     void applyPrimarySettingsReadResult(
-        const app::ui::presenters::PrimarySettingsReadPresenter::Result& result);
+        const app::ui::presenters::SettingsReadPresenter::Result& result);
     void applyPrimarySensorVisuals();
     void syncPrimarySettingsUnifiedFromLegacy();
     void syncPrimarySettingsLegacyFromUnified(int row);
@@ -434,6 +434,8 @@ private:
 } // namespace app::ui
 
 #endif // MAINWINDOW_H
+
+
 
 
 
