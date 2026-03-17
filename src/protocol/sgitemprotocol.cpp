@@ -855,6 +855,7 @@ void SgitemProtocol::Disconnect()
         legacyWriteFlow.Reset(legacy);
         lastWriteResult = domain::DeviceOpResult::Unknown;
         ResetFreshReadState();
+        slaveAddr = 0;
     }
 }
 } // namespace protocol

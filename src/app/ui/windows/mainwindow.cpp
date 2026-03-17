@@ -594,7 +594,7 @@ void MainWindow::initUI()
     statusIoWidget->setVisible(false);
     statusIoBlinkTimer = new QTimer(this);
     statusIoBlinkTimer->setInterval(kStatusIoBlinkIntervalMs);
-    connect(statusIoBlinkTimer, &QTimer::timeout, this, [this]() { updateStatusIoIndicators(); });
+    connect(statusIoBlinkTimer, &QTimer::timeout, this, [this]() { updateStatusIoIndicators(true); });
     statusIoBlinkTimer->start();
     QWidget * widget = new QWidget();
     QHBoxLayout* layout = new QHBoxLayout(widget);
@@ -1293,6 +1293,7 @@ void MainWindow::setPrimaryReadInProgress(bool active)
 void MainWindow::cancelPrimaryReadRequest()
 {
     ++primaryReadRequestSeq;
+    primaryReadIoIssued = false;
     setPrimaryReadInProgress(false);
     releaseExclusiveWriteWindow();
 }
@@ -2537,7 +2538,7 @@ void MainWindow::pulseStatusRx()
     if (statusRxIndicator == nullptr)
         return;
     statusRxLastActivityMs = QDateTime::currentMSecsSinceEpoch();
-    updateStatusIoIndicators();
+    updateStatusIoIndicators(false);
 }
 
 void MainWindow::pulseStatusTx()
@@ -2545,10 +2546,10 @@ void MainWindow::pulseStatusTx()
     if (statusTxIndicator == nullptr)
         return;
     statusTxLastActivityMs = QDateTime::currentMSecsSinceEpoch();
-    updateStatusIoIndicators();
+    updateStatusIoIndicators(false);
 }
 
-void MainWindow::updateStatusIoIndicators()
+void MainWindow::updateStatusIoIndicators(bool advanceBlinkPhase)
 {
     if (statusRxIndicator == nullptr || statusTxIndicator == nullptr)
         return;
@@ -2563,7 +2564,10 @@ void MainWindow::updateStatusIoIndicators()
     const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
     const bool rxActive = statusRxLastActivityMs > 0 && (nowMs - statusRxLastActivityMs) <= kStatusIoActivityWindowMs;
     const bool txActive = statusTxLastActivityMs > 0 && (nowMs - statusTxLastActivityMs) <= kStatusIoActivityWindowMs;
-    statusIoBlinkPhase = !statusIoBlinkPhase;
+    if (advanceBlinkPhase)
+        statusIoBlinkPhase = !statusIoBlinkPhase;
+    else if (!statusIoBlinkPhase && (rxActive || txActive))
+        statusIoBlinkPhase = true;
     statusRxIndicator->setState(rxActive && statusIoBlinkPhase);
     statusTxIndicator->setState(txActive && statusIoBlinkPhase);
 }
@@ -3650,6 +3654,7 @@ void MainWindow::readSettingsButton()
     const int targetAddr = settingsAddressCurrent;
     if (targetAddr < 0)
     {
+        primaryReadIoIssued = false;
         setPrimaryReadInProgress(false);
         releaseExclusiveWriteWindow();
         emit verifyData(0, false);
@@ -3659,6 +3664,7 @@ void MainWindow::readSettingsButton()
     }
     ++primaryReadRequestSeq;
     const int requestId = primaryReadRequestSeq;
+    primaryReadIoIssued = false;
     setPrimaryReadInProgress(true);
     tryReadPrimarySettingsWithRetry(requestId, targetAddr, 25);
 }
@@ -3677,6 +3683,7 @@ void MainWindow::tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, 
     const int index = kDedicatedDeviceSessionIndex;
     if (index < 0 || index >= static_cast<int>(sgitemArr.size()))
     {
+        primaryReadIoIssued = false;
         setPrimaryReadInProgress(false);
         releaseExclusiveWriteWindow();
         return;
@@ -3686,6 +3693,7 @@ void MainWindow::tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, 
     {
         if (attemptsLeft <= 0)
         {
+            primaryReadIoIssued = false;
             setPrimaryReadInProgress(false);
             releaseExclusiveWriteWindow();
             emit verifyData(0, false);
@@ -3703,10 +3711,14 @@ void MainWindow::tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, 
 
     auto& session = *sgitemArr.at(index);
     const auto snapshot = session.Snapshot();
+    const bool sameAddressSnapshot = (targetAddr == 0)
+        ? false
+        : (snapshot.data != nullptr && snapshot.data->Nnum == targetAddr);
     const bool ready = snapshot.state.Connected &&
                        !snapshot.state.Busy &&
                        snapshot.state.NoError &&
-                       snapshot.data != nullptr;
+                       snapshot.data != nullptr &&
+                       primaryReadIoIssued;
     if (ready)
     {
         app::ui::controllers::PrimarySettingsCoordinator::ReadContext context;
@@ -3716,11 +3728,13 @@ void MainWindow::tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, 
             return makePrimarySettingsReadContext(isDeprecated);
         };
         context.onReadResult = [this](const app::features::primarysettings::PrimarySettingsFeature::ReadResult& result) {
+            setResponseOk();
             applyPrimarySettingsReadResult(result);
         };
         context.onFinalizeRead = [this]() { finalizePrimarySettingsRead(); };
         if (!primarySettingsCoordinator.HandleRead(context))
         {
+            primaryReadIoIssued = false;
             setPrimaryReadInProgress(false);
             releaseExclusiveWriteWindow();
         }
@@ -3729,6 +3743,7 @@ void MainWindow::tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, 
 
     if (attemptsLeft <= 0)
     {
+        primaryReadIoIssued = false;
         setPrimaryReadInProgress(false);
         releaseExclusiveWriteWindow();
         emit verifyData(0, false);
@@ -3741,6 +3756,15 @@ void MainWindow::tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, 
     if (snapshot.state.Busy)
     {
         // Wait for the current connect/read step to finish before issuing the next command.
+    }
+    else if (!primaryReadIoIssued)
+    {
+        pulseStatusTx();
+        if (!snapshot.state.Connected || !sameAddressSnapshot)
+            session.Connect(static_cast<uint8_t>(targetAddr));
+        else
+            session.GetData();
+        primaryReadIoIssued = true;
     }
     else if (!snapshot.state.Connected && targetAddr != 0)
     {
@@ -3765,6 +3789,7 @@ void MainWindow::finalizePrimarySettingsRead()
     context.verifyTempComp = [this]() { verifyTempCompTab(); };
     context.refreshWriteAvailability = [this]() { refreshSettingsWriteAvailability(); };
     primarySettingsCoordinator.FinalizeRead(context);
+    primaryReadIoIssued = false;
     setPrimaryReadInProgress(false);
     releaseExclusiveWriteWindow();
 }
@@ -4468,6 +4493,7 @@ MainWindow::makeSettingsTickContext(bool portOpen, bool settingsTabActive, int i
                 [this]() { setResponseNoReply(); },
                 [this]() { setResponseNA(); },
                 [this]() { pulseStatusTx(); },
+                {},
                 [](int) {},
                 [this](const QString& text) { statusBarCoordinator.SetQuery(text); }
             };

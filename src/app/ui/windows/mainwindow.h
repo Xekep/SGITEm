@@ -262,7 +262,7 @@ private:
     void setResponseNA();
     void pulseStatusRx();
     void pulseStatusTx();
-    void updateStatusIoIndicators();
+    void updateStatusIoIndicators(bool advanceBlinkPhase = true);
     void setOperationPendingStatus(const QString& text);
     void setPollingExchangePendingStatus(int absoluteAddr, const QString& phase);
     void setPollingExchangeResultStatus(int absoluteAddr, bool success);
@@ -417,6 +417,7 @@ private:
     int primaryReadOverlayFrame = 0;
     QString primaryReadButtonText;
     bool primaryReadInProgress = false;
+    bool primaryReadIoIssued = false;
     int nextUiOperationId = 1;
     bool broadcastResetInProgress = false;
     bool broadcastResetPollTimerWasActive = false;
