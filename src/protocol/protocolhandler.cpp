@@ -1,8 +1,8 @@
 #include "protocol/protocolhandler.h"
 
 #include <memory>
-#include "protocol/legacyprotocol.h"
-#include "protocol/modbusprotocol.h"
+#include "protocol/legacy/legacyprotocol.h"
+#include "protocol/modern/modbusprotocol.h"
 
 namespace protocol
 {

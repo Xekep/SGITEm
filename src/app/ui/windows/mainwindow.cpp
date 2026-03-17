@@ -192,7 +192,7 @@ constexpr double kDefaultTCompCoeff3 = 0.9;
 constexpr double kDefaultTCompCoeff4 = 1.075;
 constexpr int kResetDeviceTimeoutTicks = 200;
 constexpr int kResetCalibrationDrainTicks = 80;
-constexpr int kBroadcastResetPollHoldMs = 900;
+constexpr int kBroadcastResetPollHoldMs = 1000;
 constexpr int kSignalColumnWork = 7;
 constexpr int kSignalColumnCalibration = 6;
 constexpr int kSignalColumnWidthPx = 69;
@@ -2985,7 +2985,8 @@ void MainWindow::handleResetDeviceMode(int baseAddr)
         [this](int index) { sgitemArr.at(index)->ResetDevice(); },
         [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
         [this]() { emitEndDataSendingForCurrentOperation(); },
-        [this](const QString& text) { setOperationPendingStatus(text); }
+        [this](const QString& text) { setOperationPendingStatus(text); },
+        [this]() { schedulePollingResumeDelay(); }
     };
     resetPresenter.TickResetDevice(context);
 }
@@ -3117,6 +3118,7 @@ void MainWindow::handleResetAllDevicesMode()
     const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
     broadcastResetIdleDeadlineMs = nowMs + 1500;
     broadcastResetResumeAtMs = 0;
+    resetPollingResumeAtMs = 0;
 }
 
 void MainWindow::handlePollingNoReply(int baseAddr, QTableWidget* table, int index)
@@ -3640,7 +3642,7 @@ void MainWindow::readSettingsButton()
         return;
 
     const int targetAddr = settingsAddressCurrent;
-    if (targetAddr <= 0)
+    if (targetAddr < 0)
     {
         setPrimaryReadInProgress(false);
         releaseExclusiveWriteWindow();
@@ -3734,7 +3736,7 @@ void MainWindow::tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, 
     {
         // Wait for the current connect/read step to finish before issuing the next command.
     }
-    else if (!snapshot.state.Connected)
+    else if (!snapshot.state.Connected && targetAddr != 0)
     {
         pulseStatusTx();
         session.Connect(static_cast<uint8_t>(targetAddr));
@@ -4192,6 +4194,7 @@ void MainWindow::startButton()
             broadcastResetPollTimerWasActive = false;
             broadcastResetIdleDeadlineMs = 0;
             broadcastResetResumeAtMs = 0;
+            resetPollingResumeAtMs = 0;
             broadcastResetActiveDeviceCount = 0;
             applySignalStatsSettings();
             ui->actionStart->setToolTip("Остановить");
@@ -4247,6 +4250,7 @@ void MainWindow::startButton()
         broadcastResetPollTimerWasActive = false;
         broadcastResetIdleDeadlineMs = 0;
         broadcastResetResumeAtMs = 0;
+        resetPollingResumeAtMs = 0;
         broadcastResetActiveDeviceCount = 0;
         operationQueue.Clear();
         autoReconnectTicksLeft = 0;
@@ -4276,6 +4280,7 @@ void MainWindow::startButton()
         clearAllPollingRowsStale();
         clearAllPreservedPollingVisualState();
         pollingProbeScheduler.ResetAll();
+        resetPollingResumeAtMs = 0;
         refreshSignalCellsForCurrentRange();
         releaseExclusiveWriteWindow();
         deviceBackend->ClosePort();
@@ -4316,6 +4321,12 @@ void MainWindow::tryAutoReconnectPort()
     workflow.currentMode = app::workflow::Mode::SendRequestData;
     pollingController.Reset();
     statusBarCoordinator.SetQuery("COM-порт восстановлен: " + mySettings->PortName);
+}
+
+void MainWindow::schedulePollingResumeDelay()
+{
+    const qint64 resumeAtMs = QDateTime::currentMSecsSinceEpoch() + kBroadcastResetPollHoldMs;
+    resetPollingResumeAtMs = std::max(resetPollingResumeAtMs, resumeAtMs);
 }
 
 void MainWindow::processBroadcastResetProgress()
@@ -4359,6 +4370,14 @@ void MainWindow::timerOverflow()
     processBroadcastResetProgress();
     if (broadcastResetInProgress)
         return;
+
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+    if (resetPollingResumeAtMs > 0)
+    {
+        if (nowMs < resetPollingResumeAtMs)
+            return;
+        resetPollingResumeAtMs = 0;
+    }
 
     const int sessionIndex = kDedicatedDeviceSessionIndex;
     if (sessionIndex < 0 || sessionIndex >= static_cast<int>(sgitemArr.size()))
@@ -4404,10 +4423,10 @@ void MainWindow::timerOverflow()
     auto rangeContext = makeActiveRangeTickContext(portOpen, tabIndex);
     pollingEngineController.TickRange(rangeContext);
 
-    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
-    if ((nowMs - signalTooltipLastRefreshMs) >= kSignalTooltipRefreshIntervalMs)
+    const qint64 tooltipNowMs = QDateTime::currentMSecsSinceEpoch();
+    if ((tooltipNowMs - signalTooltipLastRefreshMs) >= kSignalTooltipRefreshIntervalMs)
     {
-        signalTooltipLastRefreshMs = nowMs;
+        signalTooltipLastRefreshMs = tooltipNowMs;
         refreshSignalTooltipsForCurrentRange();
         refreshVisibleSignalTooltipAtCursor();
     }

@@ -1,7 +1,7 @@
 #include "protocol/sgitemwriteplanner.h"
 
 #include <algorithm>
-#include "protocol/legacywritehelpers.h"
+#include "protocol/legacy/legacywritehelpers.h"
 
 namespace protocol::writeplanner
 {

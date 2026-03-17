@@ -9,8 +9,8 @@
 #include <sstream>
 #include <iomanip>
 #include <QtEndian>
-#include "protocol/modbusencrypt.h"
-#include "protocol/crc16.h"
+#include "protocol/modern/modbusencrypt.h"
+#include "protocol/modern/crc16.h"
 #include "device/port.h"
 
 namespace protocol

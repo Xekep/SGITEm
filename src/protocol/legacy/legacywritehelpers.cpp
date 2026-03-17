@@ -1,4 +1,4 @@
-#include "protocol/legacywritehelpers.h"
+#include "protocol/legacy/legacywritehelpers.h"
 
 #include <cstring>
 #include <QtEndian>

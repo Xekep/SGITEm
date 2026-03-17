@@ -1,4 +1,4 @@
-#include "protocol/modbusencrypt.h"
+#include "protocol/modern/modbusencrypt.h"
 
 namespace protocol
 {

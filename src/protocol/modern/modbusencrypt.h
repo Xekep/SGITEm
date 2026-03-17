@@ -6,8 +6,8 @@
 #include <QDataStream>
 #include <QVector>
 #include <QIODevice>
-#include "protocol/diffiehellman.h"
-#include "protocol/teacipher.h"
+#include "protocol/modern/diffiehellman.h"
+#include "protocol/modern/teacipher.h"
 
 namespace protocol
 {

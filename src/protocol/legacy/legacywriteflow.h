@@ -2,7 +2,7 @@
 #define LEGACYWRITEFLOW_H
 
 #include <QObject>
-#include "protocol/legacyprotocol.h"
+#include "protocol/legacy/legacyprotocol.h"
 
 namespace protocol
 {

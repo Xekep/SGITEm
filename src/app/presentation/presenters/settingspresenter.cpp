@@ -40,7 +40,7 @@ void SettingsPresenter::Tick(Context& context) const
     if (!IsSettingsMode(context.workflow.currentMode))
         context.workflow.currentMode = app::workflow::Mode::SendRequestData;
 
-    if (context.addr <= 0 &&
+    if (context.addr < 0 &&
         context.workflow.currentMode != app::workflow::Mode::WriteSettings &&
         context.workflow.currentMode != app::workflow::Mode::WriteSettings2 &&
         context.workflow.currentMode != app::workflow::Mode::WriteData &&
@@ -114,7 +114,7 @@ void SettingsPresenter::Tick(Context& context) const
             context.workflow.currentMode = app::workflow::Mode::SendRequestData;
         }
     }
-    else if (!context.session.GetState().Connected)
+    else if (!context.session.GetState().Connected && context.addr != 0)
     {
         const auto state = context.session.GetState();
         if (state.Busy)

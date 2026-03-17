@@ -350,6 +350,7 @@ private:
                                        QWidget* dialogParent);
     void tryAutoReconnectPort();
     void processBroadcastResetProgress();
+    void schedulePollingResumeDelay();
     void tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, int attemptsLeft);
     void cancelPrimaryReadRequest();
     int allocateUiOperationId();
@@ -421,6 +422,7 @@ private:
     bool broadcastResetPollTimerWasActive = false;
     qint64 broadcastResetIdleDeadlineMs = 0;
     qint64 broadcastResetResumeAtMs = 0;
+    qint64 resetPollingResumeAtMs = 0;
     bool pollingTabEntryWarmupInProgress = false;
     qint64 pollingTabEntryIdleDeadlineMs = 0;
     qint64 signalTooltipLastRefreshMs = 0;

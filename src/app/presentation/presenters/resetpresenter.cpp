@@ -10,6 +10,8 @@ void ResetPresenter::TickResetDevice(ResetDeviceContext& context) const
         context.onEndSending();
         context.workflow.resetResetStates();
         context.workflow.resetWaitConnectState();
+        if (context.delayPollingResume)
+            context.delayPollingResume();
         context.workflow.resumePolling();
     };
 
@@ -51,6 +53,8 @@ void ResetPresenter::TickResetDevice(ResetDeviceContext& context) const
     context.onEndSending();
     context.workflow.resetResetStates();
     context.workflow.resetWaitConnectState();
+    if (context.delayPollingResume)
+        context.delayPollingResume();
     context.workflow.resumePolling();
 }
 

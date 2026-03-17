@@ -24,6 +24,7 @@ public:
         std::function<void(const QString&, bool)> onDataSent;
         std::function<void()> onEndSending;
         std::function<void(const QString&)> setPendingStatus;
+        std::function<void()> delayPollingResume;
     };
 
     struct ResetCalibrationContext

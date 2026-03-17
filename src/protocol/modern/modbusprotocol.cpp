@@ -1,4 +1,4 @@
-#include "protocol/modbusprotocol.h"
+#include "protocol/modern/modbusprotocol.h"
 #include "protocol/tracelogutils.h"
 
 namespace protocol

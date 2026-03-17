@@ -111,11 +111,11 @@ set(SGITEM_SOURCES
     device/threadeddevicesession.cpp
     workflow/workflowcontroller.cpp
     protocol/sgitemprotocol.cpp
-    protocol/modbusencrypt.cpp
-    protocol/modbusprotocol.cpp
-    protocol/legacyprotocol.cpp
-    protocol/legacywriteflow.cpp
-    protocol/legacywritehelpers.cpp
+    protocol/modern/modbusencrypt.cpp
+    protocol/modern/modbusprotocol.cpp
+    protocol/legacy/legacyprotocol.cpp
+    protocol/legacy/legacywriteflow.cpp
+    protocol/legacy/legacywritehelpers.cpp
     protocol/protocolhandler.cpp
     protocol/protocolreadcycle.cpp
     protocol/protocolsessionstate.cpp
@@ -194,14 +194,14 @@ set(SGITEM_HEADERS
     device/port.h
     domain/sgitemdata.h
     protocol/sgitemprotocol.h
-    protocol/modbusencrypt.h
-    protocol/crc16.h
-    protocol/diffiehellman.h
-    protocol/teacipher.h
-    protocol/modbusprotocol.h
-    protocol/legacyprotocol.h
-    protocol/legacywriteflow.h
-    protocol/legacywritehelpers.h
+    protocol/modern/modbusencrypt.h
+    protocol/modern/crc16.h
+    protocol/modern/diffiehellman.h
+    protocol/modern/teacipher.h
+    protocol/modern/modbusprotocol.h
+    protocol/legacy/legacyprotocol.h
+    protocol/legacy/legacywriteflow.h
+    protocol/legacy/legacywritehelpers.h
     protocol/protocolhandler.h
     protocol/protocolreadcycle.h
     protocol/protocolsessionstate.h
@@ -310,11 +310,11 @@ set(COM_SMOKETEST_SOURCES
     device/serialport.cpp
     device/devicebackend.cpp
     protocol/sgitemprotocol.cpp
-    protocol/modbusencrypt.cpp
-    protocol/modbusprotocol.cpp
-    protocol/legacyprotocol.cpp
-    protocol/legacywriteflow.cpp
-    protocol/legacywritehelpers.cpp
+    protocol/modern/modbusencrypt.cpp
+    protocol/modern/modbusprotocol.cpp
+    protocol/legacy/legacyprotocol.cpp
+    protocol/legacy/legacywriteflow.cpp
+    protocol/legacy/legacywritehelpers.cpp
     protocol/protocolhandler.cpp
     protocol/protocolreadcycle.cpp
     protocol/protocolsessionstate.cpp

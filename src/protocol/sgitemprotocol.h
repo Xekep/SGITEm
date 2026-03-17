@@ -8,10 +8,10 @@
 #include <array>
 #include <optional>
 #include <vector>
-#include "protocol/modbusprotocol.h"
-#include "protocol/legacyprotocol.h"
-#include "protocol/legacywriteflow.h"
-#include "protocol/legacywritehelpers.h"
+#include "protocol/modern/modbusprotocol.h"
+#include "protocol/legacy/legacyprotocol.h"
+#include "protocol/legacy/legacywriteflow.h"
+#include "protocol/legacy/legacywritehelpers.h"
 #include "protocol/protocolhandler.h"
 #include "protocol/protocolreadcycle.h"
 #include "protocol/protocolsessionstate.h"

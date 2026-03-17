@@ -1,4 +1,4 @@
-#include "protocol/legacyprotocol.h"
+#include "protocol/legacy/legacyprotocol.h"
 #include "protocol/tracelogutils.h"
 #include <QDebug>
 

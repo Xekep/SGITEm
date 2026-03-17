@@ -1,4 +1,4 @@
-﻿#include "app/ui/windows/mainwindow.h"
+#include "app/ui/windows/mainwindow.h"
 #include <QLockFile>
 #include <QStandardPaths>
 
@@ -21,11 +21,11 @@ int main(int argc, char *argv[])
   //  paths.append("platforms2");
   //  paths.append("sqldrivers");
   //  QCoreApplication::setLibraryPaths(paths);
-
+  
     QApplication a(argc, argv);
     QApplication::setStyle("fusion");
 
-    if(QDate::currentDate().year() < 2021)
+    if(QDate::currentDate().year() < 2026)
     {
         QMessageBox::warning(nullptr, nullptr, "РќРµРІРµСЂРЅС‹Рµ РЅР°СЃС‚СЂРѕР№РєРё СЃРёСЃС‚РµРјРЅС‹С… С‡Р°СЃРѕРІ Рё РєР°Р»РµРЅРґР°СЂСЏ.",
                                             QMessageBox::Ok);

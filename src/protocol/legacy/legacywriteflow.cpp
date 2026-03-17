@@ -1,7 +1,7 @@
-#include "protocol/legacywriteflow.h"
+#include "protocol/legacy/legacywriteflow.h"
 
 #include <QTimer>
-#include "protocol/modbusprotocol.h"
+#include "protocol/modern/modbusprotocol.h"
 
 namespace protocol
 {
