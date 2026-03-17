@@ -22,9 +22,9 @@ EnteringKeyCode::EnteringKeyCode(QWidget *parent) :
     font.setPixelSize(ui->keyEdit->width()/65*5/3);
 
     ui->keyEdit->setFont(font);
-    ui->keyEdit->setPlaceholderText(QString::fromUtf8(u8"Поле для ключа продукта"));
+    ui->keyEdit->setPlaceholderText(tr("Поле для ключа продукта"));
 
-    ui->hwidEdit->setToolTip(QString::fromUtf8(u8"ID машины"));
+    ui->hwidEdit->setToolTip(tr("ID машины"));
 
     connect(ui->hwidEdit, &QLineEdit::cursorPositionChanged,
     [this]() {
@@ -51,8 +51,8 @@ void EnteringKeyCode::registerButton()
     if(!activate.ActivateKey(ui->keyEdit->toPlainText()))
     {
         QMessageBox::warning(this,
-                             QString::fromUtf8(u8"Активация продукта"),
-                             QString::fromUtf8(u8"Некорректный ключ продукта.\nПожалуйста, свяжитесь с нами по электронной почте pio@ite.spb.ru, для анализа проблемы."),
+                             tr("Активация продукта"),
+                             tr("Некорректный ключ продукта.\nПожалуйста, свяжитесь с нами по электронной почте pio@ite.spb.ru, для анализа проблемы."),
                                         QMessageBox::Ok);
     }
     else

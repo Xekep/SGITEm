@@ -1,5 +1,7 @@
 ﻿#include "app/presentation/presenters/writeoperationspresenter.h"
 
+#include <QCoreApplication>
+
 namespace app::ui::presenters
 {
 namespace
@@ -54,7 +56,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
             if (context.getGasType && context.getGasType(index) == FLAG_CO_TYPE)
             {
-                context.onDataSent(QString("CO датчик %1: температурная правка пропущена (запись не выполнялась)")
+                context.onDataSent(QCoreApplication::translate("WriteOperationsPresenter", "CO датчик %1: температурная правка пропущена (запись не выполнялась)")
                                        .arg(context.baseAddr + index),
                                    true);
                 ++index;
@@ -76,7 +78,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
                 return;
             }
 
-            context.onDataSent(QString("Датчик %1 не найден").arg(context.baseAddr + index), false);
+            context.onDataSent(QCoreApplication::translate("WriteOperationsPresenter", "Датчик %1 не найден").arg(context.baseAddr + index), false);
             ++index;
         }
 
@@ -91,7 +93,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
         if (!deviceState.NoError)
         {
-            context.onDataSent(QString("Нет ответа от датчика %1").arg(context.baseAddr + index), false);
+            context.onDataSent(QCoreApplication::translate("WriteOperationsPresenter", "Нет ответа от датчика %1").arg(context.baseAddr + index), false);
             state = 0;
             ++index;
             return;
@@ -100,7 +102,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         auto data = context.getResult(index);
         if (data == nullptr)
         {
-            context.onDataSent(QString("Нет данных от датчика %1").arg(context.baseAddr + index), false);
+            context.onDataSent(QCoreApplication::translate("WriteOperationsPresenter", "Нет данных от датчика %1").arg(context.baseAddr + index), false);
             state = 0;
             ++index;
             return;
@@ -108,7 +110,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
         if (data->Type.SensorType == FLAG_CO_TYPE)
         {
-            context.onDataSent(QString("CO датчик %1: температурная правка пропущена (запись не выполнялась)")
+            context.onDataSent(QCoreApplication::translate("WriteOperationsPresenter", "CO датчик %1: температурная правка пропущена (запись не выполнялась)")
                                    .arg(context.baseAddr + index),
                                true);
             state = 0;
@@ -126,7 +128,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         if (context.getGasType && context.getGasType(index) == FLAG_CO_TYPE)
         {
             context.workflow.resetWaitConnectState();
-            context.onDataSent(QString("CO датчик %1: температурная правка пропущена (запись не выполнялась)")
+            context.onDataSent(QCoreApplication::translate("WriteOperationsPresenter", "CO датчик %1: температурная правка пропущена (запись не выполнялась)")
                                    .arg(context.baseAddr + index),
                                true);
             state = 0;
@@ -154,7 +156,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         }
 
         context.workflow.resetWaitConnectState();
-        context.onDataSent(QString("Датчик %1 не найден").arg(context.baseAddr + index), false);
+        context.onDataSent(QCoreApplication::translate("WriteOperationsPresenter", "Датчик %1 не найден").arg(context.baseAddr + index), false);
         state = 0;
         ++index;
         return;
@@ -167,9 +169,9 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
             return;
 
         if (deviceState.lastWriteResult == domain::DeviceOpResult::Success)
-            context.onDataSent("Температурная правка внесена датчику " + QString::number(context.baseAddr + index), true);
+            context.onDataSent(QCoreApplication::translate("WriteOperationsPresenter", "Температурная правка внесена датчику %1").arg(context.baseAddr + index), true);
         else
-            context.onDataSent("Ошибка внесения температурной правки датчику " + QString::number(context.baseAddr + index), false);
+            context.onDataSent(QCoreApplication::translate("WriteOperationsPresenter", "Ошибка внесения температурной правки датчику %1").arg(context.baseAddr + index), false);
 
         state = 0;
         ++index;
@@ -185,7 +187,7 @@ void WriteOperationsPresenter::TickResetCounters(SingleDeviceWriteContext& conte
     if (state.Busy)
         return;
 
-    context.setPendingStatus("Сброс счетчиков датчика " + QString::number(context.deviceAddr));
+    context.setPendingStatus(QCoreApplication::translate("WriteOperationsPresenter", "Сброс счетчиков датчика %1").arg(context.deviceAddr));
     context.resetCounters(index);
     context.workflow.resetWaitWriteState();
     context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
@@ -198,7 +200,7 @@ void WriteOperationsPresenter::TickResetLifetime(SingleDeviceWriteContext& conte
     if (state.Busy)
         return;
 
-    context.setPendingStatus("Сброс времени жизни датчика " + QString::number(context.deviceAddr));
+    context.setPendingStatus(QCoreApplication::translate("WriteOperationsPresenter", "Сброс времени жизни датчика %1").arg(context.deviceAddr));
     domain::PrimarySettings settings{};
     settings.Livecnt = context.defaultLife;
     settings.flags.LiveCounter = true;
@@ -232,5 +234,7 @@ void WriteOperationsPresenter::TickWaitWriteOk(SingleDeviceWriteContext& context
     context.workflow.resumePollingFromStart();
 }
 } // namespace app::ui::presenters
+
+
 
 

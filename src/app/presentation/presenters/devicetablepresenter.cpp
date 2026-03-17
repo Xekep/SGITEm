@@ -1,5 +1,6 @@
 ﻿#include "app/presentation/presenters/devicetablepresenter.h"
 
+#include <QCoreApplication>
 #include <QTableWidget>
 
 #include "app/core/calibrationstatuschecker.h"
@@ -63,20 +64,20 @@ void DeviceTablePresenter::ApplyPollingSuccess(QTableWidget* table,
         setItemText(table, row, 4, "-");
 
     if (data.iFlags.Overload)
-        setItemText(table, row, 5, "Пр.");
+        setItemText(table, row, 5, QCoreApplication::translate("DeviceTablePresenter", "Пр."));
     else if (data.iFlags.Threshold2)
-        setItemText(table, row, 5, "П II");
+        setItemText(table, row, 5, QCoreApplication::translate("DeviceTablePresenter", "П II"));
     else if (data.iFlags.Threshold1)
-        setItemText(table, row, 5, "П I");
+        setItemText(table, row, 5, QCoreApplication::translate("DeviceTablePresenter", "П I"));
     else
         setItemText(table, row, 5, "");
 
     if (isWorkMode)
     {
         if (data.iFlags.TempThreshold1)
-            setItemText(table, row, 6, "ТП I");
+            setItemText(table, row, 6, QCoreApplication::translate("DeviceTablePresenter", "ТП I"));
         else if (data.iFlags.TempThreshold2)
-            setItemText(table, row, 6, "ТП II");
+            setItemText(table, row, 6, QCoreApplication::translate("DeviceTablePresenter", "ТП II"));
         else
             setItemText(table, row, 6, "");
     }
@@ -97,7 +98,7 @@ void DeviceTablePresenter::ApplyPollingNoReply(QTableWidget* table, int row, int
         return;
 
     app::ui::presenters::TableRowStatePresenter::ClearRow(table, row);
-    setItemText(table, row, 0, "ОБРЫВ");
+    setItemText(table, row, 0, QCoreApplication::translate("DeviceTablePresenter", "ОБРЫВ"));
 
     auto* headerItem = table->verticalHeaderItem(row);
     if (headerItem != nullptr)
@@ -106,3 +107,4 @@ void DeviceTablePresenter::ApplyPollingNoReply(QTableWidget* table, int row, int
     app::ui::presenters::TableRowStatePresenter::SetRowColor(table, row, ::ui::theme::kNoReply);
 }
 } // namespace app::ui::presenters
+

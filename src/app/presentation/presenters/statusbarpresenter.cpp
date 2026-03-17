@@ -16,7 +16,7 @@ void StatusBarPresenter::SetOk() const
     if (responseStatus == nullptr)
         return;
 
-    responseStatus->setText(QString::fromUtf8(u8"ОК"));
+    responseStatus->setText(QObject::tr("ОК"));
     responseStatus->setStyleSheet(QString());
     QFont font = responseStatus->font();
     font.setBold(true);
@@ -28,7 +28,7 @@ void StatusBarPresenter::SetNoReply() const
     if (responseStatus == nullptr)
         return;
 
-    responseStatus->setText(QString::fromUtf8(u8"ОБРЫВ"));
+    responseStatus->setText(QObject::tr("ОБРЫВ"));
     responseStatus->setStyleSheet(QString());
     QFont font = responseStatus->font();
     font.setBold(true);

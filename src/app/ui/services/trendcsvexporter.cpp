@@ -1,5 +1,6 @@
-#include "app/ui/services/trendcsvexporter.h"
+﻿#include "app/ui/services/trendcsvexporter.h"
 
+#include <QCoreApplication>
 #include <QFile>
 #include <QStringConverter>
 #include <QTextStream>
@@ -10,10 +11,17 @@ namespace app::ui::services
 {
 QString TrendCsvExporter::DefaultFileName(int deviceAddr, int sensorType, uint serial)
 {
-    const QString sensorCode = (sensorType == FLAG_CO_TYPE) ? "CO" : "CH4";
+    const QString sensorCode = (sensorType == FLAG_CO_TYPE) ? QStringLiteral("CO") : QStringLiteral("CH4");
     if (serial > 0)
-        return QString("Тренд датчика %1 %2 (SN %3).csv").arg(sensorCode).arg(deviceAddr).arg(serial);
-    return QString("Тренд датчика %1 %2 (SN неизвестен).csv").arg(sensorCode).arg(deviceAddr);
+    {
+        return QCoreApplication::translate("TrendCsvExporter", "Тренд датчика %1 %2 (SN %3).csv")
+            .arg(sensorCode)
+            .arg(deviceAddr)
+            .arg(serial);
+    }
+    return QCoreApplication::translate("TrendCsvExporter", "Тренд датчика %1 %2 (SN неизвестен).csv")
+        .arg(sensorCode)
+        .arg(deviceAddr);
 }
 
 bool TrendCsvExporter::Export(const QVector<app::ui::trend::TrendSample>& samples, const QString& filePath)
@@ -34,14 +42,14 @@ bool TrendCsvExporter::Export(const QVector<app::ui::trend::TrendSample>& sample
 
     QTextStream out(&file);
     out.setEncoding(QStringConverter::Utf8);
-    out << csvEscape("Time")
-        << ';' << csvEscape("C")
-        << ';' << csvEscape("U")
+    out << csvEscape(QStringLiteral("Time"))
+        << ';' << csvEscape(QStringLiteral("C"))
+        << ';' << csvEscape(QStringLiteral("U"))
         << '\n';
 
     for (const app::ui::trend::TrendSample& sample : samples)
     {
-        out << csvEscape(sample.time.toString("dd.MM.yyyy HH:mm:ss.zzz"))
+        out << csvEscape(sample.time.toString(QStringLiteral("dd.MM.yyyy HH:mm:ss.zzz")))
             << ';' << csvEscape(formatCsvNumber(sample.concentration))
             << ';' << csvEscape(formatCsvNumber(sample.voltage))
             << '\n';

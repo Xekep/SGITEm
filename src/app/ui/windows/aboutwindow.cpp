@@ -19,12 +19,12 @@ AboutWindow::AboutWindow(QWidget *parent) :
     windowchrome::applyNoMaximizeButtons(this, false);
     setFixedSize(fixedAboutSize);
     setAttribute(Qt::WA_DeleteOnClose);
-    setWindowTitle(QString::fromUtf8(u8"Информация о программе"));
+    setWindowTitle(tr("Информация о программе"));
     ui->labelInfo->setText(
-        QString::fromUtf8(u8"Программа настройки и градуировки SGITEm\n"
-                           u8"Версия: %1.%2.%3 сборка %4\n"
-                           u8"© ООО «СПб Институт Теплоэнергетики».\n"
-                           u8"Все права защищены.")
+        tr("Программа настройки и градуировки SGITEm\n"
+           "Версия: %1.%2.%3 сборка %4\n"
+           "© ООО «СПб Институт Теплоэнергетики».\n"
+           "Все права защищены.")
             .arg(VERSION_MAJOR)
             .arg(VERSION_MINOR)
             .arg(VERSION_MICRO)

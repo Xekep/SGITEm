@@ -1,6 +1,7 @@
 ﻿#include "app/ui/trend/trendwindow.h"
 
 #include <QColor>
+#include <QCoreApplication>
 #include <QContextMenuEvent>
 #include <QFileDialog>
 #include <QHBoxLayout>
@@ -33,6 +34,11 @@ namespace app::ui::trend
 
 namespace {
 
+QString trTrend(const char* sourceText)
+{
+    return QCoreApplication::translate("TrendWindow", sourceText);
+}
+
 QColor EventColor(const TrendEventPoint& eventPoint)
 {
     switch(eventPoint.category)
@@ -58,14 +64,14 @@ bool IsGasThresholdRemovalEvent(const TrendEventPoint& eventPoint)
 {
     if(eventPoint.category != TrendEventCategory::GasThreshold)
         return false;
-    return eventPoint.text.contains("снят", Qt::CaseInsensitive);
+    return eventPoint.text.contains(trTrend("снят"), Qt::CaseInsensitive);
 }
 
 bool IsOverloadEvent(const TrendEventPoint& eventPoint)
 {
     if(eventPoint.category != TrendEventCategory::GasThreshold)
         return false;
-    return eventPoint.text.contains("перегруз", Qt::CaseInsensitive);
+    return eventPoint.text.contains(trTrend("перегруз"), Qt::CaseInsensitive);
 }
 
 bool ShouldSnapEventToThreshold(const TrendEventPoint& eventPoint)
@@ -81,7 +87,7 @@ bool ShouldSnapEventToThreshold(const TrendEventPoint& eventPoint)
 
 QString BuildMetricsHelpHtml(const QString& concentrationUnits)
 {
-    return QString(
+    return trTrend(
         "<html><body>"
         "<div style='min-width:760px;'>"
         "<h3>Метрики окна тренда</h3>"
@@ -316,8 +322,8 @@ private:
     QString VoltageToggleTooltip() const
     {
         return showVoltage
-            ? QStringLiteral("Двойной щелчок: скрыть напряжение")
-            : QStringLiteral("Двойной щелчок: показать напряжение");
+            ? trTrend("Двойной щелчок: скрыть напряжение")
+            : trTrend("Двойной щелчок: показать напряжение");
     }
 
 protected:
@@ -346,7 +352,7 @@ protected:
             hoveredVoltageY.reset();
             hoveredVoltageValue.reset();
             p.setPen(QPen(QColor(Qt::darkGray)));
-            p.drawText(plot, Qt::AlignCenter, "Нет данных для тренда");
+            p.drawText(plot, Qt::AlignCenter, trTrend("Нет данных для тренда"));
             return;
         }
 
@@ -362,7 +368,7 @@ protected:
         };
         auto formatTimeInfo = [&](const QDateTime& ts) -> QString {
             const double fromStartSec = static_cast<double>(ts.toMSecsSinceEpoch() - dataMinTime) / 1000.0;
-            return QString("Время: %1\nОт старта: %2 с")
+            return trTrend("Время: %1\nОт старта: %2 с")
                 .arg(ts.toString("dd.MM.yyyy HH:mm:ss"))
                 .arg(fromStartSec, 0, 'f', 1);
         };
@@ -370,7 +376,7 @@ protected:
         p.setPen(QPen(QColor(80, 80, 80), 1));
         p.drawText(QRectF(4, plot.top() - 4, 48, 20), Qt::AlignRight | Qt::AlignVCenter, QString::number(maxY, 'f', 3));
         p.drawText(QRectF(4, plot.bottom() - 8, 48, 20), Qt::AlignRight | Qt::AlignVCenter, QString::number(minY, 'f', 3));
-        p.drawText(QRectF(plot.left(), rect().bottom() - 20, plot.width(), 16), Qt::AlignCenter, "Время");
+        p.drawText(QRectF(plot.left(), rect().bottom() - 20, plot.width(), 16), Qt::AlignCenter, trTrend("Время"));
         p.drawText(QRectF(6, 2, 60, 16), Qt::AlignLeft, yUnits);
 
         const VisibleSampleRange visibleRange = ComputeVisibleSampleRange(samples, plot);
@@ -417,9 +423,9 @@ protected:
                        QString("%1: %2").arg(name).arg(value, 0, 'f', 3));
         };
         if(threshold1.has_value())
-            drawThreshold(*threshold1, QColor(200, 120, 20), "Порог 1");
+            drawThreshold(*threshold1, QColor(200, 120, 20), trTrend("Порог 1"));
         if(threshold2.has_value())
-            drawThreshold(*threshold2, QColor(200, 40, 40), "Порог 2");
+            drawThreshold(*threshold2, QColor(200, 40, 40), trTrend("Порог 2"));
         p.setPen(QPen(QColor(40, 120, 220), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.drawPath(path);
 
@@ -540,7 +546,7 @@ protected:
                 if(plot.contains(pt))
                 {
                     sampleTooltipAnchors.push_back(
-                        {pt, QString("Концентрация: %1 %2\n%3")
+                        {pt, trTrend("Концентрация: %1 %2\n%3")
                                  .arg(sample.concentration, 0, 'f', 3)
                                  .arg(yUnits)
                                  .arg(formatTimeInfo(sample.time))});
@@ -649,7 +655,7 @@ protected:
                 if(plot.contains(anchor))
                 {
                     markerTooltipAnchors.push_back(
-                        {anchor, QString("Событие: %1\n%2")
+                        {anchor, trTrend("Событие: %1\n%2")
                                      .arg(eventPoint.text)
                                      .arg(formatTimeInfo(eventPoint.time))});
                 }
@@ -665,7 +671,7 @@ protected:
                         << QPointF(pt.x() - 5.0, pt.y());
                 p.drawPolygon(diamond);
                 markerTooltipAnchors.push_back(
-                    {pt, QString("Событие: %1\n%2")
+                    {pt, trTrend("Событие: %1\n%2")
                              .arg(eventPoint.text)
                              .arg(formatTimeInfo(eventPoint.time))});
             }
@@ -697,7 +703,7 @@ protected:
                            Qt::AlignLeft | Qt::AlignVCenter,
                            QString::number(tick, 'f', 1));
             }
-            p.drawText(QRectF(textLeft, plot.top() + 2, textWidth, 16), Qt::AlignLeft, "U, В");
+            p.drawText(QRectF(textLeft, plot.top() + 2, textWidth, 16), Qt::AlignLeft, trTrend("U, В"));
 
             if(hoveredVoltageY.has_value())
             {
@@ -728,17 +734,17 @@ protected:
 
         QString renderHintText;
         if(useMovingAverage)
-            renderHintText = QString("Сглаживание: ВКЛ; синие точки скрыты; события: вертикальные линии");
+            renderHintText = trTrend("Сглаживание: ВКЛ; синие точки скрыты; события: вертикальные линии");
         else if(showConcentrationMarkers)
-            renderHintText = QString("Синие точки: концентрация; ромбы событий: цвет по типу");
+            renderHintText = trTrend("Синие точки: концентрация; ромбы событий: цвет по типу");
         else
-            renderHintText = QString("Плотный поток: показана только линия (точки скрыты)");
+            renderHintText = trTrend("Плотный поток: показана только линия (точки скрыты)");
         p.setPen(QPen(QColor(80, 80, 80), 1));
         p.drawText(QRectF(plot.right() - 360, 2, 360, 16), Qt::AlignRight, renderHintText);
 
         const double leftSec = static_cast<double>(viewMinTime - dataMinTime) / 1000.0;
         const double rightSec = static_cast<double>(viewMaxTime - dataMinTime) / 1000.0;
-        const QString modeText = followLatest ? "РЕАЛЬНОЕ ВРЕМЯ" : "ИСТОРИЯ";
+        const QString modeText = followLatest ? trTrend("РЕАЛЬНОЕ ВРЕМЯ") : trTrend("ИСТОРИЯ");
         p.drawText(QRectF(plot.left(), 2, plot.width() - 240, 16), Qt::AlignLeft,
                    QString("%1  [%2 с .. %3 с]").arg(modeText)
                        .arg(leftSec, 0, 'f', 1)
@@ -965,7 +971,7 @@ protected:
         }
 
         QMenu menu(this);
-        QAction* exportAction = menu.addAction("Экспорт в CSV");
+        QAction* exportAction = menu.addAction(trTrend("Экспорт в CSV"));
         QAction* selected = menu.exec(event->globalPos());
         if (selected == exportAction && exportCsvCallback)
             exportCsvCallback();
@@ -1532,7 +1538,7 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
     auto* rootLayout = new QVBoxLayout(this);
     rootLayout->setContentsMargins(10, 10, 10, 10);
 
-    auto* hint = new QLabel("Данные хранятся только в памяти до закрытия этого окна.", this);
+    auto* hint = new QLabel(trTrend("Данные хранятся только в памяти до закрытия этого окна."), this);
     hint->setStyleSheet("color: #5a5a5a;");
     rootLayout->addWidget(hint);
 
@@ -1561,10 +1567,10 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
     auto* metricsHelpButton = new QToolButton(this);
     metricsHelpButton->setText("?");
     metricsHelpButton->setAutoRaise(true);
-    metricsHelpButton->setToolTip("Пояснение метрик");
+    metricsHelpButton->setToolTip(trTrend("Пояснение метрик"));
     metricsHelpButton->setFixedWidth(24);
     connect(metricsHelpButton, &QToolButton::clicked, this, [this]() {
-        QMessageBox box(QMessageBox::Information, "Метрики", BuildMetricsHelpHtml(SensorUnits()), QMessageBox::Ok, this);
+        QMessageBox box(QMessageBox::Information, trTrend("Метрики"), BuildMetricsHelpHtml(SensorUnits()), QMessageBox::Ok, this);
         box.setTextFormat(Qt::RichText);
         box.setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::LinksAccessibleByMouse);
         box.exec();
@@ -1649,8 +1655,8 @@ QString TrendWindow::ExportCsvDefaultFileName() const
 QString TrendWindow::BuildWindowTitle() const
 {
     if (deviceSerial > 0)
-        return QString("Тренд датчика #%1 (SN %2)").arg(deviceAddr).arg(deviceSerial);
-    return QString("Тренд датчика #%1").arg(deviceAddr);
+        return trTrend("Тренд датчика #%1 (SN %2)").arg(deviceAddr).arg(deviceSerial);
+    return trTrend("Тренд датчика #%1").arg(deviceAddr);
 }
 
 void TrendWindow::ExportToCsv()
@@ -1658,7 +1664,7 @@ void TrendWindow::ExportToCsv()
     QString defaultPath = ExportCsvDefaultFileName();
     const QString selectedPath = QFileDialog::getSaveFileName(
         this,
-        "Экспорт в CSV",
+        trTrend("Экспорт в CSV"),
         defaultPath,
         "CSV (*.csv)");
     if (selectedPath.isEmpty())
@@ -1691,18 +1697,18 @@ QVector<TrendEventPoint> TrendWindow::DetectEvents(uint16_t currentFlags, const 
     };
 
     if (prev.Overload && !curr.Overload)
-        addEvent("Перегрузка снята", 2, TrendEventCategory::GasThreshold);
+        addEvent(trTrend("Перегрузка снята"), 2, TrendEventCategory::GasThreshold);
     if (hasThreshold2(prev) && !hasThreshold2(curr))
-        addEvent("Порог 2 снят", 2, TrendEventCategory::GasThreshold);
+        addEvent(trTrend("Порог 2 снят"), 2, TrendEventCategory::GasThreshold);
     if (hasThreshold1(prev) && !hasThreshold1(curr))
-        addEvent("Порог 1 снят", 1, TrendEventCategory::GasThreshold);
+        addEvent(trTrend("Порог 1 снят"), 1, TrendEventCategory::GasThreshold);
 
     if (curr.Threshold1 && !hasThreshold1(prev))
-        addEvent("Порог 1", 1, TrendEventCategory::GasThreshold);
+        addEvent(trTrend("Порог 1"), 1, TrendEventCategory::GasThreshold);
     else if (curr.Threshold2 && !hasThreshold2(prev))
-        addEvent("Порог 2", 2, TrendEventCategory::GasThreshold);
+        addEvent(trTrend("Порог 2"), 2, TrendEventCategory::GasThreshold);
     else if (curr.Overload && !prev.Overload)
-        addEvent("Перегрузка", 2, TrendEventCategory::GasThreshold);
+        addEvent(trTrend("Перегрузка"), 2, TrendEventCategory::GasThreshold);
 
     const auto hasTempThreshold1 = [](const domain::SgitemData::_iFlags& f) {
         return f.TempThreshold1 || f.TempThreshold2;
@@ -1712,31 +1718,32 @@ QVector<TrendEventPoint> TrendWindow::DetectEvents(uint16_t currentFlags, const 
     };
 
     if (hasTempThreshold2(prev) && !hasTempThreshold2(curr))
-        addEvent("Темп. порог 2 снят", 0, TrendEventCategory::TemperatureThreshold);
+        addEvent(trTrend("Темп. порог 2 снят"), 0, TrendEventCategory::TemperatureThreshold);
     if (hasTempThreshold1(prev) && !hasTempThreshold1(curr))
-        addEvent("Темп. порог 1 снят", 0, TrendEventCategory::TemperatureThreshold);
+        addEvent(trTrend("Темп. порог 1 снят"), 0, TrendEventCategory::TemperatureThreshold);
 
     if (curr.TempThreshold1 && !hasTempThreshold1(prev))
-        addEvent("Темп. порог 1", 0, TrendEventCategory::TemperatureThreshold);
+        addEvent(trTrend("Темп. порог 1"), 0, TrendEventCategory::TemperatureThreshold);
     else if (curr.TempThreshold2 && !hasTempThreshold2(prev))
-        addEvent("Темп. порог 2", 0, TrendEventCategory::TemperatureThreshold);
+        addEvent(trTrend("Темп. порог 2"), 0, TrendEventCategory::TemperatureThreshold);
 
     if (prev.ValveOpen != curr.ValveOpen)
-        addEvent(curr.ValveOpen ? "Клапан открыт" : "Открытие клапана снято", 0, TrendEventCategory::ValveState);
+        addEvent(curr.ValveOpen ? trTrend("Клапан открыт") : trTrend("Открытие клапана снято"), 0, TrendEventCategory::ValveState);
     if (prev.ValveClosed != curr.ValveClosed)
-        addEvent(curr.ValveClosed ? "Клапан закрыт" : "Закрытие клапана снято", 0, TrendEventCategory::ValveState);
+        addEvent(curr.ValveClosed ? trTrend("Клапан закрыт") : trTrend("Закрытие клапана снято"), 0, TrendEventCategory::ValveState);
     if (!prev.ValveBroken && curr.ValveBroken)
-        addEvent("Неисправность клапана", 0, TrendEventCategory::ValveState);
+        addEvent(trTrend("Неисправность клапана"), 0, TrendEventCategory::ValveState);
     if (!prev.SensorBroken && curr.SensorBroken)
-        addEvent("Обрыв датчика", 0, TrendEventCategory::Sensor);
+        addEvent(trTrend("Обрыв датчика"), 0, TrendEventCategory::Sensor);
     if (!prev.EndOfLife && curr.EndOfLife)
-        addEvent("Конец срока службы", 0, TrendEventCategory::Sensor);
+        addEvent(trTrend("Конец срока службы"), 0, TrendEventCategory::Sensor);
 
     previousFlags = currentFlags;
     return events;
 }
 
 } // namespace app::ui::trend
+
 
 
 

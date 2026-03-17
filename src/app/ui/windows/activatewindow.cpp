@@ -35,43 +35,43 @@ LicenseWindow::LicenseWindow(QWidget *parent) :
         });
     }
 
-    QString text = QString("Ключ выдан: %1\r\n").arg(activate.GetOrgName());
+    QString text = tr("Ключ выдан: %1\r\n").arg(activate.GetOrgName());
 
     QString date = activate.GetExpireDate();
     if(!date.isEmpty())
-        text.append("Дата истечения срока действия: " + activate.GetExpireDate() + "\r\n");
+        text.append(tr("Дата истечения срока действия: ") + activate.GetExpireDate() + "\r\n");
 
     text.append("\r\n");
 
     if(activate.IsExpired())
-            text.append("Истек срок действия ключа!\r\n");
+            text.append(tr("Истек срок действия ключа!\r\n"));
 
     if(activate.HasAccess(app::core::access_keys::kSerialNumber))
-            text.append("Изменение серийного номера\r\n");
+            text.append(tr("Изменение серийного номера\r\n"));
 
     if(activate.HasAccess(app::core::access_keys::kThresholds))
-            text.append("Изменение порогов\r\n");
+            text.append(tr("Изменение порогов\r\n"));
 
     if(activate.HasAccess(app::core::access_keys::kLifeCounter))
-            text.append("Изменение срока жизни\r\n");
+            text.append(tr("Изменение срока жизни\r\n"));
 
     if(activate.HasAccess(app::core::access_keys::kSensorType))
-            text.append("Изменение типа сенсора\r\n");
+            text.append(tr("Изменение типа сенсора\r\n"));
 
     if(activate.HasAccess(app::core::access_keys::kDeviceClass))
-            text.append("Изменение типа датчика\r\n");
+            text.append(tr("Изменение типа датчика\r\n"));
 
     if(activate.HasAccess(app::core::access_keys::kSystemInfo))
-            text.append("Системная информация\r\n");
+            text.append(tr("Системная информация\r\n"));
 
     if(activate.HasAccess(app::core::access_keys::kCalibration))
-            text.append("Градуировка\r\n");
+            text.append(tr("Градуировка\r\n"));
 
     if(activate.HasAccess(app::core::access_keys::kTempComp))
-            text.append("Температурная компенсация\r\n");
+            text.append(tr("Температурная компенсация\r\n"));
 
     if(activate.HasAccess(app::core::access_keys::kTempThresholds))
-            text.append("Изменение температурных порогов\r\n");
+            text.append(tr("Изменение температурных порогов\r\n"));
 
     ui->plainTextEdit->setPlainText(text);
     ui->plainTextEdit->setReadOnly(true);

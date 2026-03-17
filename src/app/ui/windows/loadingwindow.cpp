@@ -31,7 +31,7 @@ void LoadingWindow::reject()
 void LoadingWindow::timerEvent(QTimerEvent *e)
 {
     if(--countdown >= 1)
-        ui->pushButton->setText("OK (" + QString::number(countdown) + ")");
+        ui->pushButton->setText(tr("OK (%1)").arg(countdown));
     else
         close();
 }
@@ -54,13 +54,13 @@ void LoadingWindow::verifyData(int signalOperationId, bool success)
     {
         QPixmap pixmapTarget = QPixmap(":/icons/ok.png").scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         ui->imgLabel->setPixmap(pixmapTarget);
-        ui->textLabel->setText(QString::fromUtf8(u8"Подтверждение пришло"));
+        ui->textLabel->setText(tr("Подтверждение пришло"));
     }
     else
     {
         QPixmap pixmapTarget = QPixmap(":/icons/error.png").scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         ui->imgLabel->setPixmap(pixmapTarget);
-        ui->textLabel->setText(QString::fromUtf8(u8"Ответ так и не пришел!"));
+        ui->textLabel->setText(tr("Ответ так и не пришел!"));
     }
 }
 

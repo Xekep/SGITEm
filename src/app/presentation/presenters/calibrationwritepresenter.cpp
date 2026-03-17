@@ -1,5 +1,7 @@
 ﻿#include "app/presentation/presenters/calibrationwritepresenter.h"
 
+#include <QCoreApplication>
+
 namespace app::ui::presenters
 {
 namespace
@@ -216,7 +218,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
             }
 
             if (hasExplicitTargets || !context.excluded.contains(deviceIndex))
-                context.onDataSent(QString("Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
+                context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
             ++index;
         }
         return;
@@ -251,7 +253,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         }
 
         context.workflow.resetWaitConnectState();
-        context.onDataSent(QString("Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
+        context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
         state = 0;
         return;
     }
@@ -264,7 +266,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
 
         if (!deviceState.NoError)
         {
-            context.onDataSent(QString("Датчик %1 не найден ").arg(context.baseAddr + deviceIndex), false);
+            context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
             state = 0;
             return;
         }
@@ -272,7 +274,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         auto buffer = context.getResult(deviceIndex);
         if (buffer == nullptr)
         {
-            context.onDataSent(QString("Датчик %1 не найден ").arg(context.baseAddr + deviceIndex), false);
+            context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
             state = 0;
             return;
         }
@@ -289,7 +291,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
             deviceIndex);
         if (!sent)
         {
-            context.onDataSent(QString("Невозможно градуировать датчик %1 выбранным ПГС")
+            context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Невозможно градуировать датчик %1 выбранным ПГС")
                 .arg(context.baseAddr + deviceIndex), false);
             state = 0;
             return;
@@ -306,7 +308,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         if (++context.workflow.state.waitWriteOkTicks > kCalibWriteWaitMaxTicks)
         {
             context.workflow.resetWaitWriteState();
-            context.onDataSent("Ошибка подтверждения от датчика " + QString::number(context.baseAddr + deviceIndex), false);
+            context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Ошибка подтверждения от датчика %1").arg(context.baseAddr + deviceIndex), false);
             state = 0;
         }
         return;
@@ -314,9 +316,10 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
 
     context.workflow.resetWaitWriteState();
     if (writeState.lastWriteResult == domain::DeviceOpResult::Success)
-        context.onDataSent("Отградуирован датчик " + QString::number(context.baseAddr + deviceIndex), true);
+        context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Отградуирован датчик %1").arg(context.baseAddr + deviceIndex), true);
     else
-        context.onDataSent("Ошибка подтверждения от датчика " + QString::number(context.baseAddr + deviceIndex), false);
+        context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Ошибка подтверждения от датчика %1").arg(context.baseAddr + deviceIndex), false);
     state = 0;
 }
 } // namespace app::ui::presenters
+

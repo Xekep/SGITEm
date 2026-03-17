@@ -1,5 +1,6 @@
 ﻿#include "app/ui/services/tempcompchartservice.h"
 
+#include <QCoreApplication>
 #include <QDialog>
 #include <QLabel>
 #include <QMessageBox>
@@ -19,6 +20,11 @@ namespace
 QString fixedToString(const numeric::fixed& value, int precision = 4)
 {
     return QString::fromStdString(value.toString(precision));
+}
+
+QString trChart(const char* sourceText)
+{
+    return QCoreApplication::translate("TempCompChartService", sourceText);
 }
 
 struct PlotRange
@@ -84,7 +90,7 @@ app::core::points_arr buildCoModelLine(const domain::SgitemData& data)
 {
     app::core::points_arr points;
     points.color = QColor(31, 97, 141);
-    points.name = "Модель CO";
+    points.name = trChart("Модель CO");
     const double cAtZeroU = static_cast<float>(data.B1);
     points.points << QPointF(0.0, cAtZeroU)
                  << QPointF(data.uPGS0, data.PGS0)
@@ -99,7 +105,7 @@ app::core::points_arr buildCh4ModelLine(const domain::SgitemData& data)
 {
     app::core::points_arr points;
     points.color = QColor(31, 97, 141);
-    points.name = "Модель CH4";
+    points.name = trChart("Модель CH4");
     const double cAtZeroU = static_cast<float>(data.B1);
     points.points << QPointF(0.0, cAtZeroU)
                  << QPointF(data.uPGS0, data.PGS0)
@@ -124,7 +130,7 @@ app::core::points_arr buildCh4TempCompLineRaw(const domain::SgitemData& data)
 
     app::core::points_arr points;
     points.color = QColor(214, 48, 49);
-    points.name = "Термокомпенсация";
+    points.name = trChart("Термокомпенсация");
     points.useSecondaryAxes = true;
     // Step law:
     // K4 for T < T1; K1 for T >= T1; K2 for T >= T2; K3 for T >= T3.
@@ -195,7 +201,7 @@ TempCompChartService::WindowState* TempCompChartService::ensureWindow(const Cont
     layout->setContentsMargins(8, 8, 8, 8);
     layout->setSpacing(6);
 
-    state.title = new QLabel(isCh4 ? "Характеристика CH4" : "Характеристика CO", state.dialog);
+    state.title = new QLabel(isCh4 ? trChart("Характеристика CH4") : trChart("Характеристика CO"), state.dialog);
     layout->addWidget(state.title);
 
     state.legend = new QLabel(state.dialog);
@@ -229,35 +235,35 @@ void TempCompChartService::rebuildChart(WindowState& windowState,
         return;
 
     windowState.dialog->setWindowTitle(
-        QString("Характеристика - датчик %1 (SN %2)")
+        trChart("Характеристика - датчик %1 (SN %2)")
             .arg(data.Nnum)
             .arg(data.Snum));
 
     if (windowState.title != nullptr)
-        windowState.title->setText(isCh4 ? "Характеристика CH4" : "Характеристика CO");
+        windowState.title->setText(isCh4 ? trChart("Характеристика CH4") : trChart("Характеристика CO"));
 
     if (windowState.legend != nullptr)
     {
         if (isCh4)
         {
-            windowState.legend->setText("<span style='color:#1f618d;'>■ Модель C(U)</span>   "
-                                        "<span style='color:#d63031;'>■ Термокомпенсация K(T)</span>");
+            windowState.legend->setText(
+                trChart("<span style='color:#1f618d;'>■ Модель C(U)</span>   <span style='color:#d63031;'>■ Термокомпенсация K(T)</span>"));
         }
         else
         {
-            windowState.legend->setText("<span style='color:#1f618d;'>■ Модель C(U)</span>");
+            windowState.legend->setText(trChart("<span style='color:#1f618d;'>■ Модель C(U)</span>"));
         }
     }
 
     if (windowState.modelCoeff != nullptr)
     {
         windowState.modelCoeff->setText(
-            isCh4 ? QString("Коэффициенты модели: A1=%1, B1=%2, A2=%3, B2=%4")
+            isCh4 ? trChart("Коэффициенты модели: A1=%1, B1=%2, A2=%3, B2=%4")
                          .arg(fixedToString(data.A1))
                          .arg(fixedToString(data.B1))
                          .arg(fixedToString(data.A2))
                          .arg(fixedToString(data.B2))
-                  : QString("Коэффициенты модели: A1=%1, B1=%2")
+                  : trChart("Коэффициенты модели: A1=%1, B1=%2")
                         .arg(fixedToString(data.A1))
                         .arg(fixedToString(data.B1)));
     }
@@ -268,7 +274,7 @@ void TempCompChartService::rebuildChart(WindowState& windowState,
         if (isCh4)
         {
             windowState.tempCoeff->setText(
-                QString("Коэффициенты термокомпенсации: C0=%1, C1=%2, C2=%3, C3=%4; T0=%5, T1=%6, T2=%7")
+                trChart("Коэффициенты термокомпенсации: C0=%1, C1=%2, C2=%3, C3=%4; T0=%5, T1=%6, T2=%7")
                     .arg(fixedToString(data.tcC0))
                     .arg(fixedToString(data.tcC1))
                     .arg(fixedToString(data.tcC2))
@@ -283,7 +289,7 @@ void TempCompChartService::rebuildChart(WindowState& windowState,
 
     windowState.chart->Clear();
     windowState.chart->SetAxesOnMax(false);
-    windowState.chart->SetAxisLabels("U, В", isCh4 ? "C, об.%" : "C, ppm");
+    windowState.chart->SetAxisLabels(trChart("U, В"), isCh4 ? trChart("C, об.%") : trChart("C, ppm"));
     windowState.chart->SetShowPointLabels(true);
     windowState.chart->SetSecondaryAxes(false, "", "", 0.0, 1.0, 0.0, 1.0);
     windowState.chart->AddLine(modelLine);
@@ -296,12 +302,12 @@ void TempCompChartService::rebuildChart(WindowState& windowState,
         const app::core::points_arr tempMapped = mapSecondaryLineToPrimary(tempRaw, tempRange, modelRange);
 
         windowState.chart->AddLine(tempMapped);
-        windowState.chart->SetSecondaryAxes(true, "T, °C", "K", tempRange.minX, tempRange.maxX, tempRange.minY, tempRange.maxY);
-        windowState.chart->SetToolTip("Синий: модель C(U). Красный: термокомпенсация K(T). Оси K(T): справа/сверху.");
+        windowState.chart->SetSecondaryAxes(true, trChart("T, °C"), QStringLiteral("K"), tempRange.minX, tempRange.maxX, tempRange.minY, tempRange.maxY);
+        windowState.chart->SetToolTip(trChart("Синий: модель C(U). Красный: термокомпенсация K(T). Оси K(T): справа/сверху."));
     }
     else
     {
-        windowState.chart->SetToolTip("Модельная характеристика CO: C(U)");
+        windowState.chart->SetToolTip(trChart("Модельная характеристика CO: C(U)"));
     }
 
     windowState.chart->SetVisible(true);
@@ -312,14 +318,14 @@ void TempCompChartService::ShowFromContext(const Context& context)
     if (!context.portOpen)
     {
         if (context.createIfMissing)
-            QMessageBox::information(context.parent, nullptr, "Порт не открыт. Запустите опрос.");
+            QMessageBox::information(context.parent, nullptr, trChart("Порт не открыт. Запустите опрос."));
         return;
     }
     if (!context.connected || context.data == nullptr)
     {
         if (context.createIfMissing)
             QMessageBox::information(context.parent, nullptr,
-                                     "Нет данных для построения характеристики. Сначала прочитайте настройки.");
+                                     trChart("Нет данных для построения характеристики. Сначала прочитайте настройки."));
         return;
     }
 
@@ -329,7 +335,7 @@ void TempCompChartService::ShowFromContext(const Context& context)
     if (!hasModel)
     {
         if (context.createIfMissing)
-            QMessageBox::information(context.parent, nullptr, "Недостаточно данных для построения характеристики.");
+            QMessageBox::information(context.parent, nullptr, trChart("Недостаточно данных для построения характеристики."));
         return;
     }
 
