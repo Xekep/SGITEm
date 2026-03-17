@@ -29,6 +29,11 @@ app::ui::systeminfo::SystemInfoWindow* DeviceWindowsFeature::SystemInfoWindowAt(
     return controller_.SystemInfoWindowAt(absoluteAddr);
 }
 
+QList<int> DeviceWindowsFeature::OpenSystemInfoAddresses() const
+{
+    return controller_.OpenSystemInfoAddresses();
+}
+
 void DeviceWindowsFeature::PopulateSystemInfoTable(QTableWidget* table,
                                                    const domain::SgitemData& data,
                                                    const device::DeviceCapabilities& caps,

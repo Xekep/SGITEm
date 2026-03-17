@@ -340,6 +340,9 @@ private:
     bool isBusIdle();
     bool ensureExclusiveWriteWindow(int targetIndex);
     void releaseExclusiveWriteWindow();
+    std::optional<int> activePollingRowForAbsoluteAddr(int absoluteAddr) const;
+    bool isAbsoluteAddrInActivePollRange(int absoluteAddr) const;
+    void syncOpenSystemInfoWindowsForActiveRange();
     void openSystemInfoWindowForRow(int row);
     void updateOpenSystemInfoWindow(int absoluteAddr,
                                     const domain::SgitemData& data,

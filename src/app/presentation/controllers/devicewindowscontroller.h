@@ -3,6 +3,7 @@
 
 #include <functional>
 
+#include <QList>
 #include <QHash>
 #include <QPointer>
 
@@ -31,6 +32,7 @@ public:
         QWidget* parent,
         const SystemInfoActionHandler& onAction);
     app::ui::systeminfo::SystemInfoWindow* SystemInfoWindowAt(int absoluteAddr) const;
+    QList<int> OpenSystemInfoAddresses() const;
 
     void CloseAll();
 

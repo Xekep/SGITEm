@@ -70,6 +70,12 @@ app::ui::systeminfo::SystemInfoWindow* DeviceWindowsController::SystemInfoWindow
     return systemInfoWindows_.value(absoluteAddr);
 }
 
+QList<int> DeviceWindowsController::OpenSystemInfoAddresses() const
+{
+    pruneNullWindows(const_cast<DeviceWindowsController*>(this)->systemInfoWindows_);
+    return systemInfoWindows_.keys();
+}
+
 void DeviceWindowsController::CloseAll()
 {
     pruneNullWindows(trendWindows_);

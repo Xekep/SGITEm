@@ -3,6 +3,7 @@
 
 #include <functional>
 
+#include <QList>
 #include <QString>
 
 #include "app/presentation/controllers/devicewindowscontroller.h"
@@ -35,6 +36,7 @@ public:
         QWidget* parent,
         const SystemInfoActionHandler& onAction);
     app::ui::systeminfo::SystemInfoWindow* SystemInfoWindowAt(int absoluteAddr) const;
+    QList<int> OpenSystemInfoAddresses() const;
 
     void PopulateSystemInfoTable(QTableWidget* table,
                                  const domain::SgitemData& data,
