@@ -90,7 +90,7 @@ QString BuildMetricsHelpHtml(const QString& concentrationUnits)
 
         "<h4>Концентрация C</h4>"
         "<table cellspacing='0' cellpadding='4' border='0'>"
-        "<tr><td><b>C[min/max/avg]</b></td>"
+        "<tr><td><b>Cmin / Cmax / Cavg</b></td>"
         "<td><code>C<sub>min</sub> = min(C<sub>i</sub>), "
         "C<sub>max</sub> = max(C<sub>i</sub>), "
         "C<sub>avg</sub> = (1/N) * &Sigma;C<sub>i</sub></code></td>"
@@ -115,7 +115,7 @@ QString BuildMetricsHelpHtml(const QString& concentrationUnits)
 
         "<h4>Напряжение U</h4>"
         "<table cellspacing='0' cellpadding='4' border='0'>"
-        "<tr><td><b>U[min/max/avg]</b></td>"
+        "<tr><td><b>Umin / Umax / Uavg</b></td>"
         "<td><code>U<sub>min</sub> = min(U<sub>i</sub>), "
         "U<sub>max</sub> = max(U<sub>i</sub>), "
         "U<sub>avg</sub> = (1/N) * &Sigma;U<sub>i</sub></code></td>"
@@ -175,6 +175,43 @@ QString MetricRowHeaderHtml(const QString& label, const QString& units)
         .arg(label.toHtmlEscaped(), units.toHtmlEscaped());
 }
 
+struct MetricRowTitles
+{
+    QString min;
+    QString max;
+    QString avg;
+    QString range;
+    QString drift;
+    QString driftRate;
+    QString stddev;
+};
+
+MetricRowTitles BuildMetricRowTitles(const QString& label)
+{
+    if (label == "U")
+    {
+        return MetricRowTitles{
+            "Umin",
+            "Umax",
+            "Uavg",
+            "rU",
+            "dU",
+            "dUdt",
+            "sU"
+        };
+    }
+
+    return MetricRowTitles{
+        "Cmin",
+        "Cmax",
+        "Cavg",
+        "rC",
+        "dC",
+        "dCdt",
+        "sC"
+    };
+}
+
 QString MetricRowHtml(const QString& label,
                       const QString& units,
                       const QString& minValueHtml,
@@ -185,18 +222,19 @@ QString MetricRowHtml(const QString& label,
                       const QString& rateValueHtml,
                       const QString& stdValueHtml)
 {
+    const MetricRowTitles titles = BuildMetricRowTitles(label);
     return QString(
         "<tr>"
         "%1%2%3%4%5%6%7%8"
         "</tr>")
         .arg(MetricRowHeaderHtml(label, units))
-        .arg(MetricCellHtml("min", minValueHtml))
-        .arg(MetricCellHtml("max", maxValueHtml))
-        .arg(MetricCellHtml("avg", avgValueHtml))
-        .arg(MetricCellHtml("range", rangeValueHtml))
-        .arg(MetricCellHtml("Δ", deltaValueHtml))
-        .arg(MetricCellHtml("Δ/t", rateValueHtml))
-        .arg(MetricCellHtml("σ", stdValueHtml));
+        .arg(MetricCellHtml(titles.min, minValueHtml))
+        .arg(MetricCellHtml(titles.max, maxValueHtml))
+        .arg(MetricCellHtml(titles.avg, avgValueHtml))
+        .arg(MetricCellHtml(titles.range, rangeValueHtml))
+        .arg(MetricCellHtml(titles.drift, deltaValueHtml))
+        .arg(MetricCellHtml(titles.driftRate, rateValueHtml))
+        .arg(MetricCellHtml(titles.stddev, stdValueHtml));
 }
 
 QString EmptyMetricBadgeHtml()
