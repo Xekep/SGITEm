@@ -118,36 +118,27 @@ std::vector<ProtocolReadCycle::Candidate> SgitemProtocol::BuildReadCandidates() 
     candidates.reserve(protocolHandlers.size());
     for (const auto& handler : protocolHandlers)
     {
-        candidates.push_back({
-            &handler->Codec(),
-            handler->Channel(),
-            handler->IsDeprecated(),
-            handler->Priority()
-        });
+        candidates.push_back({handler.get()});
     }
     return candidates;
 }
 
 bool SgitemProtocol::StartReadCandidate(const ProtocolReadCycle::Candidate* candidate)
 {
-    if (candidate == nullptr)
+    if (candidate == nullptr || candidate->handler == nullptr)
         return false;
-
-    const auto* handler = FindProtocolHandler(candidate->codec);
-    if (handler == nullptr)
-        return false;
-    handler->StartRead(slaveAddr);
+    candidate->handler->StartRead(slaveAddr);
     return true;
 }
 
 bool SgitemProtocol::IsActiveReadProbeModern() const
 {
-    return readCycle.IsActiveChannel(TransportChannel::ModernBus);
+    return readCycle.IsActive(PrimaryProtocolHandler());
 }
 
 bool SgitemProtocol::IsActiveReadProbeLegacy() const
 {
-    return readCycle.IsActiveChannel(TransportChannel::LegacyBus);
+    return readCycle.IsActive(FallbackProtocolHandler());
 }
 
 const IProtocolHandler* SgitemProtocol::FindProtocolHandler(const IProtocolCodec* targetCodec) const
@@ -162,11 +153,20 @@ const IProtocolHandler* SgitemProtocol::FindProtocolHandler(const IProtocolCodec
     return (it != protocolHandlers.end()) ? it->get() : nullptr;
 }
 
-const IProtocolHandler* SgitemProtocol::FindProtocolHandler(TransportChannel channel) const
+const IProtocolHandler* SgitemProtocol::PrimaryProtocolHandler() const
 {
     const auto it = std::find_if(protocolHandlers.begin(), protocolHandlers.end(),
-                                 [channel](const std::unique_ptr<IProtocolHandler>& handler) {
-                                     return handler->Channel() == channel;
+                                 [](const std::unique_ptr<IProtocolHandler>& handler) {
+                                     return !handler->IsDeprecated();
+                                 });
+    return (it != protocolHandlers.end()) ? it->get() : nullptr;
+}
+
+const IProtocolHandler* SgitemProtocol::FallbackProtocolHandler() const
+{
+    const auto it = std::find_if(protocolHandlers.begin(), protocolHandlers.end(),
+                                 [](const std::unique_ptr<IProtocolHandler>& handler) {
+                                     return handler->IsDeprecated();
                                  });
     return (it != protocolHandlers.end()) ? it->get() : nullptr;
 }
@@ -178,10 +178,10 @@ const IProtocolHandler* SgitemProtocol::CurrentProtocolHandler() const
 
 const IProtocolHandler* SgitemProtocol::ResolveWriteHandler() const
 {
-    if (sessionState.LegacyConnected())
-        return FindProtocolHandler(TransportChannel::LegacyBus);
-    if (sessionState.ModernConnected())
-        return FindProtocolHandler(TransportChannel::ModernBus);
+    if (sessionState.HasFallbackConnection())
+        return FallbackProtocolHandler();
+    if (sessionState.HasPrimaryConnection())
+        return PrimaryProtocolHandler();
 
     return CurrentProtocolHandler();
 }
@@ -257,14 +257,14 @@ void SgitemProtocol::MarkFreshRead(const IProtocolCodec* readCodec, uint8_t addr
 void SgitemProtocol::MarkModernReadSuccess()
 {
     codec = &modernCodec;
-    sessionState.MarkModernConnected();
+    sessionState.MarkPrimaryConnected();
     MarkFreshRead(&modernCodec, slaveAddr);
 }
 
 void SgitemProtocol::MarkLegacyReadSuccess()
 {
     codec = &legacyCodec;
-    sessionState.MarkLegacyConnected();
+    sessionState.MarkFallbackConnected();
     MarkFreshRead(&legacyCodec, slaveAddr);
 }
 
@@ -342,7 +342,7 @@ void SgitemProtocol::ModbusReadFinished()
     ProtocolReadResult readResult;
     {
         std::lock_guard<std::mutex> lock(dataMutex);
-        const auto* handler = FindProtocolHandler(TransportChannel::ModernBus);
+        const auto* handler = PrimaryProtocolHandler();
         if (handler != nullptr)
             readResult = handler->FinishRead(slaveAddr, data);
     }
@@ -350,7 +350,7 @@ void SgitemProtocol::ModbusReadFinished()
 
     if (!noerr && readCycle.InProgress() && IsActiveReadProbeModern())
     {
-        sessionState.MarkModernReadFailure();
+        sessionState.MarkPrimaryReadFailure();
         if (StartReadCandidate(readCycle.StartNext()))
             return;
     }
@@ -369,7 +369,7 @@ void SgitemProtocol::LegacyReadFinished()
     ProtocolReadResult readResult;
     {
         std::lock_guard<std::mutex> lock(dataMutex);
-        const auto* handler = FindProtocolHandler(TransportChannel::LegacyBus);
+        const auto* handler = FallbackProtocolHandler();
         if (handler != nullptr)
             readResult = handler->FinishRead(slaveAddr, data);
 
@@ -406,12 +406,12 @@ void SgitemProtocol::LegacyReadFinished()
         break;
     }
 
-    if (sessionState.ShouldIgnoreLegacyRead(readCycle.InProgress() && IsActiveReadProbeLegacy()))
+    if (sessionState.ShouldIgnoreFallbackRead(readCycle.InProgress() && IsActiveReadProbeLegacy()))
         return;
 
-    if (sessionState.LegacyProbeInProgress())
+    if (sessionState.FallbackProbeInProgress())
     {
-        sessionState.FinishLegacyProbe(decoded);
+        sessionState.FinishFallbackProbe(decoded);
 
         if (decoded)
         {
@@ -419,7 +419,7 @@ void SgitemProtocol::LegacyReadFinished()
         }
         else
         {
-            sessionState.MarkLegacyReadFailure();
+            sessionState.MarkFallbackReadFailure();
         }
 
         EndOperation();
@@ -438,7 +438,7 @@ void SgitemProtocol::LegacyReadFinished()
     }
     else
     {
-        sessionState.MarkLegacyReadFailure();
+        sessionState.MarkFallbackReadFailure();
     }
 
     EndOperation();
@@ -478,33 +478,33 @@ void SgitemProtocol::ModbusConnected(bool isConnected)
             return;
         }
 
-        switch (sessionState.HandleModernFailure(readCycle.InProgress() && IsActiveReadProbeModern(),
-                                                 autoReconnect,
-                                                 legacyFallbackEnabled))
+        switch (sessionState.HandlePrimaryFailure(readCycle.InProgress() && IsActiveReadProbeModern(),
+                                                  autoReconnect,
+                                                  legacyFallbackEnabled))
         {
-        case ProtocolSessionState::ModernFailureAction::AdvanceReadProbe:
+        case ProtocolSessionState::PrimaryFailureAction::AdvanceReadProbe:
             if (StartReadCandidate(readCycle.StartNext()))
                 return;
             break;
-        case ProtocolSessionState::ModernFailureAction::StartLegacyProbe:
+        case ProtocolSessionState::PrimaryFailureAction::StartFallbackProbe:
             legacy.ReadAllData(slaveAddr);
             return;
-        case ProtocolSessionState::ModernFailureAction::KeepLegacyConnection:
+        case ProtocolSessionState::PrimaryFailureAction::KeepFallbackConnection:
             emit Connected(true);
             EndOperation();
             return;
-        case ProtocolSessionState::ModernFailureAction::RetryModernHandshake:
+        case ProtocolSessionState::PrimaryFailureAction::RetryPrimaryHandshake:
             modbus.Handshake(slaveAddr);
             return;
-        case ProtocolSessionState::ModernFailureAction::FinishDisconnected:
-        case ProtocolSessionState::ModernFailureAction::None:
+        case ProtocolSessionState::PrimaryFailureAction::FinishDisconnected:
+        case ProtocolSessionState::PrimaryFailureAction::None:
         default:
             break;
         }
     }
     else
     {
-        sessionState.MarkModernConnected();
+        sessionState.MarkPrimaryConnected();
         codec = &modernCodec;
     }
 
@@ -761,9 +761,9 @@ void SgitemProtocol::GetData()
 {
     if (!BeginOperation()) return;
     readCycle.Begin(BuildReadCandidates(),
-                    codec,
-                    sessionState.LegacyConnected(),
-                    sessionState.ModernConnected(),
+                    CurrentProtocolHandler(),
+                    sessionState.HasFallbackConnection(),
+                    sessionState.HasPrimaryConnection(),
                     legacyFallbackEnabled);
     if (!StartReadCandidate(readCycle.StartFirst()))
     {
@@ -785,9 +785,9 @@ domain::DeviceState SgitemProtocol::GetState()
 {
     domain::DeviceState state;
 
-    if (sessionState.ModernConnected())
+    if (sessionState.HasPrimaryConnection())
         state.NoError = (modbus.Error() == NoError);
-    else if (sessionState.LegacyConnected())
+    else if (sessionState.HasFallbackConnection())
         state.NoError = (legacy.Error() == LegacyNoError);
     else if (readCycle.InProgress() && IsActiveReadProbeModern())
         state.NoError = (modbus.Error() == NoError);
@@ -815,16 +815,18 @@ bool SgitemProtocol::IsModern()
 
 device::ActiveProtocol SgitemProtocol::Protocol() const
 {
-    if (sessionState.ActiveProtocol() == device::ActiveProtocol::Unknown || sessionState.NotConnected())
+    if (sessionState.NotConnected())
         return device::ActiveProtocol::Unknown;
-    return sessionState.ActiveProtocol();
+
+    const auto* handler = CurrentProtocolHandler();
+    return (handler != nullptr) ? handler->ActiveProtocol() : device::ActiveProtocol::Unknown;
 }
 
 QString SgitemProtocol::ProtocolName() const
 {
     const auto* handler = CurrentProtocolHandler();
     return (handler != nullptr)
-        ? handler->Codec().Name()
+        ? handler->Name()
         : QString("UNKNOWN");
 }
 

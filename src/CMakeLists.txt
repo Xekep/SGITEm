@@ -205,7 +205,6 @@ set(SGITEM_HEADERS
     protocol/protocolhandler.h
     protocol/protocolreadcycle.h
     protocol/protocolsessionstate.h
-    protocol/protocoltransport.h
     protocol/sgitemwriteplanner.h
     utils/tracelogger.h
     device/protocolinfo.h

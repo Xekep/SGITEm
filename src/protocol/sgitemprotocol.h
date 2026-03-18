@@ -15,7 +15,6 @@
 #include "protocol/protocolhandler.h"
 #include "protocol/protocolreadcycle.h"
 #include "protocol/protocolsessionstate.h"
-#include "protocol/protocoltransport.h"
 #include "protocol/sgitemwriteplanner.h"
 #include "protocol/protocolcodec.h"
 #include "domain/sgitem.h"
@@ -99,7 +98,8 @@ private:
     bool IsActiveReadProbeModern() const;
     bool IsActiveReadProbeLegacy() const;
     const IProtocolHandler* FindProtocolHandler(const IProtocolCodec* targetCodec) const;
-    const IProtocolHandler* FindProtocolHandler(TransportChannel channel) const;
+    const IProtocolHandler* PrimaryProtocolHandler() const;
+    const IProtocolHandler* FallbackProtocolHandler() const;
     const IProtocolHandler* CurrentProtocolHandler() const;
     const IProtocolHandler* ResolveWriteHandler() const;
     bool BeginWriteOperation();

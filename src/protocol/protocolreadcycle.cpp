@@ -1,6 +1,7 @@
 #include "protocol/protocolreadcycle.h"
 
 #include <algorithm>
+#include "protocol/protocolhandler.h"
 
 namespace protocol
 {
@@ -12,7 +13,7 @@ void ProtocolReadCycle::Reset()
 }
 
 void ProtocolReadCycle::Begin(const std::vector<Candidate>& candidates,
-                              const IProtocolCodec* currentCodec,
+                              const IProtocolHandler* currentHandler,
                               bool legacyConnected,
                               bool modernConnected,
                               bool legacyFallbackEnabled)
@@ -20,24 +21,26 @@ void ProtocolReadCycle::Begin(const std::vector<Candidate>& candidates,
     Reset();
 
     const bool preferDeprecated =
-        legacyConnected || (currentCodec != nullptr && currentCodec->IsDeprecated() && !modernConnected);
+        legacyConnected || (currentHandler != nullptr && currentHandler->IsDeprecated() && !modernConnected);
 
     std::vector<Candidate> filtered;
     filtered.reserve(candidates.size());
     for (const auto& candidate : candidates)
     {
-        if (candidate.deprecated && !legacyFallbackEnabled)
+        if (candidate.handler == nullptr)
+            continue;
+        if (candidate.handler->IsDeprecated() && !legacyFallbackEnabled)
             continue;
         filtered.push_back(candidate);
     }
 
     std::stable_sort(filtered.begin(), filtered.end(),
                      [preferDeprecated](const Candidate& lhs, const Candidate& rhs) {
-                         const int lhsGroup = (lhs.deprecated == preferDeprecated) ? 0 : 1;
-                         const int rhsGroup = (rhs.deprecated == preferDeprecated) ? 0 : 1;
+                         const int lhsGroup = (lhs.handler->IsDeprecated() == preferDeprecated) ? 0 : 1;
+                         const int rhsGroup = (rhs.handler->IsDeprecated() == preferDeprecated) ? 0 : 1;
                          if (lhsGroup != rhsGroup)
                              return lhsGroup < rhsGroup;
-                         return lhs.priority < rhs.priority;
+                         return lhs.handler->Priority() < rhs.handler->Priority();
                      });
 
     count = std::min<int>(static_cast<int>(filtered.size()), static_cast<int>(order.size()));
@@ -79,9 +82,9 @@ bool ProtocolReadCycle::InProgress() const
     return inProgress;
 }
 
-bool ProtocolReadCycle::IsActiveChannel(TransportChannel channel) const
+bool ProtocolReadCycle::IsActive(const IProtocolHandler* handler) const
 {
     const auto* candidate = Active();
-    return candidate != nullptr && candidate->channel == channel;
+    return candidate != nullptr && candidate->handler == handler;
 }
 } // namespace protocol

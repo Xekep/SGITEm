@@ -11,14 +11,14 @@ namespace
 class ProtocolHandlerBase : public IProtocolHandler
 {
 public:
-    ProtocolHandlerBase(const IProtocolCodec& codec,
-                        TransportChannel channel,
+    ProtocolHandlerBase(QString name,
+                        const IProtocolCodec& codec,
                         device::ActiveProtocol activeProtocol,
                         bool deprecated,
                         int priority,
                         const device::DeviceCapabilities& capabilities)
-        : codec(codec),
-          channel(channel),
+        : name(std::move(name)),
+          codec(codec),
           activeProtocol(activeProtocol),
           deprecated(deprecated),
           priority(priority),
@@ -26,16 +26,16 @@ public:
     {
     }
 
+    QString Name() const override { return name; }
     const IProtocolCodec& Codec() const override { return codec; }
-    TransportChannel Channel() const override { return channel; }
     device::ActiveProtocol ActiveProtocol() const override { return activeProtocol; }
     bool IsDeprecated() const override { return deprecated; }
     int Priority() const override { return priority; }
     device::DeviceCapabilities Capabilities() const override { return capabilities; }
 
 private:
+    QString name;
     const IProtocolCodec& codec;
-    TransportChannel channel;
     device::ActiveProtocol activeProtocol;
     bool deprecated = false;
     int priority = 0;
@@ -46,8 +46,8 @@ class ModernProtocolHandler final : public ProtocolHandlerBase
 {
 public:
     ModernProtocolHandler(ModbusProtocol& modbus, ModernProtocolCodec& codec)
-        : ProtocolHandlerBase(codec,
-                              TransportChannel::ModernBus,
+        : ProtocolHandlerBase("MODERN",
+                              codec,
                               device::ActiveProtocol::Modern,
                               false,
                               0,
@@ -106,8 +106,8 @@ class LegacyProtocolHandler final : public ProtocolHandlerBase
 {
 public:
     LegacyProtocolHandler(LegacyProtocol& legacy, LegacyProtocolCodec& codec)
-        : ProtocolHandlerBase(codec,
-                              TransportChannel::LegacyBus,
+        : ProtocolHandlerBase("LEGACY",
+                              codec,
                               device::ActiveProtocol::Legacy,
                               true,
                               1,

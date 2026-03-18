@@ -3,25 +3,22 @@
 
 #include <array>
 #include <vector>
-#include "protocol/protocolcodec.h"
-#include "protocol/protocoltransport.h"
 
 namespace protocol
 {
+class IProtocolHandler;
+
 class ProtocolReadCycle
 {
 public:
     struct Candidate
     {
-        const IProtocolCodec* codec = nullptr;
-        TransportChannel channel = TransportChannel::ModernBus;
-        bool deprecated = false;
-        int priority = 0;
+        const IProtocolHandler* handler = nullptr;
     };
 
     void Reset();
     void Begin(const std::vector<Candidate>& candidates,
-               const IProtocolCodec* currentCodec,
+               const IProtocolHandler* currentHandler,
                bool legacyConnected,
                bool modernConnected,
                bool legacyFallbackEnabled);
@@ -29,7 +26,7 @@ public:
     const Candidate* StartNext();
     const Candidate* Active() const;
     bool InProgress() const;
-    bool IsActiveChannel(TransportChannel channel) const;
+    bool IsActive(const IProtocolHandler* handler) const;
 
 private:
     std::array<Candidate, 4> order{};

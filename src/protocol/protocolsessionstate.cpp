@@ -5,138 +5,138 @@ namespace protocol
 void ProtocolSessionState::ResetForOpen()
 {
     notConnected = false;
-    modernRequested = true;
-    modernConnected = false;
-    legacyConnected = false;
+    primaryRequested = true;
+    primaryConnected = false;
+    fallbackConnected = false;
     connectInProgress = false;
-    legacyProbeInProgress = false;
+    fallbackProbeInProgress = false;
 }
 
 void ProtocolSessionState::ResetForClose()
 {
-    modernConnected = false;
-    legacyConnected = false;
+    primaryConnected = false;
+    fallbackConnected = false;
     connectInProgress = false;
-    legacyProbeInProgress = false;
+    fallbackProbeInProgress = false;
 }
 
 void ProtocolSessionState::ResetForDisconnect()
 {
     notConnected = true;
-    modernRequested = false;
-    modernConnected = false;
-    legacyConnected = false;
+    primaryRequested = false;
+    primaryConnected = false;
+    fallbackConnected = false;
     connectInProgress = false;
-    legacyProbeInProgress = false;
+    fallbackProbeInProgress = false;
 }
 
 void ProtocolSessionState::StartConnect()
 {
     notConnected = false;
-    modernRequested = true;
-    modernConnected = false;
-    legacyConnected = false;
+    primaryRequested = true;
+    primaryConnected = false;
+    fallbackConnected = false;
     connectInProgress = true;
-    legacyProbeInProgress = false;
+    fallbackProbeInProgress = false;
 }
 
-void ProtocolSessionState::MarkModernConnected()
+void ProtocolSessionState::MarkPrimaryConnected()
 {
     notConnected = false;
-    modernRequested = true;
-    modernConnected = true;
-    legacyConnected = false;
+    primaryRequested = true;
+    primaryConnected = true;
+    fallbackConnected = false;
     connectInProgress = false;
-    legacyProbeInProgress = false;
+    fallbackProbeInProgress = false;
 }
 
-void ProtocolSessionState::MarkLegacyConnected()
+void ProtocolSessionState::MarkFallbackConnected()
 {
     notConnected = false;
-    modernRequested = false;
-    modernConnected = false;
-    legacyConnected = true;
+    primaryRequested = false;
+    primaryConnected = false;
+    fallbackConnected = true;
     connectInProgress = false;
-    legacyProbeInProgress = false;
+    fallbackProbeInProgress = false;
 }
 
-void ProtocolSessionState::MarkModernReadFailure()
+void ProtocolSessionState::MarkPrimaryReadFailure()
 {
-    modernConnected = false;
-    legacyConnected = false;
+    primaryConnected = false;
+    fallbackConnected = false;
 }
 
-void ProtocolSessionState::MarkLegacyReadFailure()
+void ProtocolSessionState::MarkFallbackReadFailure()
 {
-    if (!modernConnected)
+    if (!primaryConnected)
     {
-        legacyConnected = false;
+        fallbackConnected = false;
         notConnected = true;
     }
 }
 
-void ProtocolSessionState::BeginLegacyProbe()
+void ProtocolSessionState::BeginFallbackProbe()
 {
-    modernRequested = false;
-    modernConnected = false;
-    legacyConnected = false;
+    primaryRequested = false;
+    primaryConnected = false;
+    fallbackConnected = false;
     notConnected = false;
     connectInProgress = true;
-    legacyProbeInProgress = true;
+    fallbackProbeInProgress = true;
 }
 
-void ProtocolSessionState::FinishLegacyProbe(bool decoded)
+void ProtocolSessionState::FinishFallbackProbe(bool decoded)
 {
     if (decoded)
     {
-        MarkLegacyConnected();
+        MarkFallbackConnected();
         return;
     }
 
-    modernRequested = false;
-    modernConnected = false;
-    legacyConnected = false;
+    primaryRequested = false;
+    primaryConnected = false;
+    fallbackConnected = false;
     connectInProgress = false;
-    legacyProbeInProgress = false;
+    fallbackProbeInProgress = false;
     notConnected = true;
 }
 
-ProtocolSessionState::ModernFailureAction
-ProtocolSessionState::HandleModernFailure(bool readProbeActiveModern,
-                                          bool autoReconnect,
-                                          bool legacyFallbackEnabled)
+ProtocolSessionState::PrimaryFailureAction
+ProtocolSessionState::HandlePrimaryFailure(bool readProbeActivePrimary,
+                                           bool autoReconnect,
+                                           bool fallbackEnabled)
 {
-    if (!connectInProgress && readProbeActiveModern)
+    if (!connectInProgress && readProbeActivePrimary)
     {
-        MarkModernReadFailure();
-        return ModernFailureAction::AdvanceReadProbe;
+        MarkPrimaryReadFailure();
+        return PrimaryFailureAction::AdvanceReadProbe;
     }
 
-    if (connectInProgress && modernRequested && legacyFallbackEnabled)
+    if (connectInProgress && primaryRequested && fallbackEnabled)
     {
-        BeginLegacyProbe();
-        return ModernFailureAction::StartLegacyProbe;
+        BeginFallbackProbe();
+        return PrimaryFailureAction::StartFallbackProbe;
     }
 
-    modernConnected = false;
+    primaryConnected = false;
     connectInProgress = false;
 
-    if (legacyConnected)
+    if (fallbackConnected)
     {
         notConnected = false;
-        return ModernFailureAction::KeepLegacyConnection;
+        return PrimaryFailureAction::KeepFallbackConnection;
     }
 
     notConnected = true;
-    if (autoReconnect && modernRequested)
-        return ModernFailureAction::RetryModernHandshake;
+    if (autoReconnect && primaryRequested)
+        return PrimaryFailureAction::RetryPrimaryHandshake;
 
-    return ModernFailureAction::FinishDisconnected;
+    return PrimaryFailureAction::FinishDisconnected;
 }
 
-bool ProtocolSessionState::ShouldIgnoreLegacyRead(bool readProbeActiveLegacy) const
+bool ProtocolSessionState::ShouldIgnoreFallbackRead(bool readProbeActiveFallback) const
 {
-    return !legacyProbeInProgress && !readProbeActiveLegacy;
+    return !fallbackProbeInProgress && !readProbeActiveFallback;
 }
 
 bool ProtocolSessionState::NotConnected() const
@@ -144,19 +144,19 @@ bool ProtocolSessionState::NotConnected() const
     return notConnected;
 }
 
-bool ProtocolSessionState::ModernRequested() const
+bool ProtocolSessionState::PrimaryRequested() const
 {
-    return modernRequested;
+    return primaryRequested;
 }
 
-bool ProtocolSessionState::ModernConnected() const
+bool ProtocolSessionState::HasPrimaryConnection() const
 {
-    return modernConnected;
+    return primaryConnected;
 }
 
-bool ProtocolSessionState::LegacyConnected() const
+bool ProtocolSessionState::HasFallbackConnection() const
 {
-    return legacyConnected;
+    return fallbackConnected;
 }
 
 bool ProtocolSessionState::ConnectInProgress() const
@@ -164,22 +164,13 @@ bool ProtocolSessionState::ConnectInProgress() const
     return connectInProgress;
 }
 
-bool ProtocolSessionState::LegacyProbeInProgress() const
+bool ProtocolSessionState::FallbackProbeInProgress() const
 {
-    return legacyProbeInProgress;
+    return fallbackProbeInProgress;
 }
 
 bool ProtocolSessionState::Connected() const
 {
-    return !notConnected && (modernConnected || legacyConnected);
-}
-
-device::ActiveProtocol ProtocolSessionState::ActiveProtocol() const
-{
-    if (modernConnected)
-        return device::ActiveProtocol::Modern;
-    if (legacyConnected)
-        return device::ActiveProtocol::Legacy;
-    return device::ActiveProtocol::Unknown;
+    return !notConnected && (primaryConnected || fallbackConnected);
 }
 } // namespace protocol

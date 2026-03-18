@@ -1,20 +1,18 @@
 #ifndef PROTOCOLSESSIONSTATE_H
 #define PROTOCOLSESSIONSTATE_H
 
-#include "device/protocolinfo.h"
-
 namespace protocol
 {
 class ProtocolSessionState
 {
 public:
-    enum class ModernFailureAction
+    enum class PrimaryFailureAction
     {
         None,
         AdvanceReadProbe,
-        StartLegacyProbe,
-        KeepLegacyConnection,
-        RetryModernHandshake,
+        StartFallbackProbe,
+        KeepFallbackConnection,
+        RetryPrimaryHandshake,
         FinishDisconnected
     };
 
@@ -22,32 +20,31 @@ public:
     void ResetForClose();
     void ResetForDisconnect();
     void StartConnect();
-    void MarkModernConnected();
-    void MarkLegacyConnected();
-    void MarkModernReadFailure();
-    void MarkLegacyReadFailure();
-    void BeginLegacyProbe();
-    void FinishLegacyProbe(bool decoded);
-    ModernFailureAction HandleModernFailure(bool readProbeActiveModern,
-                                            bool autoReconnect,
-                                            bool legacyFallbackEnabled);
-    bool ShouldIgnoreLegacyRead(bool readProbeActiveLegacy) const;
+    void MarkPrimaryConnected();
+    void MarkFallbackConnected();
+    void MarkPrimaryReadFailure();
+    void MarkFallbackReadFailure();
+    void BeginFallbackProbe();
+    void FinishFallbackProbe(bool decoded);
+    PrimaryFailureAction HandlePrimaryFailure(bool readProbeActivePrimary,
+                                              bool autoReconnect,
+                                              bool fallbackEnabled);
+    bool ShouldIgnoreFallbackRead(bool readProbeActiveFallback) const;
     bool NotConnected() const;
-    bool ModernRequested() const;
-    bool ModernConnected() const;
-    bool LegacyConnected() const;
+    bool PrimaryRequested() const;
+    bool HasPrimaryConnection() const;
+    bool HasFallbackConnection() const;
     bool ConnectInProgress() const;
-    bool LegacyProbeInProgress() const;
+    bool FallbackProbeInProgress() const;
     bool Connected() const;
-    device::ActiveProtocol ActiveProtocol() const;
 
 private:
     bool notConnected = false;
-    bool modernRequested = true;
-    bool modernConnected = false;
-    bool legacyConnected = false;
+    bool primaryRequested = true;
+    bool primaryConnected = false;
+    bool fallbackConnected = false;
     bool connectInProgress = false;
-    bool legacyProbeInProgress = false;
+    bool fallbackProbeInProgress = false;
 };
 } // namespace protocol
 

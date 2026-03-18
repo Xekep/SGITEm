@@ -7,7 +7,6 @@
 #include "device/protocolinfo.h"
 #include "domain/sgitemdata.h"
 #include "protocol/protocolcodec.h"
-#include "protocol/protocoltransport.h"
 
 namespace protocol
 {
@@ -50,8 +49,8 @@ class IProtocolHandler
 {
 public:
     virtual ~IProtocolHandler() = default;
+    virtual QString Name() const = 0;
     virtual const IProtocolCodec& Codec() const = 0;
-    virtual TransportChannel Channel() const = 0;
     virtual device::ActiveProtocol ActiveProtocol() const = 0;
     virtual bool IsDeprecated() const = 0;
     virtual int Priority() const = 0;
