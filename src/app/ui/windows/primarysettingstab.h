@@ -26,6 +26,13 @@ namespace app::ui::tabs
 class PrimarySettingsTab
 {
 public:
+    enum class FeedbackTone
+    {
+        Info,
+        Success,
+        Error
+    };
+
     struct Callbacks
     {
         std::function<void()> onSettingsChanged;
@@ -61,6 +68,8 @@ public:
     void UpdateReadOverlayText();
     void HandleViewportEvent(QObject* watched, QEvent* event);
     void HandleSpinSyncArming(QObject* watched, QEvent* event, int spinButtonWidth);
+    void SetActionFeedback(const QString& text, FeedbackTone tone);
+    void ClearActionFeedback();
 
     QString ValueAt(int row) const;
 
@@ -86,6 +95,7 @@ private:
     QTableWidget* table_ = nullptr;
     QWidget* readOverlay_ = nullptr;
     QLabel* readOverlayLabel_ = nullptr;
+    QLabel* actionFeedbackLabel_ = nullptr;
     QTimer* readOverlayTimer_ = nullptr;
     QSpinBox* addrSpin_ = nullptr;
     QSpinBox* serialSpin_ = nullptr;

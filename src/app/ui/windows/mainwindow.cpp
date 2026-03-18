@@ -464,6 +464,40 @@ void MainWindow::initUI()
         [this]() { setupCalibrationTabLayout(); },
         [this]() { setupAddressControlPanel(); }
     });
+
+    if (ui->toolBar != nullptr)
+        ui->toolBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+
+    if (ui->actionStart != nullptr)
+    {
+        ui->actionStart->setText(trMain("Пуск"));
+        ui->actionStart->setToolTip(trMain("Открыть COM-порт и начать обмен с датчиками"));
+        ui->actionStart->setStatusTip(trMain("Открыть COM-порт и начать обмен с датчиками"));
+    }
+    if (ui->actionSettings != nullptr)
+    {
+        ui->actionSettings->setText(trMain("Настройки"));
+        ui->actionSettings->setToolTip(trMain("Настроить порт, статистику сигнала и параметры приложения"));
+        ui->actionSettings->setStatusTip(trMain("Настроить порт, статистику сигнала и параметры приложения"));
+    }
+    if (ui->actionLicenseKey != nullptr)
+    {
+        ui->actionLicenseKey->setText(trMain("Лицензия"));
+        ui->actionLicenseKey->setToolTip(trMain("Посмотреть сведения о лицензии или ввести ключ продукта"));
+        ui->actionLicenseKey->setStatusTip(trMain("Посмотреть сведения о лицензии или ввести ключ продукта"));
+    }
+    if (ui->actionAbout != nullptr)
+    {
+        ui->actionAbout->setText(trMain("О программе"));
+        ui->actionAbout->setToolTip(trMain("Сведения о программе и версии"));
+        ui->actionAbout->setStatusTip(trMain("Сведения о программе и версии"));
+    }
+    if (ui->actionResetDevices != nullptr)
+    {
+        ui->actionResetDevices->setText(trMain("Сброс"));
+        ui->actionResetDevices->setToolTip(trMain("Широковещательный сброс всех датчиков текущей линии"));
+        ui->actionResetDevices->setStatusTip(trMain("Широковещательный сброс всех датчиков текущей линии"));
+    }
 }
 
 void MainWindow::setupAddressControlPanel()
@@ -1337,6 +1371,12 @@ void MainWindow::tempCorrButton()
     }
     if (excludedInCalibrationRange != kCalibrationDeviceCount)
     {
+        if (calibrationTab_ != nullptr)
+        {
+            calibrationTab_->SetActionFeedback(
+                trMain("Температурная правка запущена..."),
+                app::ui::tabs::CalibrationTab::FeedbackTone::Info);
+        }
         operationLaunchFeature.EnqueueProgress(
             operationQueue,
             app::workflow::Mode::WriteTempData,
@@ -1657,6 +1697,11 @@ void MainWindow::tabChanged(int index)
     if (index != Tabs::settingsTab)
         cancelPrimaryReadRequest();
 
+    if (index == Tabs::settingsTab && primarySettingsTab_ != nullptr)
+        primarySettingsTab_->ClearActionFeedback();
+    if (index == Tabs::calibrationTab && calibrationTab_ != nullptr)
+        calibrationTab_->ClearActionFeedback();
+
     app::presentation::controllers::TabFlowCoordinator::Context context{
         index,
         lastTabIndex,
@@ -1810,6 +1855,15 @@ void MainWindow::calibrateAll()
     if ((useSelectedRowsMode && targetRows.isEmpty()) || progressTotal <= 0)
         return;
 
+    if (calibrationTab_ != nullptr)
+    {
+        calibrationTab_->SetActionFeedback(
+            useSelectedRowsMode
+                ? trMain("Градуировка выбранных датчиков запущена...")
+                : trMain("Градуировка диапазона запущена..."),
+            app::ui::tabs::CalibrationTab::FeedbackTone::Info);
+    }
+
     operationLaunchFeature.EnqueueProgress(
         operationQueue,
         app::workflow::Mode::WriteCalibAll,
@@ -1824,9 +1878,25 @@ void MainWindow::writeButton()
     const int operationId = operationLaunchFeature.AllocateOperationId();
     operationLaunchFeature.ShowLoading(operationId, this);
     if(ui->tabWidget->currentIndex() == Tabs::settingsTab)
+    {
+        if (primarySettingsTab_ != nullptr)
+        {
+            primarySettingsTab_->SetActionFeedback(
+                trMain("Подготовка записи настроек..."),
+                app::ui::tabs::PrimarySettingsTab::FeedbackTone::Info);
+        }
         handleSettingsTabWrite(operationId);
+    }
     else
+    {
+        if (calibrationTab_ != nullptr)
+        {
+            calibrationTab_->SetActionFeedback(
+                trMain("Подготовка записи..."),
+                app::ui::tabs::CalibrationTab::FeedbackTone::Info);
+        }
         handleCalibrationTabWrite(operationId);
+    }
 }
 
 void MainWindow::handleSettingsTabWrite(int uiOperationId)
@@ -1850,7 +1920,12 @@ void MainWindow::handleSettingsTabWrite(int uiOperationId)
     context.enqueueWriteSettings = [this, uiOperationId]() {
         operationLaunchFeature.Enqueue(operationQueue, app::workflow::Mode::WriteSettings, std::nullopt, uiOperationId);
     };
-    primarySettingsCoordinator.HandleWrite(context);
+    if (!primarySettingsCoordinator.HandleWrite(context) && primarySettingsTab_ != nullptr)
+    {
+        primarySettingsTab_->SetActionFeedback(
+            trMain("Проверьте заполнение полей перед записью."),
+            app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
+    }
 }
 
 void MainWindow::handleCalibrationTabWrite(int uiOperationId)
@@ -1921,6 +1996,14 @@ void MainWindow::readSettingsButton()
         return;
 
     const int targetAddr = settingsAddressCurrent;
+    if (primarySettingsTab_ != nullptr)
+    {
+        primarySettingsTab_->SetActionFeedback(
+            targetAddr == 0
+                ? trMain("Чтение широковещательных настроек...")
+                : trMain("Чтение настроек датчика..."),
+            app::ui::tabs::PrimarySettingsTab::FeedbackTone::Info);
+    }
     primarySettingsReadFlowFeature.Start({
         this,
         Tabs::settingsTab,
@@ -1941,10 +2024,22 @@ void MainWindow::readSettingsButton()
             emit verifyData(0, false);
         },
         [this](int) {
+            if (primarySettingsTab_ != nullptr)
+            {
+                primarySettingsTab_->SetActionFeedback(
+                    trMain("Выберите сетевой адрес датчика."),
+                    app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
+            }
             statusBarCoordinator.SetQuery(
                 QString(trMain("<span style=\"color:#b26a00; font-weight:600;\">Выберите сетевой адрес датчика</span>")));
         },
         [this](int addr) {
+            if (primarySettingsTab_ != nullptr)
+            {
+                primarySettingsTab_->SetActionFeedback(
+                    trMain("Нет ответа на чтение настроек."),
+                    app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
+            }
             statusBarCoordinator.SetQuery(
                 QString(trMain("<span style=\"color:#b42318; font-weight:600;\">Запрос к датчику %1: обрыв</span>"))
                     .arg(addr));
@@ -1959,6 +2054,12 @@ void MainWindow::readSettingsButton()
             context.onReadResult = [this](const app::features::primarysettings::PrimarySettingsFeature::ReadResult& result) {
                 pollingStatusFeature.SetResponseOk();
                 applyPrimarySettingsReadResult(result);
+                if (primarySettingsTab_ != nullptr)
+                {
+                    primarySettingsTab_->SetActionFeedback(
+                        trMain("Настройки успешно считаны."),
+                        app::ui::tabs::PrimarySettingsTab::FeedbackTone::Success);
+                }
             };
             context.onFinalizeRead = [this]() { finalizePrimarySettingsRead(); };
             return primarySettingsCoordinator.HandleRead(context);
@@ -2054,6 +2155,21 @@ void MainWindow::updateCurrentGasMixLabel(int gasMix)
 void MainWindow::showActionResultToast(const QString& text, bool success)
 {
     pollingStatusFeature.ShowActionResultToast(this, statusBarCoordinator, text, success);
+
+    if (ui->tabWidget->currentIndex() == Tabs::settingsTab && primarySettingsTab_ != nullptr)
+    {
+        primarySettingsTab_->SetActionFeedback(
+            text,
+            success ? app::ui::tabs::PrimarySettingsTab::FeedbackTone::Success
+                    : app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
+    }
+    else if (ui->tabWidget->currentIndex() == Tabs::calibrationTab && calibrationTab_ != nullptr)
+    {
+        calibrationTab_->SetActionFeedback(
+            text,
+            success ? app::ui::tabs::CalibrationTab::FeedbackTone::Success
+                    : app::ui::tabs::CalibrationTab::FeedbackTone::Error);
+    }
 }
 
 bool MainWindow::isBusIdle()

@@ -1,4 +1,4 @@
-#include "app/ui/windows/calibrationtab.h"
+﻿#include "app/ui/windows/calibrationtab.h"
 
 #include "ui_mainwindow.h"
 
@@ -48,6 +48,13 @@ void CalibrationTab::SetupLayout()
     auto* topLayout = new QHBoxLayout(topRow);
     topLayout->setContentsMargins(0, 0, 0, 0);
     topLayout->setSpacing(6);
+    if (ui_->calibRangeHintLabel != nullptr)
+    {
+        ui_->calibRangeHintLabel->setText(
+            trCalibration("Диапазон опроса задаётся в верхней панели. Выберите ПГС и запустите операцию для опрашиваемых или выделенных датчиков."));
+        ui_->calibRangeHintLabel->setWordWrap(true);
+        ui_->calibRangeHintLabel->setStyleSheet("color: #667085;");
+    }
     topLayout->addWidget(ui_->calibrationToolbarContainer, 1);
 
     auto* pgsPanel = new QWidget(topRow);
@@ -91,6 +98,14 @@ void CalibrationTab::SetupLayout()
     currentGasMixFont.setBold(true);
     currentGasMixLabel_->setFont(currentGasMixFont);
     pgsLayout->addWidget(currentGasMixLabel_, 0, Qt::AlignVCenter);
+
+    actionFeedbackLabel_ = new QLabel(trCalibration("Готово к операциям."), pgsPanel);
+    actionFeedbackLabel_->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
+    actionFeedbackLabel_->setMinimumWidth(210);
+    actionFeedbackLabel_->setWordWrap(true);
+    actionFeedbackLabel_->setStyleSheet("color: #667085;");
+    pgsLayout->addWidget(actionFeedbackLabel_, 1, Qt::AlignVCenter);
+
     pgsLayout->addWidget(ui_->calibrateSelectedButton, 0, Qt::AlignVCenter);
     topLayout->addWidget(pgsPanel, 0);
     calibGroupLayout->addWidget(topRow, 0);
@@ -137,8 +152,38 @@ void CalibrationTab::SetupLayout()
     mixLayout->addWidget(ui_->carbonMonoxidePgsGroupBox, 2);
     mixLayout->addWidget(ui_->calibrationInfoGroupBox, 1);
 
+    if (ui_->tempCorrButton != nullptr)
+    {
+        ui_->tempCorrButton->setText(trCalibration("Темп. правка"));
+        ui_->tempCorrButton->setToolTip(
+            trCalibration("Внести температурную правку в опрашиваемые датчики текущего диапазона"));
+    }
+    if (ui_->calibrateSelectedButton != nullptr)
+        ui_->calibrateSelectedButton->setToolTip(trCalibration("Запустить градуировку для выбранных или доступных датчиков"));
+
     calibGroupLayout->addWidget(mixRow, 0);
     tabLayout->addWidget(calibGroup, 1);
+}
+
+void CalibrationTab::SetActionFeedback(const QString& text, FeedbackTone tone)
+{
+    if (actionFeedbackLabel_ == nullptr)
+        return;
+
+    QString color = "#667085";
+    if (tone == FeedbackTone::Success)
+        color = "#067647";
+    else if (tone == FeedbackTone::Error)
+        color = "#B42318";
+
+    actionFeedbackLabel_->setStyleSheet(QString("color: %1;").arg(color));
+    actionFeedbackLabel_->setText(text);
+    actionFeedbackLabel_->setToolTip(text);
+}
+
+void CalibrationTab::ClearActionFeedback()
+{
+    SetActionFeedback(trCalibration("Готово к операциям."), FeedbackTone::Info);
 }
 
 std::optional<int> CalibrationTab::ResolveContextMenuRow(const QPoint& pos, int maxDeviceCount) const

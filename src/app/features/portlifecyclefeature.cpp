@@ -1,4 +1,4 @@
-#include "app/features/portlifecyclefeature.h"
+﻿#include "app/features/portlifecyclefeature.h"
 
 #include <QAction>
 #include <QMessageBox>
@@ -27,7 +27,11 @@ void PortLifecycleFeature::ResetBroadcastResetState(const Context& context) cons
 void PortLifecycleFeature::ResetUiForStartedState(const Context& context) const
 {
     if (context.actionStart != nullptr)
-        context.actionStart->setToolTip(QObject::tr("Остановить"));
+    {
+        context.actionStart->setText(QObject::tr("Стоп"));
+        context.actionStart->setToolTip(QObject::tr("Остановить обмен и закрыть COM-порт"));
+        context.actionStart->setStatusTip(QObject::tr("Остановить обмен и закрыть COM-порт"));
+    }
     if (context.actionResetDevices != nullptr)
         context.actionResetDevices->setVisible(true);
     if (context.actionSettings != nullptr)
@@ -82,7 +86,11 @@ void PortLifecycleFeature::ResetUiForStartedState(const Context& context) const
 void PortLifecycleFeature::ResetUiForStoppedState(const Context& context) const
 {
     if (context.actionStart != nullptr)
-        context.actionStart->setToolTip(QObject::tr("Запустить"));
+    {
+        context.actionStart->setText(QObject::tr("Пуск"));
+        context.actionStart->setToolTip(QObject::tr("Открыть COM-порт и начать обмен с датчиками"));
+        context.actionStart->setStatusTip(QObject::tr("Открыть COM-порт и начать обмен с датчиками"));
+    }
     if (context.actionResetDevices != nullptr)
         context.actionResetDevices->setVisible(false);
     if (context.actionSettings != nullptr)

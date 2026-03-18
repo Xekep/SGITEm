@@ -158,6 +158,29 @@ void PrimarySettingsTab::SetupLayout(QObject* eventFilterTarget, const Callbacks
     ui_->defaultLifeButton->setMinimumHeight(0);
     ui_->horizontalLayout_4->setContentsMargins(0, 0, 0, 0);
     ui_->horizontalLayout_4->setSpacing(4);
+    if (ui_->primaryAddressHintLabel != nullptr)
+    {
+        ui_->primaryAddressHintLabel->setText(
+            trPrimary("Адрес датчика задаётся в верхней панели. Сначала прочитайте настройки, затем редактируйте и записывайте изменения."));
+        ui_->primaryAddressHintLabel->setWordWrap(true);
+        ui_->primaryAddressHintLabel->setStyleSheet("color: #667085;");
+    }
+    if (ui_->readSettingsButton != nullptr)
+        ui_->readSettingsButton->setToolTip(trPrimary("Прочитать текущие настройки прибора в форму"));
+    if (ui_->writeSettingsButton != nullptr)
+        ui_->writeSettingsButton->setToolTip(trPrimary("Записать изменённые настройки из формы в прибор"));
+
+    if (actionFeedbackLabel_ == nullptr)
+    {
+        actionFeedbackLabel_ = new QLabel(ui_->primaryActionButtonsContainer);
+        actionFeedbackLabel_->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
+        actionFeedbackLabel_->setMinimumWidth(210);
+        actionFeedbackLabel_->setWordWrap(true);
+        actionFeedbackLabel_->setStyleSheet("color: #667085;");
+        actionFeedbackLabel_->setText(trPrimary("Готово к чтению и записи."));
+        ui_->horizontalLayout_4->addSpacing(8);
+        ui_->horizontalLayout_4->addWidget(actionFeedbackLabel_, 1);
+    }
 
     readButtonText_ = ui_->readSettingsButton == nullptr ? QString() : ui_->readSettingsButton->text();
 }
@@ -566,6 +589,27 @@ void PrimarySettingsTab::SetReadInProgress(bool active)
 bool PrimarySettingsTab::ReadInProgress() const
 {
     return readInProgress_;
+}
+
+void PrimarySettingsTab::SetActionFeedback(const QString& text, FeedbackTone tone)
+{
+    if (actionFeedbackLabel_ == nullptr)
+        return;
+
+    QString color = "#667085";
+    if (tone == FeedbackTone::Success)
+        color = "#067647";
+    else if (tone == FeedbackTone::Error)
+        color = "#B42318";
+
+    actionFeedbackLabel_->setStyleSheet(QString("color: %1;").arg(color));
+    actionFeedbackLabel_->setText(text);
+    actionFeedbackLabel_->setToolTip(text);
+}
+
+void PrimarySettingsTab::ClearActionFeedback()
+{
+    SetActionFeedback(trPrimary("Готово к чтению и записи."), FeedbackTone::Info);
 }
 
 void PrimarySettingsTab::ApplySensorVisuals()

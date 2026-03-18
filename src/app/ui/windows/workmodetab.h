@@ -4,6 +4,7 @@
 #include <functional>
 #include <optional>
 
+class QLabel;
 class QPoint;
 class QTableWidget;
 
@@ -26,6 +27,7 @@ public:
 
 private:
     Ui::MainWindow* ui_ = nullptr;
+    QLabel* helperLabel_ = nullptr;
 };
 } // namespace app::ui::tabs
 

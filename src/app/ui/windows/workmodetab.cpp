@@ -1,10 +1,11 @@
-#include "app/ui/windows/workmodetab.h"
+﻿#include "app/ui/windows/workmodetab.h"
 
 #include "ui_mainwindow.h"
 
 #include <QCoreApplication>
 #include <QGroupBox>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QTableWidget>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -42,7 +43,25 @@ void WorkModeTab::SetupLayout()
     auto* topLayout = new QHBoxLayout(topRow);
     topLayout->setContentsMargins(0, 0, 0, 0);
     topLayout->setSpacing(6);
+
+    if (ui_->workRangeHintLabel != nullptr)
+    {
+        ui_->workRangeHintLabel->setText(
+            trWorkMode("Диапазон опроса задаётся в верхней панели. Двойной клик по строке открывает график, ПКМ показывает действия."));
+        ui_->workRangeHintLabel->setWordWrap(true);
+        ui_->workRangeHintLabel->setStyleSheet("color: #667085;");
+    }
+
     topLayout->addWidget(ui_->workToolbarContainer, 1);
+
+    if (helperLabel_ == nullptr)
+    {
+        helperLabel_ = new QLabel(trWorkMode("Двойной клик — график  •  ПКМ — действия"), topRow);
+        helperLabel_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        helperLabel_->setStyleSheet("color: #667085;");
+        helperLabel_->setToolTip(trWorkMode("Подсказка по быстрым действиям в таблице рабочего режима"));
+    }
+    topLayout->addWidget(helperLabel_, 0, Qt::AlignRight | Qt::AlignVCenter);
 
     workGroupLayout->addWidget(topRow, 0);
     workGroupLayout->addWidget(ui_->workModeTableWidget, 1);
