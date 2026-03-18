@@ -77,7 +77,7 @@ public:
         return kind == ProtocolWriteKind::RegisterWrite;
     }
 
-    bool RequiresLegacyPayloadForConfigWrite() const override
+    bool RequiresFullConfigPayload() const override
     {
         return false;
     }
@@ -138,12 +138,12 @@ public:
 
     bool CanExecuteWrite(ProtocolWriteKind kind) const override
     {
-        return kind == ProtocolWriteKind::LegacyWriteAllData ||
-               kind == ProtocolWriteKind::LegacyTempCorr ||
-               kind == ProtocolWriteKind::LegacyResetCalibration;
+        return kind == ProtocolWriteKind::ConfigWrite ||
+               kind == ProtocolWriteKind::TempCorrWrite ||
+               kind == ProtocolWriteKind::ResetCalibrationWrite;
     }
 
-    bool RequiresLegacyPayloadForConfigWrite() const override
+    bool RequiresFullConfigPayload() const override
     {
         return true;
     }
@@ -151,8 +151,8 @@ public:
     ProtocolWriteRequest BuildConfigWriteRequest(const ProtocolConfigWriteData& data) const override
     {
         ProtocolWriteRequest request;
-        request.kind = ProtocolWriteKind::LegacyWriteAllData;
-        request.payload = data.legacyPayload;
+        request.kind = ProtocolWriteKind::ConfigWrite;
+        request.payload = data.fullPayload;
         return request;
     }
 
@@ -163,13 +163,13 @@ public:
 
         switch (request.kind)
         {
-        case ProtocolWriteKind::LegacyWriteAllData:
+        case ProtocolWriteKind::ConfigWrite:
             legacy.WriteAllData(slaveAddr, request.payload);
             break;
-        case ProtocolWriteKind::LegacyTempCorr:
+        case ProtocolWriteKind::TempCorrWrite:
             legacy.WriteTempCorr(slaveAddr, request.tempCorr);
             break;
-        case ProtocolWriteKind::LegacyResetCalibration:
+        case ProtocolWriteKind::ResetCalibrationWrite:
             legacy.ResetCalibration(slaveAddr);
             break;
         case ProtocolWriteKind::RegisterWrite:

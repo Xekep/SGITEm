@@ -7,29 +7,29 @@
 
 namespace protocol::writeplanner
 {
-struct ModernWriteCommand
+struct RegisterWriteCommand
 {
     uint16_t startRegister = 0;
     std::vector<uint16_t> values;
 };
 
-ModernWriteCommand MakeResetCalibrationCommand();
+RegisterWriteCommand MakeResetCalibrationCommand();
 void ApplyResetCounters(domain::SgitemData& data);
-ModernWriteCommand MakeResetCountersCommand();
-ModernWriteCommand MakeResetTempCorrCommand();
-ModernWriteCommand MakeSetTempCorrCommand(int8_t measuredTemp, int8_t targetTemp);
+RegisterWriteCommand MakeResetCountersCommand();
+RegisterWriteCommand MakeResetTempCorrCommand();
+RegisterWriteCommand MakeSetTempCorrCommand(int8_t measuredTemp, int8_t targetTemp);
 void ApplyLegacyTempCorr(domain::SgitemData& data, int8_t targetTemp);
 bool ApplyGasMixSettings1(domain::SgitemData& data, numeric::fixed gasMix, uint orgID, const QDate& date);
-ModernWriteCommand MakeGasMixSettings1Command(const domain::SgitemData& data);
+RegisterWriteCommand MakeGasMixSettings1Command(const domain::SgitemData& data);
 bool ApplyGasMixSettings2(domain::SgitemData& data, numeric::fixed gasMix, uint orgID, const QDate& date);
-ModernWriteCommand MakeGasMixSettings2Command(const domain::SgitemData& data);
+RegisterWriteCommand MakeGasMixSettings2Command(const domain::SgitemData& data);
 bool ApplyGasMixSettings3(domain::SgitemData& data, numeric::fixed gasMix, uint orgID, const QDate& date);
-ModernWriteCommand MakeGasMixSettings3Command(const domain::SgitemData& data);
+RegisterWriteCommand MakeGasMixSettings3Command(const domain::SgitemData& data);
 void ApplyTempComp(domain::SgitemData& data, const domain::TempComp& tempComp);
-ModernWriteCommand MakeTempCompCommand(const domain::SgitemData& data);
+RegisterWriteCommand MakeTempCompCommand(const domain::SgitemData& data);
 void ApplyPrimarySettings(domain::SgitemData& data, const domain::PrimarySettings& settings);
-ModernWriteCommand MakePrimarySettingsCommand(domain::SgitemData& data, const domain::PrimarySettings& settings);
-ModernWriteCommand MakeFullWriteCommand(const domain::SgitemData& data);
+RegisterWriteCommand MakePrimarySettingsCommand(domain::SgitemData& data, const domain::PrimarySettings& settings);
+RegisterWriteCommand MakeFullWriteCommand(const domain::SgitemData& data);
 } // namespace protocol::writeplanner
 
 #endif // SGITEMWRITEPLANNER_H

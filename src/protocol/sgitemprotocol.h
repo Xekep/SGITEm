@@ -111,7 +111,7 @@ private:
     void MarkLegacyReadSuccess();
     QByteArray BuildLegacyPayload(std::optional<uint8_t> forcedNetAddr = std::nullopt) const;
     bool DispatchWrite(const ProtocolWriteRequest& request);
-    bool DispatchConfigWrite(const writeplanner::ModernWriteCommand& modernCommand,
+    bool DispatchConfigWrite(const writeplanner::RegisterWriteCommand& command,
                              std::optional<uint8_t> forcedNetAddr);
     void EmitWriteFailure();
 

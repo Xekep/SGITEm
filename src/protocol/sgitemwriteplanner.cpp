@@ -5,9 +5,9 @@
 
 namespace protocol::writeplanner
 {
-ModernWriteCommand MakeResetCalibrationCommand()
+RegisterWriteCommand MakeResetCalibrationCommand()
 {
-    ModernWriteCommand command;
+    RegisterWriteCommand command;
     command.startRegister = 1540;
     command.values = std::vector<uint16_t>(26);
     return command;
@@ -22,29 +22,29 @@ void ApplyResetCounters(domain::SgitemData& data)
     data.tP2cnt = 0;
 }
 
-ModernWriteCommand MakeResetCountersCommand()
+RegisterWriteCommand MakeResetCountersCommand()
 {
-    ModernWriteCommand command;
+    RegisterWriteCommand command;
     command.startRegister = 1534;
     command.values = std::vector<uint16_t>(5, 0);
     command.values.push_back(43800);
     return command;
 }
 
-ModernWriteCommand MakeResetTempCorrCommand()
+RegisterWriteCommand MakeResetTempCorrCommand()
 {
-    ModernWriteCommand command;
+    RegisterWriteCommand command;
     command.startRegister = 1521;
     command.values = {0};
     return command;
 }
 
-ModernWriteCommand MakeSetTempCorrCommand(int8_t measuredTemp, int8_t targetTemp)
+RegisterWriteCommand MakeSetTempCorrCommand(int8_t measuredTemp, int8_t targetTemp)
 {
     const int delta = static_cast<int>(targetTemp) - static_cast<int>(measuredTemp);
     const int16_t boundedDelta = static_cast<int16_t>(std::clamp(delta, -128, 127));
 
-    ModernWriteCommand command;
+    RegisterWriteCommand command;
     command.startRegister = 1521;
     command.values = {static_cast<uint16_t>(boundedDelta)};
     return command;
@@ -76,9 +76,9 @@ bool ApplyGasMixSettings1(domain::SgitemData& data, numeric::fixed gasMix, uint 
     return true;
 }
 
-ModernWriteCommand MakeGasMixSettings1Command(const domain::SgitemData& data)
+RegisterWriteCommand MakeGasMixSettings1Command(const domain::SgitemData& data)
 {
-    ModernWriteCommand command;
+    RegisterWriteCommand command;
     command.startRegister = 1540;
     command.values = data.toVector(40, 10);
     return command;
@@ -110,9 +110,9 @@ bool ApplyGasMixSettings2(domain::SgitemData& data, numeric::fixed gasMix, uint 
     return true;
 }
 
-ModernWriteCommand MakeGasMixSettings2Command(const domain::SgitemData& data)
+RegisterWriteCommand MakeGasMixSettings2Command(const domain::SgitemData& data)
 {
-    ModernWriteCommand command;
+    RegisterWriteCommand command;
     command.startRegister = 1546;
     command.values = (data.Type.SensorType == FLAG_CH4_TYPE)
         ? data.toVector(46, 14)
@@ -141,9 +141,9 @@ bool ApplyGasMixSettings3(domain::SgitemData& data, numeric::fixed gasMix, uint 
     return true;
 }
 
-ModernWriteCommand MakeGasMixSettings3Command(const domain::SgitemData& data)
+RegisterWriteCommand MakeGasMixSettings3Command(const domain::SgitemData& data)
 {
-    ModernWriteCommand command;
+    RegisterWriteCommand command;
     command.startRegister = 1556;
     command.values = data.toVector(56, 10);
     return command;
@@ -160,9 +160,9 @@ void ApplyTempComp(domain::SgitemData& data, const domain::TempComp& tempComp)
     data.tcT2 = tempComp.temp3;
 }
 
-ModernWriteCommand MakeTempCompCommand(const domain::SgitemData& data)
+RegisterWriteCommand MakeTempCompCommand(const domain::SgitemData& data)
 {
-    ModernWriteCommand command;
+    RegisterWriteCommand command;
     command.startRegister = 1522;
     command.values = data.toVector(22, 10);
     return command;
@@ -231,9 +231,9 @@ void ApplyPrimarySettings(domain::SgitemData& data, const domain::PrimarySetting
         data.dT = 0;
 }
 
-ModernWriteCommand MakePrimarySettingsCommand(domain::SgitemData& data, const domain::PrimarySettings& settings)
+RegisterWriteCommand MakePrimarySettingsCommand(domain::SgitemData& data, const domain::PrimarySettings& settings)
 {
-    ModernWriteCommand command;
+    RegisterWriteCommand command;
     command.startRegister = 1514;
     command.values = data.toVector();
 
@@ -246,9 +246,9 @@ ModernWriteCommand MakePrimarySettingsCommand(domain::SgitemData& data, const do
     return command;
 }
 
-ModernWriteCommand MakeFullWriteCommand(const domain::SgitemData& data)
+RegisterWriteCommand MakeFullWriteCommand(const domain::SgitemData& data)
 {
-    ModernWriteCommand command;
+    RegisterWriteCommand command;
     command.startRegister = 1514;
     command.values = data.toVector();
     return command;

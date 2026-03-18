@@ -279,13 +279,13 @@ bool SgitemProtocol::DispatchWrite(const ProtocolWriteRequest& request)
 
     switch (request.kind)
     {
-    case ProtocolWriteKind::LegacyWriteAllData:
+    case ProtocolWriteKind::ConfigWrite:
         legacyWriteFlow.Prepare(LegacyWriteFlow::Operation::WriteAllData, modbus, legacy);
         break;
-    case ProtocolWriteKind::LegacyTempCorr:
+    case ProtocolWriteKind::TempCorrWrite:
         legacyWriteFlow.Prepare(LegacyWriteFlow::Operation::TempCorr, modbus, legacy);
         break;
-    case ProtocolWriteKind::LegacyResetCalibration:
+    case ProtocolWriteKind::ResetCalibrationWrite:
         legacyWriteFlow.Prepare(LegacyWriteFlow::Operation::ResetCalibration, modbus, legacy);
         break;
     case ProtocolWriteKind::RegisterWrite:
@@ -297,7 +297,7 @@ bool SgitemProtocol::DispatchWrite(const ProtocolWriteRequest& request)
     return true;
 }
 
-bool SgitemProtocol::DispatchConfigWrite(const writeplanner::ModernWriteCommand& modernCommand,
+bool SgitemProtocol::DispatchConfigWrite(const writeplanner::RegisterWriteCommand& command,
                                          std::optional<uint8_t> forcedNetAddr)
 {
     const auto* handler = ResolveWriteHandler();
@@ -308,14 +308,14 @@ bool SgitemProtocol::DispatchConfigWrite(const writeplanner::ModernWriteCommand&
     }
 
     ProtocolConfigWriteData configData;
-    configData.startRegister = modernCommand.startRegister;
-    configData.registerValues = modernCommand.values;
+    configData.startRegister = command.startRegister;
+    configData.registerValues = command.values;
 
-    if (handler->RequiresLegacyPayloadForConfigWrite())
+    if (handler->RequiresFullConfigPayload())
     {
         if (!EnsureLegacyWriteDataReady())
             return false;
-        configData.legacyPayload = BuildLegacyPayload(forcedNetAddr);
+        configData.fullPayload = BuildLegacyPayload(forcedNetAddr);
     }
 
     const ProtocolWriteRequest request = handler->BuildConfigWriteRequest(configData);
@@ -579,7 +579,7 @@ void SgitemProtocol::ResetCalibration()
    codec = &legacyCodec;
    legacywritehelpers::ClearCalibrationFields(data);
    ProtocolWriteRequest request;
-   request.kind = ProtocolWriteKind::LegacyResetCalibration;
+   request.kind = ProtocolWriteKind::ResetCalibrationWrite;
    DispatchWrite(request);
 }
 
@@ -640,12 +640,12 @@ void SgitemProtocol::SetTempCorr(int8_t temp)
         request.registerValues = command.values;
         DispatchWrite(request);
     }
-    else if (handler->CanExecuteWrite(ProtocolWriteKind::LegacyTempCorr))
+    else if (handler->CanExecuteWrite(ProtocolWriteKind::TempCorrWrite))
     {
         // Legacy keeps absolute correction write semantics.
         writeplanner::ApplyLegacyTempCorr(data, temp);
         ProtocolWriteRequest request;
-        request.kind = ProtocolWriteKind::LegacyTempCorr;
+        request.kind = ProtocolWriteKind::TempCorrWrite;
         request.tempCorr = static_cast<int8_t>(data.dT);
         DispatchWrite(request);
     }

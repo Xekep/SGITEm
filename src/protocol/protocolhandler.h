@@ -24,9 +24,9 @@ struct ProtocolReadResult
 enum class ProtocolWriteKind
 {
     RegisterWrite,
-    LegacyWriteAllData,
-    LegacyTempCorr,
-    LegacyResetCalibration
+    ConfigWrite,
+    TempCorrWrite,
+    ResetCalibrationWrite
 };
 
 struct ProtocolWriteRequest
@@ -42,7 +42,7 @@ struct ProtocolConfigWriteData
 {
     uint16_t startRegister = 0;
     std::vector<uint16_t> registerValues;
-    QByteArray legacyPayload;
+    QByteArray fullPayload;
 };
 
 class IProtocolHandler
@@ -58,7 +58,7 @@ public:
     virtual void StartRead(uint8_t slaveAddr) const = 0;
     virtual ProtocolReadResult FinishRead(uint8_t slaveAddr, domain::SgitemData& data) const = 0;
     virtual bool CanExecuteWrite(ProtocolWriteKind kind) const = 0;
-    virtual bool RequiresLegacyPayloadForConfigWrite() const = 0;
+    virtual bool RequiresFullConfigPayload() const = 0;
     virtual ProtocolWriteRequest BuildConfigWriteRequest(const ProtocolConfigWriteData& data) const = 0;
     virtual void ExecuteWrite(const ProtocolWriteRequest& request, uint8_t slaveAddr) const = 0;
 };
