@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_CONTROLLERS_POLLING_POLLCADENCECONTROLLER_H
 #define APP_UI_CONTROLLERS_POLLING_POLLCADENCECONTROLLER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <QElapsedTimer>
 
 namespace app::presentation::controllers

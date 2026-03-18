@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_PRESENTERS_STATUSBARPRESENTER_H
 #define APP_UI_PRESENTERS_STATUSBARPRESENTER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <QString>
 
 class QLabel;

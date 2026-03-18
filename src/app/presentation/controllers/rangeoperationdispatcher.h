@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_CONTROLLERS_RANGEOPERATIONDISPATCHER_H
 #define APP_UI_CONTROLLERS_RANGEOPERATIONDISPATCHER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <functional>
 
 #include "workflow/workflowtypes.h"

@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_PRESENTERS_RESETPRESENTER_H
 #define APP_UI_PRESENTERS_RESETPRESENTER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include <QString>
 

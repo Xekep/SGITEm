@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_CONTROLLERS_CONTEXTMENU_WORKMENUCONTROLLER_H
 #define APP_UI_CONTROLLERS_CONTEXTMENU_WORKMENUCONTROLLER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include <optional>
 

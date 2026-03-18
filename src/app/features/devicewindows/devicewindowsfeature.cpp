@@ -39,12 +39,12 @@ void DeviceWindowsFeature::PopulateSystemInfoTable(QTableWidget* table,
                                                    const device::DeviceCapabilities& caps,
                                                    const QString& protocolName) const
 {
-    app::ui::presenters::SystemInfoTablePresenter::Populate(table, data, caps, protocolName);
+    app::presentation::presenters::SystemInfoTablePresenter::Populate(table, data, caps, protocolName);
 }
 
 void DeviceWindowsFeature::ClearSystemInfoTable(QTableWidget* table) const
 {
-    app::ui::presenters::SystemInfoTablePresenter::Clear(table);
+    app::presentation::presenters::SystemInfoTablePresenter::Clear(table);
 }
 
 void DeviceWindowsFeature::CloseAll()

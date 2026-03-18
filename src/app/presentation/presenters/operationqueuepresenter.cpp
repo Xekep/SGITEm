@@ -10,7 +10,7 @@ bool OperationQueuePresenter::TryStart(Context& context) const
     if (!canStart)
         return false;
 
-    app::ui::controllers::OperationRequest request;
+    app::presentation::controllers::OperationRequest request;
     if (!context.queue.PeekFront(request))
         return false;
 

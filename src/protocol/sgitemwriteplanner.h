@@ -2,8 +2,11 @@
 #define SGITEMWRITEPLANNER_H
 
 #include <vector>
+
 #include <QDate>
+
 #include "domain/sgitem.h"
+#include "protocol/model/sgitempayload.h"
 
 namespace protocol::writeplanner
 {

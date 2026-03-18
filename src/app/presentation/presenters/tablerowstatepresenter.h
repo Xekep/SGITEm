@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_PRESENTERS_TABLEROWSTATEPRESENTER_H
 #define APP_UI_PRESENTERS_TABLEROWSTATEPRESENTER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include <QColor>
 #include <QVector>

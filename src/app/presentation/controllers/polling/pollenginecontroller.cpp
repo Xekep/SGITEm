@@ -7,7 +7,7 @@ void PollEngineController::TickSettings(SettingsContext& context) const
     if (!context.portOpen || !context.settingsTabActive)
         return;
 
-    app::ui::presenters::OperationQueuePresenter::Context queueContext{
+    app::presentation::presenters::OperationQueuePresenter::Context queueContext{
         context.workflow,
         context.operationQueue,
         true
@@ -38,7 +38,7 @@ void PollEngineController::TickRange(RangeContext& context) const
         return;
     }
 
-    app::ui::presenters::OperationQueuePresenter::Context queueContext{
+    app::presentation::presenters::OperationQueuePresenter::Context queueContext{
         context.workflow,
         context.operationQueue,
         false

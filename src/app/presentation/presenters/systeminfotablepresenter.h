@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_PRESENTERS_SYSTEMINFOTABLEPRESENTER_H
 #define APP_UI_PRESENTERS_SYSTEMINFOTABLEPRESENTER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <QString>
 #include "protocol/model/sgitempayload.h"
 

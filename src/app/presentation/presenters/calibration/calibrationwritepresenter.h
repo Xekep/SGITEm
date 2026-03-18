@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_PRESENTERS_CALIBRATIONWRITEPRESENTER_H
 #define APP_UI_PRESENTERS_CALIBRATIONWRITEPRESENTER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include <memory>
 #include <vector>

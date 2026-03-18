@@ -10,7 +10,9 @@
 #include <QString>
 #include <QObject>
 #include <QThread>
+
 #include "device/devicesession.h"
+#include "protocol/model/sgitempayload.h"
 
 namespace device
 {

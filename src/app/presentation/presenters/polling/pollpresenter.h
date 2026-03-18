@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_PRESENTERS_POLLING_POLLPRESENTER_H
 #define APP_UI_PRESENTERS_POLLING_POLLPRESENTER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include <memory>
 #include <QVector>
@@ -18,7 +17,7 @@ public:
     struct Context
     {
         app::workflow::WorkflowController& workflow;
-        app::ui::controllers::PollCadenceController& pollCadenceController;
+        app::presentation::controllers::PollCadenceController& pollCadenceController;
         const QVector<int>& excluded;
         int activeDeviceCount = 0;
         int activeMaxIndex = 0;

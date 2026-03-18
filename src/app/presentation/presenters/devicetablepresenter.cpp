@@ -87,9 +87,9 @@ void DeviceTablePresenter::ApplyPollingSuccess(QTableWidget* table,
         headerItem->setText(QString::number(data.Nnum != 0 ? data.Nnum : absoluteAddr));
 
     if (markTempCompInvalid)
-        app::ui::presenters::TableRowStatePresenter::SetRowColor(table, row, ::ui::theme::kTempCompInvalidMark);
+        app::presentation::presenters::TableRowStatePresenter::SetRowColor(table, row, ::ui::theme::kTempCompInvalidMark);
     else if (deprecatedProtocol)
-        app::ui::presenters::TableRowStatePresenter::SetRowColor(table, row, ::ui::theme::kLegacyMark);
+        app::presentation::presenters::TableRowStatePresenter::SetRowColor(table, row, ::ui::theme::kLegacyMark);
 }
 
 void DeviceTablePresenter::ApplyPollingNoReply(QTableWidget* table, int row, int absoluteAddr)
@@ -97,14 +97,14 @@ void DeviceTablePresenter::ApplyPollingNoReply(QTableWidget* table, int row, int
     if (table == nullptr || row < 0 || row >= table->rowCount())
         return;
 
-    app::ui::presenters::TableRowStatePresenter::ClearRow(table, row);
+    app::presentation::presenters::TableRowStatePresenter::ClearRow(table, row);
     setItemText(table, row, 0, QCoreApplication::translate("DeviceTablePresenter", "ОБРЫВ"));
 
     auto* headerItem = table->verticalHeaderItem(row);
     if (headerItem != nullptr)
         headerItem->setText(QString::number(absoluteAddr));
 
-    app::ui::presenters::TableRowStatePresenter::SetRowColor(table, row, ::ui::theme::kNoReply);
+    app::presentation::presenters::TableRowStatePresenter::SetRowColor(table, row, ::ui::theme::kNoReply);
 }
 } // namespace app::presentation::presenters
 

@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_PRESENTERS_POLLING_POLLHEADERPRESENTER_H
 #define APP_UI_PRESENTERS_POLLING_POLLHEADERPRESENTER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <QColor>
 #include <QTableWidget>
 #include <QItemSelectionModel>

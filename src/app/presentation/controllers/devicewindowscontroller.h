@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_CONTROLLERS_DEVICEWINDOWSCONTROLLER_H
 #define APP_UI_CONTROLLERS_DEVICEWINDOWSCONTROLLER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <functional>
 
 #include <QList>

@@ -17,7 +17,7 @@ void PollViewPresenter::ApplySuccess(const SuccessContext& context) const
         context.hasTempCompAccess &&
         !context.tempCompTableOk;
 
-    app::ui::presenters::DeviceTablePresenter::ApplyPollingSuccess(
+    app::presentation::presenters::DeviceTablePresenter::ApplyPollingSuccess(
         context.activeTable,
         context.index,
         absoluteAddr,
@@ -37,7 +37,7 @@ void PollViewPresenter::ApplySuccess(const SuccessContext& context) const
             context.hasTempCompAccess &&
             !context.tempCompTableOk;
 
-        app::ui::presenters::DeviceTablePresenter::ApplyPollingSuccess(
+        app::presentation::presenters::DeviceTablePresenter::ApplyPollingSuccess(
             otherTable,
             context.index,
             absoluteAddr,
@@ -56,13 +56,13 @@ void PollViewPresenter::ApplyNoReply(const NoReplyContext& context) const
     context.setNoReplyFlag(context.index, true);
     context.onClearExternalData(absoluteAddr);
 
-    app::ui::presenters::DeviceTablePresenter::ApplyPollingNoReply(
+    app::presentation::presenters::DeviceTablePresenter::ApplyPollingNoReply(
         context.activeTable, context.index, absoluteAddr);
 
     auto* otherTable = (context.activeTable == context.workTable) ? context.calibrationTable : context.workTable;
     if (otherTable != nullptr)
     {
-        app::ui::presenters::DeviceTablePresenter::ApplyPollingNoReply(
+        app::presentation::presenters::DeviceTablePresenter::ApplyPollingNoReply(
             otherTable, context.index, absoluteAddr);
     }
 

@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_PRESENTERS_SETTINGS_SETTINGSVALIDATIONPRESENTER_H
 #define APP_UI_PRESENTERS_SETTINGS_SETTINGSVALIDATIONPRESENTER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <functional>
 
 #include <QColor>

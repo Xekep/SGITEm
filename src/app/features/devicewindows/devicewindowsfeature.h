@@ -43,7 +43,7 @@ public:
     void CloseAll();
 
 private:
-    app::ui::controllers::DeviceWindowsController controller_;
+    app::presentation::controllers::DeviceWindowsController controller_;
 };
 } // namespace app::features::devicewindows
 

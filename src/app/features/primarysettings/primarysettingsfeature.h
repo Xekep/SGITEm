@@ -12,15 +12,15 @@ namespace app::features::primarysettings
 class PrimarySettingsFeature
 {
 public:
-    using ReadContext = app::ui::controllers::PrimarySettingsController::ReadContext;
-    using SettingsWriteContext = app::ui::controllers::PrimarySettingsController::SettingsWriteContext;
+    using ReadContext = app::presentation::controllers::PrimarySettingsController::ReadContext;
+    using SettingsWriteContext = app::presentation::controllers::PrimarySettingsController::SettingsWriteContext;
 
-    using ReadResult = app::ui::presenters::SettingsReadPresenter::Result;
-    using WriteResult = app::ui::presenters::SettingsWritePresenter::Result;
-    using ValidationContext = app::ui::presenters::SettingsValidationPresenter::Context;
-    using ValidationResult = app::ui::presenters::SettingsValidationPresenter::Result;
-    using TempCompContext = app::ui::presenters::SettingsTempCompPresenter::Context;
-    using TempCompResult = app::ui::presenters::SettingsTempCompPresenter::Result;
+    using ReadResult = app::presentation::presenters::SettingsReadPresenter::Result;
+    using WriteResult = app::presentation::presenters::SettingsWritePresenter::Result;
+    using ValidationContext = app::presentation::presenters::SettingsValidationPresenter::Context;
+    using ValidationResult = app::presentation::presenters::SettingsValidationPresenter::Result;
+    using TempCompContext = app::presentation::presenters::SettingsTempCompPresenter::Context;
+    using TempCompResult = app::presentation::presenters::SettingsTempCompPresenter::Result;
 
     std::optional<ReadResult> BuildReadResult(const ReadContext& context) const;
     std::optional<WriteResult> BuildSettingsWriteResult(const SettingsWriteContext& context) const;
@@ -28,7 +28,7 @@ public:
     TempCompResult ValidateTempComp(const TempCompContext& context) const;
 
 private:
-    app::ui::controllers::PrimarySettingsController controller_;
+    app::presentation::controllers::PrimarySettingsController controller_;
 };
 } // namespace app::features::primarysettings
 

@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_CONTROLLERS_CONTEXTMENU_CALIBRATIONMENUCONTROLLER_H
 #define APP_UI_CONTROLLERS_CONTEXTMENU_CALIBRATIONMENUCONTROLLER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include <optional>
 

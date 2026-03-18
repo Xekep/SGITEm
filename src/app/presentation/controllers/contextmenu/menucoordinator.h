@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_CONTROLLERS_CONTEXTMENU_MENUCOORDINATOR_H
 #define APP_UI_CONTROLLERS_CONTEXTMENU_MENUCOORDINATOR_H
 
-#include "app/presentation/namespacealiases.h"
 #include <functional>
 
 #include <QPoint>

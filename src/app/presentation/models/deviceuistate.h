@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_MODELS_DEVICEUISTATE_H
 #define APP_UI_MODELS_DEVICEUISTATE_H
 
-#include "app/presentation/namespacealiases.h"
 
 namespace app::presentation::models
 {

@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_CONTROLLERS_POLLING_POLLENGINECONTROLLER_H
 #define APP_UI_CONTROLLERS_POLLING_POLLENGINECONTROLLER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include "workflow/workflowcontroller.h"
 #include "app/presentation/controllers/polling/pollcadencecontroller.h"
@@ -20,8 +19,8 @@ public:
         int sessionIndex = -1;
         int addr = 0;
         app::workflow::WorkflowController& workflow;
-        app::ui::controllers::OperationQueueController& operationQueue;
-        app::ui::presenters::OperationQueuePresenter& operationQueuePresenter;
+        app::presentation::controllers::OperationQueueController& operationQueue;
+        app::presentation::presenters::OperationQueuePresenter& operationQueuePresenter;
         std::function<bool(int)> ensureExclusiveWriteWindow;
         std::function<void()> releaseExclusiveWriteWindow;
         std::function<void(int, int)> runSettingsFlow;
@@ -33,9 +32,9 @@ public:
         bool portOpen = false;
         bool pollingTabActive = false;
         app::workflow::WorkflowController& workflow;
-        app::ui::controllers::OperationQueueController& operationQueue;
-        app::ui::presenters::OperationQueuePresenter& operationQueuePresenter;
-        app::ui::controllers::PollCadenceController& pollCadenceController;
+        app::presentation::controllers::OperationQueueController& operationQueue;
+        app::presentation::presenters::OperationQueuePresenter& operationQueuePresenter;
+        app::presentation::controllers::PollCadenceController& pollCadenceController;
         std::function<void()> runPollingFlow;
         std::function<void()> runNonPollingFlow;
         std::function<void()> refreshActionButtons;

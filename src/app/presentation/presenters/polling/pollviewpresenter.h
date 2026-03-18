@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_PRESENTERS_POLLING_POLLVIEWPRESENTER_H
 #define APP_UI_PRESENTERS_POLLING_POLLVIEWPRESENTER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <functional>
 
 #include <QTableWidget>

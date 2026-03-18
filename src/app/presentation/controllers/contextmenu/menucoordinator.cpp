@@ -9,12 +9,12 @@ void MenuCoordinator::HandleWork(const WorkContext& context, QWidget* parent) co
     if (context.table == nullptr)
         return;
 
-    app::ui::presenters::DeviceContextMenuPresenter::WorkMenuContext menuContext;
+    app::presentation::presenters::DeviceContextMenuPresenter::WorkMenuContext menuContext;
     menuContext.serial = context.serial;
     menuContext.canShowTempCompChart = context.canShowTempCompChart;
     menuContext.canShowSystemInfo = context.canShowSystemInfo;
 
-    const auto action = app::ui::presenters::DeviceContextMenuPresenter::ShowWorkMenu(
+    const auto action = app::presentation::presenters::DeviceContextMenuPresenter::ShowWorkMenu(
         parent, context.table, context.pos, menuContext);
     if (!action.has_value())
         return;
@@ -22,15 +22,15 @@ void MenuCoordinator::HandleWork(const WorkContext& context, QWidget* parent) co
     const uint addr = static_cast<uint>(context.row + context.pollBaseAddress);
     switch (*action)
     {
-    case app::ui::presenters::DeviceContextMenuPresenter::WorkAction::ShowTempCompChart:
+    case app::presentation::presenters::DeviceContextMenuPresenter::WorkAction::ShowTempCompChart:
         if (context.onShowTempCompChart)
             context.onShowTempCompChart(context.row);
         break;
-    case app::ui::presenters::DeviceContextMenuPresenter::WorkAction::ShowSystemInfo:
+    case app::presentation::presenters::DeviceContextMenuPresenter::WorkAction::ShowSystemInfo:
         if (context.onShowSystemInfo)
             context.onShowSystemInfo(context.row);
         break;
-    case app::ui::presenters::DeviceContextMenuPresenter::WorkAction::ResetDevice:
+    case app::presentation::presenters::DeviceContextMenuPresenter::WorkAction::ResetDevice:
         if (context.onResetDevice)
             context.onResetDevice(addr);
         break;
@@ -44,13 +44,13 @@ void MenuCoordinator::HandleCalibration(const CalibrationContext& context, QWidg
     if (context.onEnsureRowSelected)
         context.onEnsureRowSelected(context.row);
 
-    app::ui::presenters::DeviceContextMenuPresenter::CalibrationMenuContext menuContext;
+    app::presentation::presenters::DeviceContextMenuPresenter::CalibrationMenuContext menuContext;
     menuContext.serial = context.serial;
     menuContext.pgsNumber = resolvePgsNumber(context);
     menuContext.showCalibrateByPgs = shouldShowCalibrateByPgs(context);
     menuContext.canShowSystemInfo = context.canShowSystemInfo;
 
-    const auto action = app::ui::presenters::DeviceContextMenuPresenter::ShowCalibrationMenu(
+    const auto action = app::presentation::presenters::DeviceContextMenuPresenter::ShowCalibrationMenu(
         parent, context.table, context.pos, menuContext);
     if (!action.has_value())
         return;
@@ -58,19 +58,19 @@ void MenuCoordinator::HandleCalibration(const CalibrationContext& context, QWidg
     const uint addr = static_cast<uint>(context.row + context.pollBaseAddress);
     switch (*action)
     {
-    case app::ui::presenters::DeviceContextMenuPresenter::CalibrationAction::CalibrateCurrentPgs:
+    case app::presentation::presenters::DeviceContextMenuPresenter::CalibrationAction::CalibrateCurrentPgs:
         if (context.onCalibrateCurrentPgs)
             context.onCalibrateCurrentPgs();
         break;
-    case app::ui::presenters::DeviceContextMenuPresenter::CalibrationAction::ResetCalibration:
+    case app::presentation::presenters::DeviceContextMenuPresenter::CalibrationAction::ResetCalibration:
         if (context.onResetCalibration)
             context.onResetCalibration(addr);
         break;
-    case app::ui::presenters::DeviceContextMenuPresenter::CalibrationAction::ShowSystemInfo:
+    case app::presentation::presenters::DeviceContextMenuPresenter::CalibrationAction::ShowSystemInfo:
         if (context.onShowSystemInfo)
             context.onShowSystemInfo(context.row);
         break;
-    case app::ui::presenters::DeviceContextMenuPresenter::CalibrationAction::ResetDevice:
+    case app::presentation::presenters::DeviceContextMenuPresenter::CalibrationAction::ResetDevice:
         if (context.onResetDevice)
             context.onResetDevice(addr);
         break;

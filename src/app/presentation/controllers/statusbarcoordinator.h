@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_CONTROLLERS_STATUSBARCOORDINATOR_H
 #define APP_UI_CONTROLLERS_STATUSBARCOORDINATOR_H
 
-#include "app/presentation/namespacealiases.h"
 #include <QString>
 
 class QLabel;
@@ -28,7 +27,7 @@ private:
     QLabel* queryLabel = nullptr;
     QLabel* responseLabel = nullptr;
     QLabel* portLabel = nullptr;
-    app::ui::presenters::StatusBarPresenter presenter;
+    app::presentation::presenters::StatusBarPresenter presenter;
 };
 } // namespace app::presentation::controllers
 

@@ -72,8 +72,8 @@ void PollRowStylePresenter::RedrawRows(const RedrawContext& context) const
 
     for (int row = 0; row < context.table->rowCount(); ++row)
     {
-        const app::ui::models::DeviceUiState state =
-            context.deviceStateAt ? context.deviceStateAt(row) : app::ui::models::DeviceUiState{};
+        const app::presentation::models::DeviceUiState state =
+            context.deviceStateAt ? context.deviceStateAt(row) : app::presentation::models::DeviceUiState{};
         if (state.excluded)
             ClearRow(context.table, row);
 

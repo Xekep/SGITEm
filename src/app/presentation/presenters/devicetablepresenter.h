@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_PRESENTERS_DEVICETABLEPRESENTER_H
 #define APP_UI_PRESENTERS_DEVICETABLEPRESENTER_H
 
-#include "app/presentation/namespacealiases.h"
 #include "protocol/model/sgitempayload.h"
 
 class QTableWidget;

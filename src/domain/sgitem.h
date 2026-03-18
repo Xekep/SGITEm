@@ -2,8 +2,8 @@
 #define SGITEM_H
 
 #include <cstdint>
+
 #include "domain/fixed.h"
-#include "protocol/model/sgitempayload.h"
 
 namespace domain
 {

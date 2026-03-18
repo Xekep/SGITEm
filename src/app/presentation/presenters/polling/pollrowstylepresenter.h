@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_PRESENTERS_POLLING_POLLROWSTYLEPRESENTER_H
 #define APP_UI_PRESENTERS_POLLING_POLLROWSTYLEPRESENTER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include <QColor>
 #include <QTableWidget>
@@ -17,7 +16,7 @@ public:
     {
         QTableWidget* table = nullptr;
         int activePollIndex = -1;
-        std::function<app::ui::models::DeviceUiState(int)> deviceStateAt;
+        std::function<app::presentation::models::DeviceUiState(int)> deviceStateAt;
     };
 
     void ClearRow(QTableWidget* table, int row) const;

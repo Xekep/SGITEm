@@ -1,12 +1,12 @@
 ﻿#ifndef APP_UI_PRESENTERS_SETTINGS_SETTINGSWRITEPRESENTER_H
 #define APP_UI_PRESENTERS_SETTINGS_SETTINGSWRITEPRESENTER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <functional>
 
 #include <QString>
 
 #include "domain/sgitem.h"
+#include "protocol/model/sgitempayload.h"
 
 namespace app::presentation::presenters
 {

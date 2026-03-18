@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_PRESENTERS_SETTINGS_SETTINGSTEMPCOMPPRESENTER_H
 #define APP_UI_PRESENTERS_SETTINGS_SETTINGSTEMPCOMPPRESENTER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include <QString>
 #include <QVector>

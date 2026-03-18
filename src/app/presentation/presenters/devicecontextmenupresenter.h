@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_PRESENTERS_DEVICECONTEXTMENUPRESENTER_H
 #define APP_UI_PRESENTERS_DEVICECONTEXTMENUPRESENTER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <optional>
 
 class QPoint;

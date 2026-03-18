@@ -3,6 +3,7 @@
 
 #include "domain/sgitem.h"
 #include "device/devicesnapshot.h"
+#include "protocol/model/sgitempayload.h"
 
 namespace device
 {

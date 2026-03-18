@@ -1,7 +1,6 @@
 ﻿#ifndef WRITEOPERATIONSPRESENTER_H
 #define WRITEOPERATIONSPRESENTER_H
 
-#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include <vector>
 #include <memory>

@@ -3,8 +3,10 @@
 
 #include <memory>
 #include <QString>
+
 #include "domain/sgitem.h"
 #include "device/protocolinfo.h"
+#include "protocol/model/sgitempayload.h"
 
 namespace device
 {

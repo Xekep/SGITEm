@@ -1,7 +1,6 @@
 ﻿#ifndef APP_UI_CONTROLLERS_PRIMARYSETTINGSCOORDINATOR_H
 #define APP_UI_CONTROLLERS_PRIMARYSETTINGSCOORDINATOR_H
 
-#include "app/presentation/namespacealiases.h"
 #include <functional>
 
 #include "app/features/primarysettings/primarysettingsfeature.h"
@@ -17,7 +16,7 @@ public:
         app::features::primarysettings::PrimarySettingsFeature* feature = nullptr;
         std::function<bool()> verifySettings;
         std::function<QString(int)> textAtRow;
-        std::function<app::ui::presenters::SettingsWritePresenter::Context(
+        std::function<app::presentation::presenters::SettingsWritePresenter::Context(
             const std::function<QString(int)>&)> makeWriteContext;
         std::function<void(const app::features::primarysettings::PrimarySettingsFeature::WriteResult&)>
             onWriteResult;
@@ -29,7 +28,7 @@ public:
     {
         app::features::primarysettings::PrimarySettingsFeature* feature = nullptr;
         device::DeviceSnapshot snapshot;
-        std::function<app::ui::presenters::SettingsReadPresenter::Context(bool)>
+        std::function<app::presentation::presenters::SettingsReadPresenter::Context(bool)>
             makeReadContext;
         std::function<void(const app::features::primarysettings::PrimarySettingsFeature::ReadResult&)>
             onReadResult;
