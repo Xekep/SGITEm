@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="fonts/segoeui.ttf">fonts/segoeui.ttf</file>
+    </qresource>
+</RCC>

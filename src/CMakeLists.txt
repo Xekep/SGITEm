@@ -86,7 +86,63 @@ function(enable_qt_deploy target_name)
     endif()
 endfunction()
 
-set(SGITEM_SOURCES
+set(SGITEM_CORE_SOURCES
+    protocol/sgitemprotocol.cpp
+    protocol/modern/modbusencrypt.cpp
+    protocol/modern/modbusprotocol.cpp
+    protocol/legacy/legacyprotocol.cpp
+    protocol/legacy/legacywriteflow.cpp
+    protocol/legacy/legacywritehelpers.cpp
+    protocol/protocolhandler.cpp
+    protocol/protocolreadcycle.cpp
+    protocol/protocolsessionstate.cpp
+    protocol/sgitemwriteplanner.cpp
+    protocol/protocolcodec.cpp
+    utils/tracelogger.cpp
+)
+
+set(SGITEM_CORE_HEADERS
+    domain/sgitem.h
+    domain/fixed.h
+    domain/sgitemdata.h
+    protocol/model/sgitempayload.h
+    device/port.h
+    device/protocolinfo.h
+    device/devicesnapshot.h
+    protocol/sgitemprotocol.h
+    protocol/modern/modbusencrypt.h
+    protocol/modern/crc16.h
+    protocol/modern/diffiehellman.h
+    protocol/modern/teacipher.h
+    protocol/modern/modbusprotocol.h
+    protocol/legacy/legacyprotocol.h
+    protocol/legacy/legacywriteflow.h
+    protocol/legacy/legacywritehelpers.h
+    protocol/protocolhandler.h
+    protocol/protocolreadcycle.h
+    protocol/protocolsessionstate.h
+    protocol/sgitemwriteplanner.h
+    protocol/protocolcodec.h
+    utils/tracelogger.h
+)
+
+set(SGITEM_RUNTIME_QT_SOURCES
+    device/serialport.cpp
+    device/devicebackend.cpp
+    device/threadeddevicesession.cpp
+)
+
+set(SGITEM_RUNTIME_QT_HEADERS
+    device/serialport.h
+    device/devicesession.h
+    device/devicesnapshot.h
+    device/devicebackend.h
+    device/threadeddevicesession.h
+    device/port.h
+    device/protocolinfo.h
+)
+
+set(SGITEM_APP_SOURCES
     crypto/bigint.cpp
     crypto/mini-gmp.c
     crypto/qrsaencryption.cpp
@@ -115,21 +171,7 @@ set(SGITEM_SOURCES
     app/ui/windows/workmodetab.cpp
     app/features/devicewindows/devicewindowsfeature.cpp
     app/features/primarysettings/primarysettingsfeature.cpp
-    device/serialport.cpp
-    device/devicebackend.cpp
-    device/threadeddevicesession.cpp
     workflow/workflowcontroller.cpp
-    protocol/sgitemprotocol.cpp
-    protocol/modern/modbusencrypt.cpp
-    protocol/modern/modbusprotocol.cpp
-    protocol/legacy/legacyprotocol.cpp
-    protocol/legacy/legacywriteflow.cpp
-    protocol/legacy/legacywritehelpers.cpp
-    protocol/protocolhandler.cpp
-    protocol/protocolreadcycle.cpp
-    protocol/protocolsessionstate.cpp
-    protocol/sgitemwriteplanner.cpp
-    utils/tracelogger.cpp
     app/ui/windows/aboutwindow.cpp
     app/ui/trend/trendwindow.cpp
     app/ui/systeminfo/systeminfowindow.cpp
@@ -165,16 +207,13 @@ set(SGITEM_SOURCES
     app/presentation/presenters/settings/settingsreadpresenter.cpp
     app/presentation/presenters/polling/pollrowstylepresenter.cpp
     app/presentation/presenters/polling/pollheaderpresenter.cpp
-    protocol/protocolcodec.cpp
 )
 
-set(SGITEM_HEADERS
-    domain/sgitem.h
+set(SGITEM_APP_HEADERS
     crypto/bigint.h
     crypto/mini-gmp.h
     crypto/minigmp_global.h
     crypto/qrsaencryption.h
-    domain/fixed.h
     app/ui/windows/mainwindow.h
     app/ui/windows/settingswindow.h
     app/core/settings.h
@@ -201,31 +240,8 @@ set(SGITEM_HEADERS
     app/ui/windows/workmodetab.h
     app/features/devicewindows/devicewindowsfeature.h
     app/features/primarysettings/primarysettingsfeature.h
-    device/serialport.h
-    device/devicesession.h
-    device/devicesnapshot.h
-    device/devicebackend.h
-    device/threadeddevicesession.h
     workflow/workflowcontroller.h
     workflow/workflowtypes.h
-    device/port.h
-    domain/sgitemdata.h
-    protocol/model/sgitempayload.h
-    protocol/sgitemprotocol.h
-    protocol/modern/modbusencrypt.h
-    protocol/modern/crc16.h
-    protocol/modern/diffiehellman.h
-    protocol/modern/teacipher.h
-    protocol/modern/modbusprotocol.h
-    protocol/legacy/legacyprotocol.h
-    protocol/legacy/legacywriteflow.h
-    protocol/legacy/legacywritehelpers.h
-    protocol/protocolhandler.h
-    protocol/protocolreadcycle.h
-    protocol/protocolsessionstate.h
-    protocol/sgitemwriteplanner.h
-    utils/tracelogger.h
-    device/protocolinfo.h
     app/ui/windows/aboutwindow.h
     app/ui/trend/trendwindow.h
     app/ui/systeminfo/systeminfowindow.h
@@ -263,7 +279,6 @@ set(SGITEM_HEADERS
     app/presentation/presenters/polling/pollheaderpresenter.h
     app/presentation/models/deviceuistate.h
     app/ui/theme.h
-    protocol/protocolcodec.h
 )
 
 set(SGITEM_FORMS
@@ -281,11 +296,57 @@ if(WIN32)
     list(APPEND SGITEM_PLATFORM_SOURCES resources/SGITEM_resource.rc)
 endif()
 
+add_library(sgitemcore STATIC
+    ${SGITEM_CORE_SOURCES}
+    ${SGITEM_CORE_HEADERS}
+)
+
+set_target_properties(sgitemcore PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+    ARCHIVE_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+    AUTOMOC_COMPILER_PREDEFINES OFF
+)
+
+target_include_directories(sgitemcore PUBLIC
+    ${CMAKE_SOURCE_DIR}
+)
+
+target_link_libraries(sgitemcore PUBLIC
+    Qt6::Core
+    Qt6::SerialPort
+    Qt6::Network
+)
+
+add_library(sgitemruntimeqt STATIC
+    ${SGITEM_RUNTIME_QT_SOURCES}
+    ${SGITEM_RUNTIME_QT_HEADERS}
+)
+
+set_target_properties(sgitemruntimeqt PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+    ARCHIVE_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+    AUTOMOC_COMPILER_PREDEFINES OFF
+)
+
+target_include_directories(sgitemruntimeqt PUBLIC
+    ${CMAKE_SOURCE_DIR}
+)
+
+target_link_libraries(sgitemruntimeqt PUBLIC
+    sgitemcore
+    Qt6::Core
+    Qt6::SerialPort
+    Qt6::Network
+)
+
 qt_add_executable(SGITEM WIN32
-    ${SGITEM_SOURCES}
-    ${SGITEM_HEADERS}
+    ${SGITEM_APP_SOURCES}
+    ${SGITEM_APP_HEADERS}
     ${SGITEM_FORMS}
     resources/res.qrc
+    resources/fonts.qrc
     ${SGITEM_PLATFORM_SOURCES}
 )
 
@@ -307,6 +368,8 @@ if(MINGW)
 endif()
 
 target_link_libraries(SGITEM PRIVATE
+    sgitemruntimeqt
+    sgitemcore
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
@@ -321,22 +384,6 @@ enable_qt_deploy(SGITEM)
 
 set(COM_SMOKETEST_SOURCES
     tools/com_bus_smoketest.cpp
-    crypto/bigint.cpp
-    crypto/mini-gmp.c
-    device/serialport.cpp
-    device/devicebackend.cpp
-    protocol/sgitemprotocol.cpp
-    protocol/modern/modbusencrypt.cpp
-    protocol/modern/modbusprotocol.cpp
-    protocol/legacy/legacyprotocol.cpp
-    protocol/legacy/legacywriteflow.cpp
-    protocol/legacy/legacywritehelpers.cpp
-    protocol/protocolhandler.cpp
-    protocol/protocolreadcycle.cpp
-    protocol/protocolsessionstate.cpp
-    protocol/sgitemwriteplanner.cpp
-    utils/tracelogger.cpp
-    protocol/protocolcodec.cpp
 )
 
 qt_add_executable(com_bus_smoketest
@@ -353,7 +400,6 @@ set_target_properties(com_bus_smoketest PROPERTIES
 
 target_include_directories(com_bus_smoketest PRIVATE
     ${CMAKE_SOURCE_DIR}
-    ${CMAKE_SOURCE_DIR}/crypto
 )
 
 if(MINGW)
@@ -361,6 +407,8 @@ if(MINGW)
 endif()
 
 target_link_libraries(com_bus_smoketest PRIVATE
+    sgitemruntimeqt
+    sgitemcore
     Qt6::Core
     Qt6::SerialPort
     Qt6::Network

@@ -39,6 +39,7 @@ qt_add_executable(KeyGen WIN32
     ${KEYGEN_SOURCES}
     ${KEYGEN_HEADERS}
     ${KEYGEN_FORMS}
+    ../resources/fonts.qrc
     ${KEYGEN_PLATFORM_SOURCES}
 )
 

@@ -8,7 +8,7 @@
 #include <QStandardPaths>
 
 int main(int argc, char *argv[])
-{   
+{
     qputenv("QT_QUICK_BACKEND", "software");
     QCoreApplication::setAttribute(Qt::AA_UseSoftwareOpenGL);
 
@@ -22,14 +22,6 @@ int main(int argc, char *argv[])
             return EXIT_SUCCESS;
     }
 
- //   QStringList paths = QCoreApplication::libraryPaths();
-
-  //  paths.append(".");
-  //  paths.append("imageformats");
-  //  paths.append("platforms2");
-  //  paths.append("sqldrivers");
-  //  QCoreApplication::setLibraryPaths(paths);
-  
     QApplication a(argc, argv);
     QApplication::setStyle("fusion");
 
@@ -49,17 +41,17 @@ int main(int argc, char *argv[])
         }
     }
 
-    if(QDate::currentDate().year() < 2026)
+    if (QDate::currentDate().year() < 2026)
     {
-        QMessageBox::warning(nullptr, nullptr, "РќРµРІРµСЂРЅС‹Рµ РЅР°СЃС‚СЂРѕР№РєРё СЃРёСЃС‚РµРјРЅС‹С… С‡Р°СЃРѕРІ Рё РєР°Р»РµРЅРґР°СЂСЏ.",
-                                            QMessageBox::Ok);
+        QMessageBox::warning(
+            nullptr,
+            nullptr,
+            QStringLiteral("Неверные настройки системных часов и календаря."),
+            QMessageBox::Ok);
         return EXIT_SUCCESS;
     }
 
-    app::ui::MainWindow w; 
-
+    app::ui::MainWindow w;
     w.show();
     return a.exec();
 }
-
-

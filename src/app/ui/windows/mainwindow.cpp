@@ -1890,8 +1890,8 @@ void MainWindow::calibrateAll()
     std::sort(selectedRowsEligible.begin(), selectedRowsEligible.end());
 
     const bool useSelectedRowsMode = selectedRowsRaw.size() > 1;
+    rangeWriteFeature.ResetBatchState(workflow);
     QVector<int> targetRows;
-    rangeWriteFeature.CalibrationTargetRows().clear();
     int progressTotal = 0;
     if (useSelectedRowsMode)
     {
@@ -1917,7 +1917,6 @@ void MainWindow::calibrateAll()
     const int operationId = allocateUiOperationId();
     progresswindow* _loading = new progresswindow(trMain("Градуировка датчиков"), progressTotal, operationId, this);
     _loading->show();
-    rangeWriteFeature.ResetBatchState(workflow);
     enqueueOperation(app::workflow::Mode::WriteCalibAll, std::nullopt, operationId);
 }
 
