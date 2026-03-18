@@ -39,8 +39,12 @@ int main(int argc, char *argv[])
         const QStringList families = QFontDatabase::applicationFontFamilies(uiFontId);
         if (!families.isEmpty())
         {
+            const QString uiFamily = families.constFirst();
+            QFont::insertSubstitution(QStringLiteral("MS Shell Dlg"), uiFamily);
+            QFont::insertSubstitution(QStringLiteral("MS Shell Dlg 2"), uiFamily);
+            QFont::insertSubstitution(QStringLiteral("Segoe UI"), uiFamily);
             QFont font = a.font();
-            font.setFamily(families.constFirst());
+            font.setFamily(uiFamily);
             a.setFont(font);
         }
     }
