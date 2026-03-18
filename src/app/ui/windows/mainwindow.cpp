@@ -7,8 +7,6 @@
 #include "app/ui/windows/aboutwindow.h"
 #include "app/ui/windows/activatewindow.h"
 #include "app/ui/windows/enteringkeycode.h"
-#include "app/ui/windows/loadingwindow.h"
-#include "app/ui/windows/progresswindow.h"
 #include "app/ui/windows/settingswindow.h"
 #include "app/ui/trend/trendwindow.h"
 #include "device/devicebackend.h"
@@ -503,11 +501,12 @@ void MainWindow::calibrationTableMenu(QPoint pos)
                 return;
             if (!isCalibrationEligibleRow(targetRow))
                 return;
-            const int operationId = allocateUiOperationId();
             workflow.resetWriteCalibState();
-            enqueueOperation(app::workflow::Mode::WriteCalib, static_cast<uint32_t>(targetRow), operationId);
-            auto* loading = new LoadingWindow(operationId, this);
-            loading->show();
+            operationLaunchFeature.EnqueueLoading(
+                operationQueue,
+                app::workflow::Mode::WriteCalib,
+                static_cast<uint32_t>(targetRow),
+                this);
         },
         [this](int requestedAbsoluteAddr,
                app::ui::systeminfo::SystemInfoWindow::ContextAction action,
@@ -1314,10 +1313,11 @@ void MainWindow::handleSystemInfoContextAction(
             return;
         if (!askConfirm(trMain("Сбросить градуировку ") + deviceLabel + "?"))
             return;
-        const int operationId = allocateUiOperationId();
-        enqueueOperation(app::workflow::Mode::ResetCalibration, static_cast<uint32_t>(index), operationId);
-        auto* loading = new LoadingWindow(operationId, this);
-        loading->show();
+        operationLaunchFeature.EnqueueLoading(
+            operationQueue,
+            app::workflow::Mode::ResetCalibration,
+            static_cast<uint32_t>(index),
+            this);
     }
     else if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetCounters)
     {
@@ -1325,10 +1325,11 @@ void MainWindow::handleSystemInfoContextAction(
             return;
         if (!askConfirm(trMain("Сбросить счетчики ") + deviceLabel + "?"))
             return;
-        const int operationId = allocateUiOperationId();
-        enqueueOperation(app::workflow::Mode::ResetCounters, static_cast<uint32_t>(index), operationId);
-        auto* loading = new LoadingWindow(operationId, this);
-        loading->show();
+        operationLaunchFeature.EnqueueLoading(
+            operationQueue,
+            app::workflow::Mode::ResetCounters,
+            static_cast<uint32_t>(index),
+            this);
     }
     else if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetLifetime)
     {
@@ -1336,10 +1337,11 @@ void MainWindow::handleSystemInfoContextAction(
             return;
         if (!askConfirm(trMain("Сбросить время жизни ") + deviceLabel + "?"))
             return;
-        const int operationId = allocateUiOperationId();
-        enqueueOperation(app::workflow::Mode::ResetTempData, static_cast<uint32_t>(index), operationId);
-        auto* loading = new LoadingWindow(operationId, this);
-        loading->show();
+        operationLaunchFeature.EnqueueLoading(
+            operationQueue,
+            app::workflow::Mode::ResetTempData,
+            static_cast<uint32_t>(index),
+            this);
     }
     else
     {
@@ -1400,10 +1402,13 @@ void MainWindow::resetDeviceMenu(uint addr)
     {
         pollingSignalFeature.UpdateCellsForRow(row, static_cast<int>(addr), activePollDeviceCount(), excluded);
     }
-    const int operationId = allocateUiOperationId();
-    enqueueOperation(app::workflow::Mode::ResetDevice, addr, operationId);
-    progresswindow* _loading = new progresswindow(trMain("Сброс датчиков"), 1, operationId, this);
-    _loading->show();
+    operationLaunchFeature.EnqueueProgress(
+        operationQueue,
+        app::workflow::Mode::ResetDevice,
+        addr,
+        trMain("Сброс датчиков"),
+        1,
+        this);
 }
 
 void MainWindow::resetCalibrationMenu(uint absoluteAddr)
@@ -1422,10 +1427,11 @@ void MainWindow::resetCalibrationMenu(uint absoluteAddr)
                                   QMessageBox::Ok, QMessageBox::Cancel);
     if(r == QMessageBox::Ok)
     {
-        const int operationId = allocateUiOperationId();
-        enqueueOperation(app::workflow::Mode::ResetCalibration, static_cast<uint32_t>(index), operationId);
-        LoadingWindow* _loading = new LoadingWindow(operationId, this);
-        _loading->show();
+        operationLaunchFeature.EnqueueLoading(
+            operationQueue,
+            app::workflow::Mode::ResetCalibration,
+            static_cast<uint32_t>(index),
+            this);
     }
 }
 
@@ -1439,14 +1445,13 @@ void MainWindow::tempCorrButton()
     }
     if (excludedInCalibrationRange != kCalibrationDeviceCount)
     {
-        const int operationId = allocateUiOperationId();
-        enqueueOperation(app::workflow::Mode::WriteTempData, std::nullopt, operationId);
-        progresswindow* _loading = new progresswindow(
+        operationLaunchFeature.EnqueueProgress(
+            operationQueue,
+            app::workflow::Mode::WriteTempData,
+            std::nullopt,
             trMain("Корректировка температуры"),
             kCalibrationDeviceCount - excludedInCalibrationRange,
-            operationId,
             this);
-        _loading->show();
     }
 }
 
@@ -1522,7 +1527,7 @@ void MainWindow::handlePollingDataSuccess(int tabIndex,
 
 void MainWindow::handleResetAllDevicesMode()
 {
-    const int operationId = allocateUiOperationId();
+    const int operationId = operationLaunchFeature.AllocateOperationId();
     workflow.state.uiOperationId = operationId;
 
     operationQueue.Clear();
@@ -1914,17 +1919,19 @@ void MainWindow::calibrateAll()
     if ((useSelectedRowsMode && targetRows.isEmpty()) || progressTotal <= 0)
         return;
 
-    const int operationId = allocateUiOperationId();
-    progresswindow* _loading = new progresswindow(trMain("Градуировка датчиков"), progressTotal, operationId, this);
-    _loading->show();
-    enqueueOperation(app::workflow::Mode::WriteCalibAll, std::nullopt, operationId);
+    operationLaunchFeature.EnqueueProgress(
+        operationQueue,
+        app::workflow::Mode::WriteCalibAll,
+        std::nullopt,
+        trMain("Градуировка датчиков"),
+        progressTotal,
+        this);
 }
 
 void MainWindow::writeButton()
 {
-    const int operationId = allocateUiOperationId();
-    LoadingWindow* _loading = new LoadingWindow(operationId, this);
-    _loading->show();
+    const int operationId = operationLaunchFeature.AllocateOperationId();
+    operationLaunchFeature.ShowLoading(operationId, this);
     if(ui->tabWidget->currentIndex() == Tabs::settingsTab)
         handleSettingsTabWrite(operationId);
     else
@@ -1950,24 +1957,23 @@ void MainWindow::handleSettingsTabWrite(int uiOperationId)
     };
     context.onVerifyData = [this](bool success) { emitVerifyDataForCurrentOperation(success); };
     context.enqueueWriteSettings = [this, uiOperationId]() {
-        enqueueOperation(app::workflow::Mode::WriteSettings, std::nullopt, uiOperationId);
+        operationLaunchFeature.Enqueue(operationQueue, app::workflow::Mode::WriteSettings, std::nullopt, uiOperationId);
     };
     primarySettingsCoordinator.HandleWrite(context);
 }
 
 void MainWindow::handleCalibrationTabWrite(int uiOperationId)
 {
-    enqueueOperation(app::workflow::Mode::WriteCalib, sender()->property("row").toUInt(), uiOperationId);
+    operationLaunchFeature.Enqueue(
+        operationQueue,
+        app::workflow::Mode::WriteCalib,
+        sender()->property("row").toUInt(),
+        uiOperationId);
 }
 
 QString MainWindow::primarySettingsValueAt(int row) const
 {
     return primarySettingsTab_ == nullptr ? QString() : primarySettingsTab_->ValueAt(row);
-}
-
-int MainWindow::allocateUiOperationId()
-{
-    return nextUiOperationId++;
 }
 
 void MainWindow::emitVerifyDataForCurrentOperation(bool success)
@@ -1988,11 +1994,6 @@ void MainWindow::emitEndDataSendingForCurrentOperation()
     const int operationId = std::max(0, workflow.state.uiOperationId);
     emit endDataSending(operationId);
     workflow.state.uiOperationId = 0;
-}
-
-void MainWindow::enqueueOperation(app::workflow::Mode mode, std::optional<uint32_t> deviceAddr, int uiOperationId)
-{
-    operationQueue.Enqueue({mode, deviceAddr, uiOperationId});
 }
 
 void MainWindow::showTempCompChartForRow(int row)
@@ -2016,10 +2017,10 @@ void MainWindow::showTempCompChartForRow(int row)
 
 void MainWindow::cancelPrimaryReadRequest()
 {
-    ++primaryReadRequestSeq;
-    primaryReadIoIssued = false;
-    setPrimaryReadInProgress(false);
-    releaseExclusiveWriteWindow();
+    primarySettingsReadFlowFeature.Cancel({
+        [this](bool active) { setPrimaryReadInProgress(active); },
+        [this]() { releaseExclusiveWriteWindow(); }
+    });
 }
 
 void MainWindow::readSettingsButton()
@@ -2029,133 +2030,52 @@ void MainWindow::readSettingsButton()
         return;
 
     const int targetAddr = settingsAddressCurrent;
-    if (targetAddr < 0)
-    {
-        primaryReadIoIssued = false;
-        setPrimaryReadInProgress(false);
-        releaseExclusiveWriteWindow();
-        emit verifyData(0, false);
-        statusBarCoordinator.SetQuery(
-            QString(trMain("<span style=\"color:#b26a00; font-weight:600;\">Выберите сетевой адрес датчика</span>")));
-        return;
-    }
-    ++primaryReadRequestSeq;
-    const int requestId = primaryReadRequestSeq;
-    primaryReadIoIssued = false;
-    setPrimaryReadInProgress(true);
-    tryReadPrimarySettingsWithRetry(requestId, targetAddr, 25);
-}
-
-void MainWindow::tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, int attemptsLeft)
-{
-    if (requestId != primaryReadRequestSeq)
-        return;
-
-    if (ui->tabWidget->currentIndex() != Tabs::settingsTab)
-    {
-        cancelPrimaryReadRequest();
-        return;
-    }
-
-    const int index = kDedicatedDeviceSessionIndex;
-    if (index < 0 || index >= static_cast<int>(sgitemArr.size()))
-    {
-        primaryReadIoIssued = false;
-        setPrimaryReadInProgress(false);
-        releaseExclusiveWriteWindow();
-        return;
-    }
-
-    if (!ensureExclusiveWriteWindow(index))
-    {
-        if (attemptsLeft <= 0)
-        {
-            primaryReadIoIssued = false;
-            setPrimaryReadInProgress(false);
-            releaseExclusiveWriteWindow();
+    primarySettingsReadFlowFeature.Start({
+        this,
+        Tabs::settingsTab,
+        index,
+        static_cast<int>(sgitemArr.size()),
+        targetAddr,
+        25,
+        80,
+        [this]() { return ui->tabWidget->currentIndex(); },
+        [this](int targetIndex) { return ensureExclusiveWriteWindow(targetIndex); },
+        [this](int sessionIndex) -> device::IDeviceSession* {
+            if (sessionIndex < 0 || sessionIndex >= static_cast<int>(sgitemArr.size()))
+                return nullptr;
+            return sgitemArr.at(sessionIndex).get();
+        },
+        [this]() { pollingStatusFeature.PulseTx(); },
+        [this]() {
             emit verifyData(0, false);
+        },
+        [this](int) {
+            statusBarCoordinator.SetQuery(
+                QString(trMain("<span style=\"color:#b26a00; font-weight:600;\">Выберите сетевой адрес датчика</span>")));
+        },
+        [this](int addr) {
             statusBarCoordinator.SetQuery(
                 QString(trMain("<span style=\"color:#b42318; font-weight:600;\">Запрос к датчику %1: обрыв</span>"))
-                    .arg(targetAddr));
-            return;
-        }
-
-        QTimer::singleShot(80, this, [this, requestId, targetAddr, attemptsLeft]() {
-            tryReadPrimarySettingsWithRetry(requestId, targetAddr, attemptsLeft - 1);
-        });
-        return;
-    }
-
-    auto& session = *sgitemArr.at(index);
-    const auto snapshot = session.Snapshot();
-    const bool sameAddressSnapshot = (targetAddr == 0)
-        ? false
-        : (snapshot.data != nullptr && snapshot.data->Nnum == targetAddr);
-    const bool ready = snapshot.state.Connected &&
-                       !snapshot.state.Busy &&
-                       snapshot.state.NoError &&
-                       snapshot.data != nullptr &&
-                       primaryReadIoIssued;
-    if (ready)
-    {
-        app::presentation::settings::PrimarySettingsCoordinator::ReadContext context;
-        context.feature = &primarySettingsFeature;
-        context.snapshot = snapshot;
-        context.makeReadContext = [this](bool isDeprecated) {
-            return makePrimarySettingsReadContext(isDeprecated);
-        };
-        context.onReadResult = [this](const app::features::primarysettings::PrimarySettingsFeature::ReadResult& result) {
-            pollingStatusFeature.SetResponseOk();
-            applyPrimarySettingsReadResult(result);
-        };
-        context.onFinalizeRead = [this]() { finalizePrimarySettingsRead(); };
-        if (!primarySettingsCoordinator.HandleRead(context))
+                    .arg(addr));
+        },
+        [this](const device::DeviceSnapshot& snapshot) {
+            app::presentation::settings::PrimarySettingsCoordinator::ReadContext context;
+            context.feature = &primarySettingsFeature;
+            context.snapshot = snapshot;
+            context.makeReadContext = [this](bool isDeprecated) {
+                return makePrimarySettingsReadContext(isDeprecated);
+            };
+            context.onReadResult = [this](const app::features::primarysettings::PrimarySettingsFeature::ReadResult& result) {
+                pollingStatusFeature.SetResponseOk();
+                applyPrimarySettingsReadResult(result);
+            };
+            context.onFinalizeRead = [this]() { finalizePrimarySettingsRead(); };
+            return primarySettingsCoordinator.HandleRead(context);
+        },
         {
-            primaryReadIoIssued = false;
-            setPrimaryReadInProgress(false);
-            releaseExclusiveWriteWindow();
+            [this](bool active) { setPrimaryReadInProgress(active); },
+            [this]() { releaseExclusiveWriteWindow(); }
         }
-        return;
-    }
-
-    if (attemptsLeft <= 0)
-    {
-        primaryReadIoIssued = false;
-        setPrimaryReadInProgress(false);
-        releaseExclusiveWriteWindow();
-        emit verifyData(0, false);
-        statusBarCoordinator.SetQuery(
-            QString(trMain("<span style=\"color:#b42318; font-weight:600;\">Запрос к датчику %1: обрыв</span>"))
-                .arg(targetAddr));
-        return;
-    }
-
-    if (snapshot.state.Busy)
-    {
-        // Wait for the current connect/read step to finish before issuing the next command.
-    }
-    else if (!primaryReadIoIssued)
-    {
-        pollingStatusFeature.PulseTx();
-        if (!snapshot.state.Connected || !sameAddressSnapshot)
-            session.Connect(static_cast<uint8_t>(targetAddr));
-        else
-            session.GetData();
-        primaryReadIoIssued = true;
-    }
-    else if (!snapshot.state.Connected && targetAddr != 0)
-    {
-        pollingStatusFeature.PulseTx();
-        session.Connect(static_cast<uint8_t>(targetAddr));
-    }
-    else
-    {
-        pollingStatusFeature.PulseTx();
-        session.GetData();
-    }
-
-    QTimer::singleShot(80, this, [this, requestId, targetAddr, attemptsLeft]() {
-        tryReadPrimarySettingsWithRetry(requestId, targetAddr, attemptsLeft - 1);
     });
 }
 
@@ -2166,9 +2086,10 @@ void MainWindow::finalizePrimarySettingsRead()
     context.verifyTempComp = [this]() { verifyTempCompTab(); };
     context.refreshWriteAvailability = [this]() { refreshSettingsWriteAvailability(); };
     primarySettingsCoordinator.FinalizeRead(context);
-    primaryReadIoIssued = false;
-    setPrimaryReadInProgress(false);
-    releaseExclusiveWriteWindow();
+    primarySettingsReadFlowFeature.Finish({
+        [this](bool active) { setPrimaryReadInProgress(active); },
+        [this]() { releaseExclusiveWriteWindow(); }
+    });
 }
 
 void MainWindow::initHotkeys()

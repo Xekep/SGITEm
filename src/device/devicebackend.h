@@ -5,6 +5,7 @@
 #include <optional>
 #include <functional>
 #include <atomic>
+#include <cstdint>
 #include <mutex>
 #include <vector>
 #include <QString>
@@ -61,19 +62,28 @@ public:
     void ResetDeviceBroadcast();
 
 private:
+    struct SnapshotSlot
+    {
+        DeviceSnapshot snapshot{};
+        uint64_t operationToken = 0;
+        uint64_t pendingRefreshToken = 0;
+        bool refreshPending = false;
+    };
+
     template <typename F>
     auto Invoke(F&& fn) -> decltype(fn());
     void InvokeAsync(std::function<void()> fn);
     void StartTrackedAsyncOperation(int index, std::function<void()> fn);
     void EnsureSnapshotIndex(int index);
     DeviceSnapshot CachedSnapshot(int index);
-    void MarkBusy(int index);
+    uint64_t MarkBusy(int index);
     void MarkDisconnected(int index);
-    void RefreshSnapshotFromWorker(int index, int remainingAttempts = 8);
-    void ScheduleSnapshotRefresh(int index, int remainingAttempts = 8);
+    void RefreshSnapshotFromWorker(int index, uint64_t operationToken);
+    void ScheduleSnapshotRefresh(int index, uint64_t operationToken);
 
     mutable std::mutex snapshotMutex;
-    std::vector<DeviceSnapshot> snapshots;
+    std::vector<SnapshotSlot> snapshots;
+    uint64_t nextSnapshotOperationToken = 1;
 
     QThread workerThread;
     QObject* worker = nullptr;

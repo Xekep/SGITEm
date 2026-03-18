@@ -12,12 +12,14 @@
 #include "domain/sgitem.h"
 #include "device/protocolinfo.h"
 #include "app/features/devicewindows/devicewindowsfeature.h"
+#include "app/features/operationlaunchfeature.h"
 #include "app/features/rangewritefeature.h"
 #include "app/features/pollingsignalfeature.h"
 #include "app/features/pollingstatusfeature.h"
 #include "app/features/pollingtabsfeature.h"
 #include "app/features/pollingvisualsfeature.h"
 #include "app/features/primarysettings/primarysettingsfeature.h"
+#include "app/features/primarysettings/primarysettingsreadflowfeature.h"
 #include "app/ui/windows/addresscontrolpanel.h"
 #include "app/ui/windows/calibrationtab.h"
 #include "app/ui/windows/primarysettingstab.h"
@@ -130,8 +132,10 @@ private:
     app::presentation::controllers::TabFlowCoordinator tabFlowCoordinator;
     app::features::PollingSignalFeature pollingSignalFeature;
     app::features::PollingStatusFeature pollingStatusFeature;
+    app::features::OperationLaunchFeature operationLaunchFeature;
     app::features::RangeWriteFeature rangeWriteFeature;
     app::features::primarysettings::PrimarySettingsFeature primarySettingsFeature;
+    app::features::primarysettings::PrimarySettingsReadFlowFeature primarySettingsReadFlowFeature;
     app::features::PollingTabsFeature pollingTabsFeature;
     app::features::PollingVisualsFeature pollingVisualsFeature;
     app::presentation::settings::SettingsPresenter settingsPresenter;
@@ -263,15 +267,10 @@ private:
     void tryAutoReconnectPort();
     void processBroadcastResetProgress();
     void schedulePollingResumeDelay();
-    void tryReadPrimarySettingsWithRetry(int requestId, int targetAddr, int attemptsLeft);
     void cancelPrimaryReadRequest();
-    int allocateUiOperationId();
     void emitVerifyDataForCurrentOperation(bool success);
     void emitDataSentForCurrentOperation(const QString& text, bool success);
     void emitEndDataSendingForCurrentOperation();
-    void enqueueOperation(app::workflow::Mode mode,
-                          std::optional<uint32_t> deviceAddr = std::nullopt,
-                          int uiOperationId = 0);
 
 signals:
     void verifyData(int operationId, bool success);
@@ -316,9 +315,6 @@ private:
     int autoReconnectTicksLeft = 0;
     bool exclusiveWriteWindowActive = false;
     int exclusiveWriteWindowTarget = -1;
-    int primaryReadRequestSeq = 0;
-    bool primaryReadIoIssued = false;
-    int nextUiOperationId = 1;
     bool broadcastResetInProgress = false;
     bool broadcastResetPollTimerWasActive = false;
     qint64 broadcastResetIdleDeadlineMs = 0;

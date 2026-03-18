@@ -7,7 +7,6 @@
 #include <QObject>
 #include <QDebug>
 #include <QThread>
-#include <QTimer>
 #include "device/serialport.h"
 #include "protocol/sgitemprotocol.h"
 
@@ -482,27 +481,41 @@ DeviceSnapshot DeviceBackend::CachedSnapshot(int index)
         return {};
 
     DeviceSnapshot snapshot;
+    bool shouldRefresh = false;
+    uint64_t operationToken = 0;
     {
         std::lock_guard<std::mutex> lock(snapshotMutex);
         EnsureSnapshotIndex(index);
-        snapshot = snapshots[static_cast<size_t>(index)];
+        auto& slot = snapshots[static_cast<size_t>(index)];
+        snapshot = slot.snapshot;
+
+        if (slot.snapshot.state.Busy && !slot.refreshPending)
+        {
+            slot.refreshPending = true;
+            slot.pendingRefreshToken = slot.operationToken;
+            shouldRefresh = true;
+            operationToken = slot.operationToken;
+        }
     }
 
-    // Polling logic repeatedly reads snapshots while a session is busy.
-    // Keep scheduling refreshes in that state, otherwise Busy can go stale
-    // and the workflow stalls in WaitConnect/WaitResponse forever.
-    ScheduleSnapshotRefresh(index, 1);
+    if (shouldRefresh)
+        ScheduleSnapshotRefresh(index, operationToken);
     return snapshot;
 }
 
-void DeviceBackend::MarkBusy(int index)
+uint64_t DeviceBackend::MarkBusy(int index)
 {
     if (index < 0)
-        return;
+        return 0;
 
     std::lock_guard<std::mutex> lock(snapshotMutex);
     EnsureSnapshotIndex(index);
-    snapshots[static_cast<size_t>(index)].state.Busy = true;
+    auto& slot = snapshots[static_cast<size_t>(index)];
+    slot.operationToken = nextSnapshotOperationToken++;
+    slot.pendingRefreshToken = 0;
+    slot.refreshPending = false;
+    slot.snapshot.state.Busy = true;
+    return slot.operationToken;
 }
 
 void DeviceBackend::MarkDisconnected(int index)
@@ -512,42 +525,55 @@ void DeviceBackend::MarkDisconnected(int index)
 
     std::lock_guard<std::mutex> lock(snapshotMutex);
     EnsureSnapshotIndex(index);
-    snapshots[static_cast<size_t>(index)] = DeviceSnapshot{};
+    auto& slot = snapshots[static_cast<size_t>(index)];
+    slot.snapshot = DeviceSnapshot{};
+    slot.operationToken = nextSnapshotOperationToken++;
+    slot.pendingRefreshToken = 0;
+    slot.refreshPending = false;
 }
 
-void DeviceBackend::RefreshSnapshotFromWorker(int index, int remainingAttempts)
+void DeviceBackend::RefreshSnapshotFromWorker(int index, uint64_t operationToken)
 {
     if (index < 0)
         return;
 
     auto snapshot = Impl(worker)->Snapshot(index);
-    const bool busy = snapshot.state.Busy;
 
     {
         std::lock_guard<std::mutex> lock(snapshotMutex);
         EnsureSnapshotIndex(index);
-        snapshots[static_cast<size_t>(index)] = std::move(snapshot);
-    }
-
-    if (busy && remainingAttempts > 0)
-    {
-        QTimer::singleShot(10, worker, [this, index, remainingAttempts]() {
-            RefreshSnapshotFromWorker(index, remainingAttempts - 1);
-        });
+        auto& slot = snapshots[static_cast<size_t>(index)];
+        if (slot.operationToken != operationToken)
+            return;
+        slot.snapshot = std::move(snapshot);
+        slot.pendingRefreshToken = 0;
+        slot.refreshPending = false;
     }
 }
 
-void DeviceBackend::ScheduleSnapshotRefresh(int index, int remainingAttempts)
+void DeviceBackend::ScheduleSnapshotRefresh(int index, uint64_t operationToken)
 {
     if (index < 0)
         return;
 
-    const bool invoked = QMetaObject::invokeMethod(worker, [this, index, remainingAttempts]() {
-        RefreshSnapshotFromWorker(index, remainingAttempts);
+    const bool invoked = QMetaObject::invokeMethod(worker, [this, index, operationToken]() {
+        RefreshSnapshotFromWorker(index, operationToken);
     }, Qt::QueuedConnection);
 
     if (!invoked)
+    {
+        {
+            std::lock_guard<std::mutex> lock(snapshotMutex);
+            EnsureSnapshotIndex(index);
+            auto& slot = snapshots[static_cast<size_t>(index)];
+            if (slot.pendingRefreshToken == operationToken)
+            {
+                slot.pendingRefreshToken = 0;
+                slot.refreshPending = false;
+            }
+        }
         qWarning() << "DeviceBackend::ScheduleSnapshotRefresh invoke failed";
+    }
 }
 
 template <typename F>
@@ -602,10 +628,10 @@ void DeviceBackend::InvokeAsync(std::function<void()> fn)
 
 void DeviceBackend::StartTrackedAsyncOperation(int index, std::function<void()> fn)
 {
-    MarkBusy(index);
-    InvokeAsync([this, index, call = std::move(fn)]() mutable {
+    const uint64_t operationToken = MarkBusy(index);
+    InvokeAsync([this, index, operationToken, call = std::move(fn)]() mutable {
         call();
-        RefreshSnapshotFromWorker(index);
+        RefreshSnapshotFromWorker(index, operationToken);
     });
 }
 

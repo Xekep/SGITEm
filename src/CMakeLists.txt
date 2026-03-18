@@ -167,10 +167,12 @@ set(SGITEM_APP_SOURCES
     app/features/pollingvisualsfeature.cpp
     app/features/pollingstatusfeature.cpp
     app/features/pollingsignalfeature.cpp
+    app/features/operationlaunchfeature.cpp
     app/features/rangewritefeature.cpp
     app/ui/windows/workmodetab.cpp
     app/features/devicewindows/devicewindowsfeature.cpp
     app/features/primarysettings/primarysettingsfeature.cpp
+    app/features/primarysettings/primarysettingsreadflowfeature.cpp
     workflow/workflowcontroller.cpp
     app/ui/windows/aboutwindow.cpp
     app/ui/trend/trendwindow.cpp
@@ -236,10 +238,12 @@ set(SGITEM_APP_HEADERS
     app/features/pollingvisualsfeature.h
     app/features/pollingstatusfeature.h
     app/features/pollingsignalfeature.h
+    app/features/operationlaunchfeature.h
     app/features/rangewritefeature.h
     app/ui/windows/workmodetab.h
     app/features/devicewindows/devicewindowsfeature.h
     app/features/primarysettings/primarysettingsfeature.h
+    app/features/primarysettings/primarysettingsreadflowfeature.h
     workflow/workflowcontroller.h
     workflow/workflowtypes.h
     app/ui/windows/aboutwindow.h
