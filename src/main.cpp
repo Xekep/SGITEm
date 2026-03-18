@@ -1,6 +1,8 @@
 #include "app/ui/windows/mainwindow.h"
 #include <QApplication>
 #include <QDate>
+#include <QFont>
+#include <QFontDatabase>
 #include <QLockFile>
 #include <QMessageBox>
 #include <QStandardPaths>
@@ -30,6 +32,18 @@ int main(int argc, char *argv[])
   
     QApplication a(argc, argv);
     QApplication::setStyle("fusion");
+
+    const int uiFontId = QFontDatabase::addApplicationFont(":/fonts/segoeui.ttf");
+    if (uiFontId >= 0)
+    {
+        const QStringList families = QFontDatabase::applicationFontFamilies(uiFontId);
+        if (!families.isEmpty())
+        {
+            QFont font = a.font();
+            font.setFamily(families.constFirst());
+            a.setFont(font);
+        }
+    }
 
     if(QDate::currentDate().year() < 2026)
     {

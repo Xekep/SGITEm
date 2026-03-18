@@ -12,6 +12,7 @@
 #include "domain/sgitem.h"
 #include "device/protocolinfo.h"
 #include "app/features/devicewindows/devicewindowsfeature.h"
+#include "app/features/rangewritefeature.h"
 #include "app/features/pollingsignalfeature.h"
 #include "app/features/pollingstatusfeature.h"
 #include "app/features/pollingtabsfeature.h"
@@ -28,7 +29,6 @@
 #include "app/presentation/controllers/operationqueuecontroller.h"
 #include "app/presentation/controllers/polling/pollenginecontroller.h"
 #include "app/presentation/controllers/primarysettingscoordinator.h"
-#include "app/presentation/controllers/rangeoperationdispatcher.h"
 #include "app/presentation/controllers/statusbarcoordinator.h"
 #include "app/presentation/controllers/tabflowcoordinator.h"
 #include "app/presentation/controllers/contextmenu/workmenucontroller.h"
@@ -123,7 +123,6 @@ private:
     app::presentation::controllers::OperationQueueController operationQueue;
     app::presentation::polling::PollEngineController pollEngineController;
     app::presentation::settings::PrimarySettingsCoordinator primarySettingsCoordinator;
-    app::presentation::controllers::RangeOperationDispatcher rangeOperationDispatcher;
     app::presentation::controllers::WorkMenuController workMenuController;
     app::presentation::controllers::CalibrationMenuController calibrationMenuController;
     app::presentation::controllers::HeaderDragSelectionController headerDragSelectionController;
@@ -131,6 +130,7 @@ private:
     app::presentation::controllers::TabFlowCoordinator tabFlowCoordinator;
     app::features::PollingSignalFeature pollingSignalFeature;
     app::features::PollingStatusFeature pollingStatusFeature;
+    app::features::RangeWriteFeature rangeWriteFeature;
     app::features::primarysettings::PrimarySettingsFeature primarySettingsFeature;
     app::features::PollingTabsFeature pollingTabsFeature;
     app::features::PollingVisualsFeature pollingVisualsFeature;
@@ -161,8 +161,6 @@ private:
     std::unique_ptr<app::ui::tabs::PrimarySettingsTab> primarySettingsTab_;
     std::unique_ptr<app::ui::tabs::CalibrationTab> calibrationTab_;
     std::unique_ptr<app::ui::tabs::WorkModeTab> workModeTab_;
-    QVector<int> calibrationTargetRowsInProgress;
-
     void readSettingsFile();
     void setGasMixTableItem(int type, int indexColumn, const QString& value);
     void setItemColor(QTableWidgetItem* item, QColor color);
@@ -181,19 +179,12 @@ private:
     void toggleHideExcludedRowsInTables();
     void resetTableVHeader(QTableWidget* table, bool clear = false);
     void setEnabledGasMixAllButton(int gasMix, bool enable);
-    void resetWriteCalibAllState();
-    void handleWriteTempDataMode(int addr);
-    void handleWriteCalibMode();
-    void handleWriteCalibAllMode(int addr);
     void handleSettingsTabWrite(int uiOperationId);
     void handleCalibrationTabWrite(int uiOperationId);
     QString primarySettingsValueAt(int row) const;
     void finalizePrimarySettingsRead();
     void refreshSettingsWriteAvailability();
-    bool prepareSingleDeviceWrite(bool requireExclusiveWindow);
     std::vector<numeric::fixed> gasMixValuesForSensor(int sensorType);
-    app::presentation::presenters::WriteOperationsPresenter::SingleDeviceWriteContext
-    makeSingleDeviceWriteContext();
     void handleResetDeviceMode(int baseAddr);
     void handlePollingDataSuccess(int tabIndex,
                                   int baseAddr,
@@ -205,6 +196,7 @@ private:
     void handlePollingNoReply(int baseAddr, QTableWidget* table, int index);
     void handlePollingAfterResponse(int tabIndex, int index);
     void handleRangeOperationMode(int addr);
+    app::features::RangeWriteFeature::Context makeRangeWriteContext(int addr);
     app::presentation::polling::PollRowStylePresenter::RedrawContext makePollingRowStyleContext(
         QTableWidget* table);
     void redrawPollingTableForTab(int tabIndex);
@@ -215,10 +207,6 @@ private:
     app::presentation::polling::PollEngineController::RangeContext makeInactiveRangeTickContext(bool portOpen);
     app::presentation::polling::PollEngineController::RangeContext makeActiveRangeTickContext(
         bool portOpen, int tabIndex);
-    void handleResetCalibrationMode();
-    void handleResetCountersMode();
-    void handleResetLifetimeMode();
-    void handleWaitWriteOkMode();
     void handleResetAllDevicesMode();
     void disconnectSessionForReset(int index);
     void disconnectAllSessionsForReset();

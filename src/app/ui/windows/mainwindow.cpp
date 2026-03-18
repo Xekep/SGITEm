@@ -1239,42 +1239,6 @@ void MainWindow::applySignalStatsSettings()
         excluded);
 }
 
-app::presentation::presenters::WriteOperationsPresenter::SingleDeviceWriteContext
-MainWindow::makeSingleDeviceWriteContext()
-{
-    return app::presentation::presenters::WriteOperationsPresenter::SingleDeviceWriteContext{
-        workflow,
-        workflow.deviceAddr,
-        ::ui::theme::kDefaultLife,
-        [this](int index) { return sessionStateAt(index); },
-        [](int) {},
-        [](int, const domain::PrimarySettings&) {},
-        [this](bool success) { emitVerifyDataForCurrentOperation(success); },
-        [this]() { releaseExclusiveWriteWindow(); },
-        [this](const QString& text) { pollingStatusFeature.SetOperationPending(statusBarCoordinator, text); },
-        [this]() { return isBusIdle(); }
-    };
-}
-
-bool MainWindow::prepareSingleDeviceWrite(bool requireExclusiveWindow)
-{
-    if (workflow.deviceAddr >= static_cast<uint32_t>(sgitemArr.size()))
-    {
-        emitVerifyDataForCurrentOperation(false);
-        releaseExclusiveWriteWindow();
-        workflow.resumePollingFromStart();
-        return false;
-    }
-
-    if (requireExclusiveWindow && !ensureExclusiveWriteWindow(static_cast<int>(workflow.deviceAddr)))
-    {
-        refreshActionButtonsState();
-        return false;
-    }
-
-    return true;
-}
-
 std::vector<numeric::fixed> MainWindow::gasMixValuesForSensor(int sensorType)
 {
     auto items = getTableItems<numeric::fixed>(
@@ -1486,12 +1450,6 @@ void MainWindow::tempCorrButton()
     }
 }
 
-void MainWindow::resetWriteCalibAllState()
-{
-    workflow.resetWriteCalibAllState();
-    calibrationTargetRowsInProgress.clear();
-}
-
 void MainWindow::handleResetDeviceMode(int baseAddr)
 {
     app::presentation::presenters::ResetPresenter::ResetDeviceContext context{
@@ -1560,58 +1518,6 @@ void MainWindow::handlePollingDataSuccess(int tabIndex,
     pollViewPresenter.ApplySuccess(context);
     pollingSignalFeature.UpdateCellsForRow(index, absoluteAddr, activePollDeviceCount(), excluded);
     pollingStatusFeature.SetPollingExchangeResult(statusBarCoordinator, absoluteAddr, true);
-}
-
-void MainWindow::handleResetCalibrationMode()
-{
-    if (!prepareSingleDeviceWrite(true))
-        return;
-
-    app::presentation::presenters::ResetPresenter::ResetCalibrationContext context{
-        workflow,
-        static_cast<int>(sgitemArr.size()),
-        kResetCalibrationDrainTicks,
-        [this](int index) { return sessionStateAt(index); },
-        [this](int index) { sgitemArr.at(index)->Disconnect(); },
-        [this]() { return isBusIdle(); },
-        [this](int index) { sgitemArr.at(index)->ResetCalibration(); },
-        [this](bool success) { emitVerifyDataForCurrentOperation(success); },
-        [this]() { releaseExclusiveWriteWindow(); },
-        [this]() { refreshActionButtonsState(); },
-        [this](const QString& text) { pollingStatusFeature.SetOperationPending(statusBarCoordinator, text); }
-    };
-    resetPresenter.TickResetCalibration(context);
-}
-
-void MainWindow::handleResetCountersMode()
-{
-    if (!prepareSingleDeviceWrite(true))
-        return;
-
-    auto context = makeSingleDeviceWriteContext();
-    context.resetCounters = [this](int index) { sgitemArr.at(index)->ResetCounters(); };
-    writeOperationsPresenter.TickResetCounters(context);
-}
-
-void MainWindow::handleResetLifetimeMode()
-{
-    if (!prepareSingleDeviceWrite(true))
-        return;
-
-    auto context = makeSingleDeviceWriteContext();
-    context.setPrimarySettings = [this](int index, const domain::PrimarySettings& settings) {
-        sgitemArr.at(index)->SetPrimarySettings(settings);
-    };
-    writeOperationsPresenter.TickResetLifetime(context);
-}
-
-void MainWindow::handleWaitWriteOkMode()
-{
-    if (!prepareSingleDeviceWrite(false))
-        return;
-
-    auto context = makeSingleDeviceWriteContext();
-    writeOperationsPresenter.TickWaitWriteOk(context);
 }
 
 void MainWindow::handleResetAllDevicesMode()
@@ -1739,96 +1645,64 @@ void MainWindow::redrawAllPollingTables()
     redrawPollingRows(ui->calibrationTableWidget);
 }
 
-void MainWindow::handleRangeOperationMode(int addr)
+app::features::RangeWriteFeature::Context MainWindow::makeRangeWriteContext(int addr)
 {
-    app::presentation::controllers::RangeOperationDispatcher::Context context{};
+    app::features::RangeWriteFeature::Context context{};
     context.mode = workflow.currentMode;
     context.addr = addr;
+    context.workflow = &workflow;
+    context.excluded = &excluded;
+    context.deviceCount = static_cast<int>(sgitemArr.size());
+    context.activePollDeviceCount = activePollDeviceCount();
+    context.currentGasMix = currentGasMix;
+    context.orgId = static_cast<uint>(activate.GetOrgID());
+    context.tempValue = ui->TempSpinBox->value();
+    context.defaultLife = ::ui::theme::kDefaultLife;
+    context.resetCalibrationDrainTicks = kResetCalibrationDrainTicks;
+    context.refreshActionButtonsState = [this]() { refreshActionButtonsState(); };
+    context.ensureExclusiveWriteWindow = [this](int index) { return ensureExclusiveWriteWindow(index); };
+    context.getState = [this](int index) { return sessionStateAt(index); };
+    context.getGasType = [this](int index) { return sgitemArr.at(index)->GetGasType(); };
+    context.connectDevice = [this](int index, int absoluteAddr) { sessionConnectAt(index, absoluteAddr); };
+    context.requestData = [this](int index) { sessionRequestDataAt(index); };
+    context.getResult = [this](int index) { return sessionResultAt(index); };
+    context.setTempCorr = [this](int index, int8_t temp) { sgitemArr.at(index)->SetTempCorr(temp); };
+    context.gasMixValuesForSensor = [this](int sensorType) { return gasMixValuesForSensor(sensorType); };
+    context.setGasMix1 = [this](int index, numeric::fixed value, uint orgId) {
+        sgitemArr.at(index)->SetGasMixSettings1(value, orgId);
+    };
+    context.setGasMix2 = [this](int index, numeric::fixed value, uint orgId) {
+        sgitemArr.at(index)->SetGasMixSettings2(value, orgId);
+    };
+    context.setGasMix3 = [this](int index, numeric::fixed value, uint orgId) {
+        sgitemArr.at(index)->SetGasMixSettings3(value, orgId);
+    };
+    context.resetCounters = [this](int index) { sgitemArr.at(index)->ResetCounters(); };
+    context.setPrimarySettings = [this](int index, const domain::PrimarySettings& settings) {
+        sgitemArr.at(index)->SetPrimarySettings(settings);
+    };
+    context.disconnectSession = [this](int index) { sgitemArr.at(index)->Disconnect(); };
+    context.resetCalibration = [this](int index) { sgitemArr.at(index)->ResetCalibration(); };
+    context.isBusIdle = [this]() { return isBusIdle(); };
+    context.verifyData = [this](bool success) { emitVerifyDataForCurrentOperation(success); };
+    context.releaseExclusiveWriteWindow = [this]() { releaseExclusiveWriteWindow(); };
+    context.refreshActionButtons = [this]() { refreshActionButtonsState(); };
+    context.onDataSent = [this](const QString& text, bool success) {
+        emitDataSentForCurrentOperation(text, success);
+    };
+    context.onEndSending = [this]() { emitEndDataSendingForCurrentOperation(); };
+    context.setPendingStatus = [this](const QString& text) {
+        pollingStatusFeature.SetOperationPending(statusBarCoordinator, text);
+    };
     context.onResetDevice = [this](int baseAddr) { handleResetDeviceMode(baseAddr); };
-    context.onWriteTempData = [this](int baseAddr) { handleWriteTempDataMode(baseAddr); };
-    context.onResetCalibration = [this]() { handleResetCalibrationMode(); };
-    context.onResetCounters = [this]() { handleResetCountersMode(); };
-    context.onResetLifetime = [this]() { handleResetLifetimeMode(); };
-    context.onWaitWriteOk = [this]() { handleWaitWriteOkMode(); };
-    context.onWriteCalib = [this]() { handleWriteCalibMode(); };
-    context.onWriteCalibAll = [this, addr]() { handleWriteCalibAllMode(addr); };
     context.onResetAllDevices = [this]() { handleResetAllDevicesMode(); };
-    rangeOperationDispatcher.Dispatch(context);
+    return context;
 }
 
-void MainWindow::handleWriteTempDataMode(int addr)
+void MainWindow::handleRangeOperationMode(int addr)
 {
-    app::presentation::presenters::WriteOperationsPresenter::TempWriteContext context{
-        workflow,
-        excluded,
-        activePollDeviceCount(),
-        addr,
-        ui->TempSpinBox->value(),
-        [this](int index) { return sessionStateAt(index).Connected; },
-        [this](int index) { return sgitemArr.at(index)->GetGasType(); },
-        [this](int index, int absoluteAddr) { sessionConnectAt(index, absoluteAddr); },
-        [this](int index) { return sessionStateAt(index); },
-        [this](int index) { sessionRequestDataAt(index); },
-        [this](int index) { return sessionResultAt(index); },
-        [this](int index, int8_t temp) { sgitemArr.at(index)->SetTempCorr(temp); },
-        [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
-        [this]() { emitEndDataSendingForCurrentOperation(); }
-    };
-    writeOperationsPresenter.TickTempWrite(context);
-}
-
-void MainWindow::handleWriteCalibMode()
-{
-    if (!ensureExclusiveWriteWindow(static_cast<int>(workflow.deviceAddr)))
-    {
-        refreshActionButtonsState();
-        return;
-    }
-
-    app::presentation::presenters::CalibrationWritePresenter::SingleCalibrationContext context{
-        workflow,
-        pollBaseAddressCurrent,
-        currentGasMix,
-        static_cast<uint>(activate.GetOrgID()),
-        [this](int index) { return sessionStateAt(index); },
-        [this](int index, int absoluteAddr) { sessionConnectAt(index, absoluteAddr); },
-        [this](int index) { sessionRequestDataAt(index); },
-        [this](int index) { return sessionResultAt(index); },
-        [this](int sensorType) { return gasMixValuesForSensor(sensorType); },
-        [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings1(value, orgId); },
-        [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings2(value, orgId); },
-        [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings3(value, orgId); },
-        [this](bool success) { emitVerifyDataForCurrentOperation(success); }
-    };
-    calibrationWritePresenter.TickSingle(context);
-    if (workflow.currentMode == app::workflow::Mode::SendRequestData)
-        releaseExclusiveWriteWindow();
-}
-
-void MainWindow::handleWriteCalibAllMode(int addr)
-{
-    app::presentation::presenters::CalibrationWritePresenter::BatchCalibrationContext context{
-        workflow,
-        excluded,
-        calibrationTargetRowsInProgress,
-        activePollDeviceCount(),
-        addr,
-        currentGasMix,
-        static_cast<uint>(activate.GetOrgID()),
-        [this](int index) { return sessionStateAt(index); },
-        [this](int index, int absoluteAddr) { sessionConnectAt(index, absoluteAddr); },
-        [this](int index) { sessionRequestDataAt(index); },
-        [this](int index) { return sessionResultAt(index); },
-        [this](int sensorType) { return gasMixValuesForSensor(sensorType); },
-        [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings1(value, orgId); },
-        [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings2(value, orgId); },
-        [this](int index, numeric::fixed value, uint orgId) { sgitemArr.at(index)->SetGasMixSettings3(value, orgId); },
-        [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
-        [this]() { emitEndDataSendingForCurrentOperation(); }
-    };
-    calibrationWritePresenter.TickBatch(context);
-    if (workflow.currentMode == app::workflow::Mode::SendRequestData)
-        resetWriteCalibAllState();
+    auto context = makeRangeWriteContext(addr);
+    rangeWriteFeature.Tick(context, writeOperationsPresenter, calibrationWritePresenter, resetPresenter);
 }
 
 void MainWindow::togglePollRow(int row)
@@ -2017,12 +1891,12 @@ void MainWindow::calibrateAll()
 
     const bool useSelectedRowsMode = selectedRowsRaw.size() > 1;
     QVector<int> targetRows;
-    calibrationTargetRowsInProgress.clear();
+    rangeWriteFeature.CalibrationTargetRows().clear();
     int progressTotal = 0;
     if (useSelectedRowsMode)
     {
         targetRows = selectedRowsEligible;
-        calibrationTargetRowsInProgress = targetRows;
+        rangeWriteFeature.CalibrationTargetRows() = targetRows;
         progressTotal = targetRows.count();
     }
     else
@@ -2043,7 +1917,7 @@ void MainWindow::calibrateAll()
     const int operationId = allocateUiOperationId();
     progresswindow* _loading = new progresswindow(trMain("Градуировка датчиков"), progressTotal, operationId, this);
     _loading->show();
-    workflow.resetWriteCalibAllState();
+    rangeWriteFeature.ResetBatchState(workflow);
     enqueueOperation(app::workflow::Mode::WriteCalibAll, std::nullopt, operationId);
 }
 
@@ -2785,7 +2659,7 @@ void MainWindow::startButton()
         broadcastResetActiveDeviceCount = 0;
         operationQueue.Clear();
         autoReconnectTicksLeft = 0;
-        resetWriteCalibAllState();
+        rangeWriteFeature.ResetBatchState(workflow);
         ui->actionStart->setToolTip(trMain("Запустить"));
         for (auto& sgitem : sgitemArr)
             sgitem->CloseProtocol();

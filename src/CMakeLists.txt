@@ -111,6 +111,7 @@ set(SGITEM_SOURCES
     app/features/pollingvisualsfeature.cpp
     app/features/pollingstatusfeature.cpp
     app/features/pollingsignalfeature.cpp
+    app/features/rangewritefeature.cpp
     app/ui/windows/workmodetab.cpp
     app/features/devicewindows/devicewindowsfeature.cpp
     app/features/primarysettings/primarysettingsfeature.cpp
@@ -145,7 +146,6 @@ set(SGITEM_SOURCES
     app/presentation/controllers/operationqueuecontroller.cpp
     app/presentation/controllers/polling/pollenginecontroller.cpp
     app/presentation/controllers/primarysettingscontroller.cpp
-    app/presentation/controllers/rangeoperationdispatcher.cpp
     app/presentation/controllers/tabflowcoordinator.cpp
     app/presentation/presenters/settings/settingspresenter.cpp
     app/presentation/presenters/polling/pollpresenter.cpp
@@ -197,6 +197,7 @@ set(SGITEM_HEADERS
     app/features/pollingvisualsfeature.h
     app/features/pollingstatusfeature.h
     app/features/pollingsignalfeature.h
+    app/features/rangewritefeature.h
     app/ui/windows/workmodetab.h
     app/features/devicewindows/devicewindowsfeature.h
     app/features/primarysettings/primarysettingsfeature.h
@@ -241,7 +242,6 @@ set(SGITEM_HEADERS
     app/presentation/controllers/operationqueuecontroller.h
     app/presentation/controllers/polling/pollenginecontroller.h
     app/presentation/controllers/primarysettingscontroller.h
-    app/presentation/controllers/rangeoperationdispatcher.h
     app/presentation/controllers/tabflowcoordinator.h
     app/presentation/presenters/settings/settingspresenter.h
     app/presentation/presenters/polling/pollpresenter.h
