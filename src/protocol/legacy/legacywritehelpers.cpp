@@ -31,11 +31,11 @@ void setF32LE(QByteArray& payload, int offset, float value)
     std::memcpy(payload.data() + offset, &le, sizeof(le));
 }
 
-uint8_t ToLegacyTypeByte(const domain::SgitemData::_Type& type)
+uint8_t ToLegacyTypeByte(uint8_t sensorType, uint8_t deviceClass)
 {
     uint8_t result = 0;
-    result |= static_cast<uint8_t>(type.SensorType & 0x3);
-    result |= static_cast<uint8_t>((type.DeviceClass & 0x3) << 4);
+    result |= static_cast<uint8_t>(sensorType & 0x3);
+    result |= static_cast<uint8_t>((deviceClass & 0x3) << 4);
     return result;
 }
 } // namespace
@@ -98,7 +98,7 @@ QByteArray BuildPayload(const QByteArray& rawPayload,
     setU16LE(payload, 78, data.Snum);
     const uint8_t netAddr = forcedNetAddr.has_value() ? *forcedNetAddr : data.Nnum;
     setU8(payload, 80, netAddr);
-    setU8(payload, 82, ToLegacyTypeByte(data.Type));
+    setU8(payload, 82, ToLegacyTypeByte(data.Type.SensorType, data.Type.DeviceClass));
     setU8(payload, 83, data.Valv ? 1 : 0);
     return payload;
 }

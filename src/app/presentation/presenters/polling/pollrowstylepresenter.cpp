@@ -1,10 +1,10 @@
-#include "app/presentation/presenters/polling/pollrowstylepresenter.h"
+﻿#include "app/presentation/presenters/polling/pollrowstylepresenter.h"
 
 #include <QBrush>
 
 #include "app/ui/theme.h"
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 namespace
 {
@@ -99,4 +99,6 @@ void PollRowStylePresenter::RedrawRows(const RedrawContext& context) const
     }
     context.table->blockSignals(false);
 }
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
+
+

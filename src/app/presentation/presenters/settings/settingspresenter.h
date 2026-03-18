@@ -1,13 +1,14 @@
 ﻿#ifndef APP_UI_PRESENTERS_SETTINGS_SETTINGSPRESENTER_H
 #define APP_UI_PRESENTERS_SETTINGS_SETTINGSPRESENTER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include <QString>
 #include "workflow/workflowcontroller.h"
 #include "domain/sgitem.h"
 #include "device/devicesession.h"
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 class SettingsPresenter
 {
@@ -36,6 +37,9 @@ public:
 private:
     static bool IsSettingsMode(app::workflow::Mode mode);
 };
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
 
 #endif // APP_UI_PRESENTERS_SETTINGS_SETTINGSPRESENTER_H
+
+
+

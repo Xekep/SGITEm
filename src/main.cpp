@@ -1,5 +1,8 @@
 #include "app/ui/windows/mainwindow.h"
+#include <QApplication>
+#include <QDate>
 #include <QLockFile>
+#include <QMessageBox>
 #include <QStandardPaths>
 
 int main(int argc, char *argv[])

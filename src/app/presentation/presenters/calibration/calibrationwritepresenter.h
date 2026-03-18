@@ -1,6 +1,7 @@
-#ifndef APP_UI_PRESENTERS_CALIBRATIONWRITEPRESENTER_H
+﻿#ifndef APP_UI_PRESENTERS_CALIBRATIONWRITEPRESENTER_H
 #define APP_UI_PRESENTERS_CALIBRATIONWRITEPRESENTER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include <memory>
 #include <vector>
@@ -10,10 +11,10 @@
 
 #include "workflow/workflowcontroller.h"
 #include "domain/sgitem.h"
-#include "domain/sgitemdata.h"
+#include "protocol/model/sgitempayload.h"
 #include "domain/fixed.h"
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 class CalibrationWritePresenter
 {
@@ -61,6 +62,10 @@ public:
     void TickSingle(SingleCalibrationContext& context) const;
     void TickBatch(BatchCalibrationContext& context) const;
 };
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
 
 #endif // APP_UI_PRESENTERS_CALIBRATIONWRITEPRESENTER_H
+
+
+
+

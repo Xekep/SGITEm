@@ -1,13 +1,14 @@
-#ifndef APP_UI_CONTROLLERS_PRIMARYSETTINGSCONTROLLER_H
+﻿#ifndef APP_UI_CONTROLLERS_PRIMARYSETTINGSCONTROLLER_H
 #define APP_UI_CONTROLLERS_PRIMARYSETTINGSCONTROLLER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <optional>
 
 #include "app/presentation/presenters/settings/settingsreadpresenter.h"
 #include "app/presentation/presenters/settings/settingswritepresenter.h"
 #include "device/devicesession.h"
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 class PrimarySettingsController
 {
@@ -30,6 +31,9 @@ public:
     std::optional<app::ui::presenters::SettingsWritePresenter::Result>
     BuildSettingsWriteResult(const SettingsWriteContext& context) const;
 };
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
 
 #endif // APP_UI_CONTROLLERS_PRIMARYSETTINGSCONTROLLER_H
+
+
+

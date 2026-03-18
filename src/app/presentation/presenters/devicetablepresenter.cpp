@@ -6,9 +6,9 @@
 #include "app/core/calibrationstatuschecker.h"
 #include "app/presentation/presenters/tablerowstatepresenter.h"
 #include "app/ui/theme.h"
-#include "domain/sgitemdata.h"
+#include "protocol/model/sgitempayload.h"
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 namespace
 {
@@ -106,5 +106,8 @@ void DeviceTablePresenter::ApplyPollingNoReply(QTableWidget* table, int row, int
 
     app::ui::presenters::TableRowStatePresenter::SetRowColor(table, row, ::ui::theme::kNoReply);
 }
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
+
+
+
 

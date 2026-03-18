@@ -1,8 +1,8 @@
-#ifndef APP_UI_SERVICES_TEMPCOMPCHARTSERVICE_H
+﻿#ifndef APP_UI_SERVICES_TEMPCOMPCHARTSERVICE_H
 #define APP_UI_SERVICES_TEMPCOMPCHARTSERVICE_H
 
 #include "device/devicesession.h"
-#include "domain/sgitemdata.h"
+#include "protocol/model/sgitempayload.h"
 
 #include <unordered_map>
 
@@ -57,3 +57,4 @@ private:
 } // namespace app::ui::services
 
 #endif // APP_UI_SERVICES_TEMPCOMPCHARTSERVICE_H
+

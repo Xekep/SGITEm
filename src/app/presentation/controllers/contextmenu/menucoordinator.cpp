@@ -1,8 +1,8 @@
-#include "app/presentation/controllers/contextmenu/menucoordinator.h"
+﻿#include "app/presentation/controllers/contextmenu/menucoordinator.h"
 
 #include "app/presentation/presenters/devicecontextmenupresenter.h"
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 void MenuCoordinator::HandleWork(const WorkContext& context, QWidget* parent) const
 {
@@ -90,4 +90,6 @@ bool MenuCoordinator::shouldShowCalibrateByPgs(const CalibrationContext& context
 {
     return !(context.sensorType == context.coSensorTypeFlag && context.currentGasMix == context.gasMix3Value);
 }
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
+
+

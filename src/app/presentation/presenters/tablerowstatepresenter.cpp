@@ -5,7 +5,7 @@
 
 #include "app/ui/theme.h"
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 void TableRowStatePresenter::ClearRow(QTableWidget* table, int row)
 {
@@ -72,6 +72,8 @@ void TableRowStatePresenter::RedrawRows(QTableWidget* table,
     }
     table->blockSignals(false);
 }
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
+
+
 
 

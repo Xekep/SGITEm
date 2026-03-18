@@ -1,14 +1,12 @@
-#ifndef APP_UI_PRESENTERS_DEVICETABLEPRESENTER_H
+﻿#ifndef APP_UI_PRESENTERS_DEVICETABLEPRESENTER_H
 #define APP_UI_PRESENTERS_DEVICETABLEPRESENTER_H
+
+#include "app/presentation/namespacealiases.h"
+#include "protocol/model/sgitempayload.h"
 
 class QTableWidget;
 
-namespace domain
-{
-struct SgitemData;
-}
-
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 class DeviceTablePresenter
 {
@@ -23,6 +21,9 @@ public:
 
     static void ApplyPollingNoReply(QTableWidget* table, int row, int absoluteAddr);
 };
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
 
 #endif // APP_UI_PRESENTERS_DEVICETABLEPRESENTER_H
+
+
+

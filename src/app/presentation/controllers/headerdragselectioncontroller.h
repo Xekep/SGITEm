@@ -1,13 +1,14 @@
-#ifndef APP_UI_CONTROLLERS_HEADERDRAGSELECTIONCONTROLLER_H
+﻿#ifndef APP_UI_CONTROLLERS_HEADERDRAGSELECTIONCONTROLLER_H
 #define APP_UI_CONTROLLERS_HEADERDRAGSELECTIONCONTROLLER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <functional>
 
 class QObject;
 class QEvent;
 class QHeaderView;
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 class HeaderDragSelectionController
 {
@@ -31,6 +32,9 @@ private:
     QHeaderView* activeHeaderForDrag = nullptr;
     bool dragExcludeRange = true;
 };
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
 
 #endif // APP_UI_CONTROLLERS_HEADERDRAGSELECTIONCONTROLLER_H
+
+
+

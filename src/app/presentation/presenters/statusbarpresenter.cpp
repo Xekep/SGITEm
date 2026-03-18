@@ -3,7 +3,7 @@
 #include <QFont>
 #include <QLabel>
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 void StatusBarPresenter::Bind(QLabel* queryLabel, QLabel* responseLabel)
 {
@@ -63,4 +63,6 @@ void StatusBarPresenter::ClearAll() const
         responseStatus->setStyleSheet(QString());
     }
 }
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
+
+

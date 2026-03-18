@@ -1,10 +1,10 @@
 ﻿#include "app/presentation/presenters/settings/settingspresenter.h"
 
-#include "domain/sgitemdata.h"
+#include "protocol/model/sgitempayload.h"
 
 #include <QCoreApplication>
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 namespace
 {
@@ -246,4 +246,7 @@ void SettingsPresenter::Tick(Context& context) const
         context.setResponseNA();
     }
 }
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
+
+
+

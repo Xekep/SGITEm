@@ -1,6 +1,6 @@
 ﻿#include "app/presentation/presenters/operationqueuepresenter.h"
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 bool OperationQueuePresenter::TryStart(Context& context) const
 {
@@ -56,5 +56,7 @@ bool OperationQueuePresenter::TryStart(Context& context) const
     context.workflow.currentMode = request.mode;
     return true;
 }
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
+
+
 

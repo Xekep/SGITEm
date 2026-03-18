@@ -1,11 +1,11 @@
-#ifndef PROTOCOLHANDLER_H
+﻿#ifndef PROTOCOLHANDLER_H
 #define PROTOCOLHANDLER_H
 
 #include <memory>
 #include <QByteArray>
 #include <vector>
 #include "device/protocolinfo.h"
-#include "domain/sgitemdata.h"
+#include "protocol/model/sgitempayload.h"
 #include "protocol/protocolcodec.h"
 
 namespace protocol
@@ -70,3 +70,4 @@ std::unique_ptr<IProtocolHandler> CreateLegacyProtocolHandler(LegacyProtocol& le
 } // namespace protocol
 
 #endif // PROTOCOLHANDLER_H
+

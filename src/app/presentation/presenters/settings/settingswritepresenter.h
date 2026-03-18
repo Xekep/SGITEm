@@ -1,13 +1,14 @@
-#ifndef APP_UI_PRESENTERS_SETTINGS_SETTINGSWRITEPRESENTER_H
+﻿#ifndef APP_UI_PRESENTERS_SETTINGS_SETTINGSWRITEPRESENTER_H
 #define APP_UI_PRESENTERS_SETTINGS_SETTINGSWRITEPRESENTER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <functional>
 
 #include <QString>
 
 #include "domain/sgitem.h"
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 class SettingsWritePresenter
 {
@@ -59,6 +60,9 @@ public:
 
     static Result Build(const Context& context);
 };
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
 
 #endif // APP_UI_PRESENTERS_SETTINGS_SETTINGSWRITEPRESENTER_H
+
+
+

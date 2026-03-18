@@ -1,13 +1,14 @@
-#ifndef APP_UI_PRESENTERS_RESETPRESENTER_H
+﻿#ifndef APP_UI_PRESENTERS_RESETPRESENTER_H
 #define APP_UI_PRESENTERS_RESETPRESENTER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include <QString>
 
 #include "workflow/workflowcontroller.h"
 #include "domain/sgitem.h"
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 class ResetPresenter
 {
@@ -45,6 +46,9 @@ public:
     void TickResetDevice(ResetDeviceContext& context) const;
     void TickResetCalibration(ResetCalibrationContext& context) const;
 };
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
 
 #endif // APP_UI_PRESENTERS_RESETPRESENTER_H
+
+
+

@@ -2,7 +2,7 @@
 
 #include <QCoreApplication>
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 void ResetPresenter::TickResetDevice(ResetDeviceContext& context) const
 {
@@ -113,5 +113,7 @@ void ResetPresenter::TickResetCalibration(ResetCalibrationContext& context) cons
         context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
     }
 }
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
+
+
 

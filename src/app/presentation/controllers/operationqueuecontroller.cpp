@@ -1,6 +1,6 @@
 ﻿#include "app/presentation/controllers/operationqueuecontroller.h"
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 void OperationQueueController::Enqueue(const OperationRequest& request)
 {
@@ -35,5 +35,7 @@ void OperationQueueController::Clear()
 {
     queue.clear();
 }
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
+
+
 

@@ -1,21 +1,18 @@
-#ifndef APP_UI_PRESENTERS_SETTINGS_SETTINGSREADPRESENTER_H
+﻿#ifndef APP_UI_PRESENTERS_SETTINGS_SETTINGSREADPRESENTER_H
 #define APP_UI_PRESENTERS_SETTINGS_SETTINGSREADPRESENTER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <optional>
 #include <QString>
 #include <QVector>
-
-namespace domain
-{
-struct SgitemData;
-}
+#include "protocol/model/sgitempayload.h"
 
 namespace device
 {
 struct DeviceCapabilities;
 }
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 class SettingsReadPresenter
 {
@@ -75,6 +72,9 @@ public:
                                   const domain::SgitemData& data,
                                   const device::DeviceCapabilities& caps);
 };
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
 
 #endif // APP_UI_PRESENTERS_SETTINGS_SETTINGSREADPRESENTER_H
+
+
+

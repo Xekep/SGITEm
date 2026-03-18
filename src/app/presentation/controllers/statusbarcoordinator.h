@@ -1,13 +1,14 @@
-#ifndef APP_UI_CONTROLLERS_STATUSBARCOORDINATOR_H
+﻿#ifndef APP_UI_CONTROLLERS_STATUSBARCOORDINATOR_H
 #define APP_UI_CONTROLLERS_STATUSBARCOORDINATOR_H
 
+#include "app/presentation/namespacealiases.h"
 #include <QString>
 
 class QLabel;
 
 #include "app/presentation/presenters/statusbarpresenter.h"
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 class StatusBarCoordinator
 {
@@ -29,6 +30,9 @@ private:
     QLabel* portLabel = nullptr;
     app::ui::presenters::StatusBarPresenter presenter;
 };
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
 
 #endif // APP_UI_CONTROLLERS_STATUSBARCOORDINATOR_H
+
+
+

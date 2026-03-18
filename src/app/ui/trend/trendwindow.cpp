@@ -26,7 +26,7 @@
 #include <limits>
 #include <optional>
 
-#include "domain/sgitemdata.h"
+#include "protocol/model/sgitempayload.h"
 #include "app/ui/services/trendcsvexporter.h"
 
 namespace app::ui::trend
@@ -1743,6 +1743,7 @@ QVector<TrendEventPoint> TrendWindow::DetectEvents(uint16_t currentFlags, const 
 }
 
 } // namespace app::ui::trend
+
 
 
 

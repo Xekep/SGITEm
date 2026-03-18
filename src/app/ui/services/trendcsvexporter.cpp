@@ -5,7 +5,7 @@
 #include <QStringConverter>
 #include <QTextStream>
 
-#include "domain/sgitemdata.h"
+#include "protocol/model/sgitempayload.h"
 
 namespace app::ui::services
 {
@@ -58,3 +58,4 @@ bool TrendCsvExporter::Export(const QVector<app::ui::trend::TrendSample>& sample
     return out.status() == QTextStream::Ok;
 }
 } // namespace app::ui::services
+

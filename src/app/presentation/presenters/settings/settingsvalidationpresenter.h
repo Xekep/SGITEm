@@ -1,12 +1,13 @@
-#ifndef APP_UI_PRESENTERS_SETTINGS_SETTINGSVALIDATIONPRESENTER_H
+﻿#ifndef APP_UI_PRESENTERS_SETTINGS_SETTINGSVALIDATIONPRESENTER_H
 #define APP_UI_PRESENTERS_SETTINGS_SETTINGSVALIDATIONPRESENTER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <functional>
 
 #include <QColor>
 #include <QString>
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 class SettingsValidationPresenter
 {
@@ -57,6 +58,9 @@ public:
 
     static Result Evaluate(const Context& context);
 };
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
 
 #endif // APP_UI_PRESENTERS_SETTINGS_SETTINGSVALIDATIONPRESENTER_H
+
+
+

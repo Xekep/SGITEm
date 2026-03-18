@@ -1,9 +1,9 @@
-#ifndef PROTOCOLCODEC_H
+﻿#ifndef PROTOCOLCODEC_H
 #define PROTOCOLCODEC_H
 
 #include <QByteArray>
 #include <QString>
-#include "domain/sgitemdata.h"
+#include "protocol/model/sgitempayload.h"
 
 namespace protocol
 {
@@ -28,5 +28,6 @@ public:
 } // namespace protocol
 
 #endif // PROTOCOLCODEC_H
+
 
 

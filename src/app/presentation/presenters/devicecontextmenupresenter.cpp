@@ -7,7 +7,7 @@
 #include <QTableWidget>
 #include <QWidget>
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 std::optional<DeviceContextMenuPresenter::WorkAction> DeviceContextMenuPresenter::ShowWorkMenu(
     QWidget* parent,
@@ -78,5 +78,7 @@ std::optional<DeviceContextMenuPresenter::CalibrationAction> DeviceContextMenuPr
         return CalibrationAction::ResetDevice;
     return std::nullopt;
 }
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
+
+
 

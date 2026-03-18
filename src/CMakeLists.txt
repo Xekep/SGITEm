@@ -193,6 +193,7 @@ set(SGITEM_HEADERS
     workflow/workflowtypes.h
     device/port.h
     domain/sgitemdata.h
+    protocol/model/sgitempayload.h
     protocol/sgitemprotocol.h
     protocol/modern/modbusencrypt.h
     protocol/modern/crc16.h

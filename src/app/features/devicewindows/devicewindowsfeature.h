@@ -7,13 +7,9 @@
 #include <QString>
 
 #include "app/presentation/controllers/devicewindowscontroller.h"
+#include "protocol/model/sgitempayload.h"
 
 class QTableWidget;
-
-namespace domain
-{
-struct SgitemData;
-}
 
 namespace device
 {

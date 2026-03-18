@@ -1,12 +1,13 @@
-#ifndef APP_UI_CONTROLLERS_CONTEXTMENU_MENUCOORDINATOR_H
+﻿#ifndef APP_UI_CONTROLLERS_CONTEXTMENU_MENUCOORDINATOR_H
 #define APP_UI_CONTROLLERS_CONTEXTMENU_MENUCOORDINATOR_H
 
+#include "app/presentation/namespacealiases.h"
 #include <functional>
 
 #include <QPoint>
 #include <QTableWidget>
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 class MenuCoordinator
 {
@@ -52,6 +53,9 @@ private:
     int resolvePgsNumber(const CalibrationContext& context) const;
     bool shouldShowCalibrateByPgs(const CalibrationContext& context) const;
 };
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
 
 #endif // APP_UI_CONTROLLERS_CONTEXTMENU_MENUCOORDINATOR_H
+
+
+

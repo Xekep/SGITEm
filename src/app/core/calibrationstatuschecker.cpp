@@ -1,8 +1,8 @@
-#include "app/core/calibrationstatuschecker.h"
+﻿#include "app/core/calibrationstatuschecker.h"
 
 #include <cmath>
 
-#include "domain/sgitemdata.h"
+#include "protocol/model/sgitempayload.h"
 
 namespace app::core
 {
@@ -72,3 +72,4 @@ bool CalibrationStatusChecker::IsCalibrationValid(const domain::SgitemData& data
     return true;
 }
 } // namespace app::core
+

@@ -1,11 +1,12 @@
-#ifndef APP_UI_PRESENTERS_SETTINGS_SETTINGSTEMPCOMPPRESENTER_H
+﻿#ifndef APP_UI_PRESENTERS_SETTINGS_SETTINGSTEMPCOMPPRESENTER_H
 #define APP_UI_PRESENTERS_SETTINGS_SETTINGSTEMPCOMPPRESENTER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include <QString>
 #include <QVector>
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 class SettingsTempCompPresenter
 {
@@ -34,6 +35,9 @@ public:
 
     static Result Evaluate(const Context& context);
 };
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
 
 #endif // APP_UI_PRESENTERS_SETTINGS_SETTINGSTEMPCOMPPRESENTER_H
+
+
+

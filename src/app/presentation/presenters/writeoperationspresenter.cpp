@@ -2,7 +2,7 @@
 
 #include <QCoreApplication>
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 namespace
 {
@@ -233,7 +233,9 @@ void WriteOperationsPresenter::TickWaitWriteOk(SingleDeviceWriteContext& context
     context.releaseExclusiveWriteWindow();
     context.workflow.resumePollingFromStart();
 }
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
+
+
 
 
 

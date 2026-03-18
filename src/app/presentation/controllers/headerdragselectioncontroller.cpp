@@ -1,4 +1,4 @@
-#include "app/presentation/controllers/headerdragselectioncontroller.h"
+﻿#include "app/presentation/controllers/headerdragselectioncontroller.h"
 
 #include <algorithm>
 
@@ -7,7 +7,7 @@
 #include <QMouseEvent>
 #include <QObject>
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 bool HeaderDragSelectionController::HandleEvent(QObject* watched, QEvent* event, const Context& context)
 {
@@ -89,4 +89,6 @@ bool HeaderDragSelectionController::ConsumeSuppressNextClick()
     suppressNextHeaderClick = false;
     return true;
 }
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
+
+

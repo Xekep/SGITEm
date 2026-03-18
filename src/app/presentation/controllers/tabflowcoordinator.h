@@ -1,12 +1,13 @@
-#ifndef APP_UI_CONTROLLERS_TABFLOWCOORDINATOR_H
+﻿#ifndef APP_UI_CONTROLLERS_TABFLOWCOORDINATOR_H
 #define APP_UI_CONTROLLERS_TABFLOWCOORDINATOR_H
 
+#include "app/presentation/namespacealiases.h"
 #include <functional>
 
 #include <QTableWidget>
 #include <QVector>
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 class TabFlowCoordinator
 {
@@ -34,6 +35,9 @@ public:
 
     void HandleTabChanged(Context& context) const;
 };
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
 
 #endif // APP_UI_CONTROLLERS_TABFLOWCOORDINATOR_H
+
+
+

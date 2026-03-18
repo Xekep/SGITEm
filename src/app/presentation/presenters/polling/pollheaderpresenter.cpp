@@ -1,8 +1,8 @@
-#include "app/presentation/presenters/polling/pollheaderpresenter.h"
+﻿#include "app/presentation/presenters/polling/pollheaderpresenter.h"
 
 #include <QBrush>
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 void PollHeaderPresenter::Apply(QTableWidget* table,
                                             QItemSelectionModel* selectionModel,
@@ -44,4 +44,6 @@ void PollHeaderPresenter::Apply(QTableWidget* table,
         }
     }
 }
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
+
+

@@ -1,8 +1,8 @@
-#include "app/presentation/controllers/statusbarcoordinator.h"
+﻿#include "app/presentation/controllers/statusbarcoordinator.h"
 
 #include <QLabel>
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 void StatusBarCoordinator::Bind(QLabel* query, QLabel* response, QLabel* port)
 {
@@ -59,4 +59,6 @@ void StatusBarCoordinator::ClearAll()
 {
     presenter.ClearAll();
 }
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
+
+

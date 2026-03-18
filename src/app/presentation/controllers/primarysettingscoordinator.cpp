@@ -1,6 +1,6 @@
-#include "app/presentation/controllers/primarysettingscoordinator.h"
+﻿#include "app/presentation/controllers/primarysettingscoordinator.h"
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 bool PrimarySettingsCoordinator::HandleWrite(const WriteContext& context) const
 {
@@ -56,4 +56,6 @@ void PrimarySettingsCoordinator::FinalizeRead(const FinalizeReadContext& context
     if (context.refreshWriteAvailability)
         context.refreshWriteAvailability();
 }
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
+
+

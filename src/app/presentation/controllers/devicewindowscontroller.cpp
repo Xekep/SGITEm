@@ -1,4 +1,4 @@
-#include "app/presentation/controllers/devicewindowscontroller.h"
+﻿#include "app/presentation/controllers/devicewindowscontroller.h"
 
 #include <QObject>
 #include <QWidget>
@@ -6,7 +6,7 @@
 #include "app/ui/systeminfo/systeminfowindow.h"
 #include "app/ui/trend/trendwindow.h"
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 namespace
 {
@@ -96,4 +96,6 @@ void DeviceWindowsController::CloseAll()
     }
     systemInfoWindows_.clear();
 }
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
+
+

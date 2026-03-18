@@ -1,11 +1,12 @@
-#ifndef APP_UI_CONTROLLERS_RANGEOPERATIONDISPATCHER_H
+﻿#ifndef APP_UI_CONTROLLERS_RANGEOPERATIONDISPATCHER_H
 #define APP_UI_CONTROLLERS_RANGEOPERATIONDISPATCHER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <functional>
 
 #include "workflow/workflowtypes.h"
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 class RangeOperationDispatcher
 {
@@ -28,6 +29,9 @@ public:
 
     void Dispatch(const Context& context) const;
 };
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
 
 #endif // APP_UI_CONTROLLERS_RANGEOPERATIONDISPATCHER_H
+
+
+

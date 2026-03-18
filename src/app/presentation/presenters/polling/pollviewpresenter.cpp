@@ -1,8 +1,8 @@
-#include "app/presentation/presenters/polling/pollviewpresenter.h"
+﻿#include "app/presentation/presenters/polling/pollviewpresenter.h"
 
 #include "app/presentation/presenters/devicetablepresenter.h"
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 void PollViewPresenter::ApplySuccess(const SuccessContext& context) const
 {
@@ -75,4 +75,6 @@ void PollViewPresenter::ApplyAfterResponse(const AfterResponseContext& context) 
         context.onCalibrationRefresh();
     context.onClearQueryStatus();
 }
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
+
+

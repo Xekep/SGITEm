@@ -1,8 +1,8 @@
-#include "app/presentation/presenters/settings/settingswritepresenter.h"
+﻿#include "app/presentation/presenters/settings/settingswritepresenter.h"
 
 #include <QLocale>
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 namespace
 {
@@ -110,4 +110,6 @@ SettingsWritePresenter::Result SettingsWritePresenter::Build(const Context& cont
 
     return result;
 }
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
+
+

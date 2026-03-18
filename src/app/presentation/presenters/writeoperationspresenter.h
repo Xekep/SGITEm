@@ -1,6 +1,7 @@
 ﻿#ifndef WRITEOPERATIONSPRESENTER_H
 #define WRITEOPERATIONSPRESENTER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include <vector>
 #include <memory>
@@ -8,10 +9,10 @@
 #include <QVector>
 #include "workflow/workflowcontroller.h"
 #include "domain/sgitem.h"
-#include "domain/sgitemdata.h"
+#include "protocol/model/sgitempayload.h"
 #include "domain/fixed.h"
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 class WriteOperationsPresenter
 {
@@ -54,6 +55,10 @@ public:
     void TickResetLifetime(SingleDeviceWriteContext& context) const;
     void TickWaitWriteOk(SingleDeviceWriteContext& context) const;
 };
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
 
 #endif // WRITEOPERATIONSPRESENTER_H
+
+
+
+

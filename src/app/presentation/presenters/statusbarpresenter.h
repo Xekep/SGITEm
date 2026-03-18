@@ -1,11 +1,12 @@
-#ifndef APP_UI_PRESENTERS_STATUSBARPRESENTER_H
+﻿#ifndef APP_UI_PRESENTERS_STATUSBARPRESENTER_H
 #define APP_UI_PRESENTERS_STATUSBARPRESENTER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <QString>
 
 class QLabel;
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 class StatusBarPresenter
 {
@@ -22,6 +23,9 @@ private:
     QLabel* queryStatus = nullptr;
     QLabel* responseStatus = nullptr;
 };
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
 
 #endif // APP_UI_PRESENTERS_STATUSBARPRESENTER_H
+
+
+

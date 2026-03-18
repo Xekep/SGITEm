@@ -1,6 +1,7 @@
-#ifndef APP_UI_CONTROLLERS_CONTEXTMENU_WORKMENUCONTROLLER_H
+﻿#ifndef APP_UI_CONTROLLERS_CONTEXTMENU_WORKMENUCONTROLLER_H
 #define APP_UI_CONTROLLERS_CONTEXTMENU_WORKMENUCONTROLLER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include <optional>
 
@@ -11,7 +12,7 @@ class QTableWidget;
 
 #include "app/presentation/controllers/contextmenu/menucoordinator.h"
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 class WorkMenuController
 {
@@ -38,7 +39,10 @@ public:
 private:
     MenuCoordinator menuCoordinator;
 };
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
 
 #endif // APP_UI_CONTROLLERS_CONTEXTMENU_WORKMENUCONTROLLER_H
+
+
+
 

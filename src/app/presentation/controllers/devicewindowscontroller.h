@@ -1,6 +1,7 @@
-#ifndef APP_UI_CONTROLLERS_DEVICEWINDOWSCONTROLLER_H
+﻿#ifndef APP_UI_CONTROLLERS_DEVICEWINDOWSCONTROLLER_H
 #define APP_UI_CONTROLLERS_DEVICEWINDOWSCONTROLLER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <functional>
 
 #include <QList>
@@ -16,7 +17,7 @@ namespace app::ui::trend
 class TrendWindow;
 }
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 class DeviceWindowsController
 {
@@ -40,6 +41,9 @@ private:
     QHash<int, QPointer<app::ui::trend::TrendWindow>> trendWindows_;
     QHash<int, QPointer<app::ui::systeminfo::SystemInfoWindow>> systemInfoWindows_;
 };
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
 
 #endif // APP_UI_CONTROLLERS_DEVICEWINDOWSCONTROLLER_H
+
+
+

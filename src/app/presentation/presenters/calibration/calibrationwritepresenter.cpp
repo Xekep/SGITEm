@@ -2,7 +2,7 @@
 
 #include <QCoreApplication>
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 namespace
 {
@@ -321,5 +321,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Ошибка подтверждения от датчика %1").arg(context.baseAddr + deviceIndex), false);
     state = 0;
 }
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
+
+
 

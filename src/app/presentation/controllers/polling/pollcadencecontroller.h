@@ -1,9 +1,10 @@
-#ifndef APP_UI_CONTROLLERS_POLLING_POLLCADENCECONTROLLER_H
+﻿#ifndef APP_UI_CONTROLLERS_POLLING_POLLCADENCECONTROLLER_H
 #define APP_UI_CONTROLLERS_POLLING_POLLCADENCECONTROLLER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <QElapsedTimer>
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 class PollCadenceController
 {
@@ -22,7 +23,10 @@ private:
     int successStreak = 0;
     int failureStreak = 0;
 };
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
 
 #endif // APP_UI_CONTROLLERS_POLLING_POLLCADENCECONTROLLER_H
+
+
+
 

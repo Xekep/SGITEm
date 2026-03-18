@@ -1,10 +1,10 @@
-#include "app/presentation/presenters/settings/settingsvalidationpresenter.h"
+﻿#include "app/presentation/presenters/settings/settingsvalidationpresenter.h"
 
 #include <QLocale>
 
 #include "domain/fixed.h"
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 namespace
 {
@@ -183,4 +183,6 @@ SettingsValidationPresenter::Result SettingsValidationPresenter::Evaluate(
     result.settingsTableOk = ok;
     return result;
 }
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
+
+

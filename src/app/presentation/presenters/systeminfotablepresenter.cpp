@@ -8,9 +8,9 @@
 
 #include "app/ui/theme.h"
 #include "device/devicesession.h"
-#include "domain/sgitemdata.h"
+#include "protocol/model/sgitempayload.h"
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 void SystemInfoTablePresenter::Clear(QTableWidget* table)
 {
@@ -239,4 +239,7 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
         item->setBackground(isNaN ? errorBg : normalBg);
     }
 }
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
+
+
+

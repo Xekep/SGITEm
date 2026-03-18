@@ -1,26 +1,49 @@
 ﻿#include "app/ui/windows/mainwindow.h"
-#include "utils/tracelogger.h"
-#include "ui_mainwindow.h"
+#include "app/core/accesskeys.h"
+#include "app/core/activate.h"
+#include "app/core/ledindicator.h"
+#include "app/core/settings.h"
+#include "app/ui/theme.h"
 #include "app/ui/windowchrome.h"
 #include "app/ui/widgets/linkqualitybarwidget.h"
-#include "app/core/accesskeys.h"
+#include "app/ui/windows/aboutwindow.h"
+#include "app/ui/windows/activatewindow.h"
+#include "app/ui/windows/enteringkeycode.h"
+#include "app/ui/windows/loadingwindow.h"
+#include "app/ui/windows/progresswindow.h"
+#include "app/ui/windows/settingswindow.h"
+#include "app/ui/trend/trendwindow.h"
+#include "device/devicebackend.h"
+#include "device/threadeddevicesession.h"
+#include "utils/tracelogger.h"
+#include "ui_mainwindow.h"
 #include "build_version.h"
-#include <QCoreApplication>
 #include <QCloseEvent>
-#include <QMouseEvent>
-#include <QKeyEvent>
+#include <QComboBox>
+#include <QCoreApplication>
+#include <QDateTime>
 #include <QFontMetrics>
-#include <QStatusBar>
+#include <QGroupBox>
+#include <QHeaderView>
 #include <QHBoxLayout>
+#include <QKeyEvent>
+#include <QMessageBox>
+#include <QMouseEvent>
+#include <QPushButton>
+#include <QScopedValueRollback>
+#include <QShortcut>
+#include <QSignalBlocker>
+#include <QSpinBox>
+#include <QStackedWidget>
+#include <QStatusBar>
 #include <QStyledItemDelegate>
 #include <QStyle>
-#include <QDateTime>
+#include <QTableWidget>
+#include <QTimer>
+#include <QToolTip>
 #include <algorithm>
-#include <QSignalBlocker>
-#include <QScopedValueRollback>
 
-namespace app::ui
-{
+namespace app::ui{
 app::core::Activate& activate = app::core::Activate::Instance();
 namespace
 {
@@ -4677,6 +4700,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
     QMainWindow::closeEvent(event);
 }
 } // namespace app::ui
+
 
 
 

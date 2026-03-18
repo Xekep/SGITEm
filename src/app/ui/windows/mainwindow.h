@@ -2,47 +2,20 @@
 #define MAINWINDOW_H
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <optional>
-#include <typeinfo>
-#include <QMenu>
-#include <QApplication>
+#include <vector>
 #include <QMainWindow>
-#include <QWidgetAction>
-#include <QToolTip>
-#include <QModelIndex>
-#include <QMessageBox>
-#include <QTableWidget>
-#include <QHeaderView>
-#include <QByteArray>
-#include <QMap>
 #include <QString>
-#include <QComboBox>
-#include <QSpinBox>
-#include <QShortcut>
-#include <QStackedWidget>
-#include <QPushButton>
-#include <QTimer>
 #include <QVector>
-#include "app/ui/windows/settingswindow.h"
-#include "app/ui/windows/activatewindow.h"
-#include "app/core/settings.h"
-#include "app/core/ledindicator.h"
+#include "domain/sgitem.h"
+#include "device/protocolinfo.h"
 #include "app/core/pollsignalstats.h"
 #include "app/core/pollingprobescheduler.h"
-#include "app/ui/windows/loadingwindow.h"
-#include "app/ui/windows/aboutwindow.h"
 #include "app/features/devicewindows/devicewindowsfeature.h"
 #include "app/features/primarysettings/primarysettingsfeature.h"
-#include "device/devicebackend.h"
-#include "device/devicesession.h"
-#include "device/threadeddevicesession.h"
 #include "workflow/workflowcontroller.h"
-#include "app/ui/windows/progresswindow.h"
-#include "app/core/activate.h"
-#include "app/ui/windows/enteringkeycode.h"
-#include "app/ui/theme.h"
-#include "app/ui/trend/trendwindow.h"
 #include "app/ui/systeminfo/systeminfowindow.h"
 #include "app/ui/services/tempcompchartservice.h"
 #include "app/presentation/controllers/polling/pollcadencecontroller.h"
@@ -72,6 +45,7 @@
 enum GasType                    { Methane, CarbonMonoxide };
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
 enum Tabs                       { settingsTab = 0, workModeTab, calibrationTab };
+class QTableWidgetItem;
 template <class T>
 struct TableItem {
     QTableWidgetItem* item;
@@ -97,6 +71,31 @@ namespace Ui {
 class MainWindow;
 }
 class QCloseEvent;
+class QColor;
+class QComboBox;
+class QEvent;
+class QLabel;
+class QObject;
+class QPoint;
+class QPushButton;
+class QShortcut;
+class QSpinBox;
+class QStackedWidget;
+class QTableWidget;
+class QTimer;
+class QWidget;
+
+namespace app::core
+{
+class LedIndicator;
+class Settings;
+}
+
+namespace device
+{
+class DeviceBackend;
+class IDeviceSession;
+}
 
 namespace app::ui
 {

@@ -1,6 +1,6 @@
-#include "app/presentation/controllers/rangeoperationdispatcher.h"
+﻿#include "app/presentation/controllers/rangeoperationdispatcher.h"
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 void RangeOperationDispatcher::Dispatch(const Context& context) const
 {
@@ -37,4 +37,6 @@ void RangeOperationDispatcher::Dispatch(const Context& context) const
         break;
     }
 }
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
+
+

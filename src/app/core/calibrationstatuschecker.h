@@ -1,10 +1,7 @@
 #ifndef APP_CORE_CALIBRATIONSTATUSCHECKER_H
 #define APP_CORE_CALIBRATIONSTATUSCHECKER_H
 
-namespace domain
-{
-struct SgitemData;
-}
+#include "protocol/model/sgitempayload.h"
 
 namespace app::core
 {

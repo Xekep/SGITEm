@@ -1,6 +1,6 @@
-#include "app/presentation/controllers/primarysettingscontroller.h"
+﻿#include "app/presentation/controllers/primarysettingscontroller.h"
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 std::optional<app::ui::presenters::SettingsReadPresenter::Result>
 PrimarySettingsController::BuildReadResult(const ReadContext& context) const
@@ -30,4 +30,6 @@ PrimarySettingsController::BuildSettingsWriteResult(const SettingsWriteContext& 
     return app::ui::presenters::SettingsWritePresenter::Build(
         context.presenterContext);
 }
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
+
+

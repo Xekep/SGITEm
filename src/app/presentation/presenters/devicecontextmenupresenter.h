@@ -1,13 +1,14 @@
-#ifndef APP_UI_PRESENTERS_DEVICECONTEXTMENUPRESENTER_H
+﻿#ifndef APP_UI_PRESENTERS_DEVICECONTEXTMENUPRESENTER_H
 #define APP_UI_PRESENTERS_DEVICECONTEXTMENUPRESENTER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <optional>
 
 class QPoint;
 class QWidget;
 class QTableWidget;
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 class DeviceContextMenuPresenter
 {
@@ -52,6 +53,9 @@ public:
                                                                 const QPoint& localPos,
                                                                 const CalibrationMenuContext& context);
 };
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
 
 #endif // APP_UI_PRESENTERS_DEVICECONTEXTMENUPRESENTER_H
+
+
+

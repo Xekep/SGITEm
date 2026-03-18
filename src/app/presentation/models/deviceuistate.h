@@ -1,7 +1,9 @@
-#ifndef APP_UI_MODELS_DEVICEUISTATE_H
+﻿#ifndef APP_UI_MODELS_DEVICEUISTATE_H
 #define APP_UI_MODELS_DEVICEUISTATE_H
 
-namespace app::ui::models
+#include "app/presentation/namespacealiases.h"
+
+namespace app::presentation::models
 {
 struct DeviceUiState
 {
@@ -11,6 +13,9 @@ struct DeviceUiState
     bool connected = false;
     bool deprecatedProtocol = false;
 };
-} // namespace app::ui::models
+} // namespace app::presentation::models
 
 #endif // APP_UI_MODELS_DEVICEUISTATE_H
+
+
+

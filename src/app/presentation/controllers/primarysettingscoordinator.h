@@ -1,12 +1,13 @@
-#ifndef APP_UI_CONTROLLERS_PRIMARYSETTINGSCOORDINATOR_H
+﻿#ifndef APP_UI_CONTROLLERS_PRIMARYSETTINGSCOORDINATOR_H
 #define APP_UI_CONTROLLERS_PRIMARYSETTINGSCOORDINATOR_H
 
+#include "app/presentation/namespacealiases.h"
 #include <functional>
 
 #include "app/features/primarysettings/primarysettingsfeature.h"
 #include "device/devicesession.h"
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 class PrimarySettingsCoordinator
 {
@@ -46,6 +47,9 @@ public:
     bool HandleRead(const ReadContext& context) const;
     void FinalizeRead(const FinalizeReadContext& context) const;
 };
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
 
 #endif // APP_UI_CONTROLLERS_PRIMARYSETTINGSCOORDINATOR_H
+
+
+

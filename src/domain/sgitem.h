@@ -1,10 +1,18 @@
 ﻿#ifndef SGITEM_H
 #define SGITEM_H
 
-#include "domain/sgitemdata.h"
+#include <cstdint>
+#include "domain/fixed.h"
+#include "protocol/model/sgitempayload.h"
 
 namespace domain
 {
+struct DeviceType
+{
+    uint8_t SensorType = 0;
+    uint8_t DeviceClass = 1;
+};
+
 struct TempComp
 {
     int8_t temp1;
@@ -23,7 +31,7 @@ struct PrimarySettings
     numeric::fixed Pr;               //	Перегрузка
     int8_t tP1;             //	Темп. Порог 1
     int8_t tP2;             //	Темп. Порог 2
-    SgitemData::_Type Type; //	Тип датчика
+    DeviceType Type;        //	Тип датчика
     uint8_t Nnum;           //	Сетевой номер
     uint8_t Valv;           //	Работа с клапаном
     uint16_t Snum;          //	Серийный номер
@@ -65,4 +73,3 @@ struct DeviceState
 } // namespace domain
 
 #endif // SGITEM_H
-

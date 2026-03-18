@@ -1,9 +1,9 @@
-#ifndef LEGACYWRITEHELPERS_H
+﻿#ifndef LEGACYWRITEHELPERS_H
 #define LEGACYWRITEHELPERS_H
 
 #include <QByteArray>
 #include <optional>
-#include "domain/sgitemdata.h"
+#include "protocol/model/sgitempayload.h"
 
 namespace protocol::legacywritehelpers
 {
@@ -15,3 +15,4 @@ QByteArray BuildPayload(const QByteArray& rawPayload,
 } // namespace protocol::legacywritehelpers
 
 #endif // LEGACYWRITEHELPERS_H
+

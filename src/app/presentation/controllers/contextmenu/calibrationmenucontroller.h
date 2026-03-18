@@ -1,6 +1,7 @@
-#ifndef APP_UI_CONTROLLERS_CONTEXTMENU_CALIBRATIONMENUCONTROLLER_H
+﻿#ifndef APP_UI_CONTROLLERS_CONTEXTMENU_CALIBRATIONMENUCONTROLLER_H
 #define APP_UI_CONTROLLERS_CONTEXTMENU_CALIBRATIONMENUCONTROLLER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include <optional>
 
@@ -11,7 +12,7 @@ class QTableWidget;
 
 #include "app/presentation/controllers/contextmenu/menucoordinator.h"
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 class CalibrationMenuController
 {
@@ -44,7 +45,10 @@ public:
 private:
     MenuCoordinator menuCoordinator;
 };
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
 
 #endif // APP_UI_CONTROLLERS_CONTEXTMENU_CALIBRATIONMENUCONTROLLER_H
+
+
+
 

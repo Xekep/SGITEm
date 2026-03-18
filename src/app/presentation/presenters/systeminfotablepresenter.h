@@ -1,21 +1,18 @@
-#ifndef APP_UI_PRESENTERS_SYSTEMINFOTABLEPRESENTER_H
+﻿#ifndef APP_UI_PRESENTERS_SYSTEMINFOTABLEPRESENTER_H
 #define APP_UI_PRESENTERS_SYSTEMINFOTABLEPRESENTER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <QString>
+#include "protocol/model/sgitempayload.h"
 
 class QTableWidget;
-
-namespace domain
-{
-struct SgitemData;
-}
 
 namespace device
 {
 struct DeviceCapabilities;
 }
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 class SystemInfoTablePresenter
 {
@@ -26,6 +23,9 @@ public:
                          const device::DeviceCapabilities& caps,
                          const QString& protocolName);
 };
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
 
 #endif // APP_UI_PRESENTERS_SYSTEMINFOTABLEPRESENTER_H
+
+
+

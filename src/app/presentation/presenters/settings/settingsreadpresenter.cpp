@@ -1,9 +1,9 @@
-#include "app/presentation/presenters/settings/settingsreadpresenter.h"
+﻿#include "app/presentation/presenters/settings/settingsreadpresenter.h"
 
 #include "device/devicesession.h"
-#include "domain/sgitemdata.h"
+#include "protocol/model/sgitempayload.h"
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 namespace
 {
@@ -114,5 +114,8 @@ SettingsReadPresenter::Result SettingsReadPresenter::BuildFromDevice(
 
     return result;
 }
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
+
+
+
 

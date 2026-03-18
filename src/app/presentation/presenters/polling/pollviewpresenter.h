@@ -1,14 +1,15 @@
-#ifndef APP_UI_PRESENTERS_POLLING_POLLVIEWPRESENTER_H
+﻿#ifndef APP_UI_PRESENTERS_POLLING_POLLVIEWPRESENTER_H
 #define APP_UI_PRESENTERS_POLLING_POLLVIEWPRESENTER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <functional>
 
 #include <QTableWidget>
 
-#include "domain/sgitemdata.h"
+#include "protocol/model/sgitempayload.h"
 #include "device/devicesession.h"
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 class PollViewPresenter
 {
@@ -55,6 +56,10 @@ public:
     void ApplyNoReply(const NoReplyContext& context) const;
     void ApplyAfterResponse(const AfterResponseContext& context) const;
 };
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
 
 #endif // APP_UI_PRESENTERS_POLLING_POLLVIEWPRESENTER_H
+
+
+
+

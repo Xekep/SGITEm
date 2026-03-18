@@ -1,10 +1,10 @@
-#include "app/presentation/presenters/settings/settingstempcomppresenter.h"
+﻿#include "app/presentation/presenters/settings/settingstempcomppresenter.h"
 
 #include <QLocale>
 
 #include "domain/fixed.h"
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 SettingsTempCompPresenter::Result SettingsTempCompPresenter::Evaluate(
     const Context& context)
@@ -76,4 +76,6 @@ SettingsTempCompPresenter::Result SettingsTempCompPresenter::Evaluate(
     result.tempCompTableOk = result.tempOrderOk && result.coeffOk;
     return result;
 }
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
+
+

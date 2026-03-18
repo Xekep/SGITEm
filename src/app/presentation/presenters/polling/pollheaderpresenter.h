@@ -1,12 +1,13 @@
-#ifndef APP_UI_PRESENTERS_POLLING_POLLHEADERPRESENTER_H
+﻿#ifndef APP_UI_PRESENTERS_POLLING_POLLHEADERPRESENTER_H
 #define APP_UI_PRESENTERS_POLLING_POLLHEADERPRESENTER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <QColor>
 #include <QTableWidget>
 #include <QItemSelectionModel>
 #include <QVector>
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 class PollHeaderPresenter
 {
@@ -20,6 +21,9 @@ public:
                const QColor& activePollBackground,
                const QColor& activePollForeground) const;
 };
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
 
 #endif // APP_UI_PRESENTERS_POLLING_POLLHEADERPRESENTER_H
+
+
+

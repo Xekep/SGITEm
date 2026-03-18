@@ -1,15 +1,16 @@
-#ifndef APP_UI_PRESENTERS_POLLING_POLLPRESENTER_H
+﻿#ifndef APP_UI_PRESENTERS_POLLING_POLLPRESENTER_H
 #define APP_UI_PRESENTERS_POLLING_POLLPRESENTER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include <memory>
 #include <QVector>
 #include "workflow/workflowcontroller.h"
 #include "app/presentation/controllers/polling/pollcadencecontroller.h"
-#include "domain/sgitemdata.h"
+#include "protocol/model/sgitempayload.h"
 #include "device/devicesession.h"
 
-namespace app::ui::presenters
+namespace app::presentation::presenters
 {
 class PollPresenter
 {
@@ -51,8 +52,12 @@ private:
     void HandleSendRequestData(Context& context) const;
     void HandleWaitResponse(Context& context) const;
 };
-} // namespace app::ui::presenters
+} // namespace app::presentation::presenters
 
 #endif // APP_UI_PRESENTERS_POLLING_POLLPRESENTER_H
+
+
+
+
 
 

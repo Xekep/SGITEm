@@ -1,13 +1,14 @@
-#ifndef APP_UI_CONTROLLERS_POLLING_POLLENGINECONTROLLER_H
+﻿#ifndef APP_UI_CONTROLLERS_POLLING_POLLENGINECONTROLLER_H
 #define APP_UI_CONTROLLERS_POLLING_POLLENGINECONTROLLER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <functional>
 #include "workflow/workflowcontroller.h"
 #include "app/presentation/controllers/polling/pollcadencecontroller.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
 #include "app/presentation/presenters/operationqueuepresenter.h"
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 class PollEngineController
 {
@@ -43,7 +44,10 @@ public:
     void TickSettings(SettingsContext& context) const;
     void TickRange(RangeContext& context) const;
 };
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
 
 #endif // APP_UI_CONTROLLERS_POLLING_POLLENGINECONTROLLER_H
+
+
+
 

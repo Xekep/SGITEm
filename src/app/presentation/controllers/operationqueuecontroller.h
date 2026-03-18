@@ -1,12 +1,13 @@
-#ifndef APP_UI_CONTROLLERS_OPERATIONQUEUECONTROLLER_H
+﻿#ifndef APP_UI_CONTROLLERS_OPERATIONQUEUECONTROLLER_H
 #define APP_UI_CONTROLLERS_OPERATIONQUEUECONTROLLER_H
 
+#include "app/presentation/namespacealiases.h"
 #include <cstdint>
 #include <optional>
 #include <deque>
 #include "workflow/workflowtypes.h"
 
-namespace app::ui::controllers
+namespace app::presentation::controllers
 {
 struct OperationRequest
 {
@@ -27,6 +28,9 @@ public:
 private:
     std::deque<OperationRequest> queue;
 };
-} // namespace app::ui::controllers
+} // namespace app::presentation::controllers
 
 #endif // APP_UI_CONTROLLERS_OPERATIONQUEUECONTROLLER_H
+
+
+
