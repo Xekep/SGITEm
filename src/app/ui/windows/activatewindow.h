@@ -16,7 +16,7 @@ class LicenseWindow : public QMainWindow
     Q_OBJECT
 
 public:
-    explicit LicenseWindow(QWidget *parent = nullptr);
+    explicit LicenseWindow(app::core::Activate& activate, QWidget *parent = nullptr);
     ~LicenseWindow();
 
 private slots:
@@ -27,6 +27,7 @@ signals:
 
 private:
     Ui::LicenseWindow *ui;
+    app::core::Activate& activate_;
 };
 } // namespace app::ui
 

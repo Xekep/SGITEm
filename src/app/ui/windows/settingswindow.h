@@ -5,8 +5,6 @@
 #include "app/core/settings.h"
 #include <QPushButton>
 #include <QSerialPortInfo>
-#include "app/core/settings.h"
-#include "app/core/activate.h"
 
 namespace Ui {
 class SettingsWindow;

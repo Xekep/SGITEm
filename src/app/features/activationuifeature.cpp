@@ -1,0 +1,72 @@
+#include "app/features/activationuifeature.h"
+
+#include <QTabWidget>
+
+#include "app/core/accesskeys.h"
+#include "app/core/activate.h"
+#include "app/ui/windows/aboutwindow.h"
+#include "app/ui/windows/activatewindow.h"
+#include "app/ui/windows/enteringkeycode.h"
+
+namespace app::features
+{
+void ActivationUiFeature::ApplyRegisteredUi(const RegisteredContext& context) const
+{
+    if (context.tabWidget == nullptr)
+        return;
+
+    context.tabWidget->blockSignals(true);
+    context.tabWidget->clear();
+    context.tabWidget->insertTab(context.workTabIndex, context.workTab, QObject::tr("Рабочий режим"));
+    context.tabWidget->insertTab(context.settingsTabIndex, context.settingsTab, QObject::tr("Первичные настройки"));
+
+    const bool hasCalibration = context.activate.HasAccess(app::core::access_keys::kCalibration);
+    QWidget* calibrationWidget = hasCalibration
+        ? context.calibrationTab
+        : (context.createLockedCalibrationPlaceholder ? context.createLockedCalibrationPlaceholder() : new QWidget());
+    context.tabWidget->insertTab(context.calibrationTabIndex, calibrationWidget, QObject::tr("Градуировка"));
+    context.tabWidget->setTabEnabled(context.calibrationTabIndex, hasCalibration);
+
+    const bool registeredUser = context.activate.IsRegistered();
+    const bool hasLifeCounter = context.activate.HasAccess(app::core::access_keys::kLifeCounter);
+    const bool hasTempComp = context.activate.HasAccess(app::core::access_keys::kTempComp);
+
+    if (context.lifeCounterSpinBox != nullptr)
+        context.lifeCounterSpinBox->setVisible(registeredUser && hasLifeCounter);
+    if (context.lifeCounterLabel != nullptr)
+        context.lifeCounterLabel->setVisible(registeredUser && hasLifeCounter);
+    if (context.defaultLifeButton != nullptr)
+        context.defaultLifeButton->setVisible(registeredUser && hasLifeCounter);
+    if (context.resetCheckBox != nullptr)
+        context.resetCheckBox->setVisible(registeredUser && hasCalibration && hasTempComp);
+
+    context.tabWidget->setCurrentIndex(context.settingsTabIndex);
+    context.tabWidget->blockSignals(false);
+
+    if (context.syncPrimarySettings)
+        context.syncPrimarySettings();
+    if (context.verifyTempComp)
+        context.verifyTempComp();
+    if (context.onSettingsTabChanged)
+        context.onSettingsTabChanged();
+}
+
+void ActivationUiFeature::ShowAboutWindow(QWidget* parent) const
+{
+    auto* about = new app::ui::AboutWindow(parent);
+    about->show();
+}
+
+void ActivationUiFeature::ShowLicenseWindow(app::core::Activate& activate, QWidget* parent) const
+{
+    if (activate.IsRegistered())
+    {
+        auto* license = new app::ui::LicenseWindow(activate, parent);
+        license->show();
+        return;
+    }
+
+    auto* entering = new app::ui::EnteringKeyCode(activate, parent);
+    entering->show();
+}
+} // namespace app::features

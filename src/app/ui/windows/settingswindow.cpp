@@ -4,8 +4,6 @@
 
 namespace app::ui
 {
-extern app::core::Activate& activate;
-
 SettingsWindow::SettingsWindow(app::core::Settings* settings, QWidget *parent) :
     QMainWindow(parent),
     ui(new Ui::SettingsWindow),

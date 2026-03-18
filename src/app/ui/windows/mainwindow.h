@@ -11,8 +11,13 @@
 #include <QVector>
 #include "domain/sgitem.h"
 #include "device/protocolinfo.h"
+#include "app/features/activationuifeature.h"
+#include "app/features/appshutdownfeature.h"
 #include "app/features/devicewindows/devicewindowsfeature.h"
+#include "app/features/mainwindowbootstrapfeature.h"
 #include "app/features/operationlaunchfeature.h"
+#include "app/features/polldriverfeature.h"
+#include "app/features/portlifecyclefeature.h"
 #include "app/features/rangewritefeature.h"
 #include "app/features/pollingsignalfeature.h"
 #include "app/features/pollingstatusfeature.h"
@@ -92,6 +97,7 @@ class QWidget;
 namespace app::core
 {
 class Settings;
+class Activate;
 }
 
 namespace device
@@ -107,11 +113,12 @@ class MainWindow : public QMainWindow
     Q_OBJECT
 
 public:
-    explicit MainWindow(QWidget *parent = nullptr);
+    explicit MainWindow(app::core::Activate& activate, QWidget *parent = nullptr);
     ~MainWindow();
 
 private:
     Ui::MainWindow *ui;
+    app::core::Activate& activate;
     std::unique_ptr<app::core::Settings> mySettings;
     int currentGasMix = GasMixTable::GasMix1;
     QLabel* currentGasMixLabel = nullptr;
@@ -130,6 +137,11 @@ private:
     app::presentation::controllers::HeaderDragSelectionController headerDragSelectionController;
     app::ui::services::TempCompChartService tempCompChartService;
     app::presentation::controllers::TabFlowCoordinator tabFlowCoordinator;
+    app::features::ActivationUiFeature activationUiFeature;
+    app::features::AppShutdownFeature appShutdownFeature;
+    app::features::MainWindowBootstrapFeature mainWindowBootstrapFeature;
+    app::features::PollDriverFeature pollDriverFeature;
+    app::features::PortLifecycleFeature portLifecycleFeature;
     app::features::PollingSignalFeature pollingSignalFeature;
     app::features::PollingStatusFeature pollingStatusFeature;
     app::features::OperationLaunchFeature operationLaunchFeature;
@@ -265,8 +277,6 @@ private:
                                        app::ui::systeminfo::SystemInfoWindow::ContextAction action,
                                        QWidget* dialogParent);
     void tryAutoReconnectPort();
-    void processBroadcastResetProgress();
-    void schedulePollingResumeDelay();
     void cancelPrimaryReadRequest();
     void emitVerifyDataForCurrentOperation(bool success);
     void emitDataSentForCurrentOperation(const QString& text, bool success);
@@ -312,17 +322,8 @@ protected:
 
 private:
     int lastTabIndex = Tabs::settingsTab;
-    int autoReconnectTicksLeft = 0;
     bool exclusiveWriteWindowActive = false;
     int exclusiveWriteWindowTarget = -1;
-    bool broadcastResetInProgress = false;
-    bool broadcastResetPollTimerWasActive = false;
-    qint64 broadcastResetIdleDeadlineMs = 0;
-    qint64 broadcastResetResumeAtMs = 0;
-    qint64 resetPollingResumeAtMs = 0;
-    bool pollingTabEntryWarmupInProgress = false;
-    qint64 pollingTabEntryIdleDeadlineMs = 0;
-    int broadcastResetActiveDeviceCount = 0;
 };
 } // namespace app::ui
 

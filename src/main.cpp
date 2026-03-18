@@ -1,4 +1,5 @@
-#include "app/ui/windows/mainwindow.h"
+﻿#include "app/ui/windows/mainwindow.h"
+#include "app/core/activate.h"
 #include <QApplication>
 #include <QDate>
 #include <QFont>
@@ -51,7 +52,8 @@ int main(int argc, char *argv[])
         return EXIT_SUCCESS;
     }
 
-    app::ui::MainWindow w;
+    app::core::Activate activate;
+    app::ui::MainWindow w(activate);
     w.show();
     return a.exec();
 }

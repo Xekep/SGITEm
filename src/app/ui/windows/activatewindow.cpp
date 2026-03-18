@@ -8,11 +8,10 @@
 
 namespace app::ui
 {
-extern app::core::Activate& activate;
-
-LicenseWindow::LicenseWindow(QWidget *parent) :
+LicenseWindow::LicenseWindow(app::core::Activate& activate, QWidget *parent) :
     QMainWindow(parent),
-    ui(new Ui::LicenseWindow)
+    ui(new Ui::LicenseWindow),
+    activate_(activate)
 {
     ui->setupUi(this);
 
@@ -35,42 +34,42 @@ LicenseWindow::LicenseWindow(QWidget *parent) :
         });
     }
 
-    QString text = tr("Ключ выдан: %1\r\n").arg(activate.GetOrgName());
+    QString text = tr("Ключ выдан: %1\r\n").arg(activate_.GetOrgName());
 
-    QString date = activate.GetExpireDate();
+    QString date = activate_.GetExpireDate();
     if(!date.isEmpty())
-        text.append(tr("Дата истечения срока действия: ") + activate.GetExpireDate() + "\r\n");
+        text.append(tr("Дата истечения срока действия: ") + activate_.GetExpireDate() + "\r\n");
 
     text.append("\r\n");
 
-    if(activate.IsExpired())
+    if(activate_.IsExpired())
             text.append(tr("Истек срок действия ключа!\r\n"));
 
-    if(activate.HasAccess(app::core::access_keys::kSerialNumber))
+    if(activate_.HasAccess(app::core::access_keys::kSerialNumber))
             text.append(tr("Изменение серийного номера\r\n"));
 
-    if(activate.HasAccess(app::core::access_keys::kThresholds))
+    if(activate_.HasAccess(app::core::access_keys::kThresholds))
             text.append(tr("Изменение порогов\r\n"));
 
-    if(activate.HasAccess(app::core::access_keys::kLifeCounter))
+    if(activate_.HasAccess(app::core::access_keys::kLifeCounter))
             text.append(tr("Изменение срока жизни\r\n"));
 
-    if(activate.HasAccess(app::core::access_keys::kSensorType))
+    if(activate_.HasAccess(app::core::access_keys::kSensorType))
             text.append(tr("Изменение типа сенсора\r\n"));
 
-    if(activate.HasAccess(app::core::access_keys::kDeviceClass))
+    if(activate_.HasAccess(app::core::access_keys::kDeviceClass))
             text.append(tr("Изменение типа датчика\r\n"));
 
-    if(activate.HasAccess(app::core::access_keys::kSystemInfo))
+    if(activate_.HasAccess(app::core::access_keys::kSystemInfo))
             text.append(tr("Системная информация\r\n"));
 
-    if(activate.HasAccess(app::core::access_keys::kCalibration))
+    if(activate_.HasAccess(app::core::access_keys::kCalibration))
             text.append(tr("Градуировка\r\n"));
 
-    if(activate.HasAccess(app::core::access_keys::kTempComp))
+    if(activate_.HasAccess(app::core::access_keys::kTempComp))
             text.append(tr("Температурная компенсация\r\n"));
 
-    if(activate.HasAccess(app::core::access_keys::kTempThresholds))
+    if(activate_.HasAccess(app::core::access_keys::kTempThresholds))
             text.append(tr("Изменение температурных порогов\r\n"));
 
     ui->plainTextEdit->setPlainText(text);
@@ -79,7 +78,7 @@ LicenseWindow::LicenseWindow(QWidget *parent) :
 
 void LicenseWindow::deleteKeyButton()
 {
-    activate.DeleteKey();
+    activate_.DeleteKey();
     close();
     emit registered();
 }

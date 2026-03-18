@@ -5,8 +5,6 @@
 
 namespace app::ui
 {
-extern app::core::Activate& activate;
-
 AboutWindow::AboutWindow(QWidget *parent) :
     QMainWindow(parent),
     ui(new Ui::AboutWindow)

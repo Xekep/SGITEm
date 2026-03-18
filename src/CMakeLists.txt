@@ -167,7 +167,12 @@ set(SGITEM_APP_SOURCES
     app/features/pollingvisualsfeature.cpp
     app/features/pollingstatusfeature.cpp
     app/features/pollingsignalfeature.cpp
+    app/features/mainwindowbootstrapfeature.cpp
+    app/features/appshutdownfeature.cpp
+    app/features/polldriverfeature.cpp
+    app/features/activationuifeature.cpp
     app/features/operationlaunchfeature.cpp
+    app/features/portlifecyclefeature.cpp
     app/features/rangewritefeature.cpp
     app/ui/windows/workmodetab.cpp
     app/features/devicewindows/devicewindowsfeature.cpp
@@ -238,7 +243,12 @@ set(SGITEM_APP_HEADERS
     app/features/pollingvisualsfeature.h
     app/features/pollingstatusfeature.h
     app/features/pollingsignalfeature.h
+    app/features/mainwindowbootstrapfeature.h
+    app/features/appshutdownfeature.h
+    app/features/polldriverfeature.h
+    app/features/activationuifeature.h
     app/features/operationlaunchfeature.h
+    app/features/portlifecyclefeature.h
     app/features/rangewritefeature.h
     app/ui/windows/workmodetab.h
     app/features/devicewindows/devicewindowsfeature.h

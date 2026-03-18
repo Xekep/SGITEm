@@ -12,12 +12,6 @@ constexpr bool kDebugFullAccess =
 #endif
 }
 
-Activate& Activate::Instance()
-{
-    static Activate singleLicense;
-    return singleLicense;
-}
-
 bool Activate::IsRegistered()
 {
     if (kDebugFullAccess)
@@ -30,6 +24,13 @@ bool Activate::ActivateKey(const QString &key)
     if (ParseKey(key))
         SaveKeyFile(key);
     return registered;
+}
+
+bool Activate::CanActivateKey(const QString &key)
+{
+    QVariantMap parsedKeyInfo;
+    bool parsedExpired = false;
+    return TryParseKeyInfo(key, &parsedKeyInfo, &parsedExpired);
 }
 
 bool Activate::ActivateKeyFile()
@@ -47,6 +48,20 @@ bool Activate::ActivateKeyFile()
 
 bool Activate::ParseKey(const QString &activateKey)
 {
+    QVariantMap parsedKeyInfo;
+    bool parsedExpired = false;
+    if (!TryParseKeyInfo(activateKey, &parsedKeyInfo, &parsedExpired))
+        return false;
+
+    keyInfo = std::move(parsedKeyInfo);
+    expired = parsedExpired;
+    registered = true;
+    return true;
+}
+
+bool Activate::TryParseKeyInfo(
+    const QString &activateKey, QVariantMap* parsedKeyInfo, bool* parsedExpired)
+{
     QSettings settings(QSettings::IniFormat, QSettings::UserScope, "sgitem", "activation");
     QVariant value = settings.value("latest");
     if (!value.isValid())
@@ -55,11 +70,13 @@ bool Activate::ParseKey(const QString &activateKey)
     {
         settings.setValue("latest", QDate::currentDate());
         settings.remove("lastest");
-        expired = false;
+        if (parsedExpired != nullptr)
+            *parsedExpired = false;
     }
     else
     {
-        expired = true;
+        if (parsedExpired != nullptr)
+            *parsedExpired = true;
     }
 
     QString buff = activateKey;
@@ -86,15 +103,19 @@ bool Activate::ParseKey(const QString &activateKey)
     if (!doc.isObject())
         return false;
 
-    keyInfo = doc.object().toVariantMap();
+    QVariantMap parsedMap = doc.object().toVariantMap();
 
-    QString hwid = keyInfo["hwid"].toString().trimmed();
+    QString hwid = parsedMap["hwid"].toString().trimmed();
     if (hwid.isEmpty())
         return false;
 
     const QString currentHwid = QString::fromLatin1(GetHWID().toHex());
-    registered = (hwid.compare(currentHwid, Qt::CaseInsensitive) == 0);
-    return registered;
+    if (hwid.compare(currentHwid, Qt::CaseInsensitive) != 0)
+        return false;
+
+    if (parsedKeyInfo != nullptr)
+        *parsedKeyInfo = std::move(parsedMap);
+    return true;
 }
 
 QString Activate::GetExpireDate()

@@ -3,7 +3,6 @@
 
 #include <QtCore>
 #include <QMainWindow>
-#include "app/core/activate.h"
 
 namespace Ui {
 class AboutWindow;
