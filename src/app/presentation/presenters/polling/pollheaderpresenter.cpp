@@ -2,7 +2,7 @@
 
 #include <QBrush>
 
-namespace app::presentation::presenters
+namespace app::presentation::polling
 {
 void PollHeaderPresenter::Apply(QTableWidget* table,
                                             QItemSelectionModel* selectionModel,
@@ -44,6 +44,6 @@ void PollHeaderPresenter::Apply(QTableWidget* table,
         }
     }
 }
-} // namespace app::presentation::presenters
+} // namespace app::presentation::polling
 
 

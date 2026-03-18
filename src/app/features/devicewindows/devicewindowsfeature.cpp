@@ -35,7 +35,7 @@ QList<int> DeviceWindowsFeature::OpenSystemInfoAddresses() const
 }
 
 void DeviceWindowsFeature::PopulateSystemInfoTable(QTableWidget* table,
-                                                   const domain::SgitemData& data,
+                                                   const protocol::model::SgitemData& data,
                                                    const device::DeviceCapabilities& caps,
                                                    const QString& protocolName) const
 {
@@ -45,6 +45,76 @@ void DeviceWindowsFeature::PopulateSystemInfoTable(QTableWidget* table,
 void DeviceWindowsFeature::ClearSystemInfoTable(QTableWidget* table) const
 {
     app::presentation::presenters::SystemInfoTablePresenter::Clear(table);
+}
+
+void DeviceWindowsFeature::ShowSystemInfoForRow(const ShowSystemInfoContext& context)
+{
+    if (!context.hasAccess || context.row < 0 || context.row >= context.workDeviceCount)
+        return;
+
+    const int absoluteAddr = context.baseAddr + context.row;
+    auto* window = EnsureSystemInfoWindow(absoluteAddr, context.parent, context.onAction);
+    window->setActionPermissions(
+        context.allowResetCalibration,
+        context.allowResetCounters,
+        context.allowResetLifetime);
+
+    auto data = context.dataAt ? context.dataAt(context.row) : nullptr;
+    if (data != nullptr)
+    {
+        UpdateSystemInfoWindow(
+            absoluteAddr,
+            *data,
+            context.capabilitiesAt ? context.capabilitiesAt(context.row) : device::DeviceCapabilities{},
+            context.protocolNameAt ? context.protocolNameAt(context.row) : QStringLiteral("UNKNOWN"));
+    }
+    else
+    {
+        ClearSystemInfoWindow(absoluteAddr);
+    }
+
+    window->show();
+    window->raise();
+    window->activateWindow();
+}
+
+void DeviceWindowsFeature::SyncSystemInfoPermissions(const SyncSystemInfoPermissionsContext& context)
+{
+    const auto addresses = OpenSystemInfoAddresses();
+    for (const int absoluteAddr : addresses)
+    {
+        auto* window = SystemInfoWindowAt(absoluteAddr);
+        if (window == nullptr)
+            continue;
+
+        const bool inRange = context.isAbsoluteAddrInRange && context.isAbsoluteAddrInRange(absoluteAddr);
+        window->setActionPermissions(
+            inRange && context.allowResetCalibration,
+            inRange && context.allowResetCounters,
+            inRange && context.allowResetLifetime);
+    }
+}
+
+void DeviceWindowsFeature::UpdateSystemInfoWindow(int absoluteAddr,
+                                                  const protocol::model::SgitemData& data,
+                                                  const device::DeviceCapabilities& caps,
+                                                  const QString& protocolName)
+{
+    auto* window = SystemInfoWindowAt(absoluteAddr);
+    if (window == nullptr || window->table() == nullptr)
+        return;
+
+    PopulateSystemInfoTable(window->table(), data, caps, protocolName);
+    window->setDeviceSerial(data.Snum);
+}
+
+void DeviceWindowsFeature::ClearSystemInfoWindow(int absoluteAddr)
+{
+    auto* window = SystemInfoWindowAt(absoluteAddr);
+    if (window == nullptr || window->table() == nullptr)
+        return;
+
+    ClearSystemInfoTable(window->table());
 }
 
 void DeviceWindowsFeature::CloseAll()

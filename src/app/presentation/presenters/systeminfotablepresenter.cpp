@@ -29,7 +29,7 @@ void SystemInfoTablePresenter::Clear(QTableWidget* table)
 }
 
 void SystemInfoTablePresenter::Populate(QTableWidget* table,
-                                        const domain::SgitemData& data,
+                                        const protocol::model::SgitemData& data,
                                         const device::DeviceCapabilities& caps,
                                         const QString& protocolName)
 {
@@ -48,7 +48,7 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
 
     const auto setFixedWithParseState = [&](int row,
                                             numeric::fixed value,
-                                            domain::SgitemData::ParseError parseError)
+                                            protocol::model::SgitemData::ParseError parseError)
     {
         auto* item = table->item(row, 0);
         if (item == nullptr)
@@ -70,16 +70,16 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
     table->item(0, 0)->setTextAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     table->verticalHeader()->resizeSection(0, 44);
 
-    setFixedWithParseState(1, data.PGS0, domain::SgitemData::ParseErrorPGS0);
-    setFixedWithParseState(2, data.uPGS0, domain::SgitemData::ParseErrorUPGS0);
-    setFixedWithParseState(3, data.PGS1, domain::SgitemData::ParseErrorPGS1);
-    setFixedWithParseState(4, data.uPGS1, domain::SgitemData::ParseErrorUPGS1);
-    setFixedWithParseState(5, data.PGS2, domain::SgitemData::ParseErrorPGS2);
-    setFixedWithParseState(6, data.uPGS2, domain::SgitemData::ParseErrorUPGS2);
-    setFixedWithParseState(7, data.A1, domain::SgitemData::ParseErrorA1);
-    setFixedWithParseState(8, data.B1, domain::SgitemData::ParseErrorB1);
-    setFixedWithParseState(9, data.A2, domain::SgitemData::ParseErrorA2);
-    setFixedWithParseState(10, data.B2, domain::SgitemData::ParseErrorB2);
+    setFixedWithParseState(1, data.PGS0, protocol::model::SgitemData::ParseErrorPGS0);
+    setFixedWithParseState(2, data.uPGS0, protocol::model::SgitemData::ParseErrorUPGS0);
+    setFixedWithParseState(3, data.PGS1, protocol::model::SgitemData::ParseErrorPGS1);
+    setFixedWithParseState(4, data.uPGS1, protocol::model::SgitemData::ParseErrorUPGS1);
+    setFixedWithParseState(5, data.PGS2, protocol::model::SgitemData::ParseErrorPGS2);
+    setFixedWithParseState(6, data.uPGS2, protocol::model::SgitemData::ParseErrorUPGS2);
+    setFixedWithParseState(7, data.A1, protocol::model::SgitemData::ParseErrorA1);
+    setFixedWithParseState(8, data.B1, protocol::model::SgitemData::ParseErrorB1);
+    setFixedWithParseState(9, data.A2, protocol::model::SgitemData::ParseErrorA2);
+    setFixedWithParseState(10, data.B2, protocol::model::SgitemData::ParseErrorB2);
 
     const QString format = tr("орг.: %1, тип: %2");
     QString inf1;

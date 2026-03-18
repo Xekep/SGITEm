@@ -4,7 +4,7 @@
 
 #include "domain/fixed.h"
 
-namespace app::presentation::presenters
+namespace app::presentation::settings
 {
 SettingsTempCompPresenter::Result SettingsTempCompPresenter::Evaluate(
     const Context& context)
@@ -76,6 +76,6 @@ SettingsTempCompPresenter::Result SettingsTempCompPresenter::Evaluate(
     result.tempCompTableOk = result.tempOrderOk && result.coeffOk;
     return result;
 }
-} // namespace app::presentation::presenters
+} // namespace app::presentation::settings
 
 

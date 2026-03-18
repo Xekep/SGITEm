@@ -17,7 +17,7 @@ public:
     bool IsOpen() override;
     void CloseProtocol() override;
     void GetData() override;
-    void SendData(const domain::SgitemData& data) override;
+    void SendData(const protocol::model::SgitemData& data) override;
     void Connect(uint8_t slaveAddr) override;
     void Disconnect() override;
     void SetGasMixSettings1(numeric::fixed gasMix, uint orgID) override;
@@ -30,7 +30,7 @@ public:
     void ResetDevice() override;
     void ResetCalibration() override;
     domain::DeviceState GetState() override;
-    std::unique_ptr<domain::SgitemData> Result() override;
+    std::unique_ptr<protocol::model::SgitemData> Result() override;
     bool IsConnected() override;
     void ResetCounters() override;
     void ResetTempCorr() override;

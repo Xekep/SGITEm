@@ -62,7 +62,7 @@ public:
         modbus.Read(1500, SgitemDataSize / 2);
     }
 
-    ProtocolReadResult FinishRead(uint8_t /*slaveAddr*/, domain::SgitemData& data) const override
+    ProtocolReadResult FinishRead(uint8_t /*slaveAddr*/, protocol::model::SgitemData& data) const override
     {
         ProtocolReadResult result;
         if (modbus.Error() != NoError)
@@ -121,7 +121,7 @@ public:
         legacy.ReadAllData(slaveAddr);
     }
 
-    ProtocolReadResult FinishRead(uint8_t slaveAddr, domain::SgitemData& data) const override
+    ProtocolReadResult FinishRead(uint8_t slaveAddr, protocol::model::SgitemData& data) const override
     {
         ProtocolReadResult result;
         if (legacy.Error() != LegacyNoError)

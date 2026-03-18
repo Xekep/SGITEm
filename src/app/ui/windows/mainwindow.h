@@ -1,4 +1,4 @@
-#ifndef MAINWINDOW_H
+﻿#ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
 #include <array>
@@ -11,10 +11,16 @@
 #include <QVector>
 #include "domain/sgitem.h"
 #include "device/protocolinfo.h"
-#include "app/core/pollsignalstats.h"
-#include "app/core/pollingprobescheduler.h"
 #include "app/features/devicewindows/devicewindowsfeature.h"
+#include "app/features/pollingsignalfeature.h"
+#include "app/features/pollingstatusfeature.h"
+#include "app/features/pollingtabsfeature.h"
+#include "app/features/pollingvisualsfeature.h"
 #include "app/features/primarysettings/primarysettingsfeature.h"
+#include "app/ui/windows/addresscontrolpanel.h"
+#include "app/ui/windows/calibrationtab.h"
+#include "app/ui/windows/primarysettingstab.h"
+#include "app/ui/windows/workmodetab.h"
 #include "workflow/workflowcontroller.h"
 #include "app/ui/systeminfo/systeminfowindow.h"
 #include "app/ui/services/tempcompchartservice.h"
@@ -40,7 +46,6 @@
 #include "app/presentation/presenters/settings/settingswritepresenter.h"
 #include "app/presentation/presenters/settings/settingsvalidationpresenter.h"
 #include "app/presentation/presenters/polling/pollheaderpresenter.h"
-#include "app/presentation/models/deviceuistate.h"
 
 enum GasType                    { Methane, CarbonMonoxide };
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
@@ -77,17 +82,13 @@ class QEvent;
 class QLabel;
 class QObject;
 class QPoint;
-class QPushButton;
 class QShortcut;
-class QSpinBox;
-class QStackedWidget;
 class QTableWidget;
 class QTimer;
 class QWidget;
 
 namespace app::core
 {
-class LedIndicator;
 class Settings;
 }
 
@@ -111,72 +112,39 @@ private:
     Ui::MainWindow *ui;
     std::unique_ptr<app::core::Settings> mySettings;
     int currentGasMix = GasMixTable::GasMix1;
-    QLabel* statusQueryLabel;
-    QLabel* statusResponseLabel;
-    QLabel* statusPortLabel;
-    QWidget* statusIoWidget = nullptr;
-    app::core::LedIndicator* statusRxIndicator = nullptr;
-    app::core::LedIndicator* statusTxIndicator = nullptr;
-    QTimer* statusIoBlinkTimer = nullptr;
-    qint64 statusRxLastActivityMs = 0;
-    qint64 statusTxLastActivityMs = 0;
-    bool statusIoBlinkPhase = false;
     QLabel* currentGasMixLabel = nullptr;
-    QTableWidget* primarySettingsUnifiedTable = nullptr;
-    QWidget* primaryReadOverlay = nullptr;
-    QLabel* primaryReadOverlayLabel = nullptr;
-    QTimer* primaryReadOverlayTimer = nullptr;
-    QSpinBox* primaryAddrSpin = nullptr;
-    QSpinBox* primarySerialSpin = nullptr;
-    QComboBox* primaryClassCombo = nullptr;
-    QComboBox* primarySensorCombo = nullptr;
-    QComboBox* primaryValveCombo = nullptr;
-    QWidget* addressControlPanel = nullptr;
-    QStackedWidget* addressControlStack = nullptr;
-    QLabel* addressControlSettingsLabel = nullptr;
-    QLabel* addressControlPollLabel = nullptr;
-    QSpinBox* addressControlSettingsSpin = nullptr;
-    QSpinBox* addressControlPollSpin = nullptr;
-    QLabel* addressControlRangeLabel = nullptr;
-    QPushButton* addressControlLeftButton = nullptr;
-    QPushButton* addressControlRightButton = nullptr;
-    bool addressControlSyncInProgress = false;
+    app::ui::AddressControlPanel addressControlPanel;
     int settingsAddressCurrent = 0;
     int pollBaseAddressCurrent = 1;
     int pollDeviceCountCurrent = 12;
-    QString primaryVersionText = "n/a";
-    bool primarySettingsSyncInProgress = false;
-    bool primarySpinPairSyncInProgress = false;
-    int primaryAddrSpinLastValue = 0;
-    int primarySerialSpinLastValue = 0;
-    bool primaryAddrSpinSyncArmed = false;
-    bool primarySerialSpinSyncArmed = false;
     QShortcut* keyCtrlTab;
     QTimer* pollTimer = nullptr;
-    app::presentation::controllers::PollCadenceController pollCadenceController;
+    app::presentation::polling::PollCadenceController pollCadenceController;
     app::presentation::controllers::OperationQueueController operationQueue;
-    app::presentation::controllers::PollEngineController pollEngineController;
-    app::presentation::controllers::PrimarySettingsCoordinator primarySettingsCoordinator;
+    app::presentation::polling::PollEngineController pollEngineController;
+    app::presentation::settings::PrimarySettingsCoordinator primarySettingsCoordinator;
     app::presentation::controllers::RangeOperationDispatcher rangeOperationDispatcher;
     app::presentation::controllers::WorkMenuController workMenuController;
     app::presentation::controllers::CalibrationMenuController calibrationMenuController;
     app::presentation::controllers::HeaderDragSelectionController headerDragSelectionController;
     app::ui::services::TempCompChartService tempCompChartService;
     app::presentation::controllers::TabFlowCoordinator tabFlowCoordinator;
+    app::features::PollingSignalFeature pollingSignalFeature;
+    app::features::PollingStatusFeature pollingStatusFeature;
     app::features::primarysettings::PrimarySettingsFeature primarySettingsFeature;
-    app::presentation::presenters::SettingsPresenter settingsPresenter;
-    app::presentation::presenters::PollPresenter pollPresenter;
+    app::features::PollingTabsFeature pollingTabsFeature;
+    app::features::PollingVisualsFeature pollingVisualsFeature;
+    app::presentation::settings::SettingsPresenter settingsPresenter;
+    app::presentation::polling::PollPresenter pollPresenter;
     app::presentation::presenters::WriteOperationsPresenter writeOperationsPresenter;
     app::presentation::presenters::CalibrationWritePresenter calibrationWritePresenter;
     app::presentation::presenters::OperationQueuePresenter operationQueuePresenter;
     app::presentation::controllers::StatusBarCoordinator statusBarCoordinator;
     app::presentation::presenters::ResetPresenter resetPresenter;
-    app::presentation::presenters::PollViewPresenter pollViewPresenter;
-    app::presentation::presenters::PollRowStylePresenter pollRowStylePresenter;
-    app::presentation::presenters::PollHeaderPresenter pollHeaderPresenter;
+    app::presentation::polling::PollViewPresenter pollViewPresenter;
+    app::presentation::polling::PollRowStylePresenter pollRowStylePresenter;
+    app::presentation::polling::PollHeaderPresenter pollHeaderPresenter;
     QVector<int> excluded;
-    QVector<bool> noReplyRows;
-    app::core::PollingProbeScheduler pollingProbeScheduler;
     bool calibTableOk = false;
     bool settingsTableOk = false;
     bool tempCompTableOk = true;
@@ -190,6 +158,9 @@ private:
     domain::PrimarySettings newSettings;
     domain::TempComp newTCompSettings;
     app::features::devicewindows::DeviceWindowsFeature deviceWindowsFeature;
+    std::unique_ptr<app::ui::tabs::PrimarySettingsTab> primarySettingsTab_;
+    std::unique_ptr<app::ui::tabs::CalibrationTab> calibrationTab_;
+    std::unique_ptr<app::ui::tabs::WorkModeTab> workModeTab_;
     QVector<int> calibrationTargetRowsInProgress;
 
     void readSettingsFile();
@@ -228,61 +199,44 @@ private:
                                   int baseAddr,
                                   QTableWidget* table,
                                   int index,
-                                  const domain::SgitemData& data,
+                                  const protocol::model::SgitemData& data,
                                   const device::DeviceCapabilities& caps,
                                   bool deprecatedProtocol);
     void handlePollingNoReply(int baseAddr, QTableWidget* table, int index);
     void handlePollingAfterResponse(int tabIndex, int index);
     void handleRangeOperationMode(int addr);
-    app::presentation::presenters::PollRowStylePresenter::RedrawContext makePollingRowStyleContext(
+    app::presentation::polling::PollRowStylePresenter::RedrawContext makePollingRowStyleContext(
         QTableWidget* table);
     void redrawPollingTableForTab(int tabIndex);
     void redrawPollingRows(QTableWidget* table);
     void redrawAllPollingTables();
-    app::presentation::controllers::PollEngineController::SettingsContext makeSettingsTickContext(
+    app::presentation::polling::PollEngineController::SettingsContext makeSettingsTickContext(
         bool portOpen, bool settingsTabActive, int index, int addr);
-    app::presentation::controllers::PollEngineController::RangeContext makeInactiveRangeTickContext(bool portOpen);
-    app::presentation::controllers::PollEngineController::RangeContext makeActiveRangeTickContext(
+    app::presentation::polling::PollEngineController::RangeContext makeInactiveRangeTickContext(bool portOpen);
+    app::presentation::polling::PollEngineController::RangeContext makeActiveRangeTickContext(
         bool portOpen, int tabIndex);
     void handleResetCalibrationMode();
     void handleResetCountersMode();
     void handleResetLifetimeMode();
     void handleWaitWriteOkMode();
     void handleResetAllDevicesMode();
-    void openTrendWindowForRow(int row);
-    std::optional<int> resolveTableRowFromContextMenuPos(QTableWidget* table, const QPoint& pos) const;
-    void showWorkContextMenuForRow(int row, QTableWidget* table, const QPoint& pos);
-    void showCalibrationContextMenuForRow(int row, QTableWidget* table, const QPoint& pos);
-    void appendTrendSample(int absoluteAddr, const domain::SgitemData& data);
     void disconnectSessionForReset(int index);
     void disconnectAllSessionsForReset();
-    void setResponseOk();
-    void setResponseNoReply();
-    void setResponseNA();
-    void pulseStatusRx();
-    void pulseStatusTx();
-    void updateStatusIoIndicators(bool advanceBlinkPhase = true);
-    void setOperationPendingStatus(const QString& text);
-    void setPollingExchangePendingStatus(int absoluteAddr, const QString& phase);
-    void setPollingExchangeResultStatus(int absoluteAddr, bool success);
-    void setPollingIdleStatus();
-    void refreshPollingExchangeStatus(bool force);
-    void resetPollingStats();
     void setupPrimarySettingsTabLayout();
     void setupWorkModeTabLayout();
     void setupCalibrationTabLayout();
     void applyTableTypography();
     void buildPrimarySettingsUnifiedTable();
-    app::presentation::presenters::SettingsReadPresenter::Context makePrimarySettingsReadContext(
+    app::presentation::settings::SettingsReadPresenter::Context makePrimarySettingsReadContext(
         bool disableTempComp) const;
-    app::presentation::presenters::SettingsWritePresenter::Context makePrimarySettingsWriteContext(
+    app::presentation::settings::SettingsWritePresenter::Context makePrimarySettingsWriteContext(
         const std::function<QString(int)>& textAtRow) const;
-    app::presentation::presenters::SettingsValidationPresenter::Context
+    app::presentation::settings::SettingsValidationPresenter::Context
     makePrimarySettingsValidationContext(
         const std::function<QString(int)>& textAtRow,
         const std::function<void(int, const QColor&)>& setRowColor) const;
     void applyPrimarySettingsReadResult(
-        const app::presentation::presenters::SettingsReadPresenter::Result& result);
+        const app::presentation::settings::SettingsReadPresenter::Result& result);
     void applyPrimarySensorVisuals();
     void syncPrimarySettingsUnifiedFromLegacy();
     void syncPrimarySettingsLegacyFromUnified(int row);
@@ -302,37 +256,11 @@ private:
     domain::DeviceState sessionStateAt(int index);
     void sessionConnectAt(int index, int absoluteAddr);
     void sessionRequestDataAt(int index);
-    std::unique_ptr<domain::SgitemData> sessionResultAt(int index);
+    std::unique_ptr<protocol::model::SgitemData> sessionResultAt(int index);
     device::DeviceCapabilities sessionCapabilitiesAt(int index);
     bool sessionIsDeprecatedProtocolAt(int index);
-    void setNoReplyRowFlag(int row, bool noReply);
-    app::presentation::models::DeviceUiState currentRowVisualState(int row) const;
-    bool pollingRowHasVisibleData(int row) const;
-    void markPollingRowsStaleForActiveRange();
-    void markPollingRowStale(int row);
-    void clearPollingRowStale(int row);
-    void clearAllPollingRowsStale();
-    void preservePollingVisualState(int row);
-    void preservePollingVisualStateForActiveRange();
-    void clearPreservedPollingVisualState(int row);
-    void clearAllPreservedPollingVisualState();
-    void ensureSignalColumn();
-    int signalColumnForTable(const QTableWidget* table) const;
-    void recordPollRequestIssued(int absoluteAddr);
-    void recordPollSuccess(int absoluteAddr);
-    void recordPollError(int absoluteAddr);
-    void updateSignalCell(QTableWidget* table, int row, int absoluteAddr);
-    void refreshSignalTooltipsForCurrentRange();
-    void refreshVisibleSignalTooltipAtCursor();
     void refreshSignalCellsForCurrentRange(bool preserveExcluded = false);
-    void resetSignalStats();
     void applySignalStatsSettings();
-    void consumeDeferredPollingAddr(int absoluteAddr);
-    void markPollingAddrNoReply(int absoluteAddr);
-    void markPollingAddrSuccess(int absoluteAddr);
-    bool shouldDeferPollingAddrInRange(int absoluteAddr, int baseAddr, int activeDeviceCount);
-    void onPollingAddrScheduled(int absoluteAddr);
-    void resetPollingPriorityForNonPolledAddrs(int baseAddr, int activeDeviceCount);
     void updateCurrentGasMixLabel(int gasMix);
     void showActionResultToast(const QString& text, bool success);
     void showTempCompChartForRow(int row);
@@ -341,13 +269,6 @@ private:
     void releaseExclusiveWriteWindow();
     std::optional<int> activePollingRowForAbsoluteAddr(int absoluteAddr) const;
     bool isAbsoluteAddrInActivePollRange(int absoluteAddr) const;
-    void syncOpenSystemInfoWindowsForActiveRange();
-    void openSystemInfoWindowForRow(int row);
-    void updateOpenSystemInfoWindow(int absoluteAddr,
-                                    const domain::SgitemData& data,
-                                    const device::DeviceCapabilities& caps,
-                                    const QString& protocolName);
-    void clearOpenSystemInfoWindow(int absoluteAddr);
     void handleSystemInfoContextAction(int requestedAbsoluteAddr,
                                        app::ui::systeminfo::SystemInfoWindow::ContextAction action,
                                        QWidget* dialogParent);
@@ -407,19 +328,7 @@ private:
     int autoReconnectTicksLeft = 0;
     bool exclusiveWriteWindowActive = false;
     int exclusiveWriteWindowTarget = -1;
-    bool hideExcludedRowsInTables = false;
-    int pollingStatusCurrentAddr = -1;
-    int pollingStatusSuccessCount = 0;
-    int pollingStatusErrCount = 0;
-    qint64 pollingStatusLastUiUpdateMs = 0;
-    qint64 pollingStatsStartedMs = 0;
-    QVector<qint64> pollingSuccessTimestampsMs;
-    app::core::PollSignalStats pollSignalStats;
-    bool pollingStatusActive = false;
     int primaryReadRequestSeq = 0;
-    int primaryReadOverlayFrame = 0;
-    QString primaryReadButtonText;
-    bool primaryReadInProgress = false;
     bool primaryReadIoIssued = false;
     int nextUiOperationId = 1;
     bool broadcastResetInProgress = false;
@@ -429,15 +338,12 @@ private:
     qint64 resetPollingResumeAtMs = 0;
     bool pollingTabEntryWarmupInProgress = false;
     qint64 pollingTabEntryIdleDeadlineMs = 0;
-    qint64 signalTooltipLastRefreshMs = 0;
     int broadcastResetActiveDeviceCount = 0;
-    QVector<bool> stalePollingRows;
-    QVector<bool> preservedPollingRowVisuals;
-    QVector<app::presentation::models::DeviceUiState> preservedPollingRowStates;
 };
 } // namespace app::ui
 
 #endif // MAINWINDOW_H
+
 
 
 

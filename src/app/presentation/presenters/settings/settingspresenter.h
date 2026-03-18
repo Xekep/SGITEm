@@ -7,7 +7,7 @@
 #include "domain/sgitem.h"
 #include "device/devicesession.h"
 
-namespace app::presentation::presenters
+namespace app::presentation::settings
 {
 class SettingsPresenter
 {
@@ -36,7 +36,7 @@ public:
 private:
     static bool IsSettingsMode(app::workflow::Mode mode);
 };
-} // namespace app::presentation::presenters
+} // namespace app::presentation::settings
 
 #endif // APP_UI_PRESENTERS_SETTINGS_SETTINGSPRESENTER_H
 

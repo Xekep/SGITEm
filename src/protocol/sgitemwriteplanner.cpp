@@ -13,7 +13,7 @@ RegisterWriteCommand MakeResetCalibrationCommand()
     return command;
 }
 
-void ApplyResetCounters(domain::SgitemData& data)
+void ApplyResetCounters(protocol::model::SgitemData& data)
 {
     data.P1cnt = 0;
     data.P2cnt = 0;
@@ -50,12 +50,12 @@ RegisterWriteCommand MakeSetTempCorrCommand(int8_t measuredTemp, int8_t targetTe
     return command;
 }
 
-void ApplyLegacyTempCorr(domain::SgitemData& data, int8_t targetTemp)
+void ApplyLegacyTempCorr(protocol::model::SgitemData& data, int8_t targetTemp)
 {
     data.dT = targetTemp;
 }
 
-bool ApplyGasMixSettings1(domain::SgitemData& data, numeric::fixed gasMix, uint orgID, const QDate& date)
+bool ApplyGasMixSettings1(protocol::model::SgitemData& data, numeric::fixed gasMix, uint orgID, const QDate& date)
 {
     data.ID0.Type = 1;
     data.ID0.OrgID = orgID;
@@ -76,7 +76,7 @@ bool ApplyGasMixSettings1(domain::SgitemData& data, numeric::fixed gasMix, uint 
     return true;
 }
 
-RegisterWriteCommand MakeGasMixSettings1Command(const domain::SgitemData& data)
+RegisterWriteCommand MakeGasMixSettings1Command(const protocol::model::SgitemData& data)
 {
     RegisterWriteCommand command;
     command.startRegister = 1540;
@@ -84,7 +84,7 @@ RegisterWriteCommand MakeGasMixSettings1Command(const domain::SgitemData& data)
     return command;
 }
 
-bool ApplyGasMixSettings2(domain::SgitemData& data, numeric::fixed gasMix, uint orgID, const QDate& date)
+bool ApplyGasMixSettings2(protocol::model::SgitemData& data, numeric::fixed gasMix, uint orgID, const QDate& date)
 {
     data.ID1.Type = 1;
     data.ID1.OrgID = orgID;
@@ -110,7 +110,7 @@ bool ApplyGasMixSettings2(domain::SgitemData& data, numeric::fixed gasMix, uint 
     return true;
 }
 
-RegisterWriteCommand MakeGasMixSettings2Command(const domain::SgitemData& data)
+RegisterWriteCommand MakeGasMixSettings2Command(const protocol::model::SgitemData& data)
 {
     RegisterWriteCommand command;
     command.startRegister = 1546;
@@ -120,7 +120,7 @@ RegisterWriteCommand MakeGasMixSettings2Command(const domain::SgitemData& data)
     return command;
 }
 
-bool ApplyGasMixSettings3(domain::SgitemData& data, numeric::fixed gasMix, uint orgID, const QDate& date)
+bool ApplyGasMixSettings3(protocol::model::SgitemData& data, numeric::fixed gasMix, uint orgID, const QDate& date)
 {
     data.ID2.Type = 1;
     data.ID2.OrgID = orgID;
@@ -141,7 +141,7 @@ bool ApplyGasMixSettings3(domain::SgitemData& data, numeric::fixed gasMix, uint 
     return true;
 }
 
-RegisterWriteCommand MakeGasMixSettings3Command(const domain::SgitemData& data)
+RegisterWriteCommand MakeGasMixSettings3Command(const protocol::model::SgitemData& data)
 {
     RegisterWriteCommand command;
     command.startRegister = 1556;
@@ -149,7 +149,7 @@ RegisterWriteCommand MakeGasMixSettings3Command(const domain::SgitemData& data)
     return command;
 }
 
-void ApplyTempComp(domain::SgitemData& data, const domain::TempComp& tempComp)
+void ApplyTempComp(protocol::model::SgitemData& data, const domain::TempComp& tempComp)
 {
     data.tcC0 = tempComp.tempC1;
     data.tcC1 = tempComp.tempC2;
@@ -160,7 +160,7 @@ void ApplyTempComp(domain::SgitemData& data, const domain::TempComp& tempComp)
     data.tcT2 = tempComp.temp3;
 }
 
-RegisterWriteCommand MakeTempCompCommand(const domain::SgitemData& data)
+RegisterWriteCommand MakeTempCompCommand(const protocol::model::SgitemData& data)
 {
     RegisterWriteCommand command;
     command.startRegister = 1522;
@@ -168,7 +168,7 @@ RegisterWriteCommand MakeTempCompCommand(const domain::SgitemData& data)
     return command;
 }
 
-void ApplyPrimarySettings(domain::SgitemData& data, const domain::PrimarySettings& settings)
+void ApplyPrimarySettings(protocol::model::SgitemData& data, const domain::PrimarySettings& settings)
 {
     if (settings.flags.Thresholds)
     {
@@ -231,7 +231,7 @@ void ApplyPrimarySettings(domain::SgitemData& data, const domain::PrimarySetting
         data.dT = 0;
 }
 
-RegisterWriteCommand MakePrimarySettingsCommand(domain::SgitemData& data, const domain::PrimarySettings& settings)
+RegisterWriteCommand MakePrimarySettingsCommand(protocol::model::SgitemData& data, const domain::PrimarySettings& settings)
 {
     RegisterWriteCommand command;
     command.startRegister = 1514;
@@ -246,7 +246,7 @@ RegisterWriteCommand MakePrimarySettingsCommand(domain::SgitemData& data, const 
     return command;
 }
 
-RegisterWriteCommand MakeFullWriteCommand(const domain::SgitemData& data)
+RegisterWriteCommand MakeFullWriteCommand(const protocol::model::SgitemData& data)
 {
     RegisterWriteCommand command;
     command.startRegister = 1514;

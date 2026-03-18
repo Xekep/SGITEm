@@ -56,7 +56,7 @@ public:
     virtual int Priority() const = 0;
     virtual device::DeviceCapabilities Capabilities() const = 0;
     virtual void StartRead(uint8_t slaveAddr) const = 0;
-    virtual ProtocolReadResult FinishRead(uint8_t slaveAddr, domain::SgitemData& data) const = 0;
+    virtual ProtocolReadResult FinishRead(uint8_t slaveAddr, protocol::model::SgitemData& data) const = 0;
     virtual bool CanExecuteWrite(ProtocolWriteKind kind) const = 0;
     virtual bool RequiresFullConfigPayload() const = 0;
     virtual ProtocolWriteRequest BuildConfigWriteRequest(const ProtocolConfigWriteData& data) const = 0;

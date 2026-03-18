@@ -11,7 +11,7 @@ namespace device
 struct DeviceCapabilities;
 }
 
-namespace app::presentation::presenters
+namespace app::presentation::settings
 {
 class SettingsReadPresenter
 {
@@ -68,10 +68,10 @@ public:
 
     static Result BuildNoData(const Context& context);
     static Result BuildFromDevice(const Context& context,
-                                  const domain::SgitemData& data,
+                                  const protocol::model::SgitemData& data,
                                   const device::DeviceCapabilities& caps);
 };
-} // namespace app::presentation::presenters
+} // namespace app::presentation::settings
 
 #endif // APP_UI_PRESENTERS_SETTINGS_SETTINGSREADPRESENTER_H
 

@@ -512,13 +512,13 @@ void SgitemProtocol::ModbusConnected(bool isConnected)
     EndOperation();
 }
 
-std::unique_ptr<domain::SgitemData> SgitemProtocol::Result()
+std::unique_ptr<protocol::model::SgitemData> SgitemProtocol::Result()
 {
     if (!GetState().Connected)
         return nullptr;
 
     std::lock_guard<std::mutex> lock(dataMutex);
-    return std::make_unique<domain::SgitemData>(data);
+    return std::make_unique<protocol::model::SgitemData>(data);
 }
 
 device::DeviceSnapshot SgitemProtocol::Snapshot()
@@ -528,7 +528,7 @@ device::DeviceSnapshot SgitemProtocol::Snapshot()
 
     auto currentData = Result();
     if (currentData != nullptr)
-        snapshot.data = std::make_shared<domain::SgitemData>(*currentData);
+        snapshot.data = std::make_shared<protocol::model::SgitemData>(*currentData);
 
     snapshot.protocol = Protocol();
     snapshot.protocolName = ProtocolName();
@@ -772,7 +772,7 @@ void SgitemProtocol::GetData()
     }
 }
 
-void SgitemProtocol::SendData(const domain::SgitemData& data)
+void SgitemProtocol::SendData(const protocol::model::SgitemData& data)
 {
     if (!BeginWriteOperation())
         return;

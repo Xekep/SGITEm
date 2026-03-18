@@ -6,7 +6,7 @@
 #include <QItemSelectionModel>
 #include <QVector>
 
-namespace app::presentation::presenters
+namespace app::presentation::polling
 {
 class PollHeaderPresenter
 {
@@ -20,7 +20,7 @@ public:
                const QColor& activePollBackground,
                const QColor& activePollForeground) const;
 };
-} // namespace app::presentation::presenters
+} // namespace app::presentation::polling
 
 #endif // APP_UI_PRESENTERS_POLLING_POLLHEADERPRESENTER_H
 

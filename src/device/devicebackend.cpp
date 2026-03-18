@@ -105,7 +105,7 @@ public:
         InvokeSessionRead(index, true, [](ProtocolSession& session) { session.GetData(); });
     }
 
-    void SendData(int index, const domain::SgitemData& data)
+    void SendData(int index, const protocol::model::SgitemData& data)
     {
         InvokeSessionWrite(index, [&data](ProtocolSession& session) { session.SendData(data); });
     }
@@ -644,7 +644,7 @@ void DeviceBackend::GetData(int index)
     StartTrackedAsyncOperation(index, [this, index]() { Impl(worker)->GetData(index); });
 }
 
-void DeviceBackend::SendData(int index, const domain::SgitemData& data)
+void DeviceBackend::SendData(int index, const protocol::model::SgitemData& data)
 {
     StartTrackedAsyncOperation(index, [this, index, data]() { Impl(worker)->SendData(index, data); });
 }
@@ -720,12 +720,12 @@ domain::DeviceState DeviceBackend::GetState(int index)
     return CachedSnapshot(index).state;
 }
 
-std::unique_ptr<domain::SgitemData> DeviceBackend::Result(int index)
+std::unique_ptr<protocol::model::SgitemData> DeviceBackend::Result(int index)
 {
     const auto snapshot = CachedSnapshot(index);
     if (snapshot.data == nullptr)
         return nullptr;
-    return std::make_unique<domain::SgitemData>(*snapshot.data);
+    return std::make_unique<protocol::model::SgitemData>(*snapshot.data);
 }
 
 bool DeviceBackend::IsConnected(int index)

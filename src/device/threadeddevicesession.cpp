@@ -28,7 +28,7 @@ void ThreadedDeviceSession::GetData()
     backend.GetData(index);
 }
 
-void ThreadedDeviceSession::SendData(const domain::SgitemData& data)
+void ThreadedDeviceSession::SendData(const protocol::model::SgitemData& data)
 {
     backend.SendData(index, data);
 }
@@ -93,7 +93,7 @@ domain::DeviceState ThreadedDeviceSession::GetState()
     return backend.GetState(index);
 }
 
-std::unique_ptr<domain::SgitemData> ThreadedDeviceSession::Result()
+std::unique_ptr<protocol::model::SgitemData> ThreadedDeviceSession::Result()
 {
     return backend.Result(index);
 }

@@ -32,7 +32,7 @@ public:
     void CloseProtocol(int index);
 
     void GetData(int index);
-    void SendData(int index, const domain::SgitemData& data);
+    void SendData(int index, const protocol::model::SgitemData& data);
     void ConnectDevice(int index, uint8_t slaveAddr);
     void DisconnectDevice(int index);
     void SetGasMixSettings1(int index, numeric::fixed gasMix, uint orgID);
@@ -45,7 +45,7 @@ public:
     void ResetDevice(int index);
     void ResetCalibration(int index);
     domain::DeviceState GetState(int index);
-    std::unique_ptr<domain::SgitemData> Result(int index);
+    std::unique_ptr<protocol::model::SgitemData> Result(int index);
     bool IsConnected(int index);
     void ResetCounters(int index);
     void ResetTempCorr(int index);

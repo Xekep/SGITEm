@@ -71,7 +71,7 @@ struct ProbeResult
     bool deprecated = false;
     device::ActiveProtocol protocol = device::ActiveProtocol::Unknown;
     QString protocolName = "UNKNOWN";
-    std::optional<domain::SgitemData> data;
+    std::optional<protocol::model::SgitemData> data;
 };
 
 struct PollQuality

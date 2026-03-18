@@ -14,9 +14,9 @@ bool isFiniteNonZero(const numeric::fixed& value)
     return std::isfinite(v) && std::abs(v) > 1e-9;
 }
 
-bool isValidCalibrationCoord(const domain::SgitemData& data,
+bool isValidCalibrationCoord(const protocol::model::SgitemData& data,
                              const numeric::fixed& value,
-                             domain::SgitemData::ParseError parseError)
+                             protocol::model::SgitemData::ParseError parseError)
 {
     if (data.HasParseError(parseError))
         return false;
@@ -29,12 +29,12 @@ bool isStrictlyGreater(const numeric::fixed& lhs, const numeric::fixed& rhs)
 }
 } // namespace
 
-bool CalibrationStatusChecker::IsCalibrationValid(const domain::SgitemData& data, bool deprecatedProtocol)
+bool CalibrationStatusChecker::IsCalibrationValid(const protocol::model::SgitemData& data, bool deprecatedProtocol)
 {
-    const bool pgs0ok = isValidCalibrationCoord(data, data.PGS0, domain::SgitemData::ParseErrorPGS0);
-    const bool upgs0ok = isValidCalibrationCoord(data, data.uPGS0, domain::SgitemData::ParseErrorUPGS0);
-    const bool pgs1ok = isValidCalibrationCoord(data, data.PGS1, domain::SgitemData::ParseErrorPGS1);
-    const bool upgs1ok = isValidCalibrationCoord(data, data.uPGS1, domain::SgitemData::ParseErrorUPGS1);
+    const bool pgs0ok = isValidCalibrationCoord(data, data.PGS0, protocol::model::SgitemData::ParseErrorPGS0);
+    const bool upgs0ok = isValidCalibrationCoord(data, data.uPGS0, protocol::model::SgitemData::ParseErrorUPGS0);
+    const bool pgs1ok = isValidCalibrationCoord(data, data.PGS1, protocol::model::SgitemData::ParseErrorPGS1);
+    const bool upgs1ok = isValidCalibrationCoord(data, data.uPGS1, protocol::model::SgitemData::ParseErrorUPGS1);
 
     if (data.Type.SensorType == FLAG_CO_TYPE)
     {
@@ -47,8 +47,8 @@ bool CalibrationStatusChecker::IsCalibrationValid(const domain::SgitemData& data
         return true;
     }
 
-    const bool pgs2ok = isValidCalibrationCoord(data, data.PGS2, domain::SgitemData::ParseErrorPGS2);
-    const bool upgs2ok = isValidCalibrationCoord(data, data.uPGS2, domain::SgitemData::ParseErrorUPGS2);
+    const bool pgs2ok = isValidCalibrationCoord(data, data.PGS2, protocol::model::SgitemData::ParseErrorPGS2);
+    const bool upgs2ok = isValidCalibrationCoord(data, data.uPGS2, protocol::model::SgitemData::ParseErrorUPGS2);
     if (!(pgs0ok && upgs0ok && pgs1ok && upgs1ok && pgs2ok && upgs2ok))
         return false;
 

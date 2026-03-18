@@ -3,7 +3,7 @@
 #include "device/devicesession.h"
 #include "protocol/model/sgitempayload.h"
 
-namespace app::presentation::presenters
+namespace app::presentation::settings
 {
 namespace
 {
@@ -13,9 +13,9 @@ void addValue(QVector<SettingsReadPresenter::RowValue>& out, int row, const QStr
         out.push_back({row, value});
 }
 
-QString fixedWithParseState(const domain::SgitemData& data,
+QString fixedWithParseState(const protocol::model::SgitemData& data,
                             numeric::fixed value,
-                            domain::SgitemData::ParseError parseError)
+                            protocol::model::SgitemData::ParseError parseError)
 {
     return data.HasParseError(parseError)
         ? QStringLiteral("NaN")
@@ -49,7 +49,7 @@ SettingsReadPresenter::Result SettingsReadPresenter::BuildNoData(const Context& 
 
 SettingsReadPresenter::Result SettingsReadPresenter::BuildFromDevice(
     const Context& context,
-    const domain::SgitemData& data,
+    const protocol::model::SgitemData& data,
     const device::DeviceCapabilities& caps)
 {
     Result result{};
@@ -62,9 +62,9 @@ SettingsReadPresenter::Result SettingsReadPresenter::BuildFromDevice(
     addValue(result.values, context.rowVersion, result.versionText);
     addValue(result.values, context.rowAddress, QString::number(data.Nnum));
     addValue(result.values, context.rowSerial, QString::number(data.Snum));
-    addValue(result.values, context.rowThreshold1, fixedWithParseState(data, data.P1, domain::SgitemData::ParseErrorP1));
-    addValue(result.values, context.rowThreshold2, fixedWithParseState(data, data.P2, domain::SgitemData::ParseErrorP2));
-    addValue(result.values, context.rowOverload, fixedWithParseState(data, data.Pr, domain::SgitemData::ParseErrorPr));
+    addValue(result.values, context.rowThreshold1, fixedWithParseState(data, data.P1, protocol::model::SgitemData::ParseErrorP1));
+    addValue(result.values, context.rowThreshold2, fixedWithParseState(data, data.P2, protocol::model::SgitemData::ParseErrorP2));
+    addValue(result.values, context.rowOverload, fixedWithParseState(data, data.Pr, protocol::model::SgitemData::ParseErrorPr));
 
     result.lifeCounter = data.Livecnt;
 
@@ -114,7 +114,7 @@ SettingsReadPresenter::Result SettingsReadPresenter::BuildFromDevice(
 
     return result;
 }
-} // namespace app::presentation::presenters
+} // namespace app::presentation::settings
 
 
 

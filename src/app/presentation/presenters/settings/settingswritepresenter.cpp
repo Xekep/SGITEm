@@ -2,7 +2,7 @@
 
 #include <QLocale>
 
-namespace app::presentation::presenters
+namespace app::presentation::settings
 {
 namespace
 {
@@ -110,6 +110,6 @@ SettingsWritePresenter::Result SettingsWritePresenter::Build(const Context& cont
 
     return result;
 }
-} // namespace app::presentation::presenters
+} // namespace app::presentation::settings
 
 

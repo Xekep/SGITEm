@@ -7,6 +7,9 @@
 
 int main(int argc, char *argv[])
 {   
+    qputenv("QT_QUICK_BACKEND", "software");
+    QCoreApplication::setAttribute(Qt::AA_UseSoftwareOpenGL);
+
     const QString lockDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
     QLockFile lockFile(lockDir + "/cSGITEM.lock");
     lockFile.setStaleLockTime(30 * 1000);

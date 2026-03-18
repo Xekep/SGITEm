@@ -28,7 +28,7 @@ public:
         std::function<domain::DeviceState(int)> getState;
         std::function<void(int, int)> connectDevice;
         std::function<void(int)> requestData;
-        std::function<std::unique_ptr<domain::SgitemData>(int)> getResult;
+        std::function<std::unique_ptr<protocol::model::SgitemData>(int)> getResult;
         std::function<std::vector<numeric::fixed>(int)> gasMixValuesForSensor;
         std::function<void(int, numeric::fixed, uint)> setGasMix1;
         std::function<void(int, numeric::fixed, uint)> setGasMix2;
@@ -49,7 +49,7 @@ public:
         std::function<domain::DeviceState(int)> getState;
         std::function<void(int, int)> connectDevice;
         std::function<void(int)> requestData;
-        std::function<std::unique_ptr<domain::SgitemData>(int)> getResult;
+        std::function<std::unique_ptr<protocol::model::SgitemData>(int)> getResult;
         std::function<std::vector<numeric::fixed>(int)> gasMixValuesForSensor;
         std::function<void(int, numeric::fixed, uint)> setGasMix1;
         std::function<void(int, numeric::fixed, uint)> setGasMix2;

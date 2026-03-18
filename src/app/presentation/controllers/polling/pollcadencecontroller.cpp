@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace app::presentation::controllers
+namespace app::presentation::polling
 {
 namespace
 {
@@ -66,7 +66,7 @@ void PollCadenceController::CompleteCycle(bool success)
     dynamicIntervalMs = std::clamp(dynamicIntervalMs, kMinIntervalMs, kMaxIntervalMs);
     nextAtMs = now + dynamicIntervalMs;
 }
-} // namespace app::presentation::controllers
+} // namespace app::presentation::polling
 
 
 

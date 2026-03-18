@@ -12,9 +12,9 @@ namespace app::presentation::presenters
 {
 namespace
 {
-QString fixedToDisplay(const domain::SgitemData& data,
+QString fixedToDisplay(const protocol::model::SgitemData& data,
                        numeric::fixed value,
-                       domain::SgitemData::ParseError parseError)
+                       protocol::model::SgitemData::ParseError parseError)
 {
     if (data.HasParseError(parseError))
         return "NaN";
@@ -35,7 +35,7 @@ void setItemText(QTableWidget* table, int row, int column, const QString& text)
 void DeviceTablePresenter::ApplyPollingSuccess(QTableWidget* table,
                                                int row,
                                                int absoluteAddr,
-                                               const domain::SgitemData& data,
+                                               const protocol::model::SgitemData& data,
                                                bool deprecatedProtocol,
                                                bool markTempCompInvalid,
                                                bool isWorkMode)
@@ -51,9 +51,9 @@ void DeviceTablePresenter::ApplyPollingSuccess(QTableWidget* table,
 
     setItemText(table, row, 0, sensorLabel);
     setItemText(table, row, 1, QString::number(data.Snum));
-    setItemText(table, row, 2, fixedToDisplay(data, data.U, domain::SgitemData::ParseErrorU));
+    setItemText(table, row, 2, fixedToDisplay(data, data.U, protocol::model::SgitemData::ParseErrorU));
 
-    QString concentrationText = fixedToDisplay(data, data.C, domain::SgitemData::ParseErrorC);
+    QString concentrationText = fixedToDisplay(data, data.C, protocol::model::SgitemData::ParseErrorC);
     if (!app::core::CalibrationStatusChecker::IsCalibrationValid(data, deprecatedProtocol))
         concentrationText += "*";
     setItemText(table, row, 3, concentrationText);

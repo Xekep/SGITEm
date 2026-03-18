@@ -1,6 +1,6 @@
 ﻿#include "app/presentation/controllers/polling/pollenginecontroller.h"
 
-namespace app::presentation::controllers
+namespace app::presentation::polling
 {
 void PollEngineController::TickSettings(SettingsContext& context) const
 {
@@ -65,6 +65,6 @@ void PollEngineController::TickRange(RangeContext& context) const
 
     context.refreshActionButtons();
 }
-} // namespace app::presentation::controllers
+} // namespace app::presentation::polling
 
 

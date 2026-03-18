@@ -7,7 +7,7 @@
 
 #include "app/presentation/models/deviceuistate.h"
 
-namespace app::presentation::presenters
+namespace app::presentation::polling
 {
 class PollRowStylePresenter
 {
@@ -23,7 +23,7 @@ public:
     void SetRowColor(QTableWidget* table, int row, const QColor& color) const;
     void RedrawRows(const RedrawContext& context) const;
 };
-} // namespace app::presentation::presenters
+} // namespace app::presentation::polling
 
 #endif // APP_UI_PRESENTERS_POLLING_POLLROWSTYLEPRESENTER_H
 

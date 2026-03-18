@@ -8,7 +8,7 @@
 #include "protocol/model/sgitempayload.h"
 #include "device/devicesession.h"
 
-namespace app::presentation::presenters
+namespace app::presentation::polling
 {
 class PollViewPresenter
 {
@@ -25,10 +25,10 @@ public:
         QTableWidget* activeTable = nullptr;
         QTableWidget* workTable = nullptr;
         QTableWidget* calibrationTable = nullptr;
-        const domain::SgitemData& data;
+        const protocol::model::SgitemData& data;
         const device::DeviceCapabilities& capabilities;
         std::function<void(int, bool)> setNoReplyFlag;
-        std::function<void(int, const domain::SgitemData&, const device::DeviceCapabilities&)> onExternalData;
+        std::function<void(int, const protocol::model::SgitemData&, const device::DeviceCapabilities&)> onExternalData;
         std::function<void()> onResponseOk;
     };
 
@@ -55,7 +55,7 @@ public:
     void ApplyNoReply(const NoReplyContext& context) const;
     void ApplyAfterResponse(const AfterResponseContext& context) const;
 };
-} // namespace app::presentation::presenters
+} // namespace app::presentation::polling
 
 #endif // APP_UI_PRESENTERS_POLLING_POLLVIEWPRESENTER_H
 

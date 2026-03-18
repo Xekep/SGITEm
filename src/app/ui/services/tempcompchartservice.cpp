@@ -86,7 +86,7 @@ void extendTail(app::core::points_arr* line, double spanFraction = 0.06, double 
     line->points << QPointF(last.x() + tailDx, last.y() + tailDy);
 }
 
-app::core::points_arr buildCoModelLine(const domain::SgitemData& data)
+app::core::points_arr buildCoModelLine(const protocol::model::SgitemData& data)
 {
     app::core::points_arr points;
     points.color = QColor(31, 97, 141);
@@ -101,7 +101,7 @@ app::core::points_arr buildCoModelLine(const domain::SgitemData& data)
     return points;
 }
 
-app::core::points_arr buildCh4ModelLine(const domain::SgitemData& data)
+app::core::points_arr buildCh4ModelLine(const protocol::model::SgitemData& data)
 {
     app::core::points_arr points;
     points.color = QColor(31, 97, 141);
@@ -117,7 +117,7 @@ app::core::points_arr buildCh4ModelLine(const domain::SgitemData& data)
     return points;
 }
 
-app::core::points_arr buildCh4TempCompLineRaw(const domain::SgitemData& data)
+app::core::points_arr buildCh4TempCompLineRaw(const protocol::model::SgitemData& data)
 {
     const double t1 = data.tcT0;
     const double t2 = data.tcT1;
@@ -227,7 +227,7 @@ TempCompChartService::WindowState* TempCompChartService::ensureWindow(const Cont
 }
 
 void TempCompChartService::rebuildChart(WindowState& windowState,
-                                        const domain::SgitemData& data,
+                                        const protocol::model::SgitemData& data,
                                         bool isCh4,
                                         const device::DeviceCapabilities&) const
 {

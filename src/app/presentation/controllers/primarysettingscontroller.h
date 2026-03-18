@@ -7,7 +7,7 @@
 #include "app/presentation/presenters/settings/settingswritepresenter.h"
 #include "device/devicesession.h"
 
-namespace app::presentation::controllers
+namespace app::presentation::settings
 {
 class PrimarySettingsController
 {
@@ -15,22 +15,22 @@ public:
     struct ReadContext
     {
         device::DeviceSnapshot snapshot;
-        app::presentation::presenters::SettingsReadPresenter::Context presenterContext;
+        app::presentation::settings::SettingsReadPresenter::Context presenterContext;
     };
 
     struct SettingsWriteContext
     {
         bool settingsTableOk = false;
-        app::presentation::presenters::SettingsWritePresenter::Context presenterContext;
+        app::presentation::settings::SettingsWritePresenter::Context presenterContext;
     };
 
-    std::optional<app::presentation::presenters::SettingsReadPresenter::Result>
+    std::optional<app::presentation::settings::SettingsReadPresenter::Result>
     BuildReadResult(const ReadContext& context) const;
 
-    std::optional<app::presentation::presenters::SettingsWritePresenter::Result>
+    std::optional<app::presentation::settings::SettingsWritePresenter::Result>
     BuildSettingsWriteResult(const SettingsWriteContext& context) const;
 };
-} // namespace app::presentation::controllers
+} // namespace app::presentation::settings
 
 #endif // APP_UI_CONTROLLERS_PRIMARYSETTINGSCONTROLLER_H
 

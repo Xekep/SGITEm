@@ -7,10 +7,10 @@
 
 namespace protocol::legacywritehelpers
 {
-void ClearCalibrationFields(domain::SgitemData& data);
-bool IsDecodedDataSane(const domain::SgitemData& data);
+void ClearCalibrationFields(protocol::model::SgitemData& data);
+bool IsDecodedDataSane(const protocol::model::SgitemData& data);
 QByteArray BuildPayload(const QByteArray& rawPayload,
-                        const domain::SgitemData& data,
+                        const protocol::model::SgitemData& data,
                         std::optional<uint8_t> forcedNetAddr = std::nullopt);
 } // namespace protocol::legacywritehelpers
 

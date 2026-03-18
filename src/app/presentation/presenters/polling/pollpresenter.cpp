@@ -1,7 +1,7 @@
 ﻿#include "app/presentation/presenters/polling/pollpresenter.h"
 #include "utils/tracelogger.h"
 
-namespace app::presentation::presenters
+namespace app::presentation::polling
 {
 namespace
 {
@@ -314,7 +314,7 @@ void PollPresenter::HandleWaitResponse(Context& context) const
     context.workflow.currentMode = app::workflow::Mode::SendRequestData;
     context.workflow.advancePollIndex(context.excluded, context.activeMaxIndex);
 }
-} // namespace app::presentation::presenters
+} // namespace app::presentation::polling
 
 
 

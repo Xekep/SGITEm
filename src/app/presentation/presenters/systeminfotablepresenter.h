@@ -18,7 +18,7 @@ class SystemInfoTablePresenter
 public:
     static void Clear(QTableWidget* table);
     static void Populate(QTableWidget* table,
-                         const domain::SgitemData& data,
+                         const protocol::model::SgitemData& data,
                          const device::DeviceCapabilities& caps,
                          const QString& protocolName);
 };

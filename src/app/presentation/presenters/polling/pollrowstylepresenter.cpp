@@ -4,7 +4,7 @@
 
 #include "app/ui/theme.h"
 
-namespace app::presentation::presenters
+namespace app::presentation::polling
 {
 namespace
 {
@@ -99,6 +99,6 @@ void PollRowStylePresenter::RedrawRows(const RedrawContext& context) const
     }
     context.table->blockSignals(false);
 }
-} // namespace app::presentation::presenters
+} // namespace app::presentation::polling
 
 

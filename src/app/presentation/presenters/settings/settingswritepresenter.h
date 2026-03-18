@@ -8,7 +8,7 @@
 #include "domain/sgitem.h"
 #include "protocol/model/sgitempayload.h"
 
-namespace app::presentation::presenters
+namespace app::presentation::settings
 {
 class SettingsWritePresenter
 {
@@ -60,7 +60,7 @@ public:
 
     static Result Build(const Context& context);
 };
-} // namespace app::presentation::presenters
+} // namespace app::presentation::settings
 
 #endif // APP_UI_PRESENTERS_SETTINGS_SETTINGSWRITEPRESENTER_H
 

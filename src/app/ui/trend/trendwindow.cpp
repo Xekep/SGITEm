@@ -1686,13 +1686,13 @@ QVector<TrendEventPoint> TrendWindow::DetectEvents(uint16_t currentFlags, const 
                         TrendEventCategory category = TrendEventCategory::General) {
         events.push_back({now, concentration, text, thresholdLevel, category});
     };
-    const auto prev = domain::SgitemData::_iFlags::fromUINT16(previousFlags.value());
-    const auto curr = domain::SgitemData::_iFlags::fromUINT16(currentFlags);
+    const auto prev = protocol::model::SgitemData::_iFlags::fromUINT16(previousFlags.value());
+    const auto curr = protocol::model::SgitemData::_iFlags::fromUINT16(currentFlags);
 
-    const auto hasThreshold1 = [](const domain::SgitemData::_iFlags& f) {
+    const auto hasThreshold1 = [](const protocol::model::SgitemData::_iFlags& f) {
         return f.Threshold1 || f.Threshold2 || f.Overload;
     };
-    const auto hasThreshold2 = [](const domain::SgitemData::_iFlags& f) {
+    const auto hasThreshold2 = [](const protocol::model::SgitemData::_iFlags& f) {
         return f.Threshold2 || f.Overload;
     };
 
@@ -1710,10 +1710,10 @@ QVector<TrendEventPoint> TrendWindow::DetectEvents(uint16_t currentFlags, const 
     else if (curr.Overload && !prev.Overload)
         addEvent(trTrend("Перегрузка"), 2, TrendEventCategory::GasThreshold);
 
-    const auto hasTempThreshold1 = [](const domain::SgitemData::_iFlags& f) {
+    const auto hasTempThreshold1 = [](const protocol::model::SgitemData::_iFlags& f) {
         return f.TempThreshold1 || f.TempThreshold2;
     };
-    const auto hasTempThreshold2 = [](const domain::SgitemData::_iFlags& f) {
+    const auto hasTempThreshold2 = [](const protocol::model::SgitemData::_iFlags& f) {
         return f.TempThreshold2;
     };
 

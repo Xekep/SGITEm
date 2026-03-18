@@ -13,7 +13,7 @@ public:
     static void ApplyPollingSuccess(QTableWidget* table,
                                     int row,
                                     int absoluteAddr,
-                                    const domain::SgitemData& data,
+                                    const protocol::model::SgitemData& data,
                                     bool deprecatedProtocol,
                                     bool markTempCompInvalid,
                                     bool isWorkMode);

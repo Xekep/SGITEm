@@ -33,7 +33,7 @@ public:
     bool IsOpen() { return modbus.IsOpen(); };
     void CloseProtocol();
     void GetData();
-    void SendData(const domain::SgitemData& data);
+    void SendData(const protocol::model::SgitemData& data);
     void Connect(uint8_t slaveAddr);
     void Disconnect();
     void SetGasMixSettings1(numeric::fixed gasMix, uint orgID);
@@ -47,7 +47,7 @@ public:
     static void ResetDeviceBroadcast(device::Port& port);
     void ResetCalibration();
     domain::DeviceState GetState();
-    std::unique_ptr<domain::SgitemData> Result();
+    std::unique_ptr<protocol::model::SgitemData> Result();
     bool IsConnected() { return GetState().Connected; };
     void ResetCounters();
     void ResetTempCorr();
@@ -77,7 +77,7 @@ private:
     bool autoReconnect;
     std::atomic_bool busy{false};
     std::mutex dataMutex;
-    domain::SgitemData data;
+    protocol::model::SgitemData data;
     bool isBusy = false;
     device::Port* port = nullptr;
     ProtocolSessionState sessionState;

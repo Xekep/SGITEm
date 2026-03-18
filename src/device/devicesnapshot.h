@@ -13,7 +13,7 @@ namespace device
 struct DeviceSnapshot
 {
     domain::DeviceState state{};
-    std::shared_ptr<const domain::SgitemData> data{};
+    std::shared_ptr<const protocol::model::SgitemData> data{};
     ActiveProtocol protocol = ActiveProtocol::Unknown;
     QString protocolName = "UNKNOWN";
     bool isDeprecatedProtocol = false;

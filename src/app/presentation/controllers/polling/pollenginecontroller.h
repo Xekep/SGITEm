@@ -7,7 +7,7 @@
 #include "app/presentation/controllers/operationqueuecontroller.h"
 #include "app/presentation/presenters/operationqueuepresenter.h"
 
-namespace app::presentation::controllers
+namespace app::presentation::polling
 {
 class PollEngineController
 {
@@ -34,7 +34,7 @@ public:
         app::workflow::WorkflowController& workflow;
         app::presentation::controllers::OperationQueueController& operationQueue;
         app::presentation::presenters::OperationQueuePresenter& operationQueuePresenter;
-        app::presentation::controllers::PollCadenceController& pollCadenceController;
+        app::presentation::polling::PollCadenceController& pollCadenceController;
         std::function<void()> runPollingFlow;
         std::function<void()> runNonPollingFlow;
         std::function<void()> refreshActionButtons;
@@ -43,7 +43,7 @@ public:
     void TickSettings(SettingsContext& context) const;
     void TickRange(RangeContext& context) const;
 };
-} // namespace app::presentation::controllers
+} // namespace app::presentation::polling
 
 #endif // APP_UI_CONTROLLERS_POLLING_POLLENGINECONTROLLER_H
 

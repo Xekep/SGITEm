@@ -6,7 +6,7 @@
 #include <QColor>
 #include <QString>
 
-namespace app::presentation::presenters
+namespace app::presentation::settings
 {
 class SettingsValidationPresenter
 {
@@ -57,7 +57,7 @@ public:
 
     static Result Evaluate(const Context& context);
 };
-} // namespace app::presentation::presenters
+} // namespace app::presentation::settings
 
 #endif // APP_UI_PRESENTERS_SETTINGS_SETTINGSVALIDATIONPRESENTER_H
 

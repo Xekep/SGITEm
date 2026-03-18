@@ -40,7 +40,7 @@ uint8_t ToLegacyTypeByte(uint8_t sensorType, uint8_t deviceClass)
 }
 } // namespace
 
-void ClearCalibrationFields(domain::SgitemData& data)
+void ClearCalibrationFields(protocol::model::SgitemData& data)
 {
     data.PGS0 = 0;
     data.uPGS0 = 0;
@@ -54,7 +54,7 @@ void ClearCalibrationFields(domain::SgitemData& data)
     data.B2 = 0;
 }
 
-bool IsDecodedDataSane(const domain::SgitemData& data)
+bool IsDecodedDataSane(const protocol::model::SgitemData& data)
 {
     // Legacy payload does not carry a full modern field set; parser may set
     // non-critical bits in parseErrorMask for fields that are not used by
@@ -67,7 +67,7 @@ bool IsDecodedDataSane(const domain::SgitemData& data)
 }
 
 QByteArray BuildPayload(const QByteArray& rawPayload,
-                        const domain::SgitemData& data,
+                        const protocol::model::SgitemData& data,
                         std::optional<uint8_t> forcedNetAddr)
 {
     QByteArray payload = rawPayload.size() == 90

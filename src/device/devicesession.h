@@ -15,7 +15,7 @@ public:
     virtual bool IsOpen() = 0;
     virtual void CloseProtocol() = 0;
     virtual void GetData() = 0;
-    virtual void SendData(const domain::SgitemData& data) = 0;
+    virtual void SendData(const protocol::model::SgitemData& data) = 0;
     virtual void Connect(uint8_t slaveAddr) = 0;
     virtual void Disconnect() = 0;
     virtual void SetGasMixSettings1(numeric::fixed gasMix, uint orgID) = 0;
@@ -28,7 +28,7 @@ public:
     virtual void ResetDevice() = 0;
     virtual void ResetCalibration() = 0;
     virtual domain::DeviceState GetState() = 0;
-    virtual std::unique_ptr<domain::SgitemData> Result() = 0;
+    virtual std::unique_ptr<protocol::model::SgitemData> Result() = 0;
     virtual bool IsConnected() = 0;
     virtual void ResetCounters() = 0;
     virtual void ResetTempCorr() = 0;

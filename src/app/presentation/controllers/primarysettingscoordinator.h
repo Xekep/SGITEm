@@ -6,7 +6,7 @@
 #include "app/features/primarysettings/primarysettingsfeature.h"
 #include "device/devicesession.h"
 
-namespace app::presentation::controllers
+namespace app::presentation::settings
 {
 class PrimarySettingsCoordinator
 {
@@ -16,7 +16,7 @@ public:
         app::features::primarysettings::PrimarySettingsFeature* feature = nullptr;
         std::function<bool()> verifySettings;
         std::function<QString(int)> textAtRow;
-        std::function<app::presentation::presenters::SettingsWritePresenter::Context(
+        std::function<app::presentation::settings::SettingsWritePresenter::Context(
             const std::function<QString(int)>&)> makeWriteContext;
         std::function<void(const app::features::primarysettings::PrimarySettingsFeature::WriteResult&)>
             onWriteResult;
@@ -28,7 +28,7 @@ public:
     {
         app::features::primarysettings::PrimarySettingsFeature* feature = nullptr;
         device::DeviceSnapshot snapshot;
-        std::function<app::presentation::presenters::SettingsReadPresenter::Context(bool)>
+        std::function<app::presentation::settings::SettingsReadPresenter::Context(bool)>
             makeReadContext;
         std::function<void(const app::features::primarysettings::PrimarySettingsFeature::ReadResult&)>
             onReadResult;
@@ -46,7 +46,7 @@ public:
     bool HandleRead(const ReadContext& context) const;
     void FinalizeRead(const FinalizeReadContext& context) const;
 };
-} // namespace app::presentation::controllers
+} // namespace app::presentation::settings
 
 #endif // APP_UI_CONTROLLERS_PRIMARYSETTINGSCOORDINATOR_H
 

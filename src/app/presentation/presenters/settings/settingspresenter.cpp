@@ -4,7 +4,7 @@
 
 #include <QCoreApplication>
 
-namespace app::presentation::presenters
+namespace app::presentation::settings
 {
 namespace
 {
@@ -246,7 +246,7 @@ void SettingsPresenter::Tick(Context& context) const
         context.setResponseNA();
     }
 }
-} // namespace app::presentation::presenters
+} // namespace app::presentation::settings
 
 
 

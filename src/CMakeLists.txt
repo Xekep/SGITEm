@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.21)
+﻿cmake_minimum_required(VERSION 3.21)
 
 project(calibrate-sgitem LANGUAGES C CXX)
 
@@ -98,12 +98,20 @@ set(SGITEM_SOURCES
     app/core/calibrationstatuschecker.cpp
     app/core/pollingprobescheduler.cpp
     app/ui/windows/loadingwindow.cpp
+    app/ui/windows/addresscontrolpanel.cpp
     app/ui/widgets/linkqualitybarwidget.cpp
     app/ui/windows/progresswindow.cpp
     app/ui/windows/enteringkeycode.cpp
     app/ui/windows/activatewindow.cpp
+    app/ui/windows/calibrationtab.cpp
     app/core/activate.cpp
     app/core/chart.cpp
+    app/ui/windows/primarysettingstab.cpp
+    app/features/pollingtabsfeature.cpp
+    app/features/pollingvisualsfeature.cpp
+    app/features/pollingstatusfeature.cpp
+    app/features/pollingsignalfeature.cpp
+    app/ui/windows/workmodetab.cpp
     app/features/devicewindows/devicewindowsfeature.cpp
     app/features/primarysettings/primarysettingsfeature.cpp
     device/serialport.cpp
@@ -175,13 +183,21 @@ set(SGITEM_HEADERS
     app/core/pollingprobescheduler.h
     app/core/accesskeys.h
     app/ui/windows/loadingwindow.h
+    app/ui/windows/addresscontrolpanel.h
     app/ui/widgets/linkqualitybarwidget.h
     app/ui/windows/progresswindow.h
     app/ui/windows/enteringkeycode.h
     app/ui/windows/activatewindow.h
+    app/ui/windows/calibrationtab.h
     app/core/activate.h
     app/core/chart.h
     app/core/ledindicator.h
+    app/ui/windows/primarysettingstab.h
+    app/features/pollingtabsfeature.h
+    app/features/pollingvisualsfeature.h
+    app/features/pollingstatusfeature.h
+    app/features/pollingsignalfeature.h
+    app/ui/windows/workmodetab.h
     app/features/devicewindows/devicewindowsfeature.h
     app/features/primarysettings/primarysettingsfeature.h
     device/serialport.h
@@ -351,6 +367,7 @@ target_link_libraries(com_bus_smoketest PRIVATE
 )
 
 add_subdirectory(keygen)
+
 
 
 

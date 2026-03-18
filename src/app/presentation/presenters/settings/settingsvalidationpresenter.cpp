@@ -4,7 +4,7 @@
 
 #include "domain/fixed.h"
 
-namespace app::presentation::presenters
+namespace app::presentation::settings
 {
 namespace
 {
@@ -183,6 +183,6 @@ SettingsValidationPresenter::Result SettingsValidationPresenter::Evaluate(
     result.settingsTableOk = ok;
     return result;
 }
-} // namespace app::presentation::presenters
+} // namespace app::presentation::settings
 
 

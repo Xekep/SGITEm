@@ -12,15 +12,15 @@ namespace app::features::primarysettings
 class PrimarySettingsFeature
 {
 public:
-    using ReadContext = app::presentation::controllers::PrimarySettingsController::ReadContext;
-    using SettingsWriteContext = app::presentation::controllers::PrimarySettingsController::SettingsWriteContext;
+    using ReadContext = app::presentation::settings::PrimarySettingsController::ReadContext;
+    using SettingsWriteContext = app::presentation::settings::PrimarySettingsController::SettingsWriteContext;
 
-    using ReadResult = app::presentation::presenters::SettingsReadPresenter::Result;
-    using WriteResult = app::presentation::presenters::SettingsWritePresenter::Result;
-    using ValidationContext = app::presentation::presenters::SettingsValidationPresenter::Context;
-    using ValidationResult = app::presentation::presenters::SettingsValidationPresenter::Result;
-    using TempCompContext = app::presentation::presenters::SettingsTempCompPresenter::Context;
-    using TempCompResult = app::presentation::presenters::SettingsTempCompPresenter::Result;
+    using ReadResult = app::presentation::settings::SettingsReadPresenter::Result;
+    using WriteResult = app::presentation::settings::SettingsWritePresenter::Result;
+    using ValidationContext = app::presentation::settings::SettingsValidationPresenter::Context;
+    using ValidationResult = app::presentation::settings::SettingsValidationPresenter::Result;
+    using TempCompContext = app::presentation::settings::SettingsTempCompPresenter::Context;
+    using TempCompResult = app::presentation::settings::SettingsTempCompPresenter::Result;
 
     std::optional<ReadResult> BuildReadResult(const ReadContext& context) const;
     std::optional<WriteResult> BuildSettingsWriteResult(const SettingsWriteContext& context) const;
@@ -28,7 +28,7 @@ public:
     TempCompResult ValidateTempComp(const TempCompContext& context) const;
 
 private:
-    app::presentation::controllers::PrimarySettingsController controller_;
+    app::presentation::settings::PrimarySettingsController controller_;
 };
 } // namespace app::features::primarysettings
 

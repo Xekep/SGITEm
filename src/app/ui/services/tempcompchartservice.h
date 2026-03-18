@@ -27,7 +27,7 @@ public:
         int absoluteAddr = -1;
         bool portOpen = false;
         bool connected = false;
-        const domain::SgitemData* data = nullptr;
+        const protocol::model::SgitemData* data = nullptr;
         device::DeviceCapabilities capabilities;
         bool createIfMissing = true;
     };
@@ -48,7 +48,7 @@ private:
 
     WindowState* ensureWindow(const Context& context, bool isCh4);
     void rebuildChart(WindowState& windowState,
-                      const domain::SgitemData& data,
+                      const protocol::model::SgitemData& data,
                       bool isCh4,
                       const device::DeviceCapabilities& caps) const;
 

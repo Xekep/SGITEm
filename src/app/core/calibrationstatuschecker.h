@@ -8,7 +8,7 @@ namespace app::core
 class CalibrationStatusChecker
 {
 public:
-    static bool IsCalibrationValid(const domain::SgitemData& data, bool deprecatedProtocol);
+    static bool IsCalibrationValid(const protocol::model::SgitemData& data, bool deprecatedProtocol);
 };
 } // namespace app::core
 

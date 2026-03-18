@@ -2,7 +2,7 @@
 
 #include "app/presentation/presenters/devicetablepresenter.h"
 
-namespace app::presentation::presenters
+namespace app::presentation::polling
 {
 void PollViewPresenter::ApplySuccess(const SuccessContext& context) const
 {
@@ -75,6 +75,6 @@ void PollViewPresenter::ApplyAfterResponse(const AfterResponseContext& context) 
         context.onCalibrationRefresh();
     context.onClearQueryStatus();
 }
-} // namespace app::presentation::presenters
+} // namespace app::presentation::polling
 
 

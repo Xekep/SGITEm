@@ -17,12 +17,12 @@ PrimarySettingsFeature::BuildSettingsWriteResult(const SettingsWriteContext& con
 PrimarySettingsFeature::ValidationResult
 PrimarySettingsFeature::Validate(const ValidationContext& context) const
 {
-    return app::presentation::presenters::SettingsValidationPresenter::Evaluate(context);
+    return app::presentation::settings::SettingsValidationPresenter::Evaluate(context);
 }
 
 PrimarySettingsFeature::TempCompResult
 PrimarySettingsFeature::ValidateTempComp(const TempCompContext& context) const
 {
-    return app::presentation::presenters::SettingsTempCompPresenter::Evaluate(context);
+    return app::presentation::settings::SettingsTempCompPresenter::Evaluate(context);
 }
 } // namespace app::features::primarysettings

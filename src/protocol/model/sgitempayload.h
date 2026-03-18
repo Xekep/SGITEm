@@ -541,11 +541,5 @@ struct SgitemData final
 };
 } // namespace protocol::model
 
-namespace domain
-{
-using SgitemDataUnion = ::protocol::model::SgitemDataUnion;
-using SgitemData = ::protocol::model::SgitemData;
-} // namespace domain
-
 #endif // SGITEMPAYLOAD_H
 

@@ -3,7 +3,7 @@
 
 #include <QElapsedTimer>
 
-namespace app::presentation::controllers
+namespace app::presentation::polling
 {
 class PollCadenceController
 {
@@ -22,7 +22,7 @@ private:
     int successStreak = 0;
     int failureStreak = 0;
 };
-} // namespace app::presentation::controllers
+} // namespace app::presentation::polling
 
 #endif // APP_UI_CONTROLLERS_POLLING_POLLCADENCECONTROLLER_H
 
