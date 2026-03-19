@@ -21,6 +21,7 @@
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPushButton>
+#include <QSettings>
 #include <QScopedValueRollback>
 #include <QShortcut>
 #include <QSignalBlocker>
@@ -111,13 +112,16 @@ uint8_t toProtocolValve(UiValveMode value)
     return value == UiValveMode::WithValve ? 1 : 0;
 }
 
-constexpr int kWorkDeviceCount = 16;
-constexpr int kCalibrationDeviceCount = 16;
+constexpr int kWorkDeviceCount = 24;
+constexpr int kCalibrationDeviceCount = 24;
 constexpr int kDedicatedDeviceSessionIndex = kWorkDeviceCount;
 constexpr int kDeviceSessionCount = kDedicatedDeviceSessionIndex + 1;
 constexpr int kSettingsTimerIntervalMs = 15;
 constexpr int kPollDriverTickMs = 15;
 constexpr int kAutoReconnectIntervalTicks = 67;
+constexpr const char* kMainWindowSettingsFile = "settings.ini";
+constexpr const char* kMainWindowSettingsGroup = "MAIN";
+constexpr const char* kMainWindowHeightKey = "MainWindowHeight";
 constexpr int kPrimaryRowVersion = 0;
 constexpr int kPrimaryRowAddress = 1;
 constexpr int kPrimaryRowSerial = 2;
@@ -255,6 +259,15 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     registered();
 
     initUI();
+
+    {
+        QSettings settings(QString::fromLatin1(kMainWindowSettingsFile), QSettings::IniFormat);
+        settings.beginGroup(QString::fromLatin1(kMainWindowSettingsGroup));
+        const int savedHeight = settings.value(QString::fromLatin1(kMainWindowHeightKey), height()).toInt();
+        settings.endGroup();
+        resize(width(), std::max(minimumHeight(), savedHeight));
+    }
+
     readSettingsFile();
     applySignalStatsSettings();
     initHotkeys();
@@ -472,31 +485,26 @@ void MainWindow::initUI()
     {
         ui->actionStart->setText(trMain("Пуск"));
         ui->actionStart->setToolTip(trMain("Открыть COM-порт и начать обмен с датчиками"));
-        ui->actionStart->setStatusTip(trMain("Открыть COM-порт и начать обмен с датчиками"));
     }
     if (ui->actionSettings != nullptr)
     {
         ui->actionSettings->setText(trMain("Настройки"));
         ui->actionSettings->setToolTip(trMain("Настроить порт, статистику сигнала и параметры приложения"));
-        ui->actionSettings->setStatusTip(trMain("Настроить порт, статистику сигнала и параметры приложения"));
     }
     if (ui->actionLicenseKey != nullptr)
     {
         ui->actionLicenseKey->setText(trMain("Лицензия"));
         ui->actionLicenseKey->setToolTip(trMain("Посмотреть сведения о лицензии или ввести ключ продукта"));
-        ui->actionLicenseKey->setStatusTip(trMain("Посмотреть сведения о лицензии или ввести ключ продукта"));
     }
     if (ui->actionAbout != nullptr)
     {
         ui->actionAbout->setText(trMain("О программе"));
         ui->actionAbout->setToolTip(trMain("Сведения о программе и версии"));
-        ui->actionAbout->setStatusTip(trMain("Сведения о программе и версии"));
     }
     if (ui->actionResetDevices != nullptr)
     {
         ui->actionResetDevices->setText(trMain("Сброс"));
         ui->actionResetDevices->setToolTip(trMain("Широковещательный сброс всех датчиков текущей линии"));
-        ui->actionResetDevices->setStatusTip(trMain("Широковещательный сброс всех датчиков текущей линии"));
     }
 }
 
@@ -2827,6 +2835,14 @@ MainWindow::~MainWindow()
 
 void MainWindow::closeEvent(QCloseEvent* event)
 {
+    {
+        QSettings settings(QString::fromLatin1(kMainWindowSettingsFile), QSettings::IniFormat);
+        settings.beginGroup(QString::fromLatin1(kMainWindowSettingsGroup));
+        settings.setValue(QString::fromLatin1(kMainWindowHeightKey), height());
+        settings.endGroup();
+        settings.sync();
+    }
+
     appShutdownFeature.Shutdown({
         pollTimer,
         &pollingStatusFeature,

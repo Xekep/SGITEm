@@ -116,21 +116,6 @@ void SettingsPresenter::Tick(Context& context) const
             context.workflow.currentMode = app::workflow::Mode::SendRequestData;
         }
     }
-    else if (!context.session.GetState().Connected)
-    {
-        const auto state = context.session.GetState();
-        if (state.Busy)
-            return;
-
-        if (context.pulseTx)
-            context.pulseTx();
-        context.session.Connect(context.addr);
-        context.setQueryStatus(makePrimaryExchangeStatusText(
-            context.addr,
-            "#b26a00",
-            QCoreApplication::translate("SettingsPresenter", "подключение")));
-        context.setResponseNA();
-    }
     else if (context.workflow.currentMode == app::workflow::Mode::WriteData)
     {
         const auto state = context.session.GetState();
@@ -159,27 +144,6 @@ void SettingsPresenter::Tick(Context& context) const
             context.verifyData(false);
             context.workflow.currentMode = app::workflow::Mode::SendRequestData;
         }
-    }
-    else if (context.workflow.currentMode == app::workflow::Mode::WaitResponse)
-    {
-        const auto state = context.session.GetState();
-        if (state.Busy)
-            return;
-
-        if (state.NoError)
-        {
-            context.setResponseOk();
-            if (context.applyReadResult)
-                context.applyReadResult();
-            context.setQueryStatus(makePrimaryExchangeStatusText(context.addr, "#1b8f3a", QCoreApplication::translate("SettingsPresenter", "подключен")));
-        }
-        else
-        {
-            context.setResponseNoReply();
-            context.setQueryStatus(makePrimaryExchangeStatusText(context.addr, "#b42318", QCoreApplication::translate("SettingsPresenter", "обрыв")));
-        }
-        context.updateProtocolStatus(context.sessionIndex);
-        context.workflow.currentMode = app::workflow::Mode::SendRequestData;
     }
     else if (context.workflow.currentMode == app::workflow::Mode::WaitWriteOk)
     {
@@ -235,6 +199,42 @@ void SettingsPresenter::Tick(Context& context) const
             context.writeTempCompAfterPrimary = false;
             context.verifyData(false);
         }
+        context.workflow.currentMode = app::workflow::Mode::SendRequestData;
+    }
+    else if (!context.session.GetState().Connected)
+    {
+        const auto state = context.session.GetState();
+        if (state.Busy)
+            return;
+
+        if (context.pulseTx)
+            context.pulseTx();
+        context.session.Connect(context.addr);
+        context.setQueryStatus(makePrimaryExchangeStatusText(
+            context.addr,
+            "#b26a00",
+            QCoreApplication::translate("SettingsPresenter", "подключение")));
+        context.setResponseNA();
+    }
+    else if (context.workflow.currentMode == app::workflow::Mode::WaitResponse)
+    {
+        const auto state = context.session.GetState();
+        if (state.Busy)
+            return;
+
+        if (state.NoError)
+        {
+            context.setResponseOk();
+            if (context.applyReadResult)
+                context.applyReadResult();
+            context.setQueryStatus(makePrimaryExchangeStatusText(context.addr, "#1b8f3a", QCoreApplication::translate("SettingsPresenter", "подключен")));
+        }
+        else
+        {
+            context.setResponseNoReply();
+            context.setQueryStatus(makePrimaryExchangeStatusText(context.addr, "#b42318", QCoreApplication::translate("SettingsPresenter", "обрыв")));
+        }
+        context.updateProtocolStatus(context.sessionIndex);
         context.workflow.currentMode = app::workflow::Mode::SendRequestData;
     }
     else if (context.workflow.currentMode == app::workflow::Mode::SendRequestData)

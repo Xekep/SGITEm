@@ -3,6 +3,7 @@
 
 #include <functional>
 
+#include <QColor>
 #include <QString>
 
 #include "app/presentation/presenters/settings/settingsreadpresenter.h"
@@ -85,6 +86,9 @@ public:
 private:
     void BuildUnifiedTable(QObject* eventFilterTarget);
     void EnsureReadOverlay();
+    void EnsureFeedbackFlashTimer();
+    void ApplyTableStyle(qreal flashStrength = 0.0);
+    void StartFeedbackFlash(const QColor& color);
     void ApplySensorVisuals();
     void NotifySettingsChanged() const;
     void NotifySensorTypeChanged() const;
@@ -95,8 +99,8 @@ private:
     QTableWidget* table_ = nullptr;
     QWidget* readOverlay_ = nullptr;
     QLabel* readOverlayLabel_ = nullptr;
-    QLabel* actionFeedbackLabel_ = nullptr;
     QTimer* readOverlayTimer_ = nullptr;
+    QTimer* feedbackFlashTimer_ = nullptr;
     QSpinBox* addrSpin_ = nullptr;
     QSpinBox* serialSpin_ = nullptr;
     QComboBox* classCombo_ = nullptr;
@@ -112,6 +116,8 @@ private:
     bool serialSpinSyncArmed_ = false;
     int readOverlayFrame_ = 0;
     bool readInProgress_ = false;
+    int feedbackFlashStep_ = 0;
+    QColor feedbackFlashColor_;
 };
 } // namespace app::ui::tabs
 

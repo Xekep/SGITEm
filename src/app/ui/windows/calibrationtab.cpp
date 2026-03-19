@@ -39,7 +39,7 @@ void CalibrationTab::SetupLayout()
     tabLayout->setContentsMargins(6, 6, 6, 6);
     tabLayout->setSpacing(4);
 
-    auto* calibGroup = new QGroupBox(trCalibration("Градуировка"), ui_->calibrationTab);
+    auto* calibGroup = new QGroupBox(QString(), ui_->calibrationTab);
     auto* calibGroupLayout = new QVBoxLayout(calibGroup);
     calibGroupLayout->setContentsMargins(6, 6, 6, 6);
     calibGroupLayout->setSpacing(4);
@@ -80,6 +80,15 @@ void CalibrationTab::SetupLayout()
     ui_->setGasMix1RadioButton->setText(trCalibration("ПГС 1"));
     ui_->setGasMix2RadioButton->setText(trCalibration("ПГС 2"));
     ui_->setGasMix3RadioButton->setText(trCalibration("ПГС 3"));
+    ui_->setGasMix1RadioButton->setToolTip(QString());
+    ui_->setGasMix2RadioButton->setToolTip(QString());
+    ui_->setGasMix3RadioButton->setToolTip(QString());
+    ui_->setGasMix1RadioButton->setStatusTip(QString());
+    ui_->setGasMix2RadioButton->setStatusTip(QString());
+    ui_->setGasMix3RadioButton->setStatusTip(QString());
+    ui_->setGasMix1RadioButton->setWhatsThis(QString());
+    ui_->setGasMix2RadioButton->setWhatsThis(QString());
+    ui_->setGasMix3RadioButton->setWhatsThis(QString());
     const QString pgsButtonStyle =
         "QRadioButton { padding: 3px 8px; border: 1px solid #9A9A9A; background: #F3F3F3; border-radius: 3px; }"
         "QRadioButton:hover { background: #FFFFFF; }"
@@ -99,11 +108,12 @@ void CalibrationTab::SetupLayout()
     currentGasMixLabel_->setFont(currentGasMixFont);
     pgsLayout->addWidget(currentGasMixLabel_, 0, Qt::AlignVCenter);
 
-    actionFeedbackLabel_ = new QLabel(trCalibration("Готово к операциям."), pgsPanel);
+    actionFeedbackLabel_ = new QLabel(pgsPanel);
     actionFeedbackLabel_->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
     actionFeedbackLabel_->setMinimumWidth(210);
     actionFeedbackLabel_->setWordWrap(true);
     actionFeedbackLabel_->setStyleSheet("color: #667085;");
+    actionFeedbackLabel_->hide();
     pgsLayout->addWidget(actionFeedbackLabel_, 1, Qt::AlignVCenter);
 
     pgsLayout->addWidget(ui_->calibrateSelectedButton, 0, Qt::AlignVCenter);
@@ -153,13 +163,7 @@ void CalibrationTab::SetupLayout()
     mixLayout->addWidget(ui_->calibrationInfoGroupBox, 1);
 
     if (ui_->tempCorrButton != nullptr)
-    {
         ui_->tempCorrButton->setText(trCalibration("Темп. правка"));
-        ui_->tempCorrButton->setToolTip(
-            trCalibration("Внести температурную правку в опрашиваемые датчики текущего диапазона"));
-    }
-    if (ui_->calibrateSelectedButton != nullptr)
-        ui_->calibrateSelectedButton->setToolTip(trCalibration("Запустить градуировку для выбранных или доступных датчиков"));
 
     calibGroupLayout->addWidget(mixRow, 0);
     tabLayout->addWidget(calibGroup, 1);
@@ -170,6 +174,14 @@ void CalibrationTab::SetActionFeedback(const QString& text, FeedbackTone tone)
     if (actionFeedbackLabel_ == nullptr)
         return;
 
+    if (text.trimmed().isEmpty())
+    {
+        actionFeedbackLabel_->clear();
+        actionFeedbackLabel_->setToolTip(QString());
+        actionFeedbackLabel_->hide();
+        return;
+    }
+
     QString color = "#667085";
     if (tone == FeedbackTone::Success)
         color = "#067647";
@@ -179,11 +191,12 @@ void CalibrationTab::SetActionFeedback(const QString& text, FeedbackTone tone)
     actionFeedbackLabel_->setStyleSheet(QString("color: %1;").arg(color));
     actionFeedbackLabel_->setText(text);
     actionFeedbackLabel_->setToolTip(text);
+    actionFeedbackLabel_->show();
 }
 
 void CalibrationTab::ClearActionFeedback()
 {
-    SetActionFeedback(trCalibration("Готово к операциям."), FeedbackTone::Info);
+    SetActionFeedback(QString(), FeedbackTone::Info);
 }
 
 std::optional<int> CalibrationTab::ResolveContextMenuRow(const QPoint& pos, int maxDeviceCount) const
@@ -217,3 +230,4 @@ QLabel* CalibrationTab::CurrentGasMixLabel() const
     return currentGasMixLabel_;
 }
 } // namespace app::ui::tabs
+

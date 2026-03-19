@@ -1,4 +1,4 @@
-#include "app/ui/windows/primarysettingstab.h"
+﻿#include "app/ui/windows/primarysettingstab.h"
 
 #include "app/ui/theme.h"
 #include "ui_mainwindow.h"
@@ -33,6 +33,20 @@ namespace
 QString trPrimary(const char* sourceText)
 {
     return QCoreApplication::translate("PrimarySettingsTab", sourceText);
+}
+
+QString buildPrimaryTableStyle(const QColor& borderColor)
+{
+    return QString(
+               "QTableWidget {"
+               " selection-background-color: transparent;"
+               " selection-color: palette(text);"
+               " border: 2px solid %1;"
+               " border-radius: 6px;"
+               "}"
+               "QTableWidget::item:selected:active { background: transparent; color: palette(text); }"
+               "QTableWidget::item:selected:!active { background: transparent; color: palette(text); }")
+        .arg(borderColor.name(QColor::HexArgb));
 }
 
 enum class UiDeviceClass : int
@@ -134,7 +148,7 @@ void PrimarySettingsTab::SetupLayout(QObject* eventFilterTarget, const Callbacks
     tabLayout->setContentsMargins(6, 6, 6, 6);
     tabLayout->setSpacing(4);
 
-    auto* primaryGroup = new QGroupBox(trPrimary("Первичные настройки"), ui_->primarySettingsTab);
+    auto* primaryGroup = new QGroupBox(QString(), ui_->primarySettingsTab);
     auto* primaryGroupLayout = new QVBoxLayout(primaryGroup);
     primaryGroupLayout->setContentsMargins(6, 6, 6, 6);
     primaryGroupLayout->setSpacing(4);
@@ -164,23 +178,12 @@ void PrimarySettingsTab::SetupLayout(QObject* eventFilterTarget, const Callbacks
             trPrimary("Адрес датчика задаётся в верхней панели. Сначала прочитайте настройки, затем редактируйте и записывайте изменения."));
         ui_->primaryAddressHintLabel->setWordWrap(true);
         ui_->primaryAddressHintLabel->setStyleSheet("color: #667085;");
+
     }
     if (ui_->readSettingsButton != nullptr)
-        ui_->readSettingsButton->setToolTip(trPrimary("Прочитать текущие настройки прибора в форму"));
+        ui_->readSettingsButton->setToolTip(QString());
     if (ui_->writeSettingsButton != nullptr)
-        ui_->writeSettingsButton->setToolTip(trPrimary("Записать изменённые настройки из формы в прибор"));
-
-    if (actionFeedbackLabel_ == nullptr)
-    {
-        actionFeedbackLabel_ = new QLabel(ui_->primaryActionButtonsContainer);
-        actionFeedbackLabel_->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
-        actionFeedbackLabel_->setMinimumWidth(210);
-        actionFeedbackLabel_->setWordWrap(true);
-        actionFeedbackLabel_->setStyleSheet("color: #667085;");
-        actionFeedbackLabel_->setText(trPrimary("Готово к чтению и записи."));
-        ui_->horizontalLayout_4->addSpacing(8);
-        ui_->horizontalLayout_4->addWidget(actionFeedbackLabel_, 1);
-    }
+        ui_->writeSettingsButton->setToolTip(QString());
 
     readButtonText_ = ui_->readSettingsButton == nullptr ? QString() : ui_->readSettingsButton->text();
 }
@@ -206,10 +209,7 @@ void PrimarySettingsTab::BuildUnifiedTable(QObject* eventFilterTarget)
         table_->setRowCount(kPrimaryRowCount);
         table_->setColumnCount(2);
     }
-    table_->setStyleSheet(
-        "QTableWidget { selection-background-color: transparent; selection-color: palette(text); }"
-        "QTableWidget::item:selected:active { background: transparent; color: palette(text); }"
-        "QTableWidget::item:selected:!active { background: transparent; color: palette(text); }");
+    ApplyTableStyle();
     table_->setAlternatingRowColors(true);
     table_->verticalHeader()->setVisible(false);
     table_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
@@ -218,6 +218,7 @@ void PrimarySettingsTab::BuildUnifiedTable(QObject* eventFilterTarget)
     table_->setEditTriggers(QAbstractItemView::AllEditTriggers);
     table_->setSelectionMode(QAbstractItemView::SingleSelection);
     table_->setSelectionBehavior(QAbstractItemView::SelectItems);
+    table_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     table_->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     table_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     table_->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
@@ -461,7 +462,7 @@ void PrimarySettingsTab::BuildUnifiedTable(QObject* eventFilterTarget)
             NotifySettingsChanged();
     });
 
-    table_->setMinimumHeight(380);
+    table_->setMinimumHeight(0);
     EnsureReadOverlay();
 }
 
@@ -591,25 +592,76 @@ bool PrimarySettingsTab::ReadInProgress() const
     return readInProgress_;
 }
 
-void PrimarySettingsTab::SetActionFeedback(const QString& text, FeedbackTone tone)
+void PrimarySettingsTab::EnsureFeedbackFlashTimer()
 {
-    if (actionFeedbackLabel_ == nullptr)
+    if (feedbackFlashTimer_ != nullptr || table_ == nullptr)
         return;
 
-    QString color = "#667085";
-    if (tone == FeedbackTone::Success)
-        color = "#067647";
-    else if (tone == FeedbackTone::Error)
-        color = "#B42318";
+    feedbackFlashTimer_ = new QTimer(table_);
+    feedbackFlashTimer_->setInterval(70);
+    QObject::connect(feedbackFlashTimer_, &QTimer::timeout, [this]() {
+        ++feedbackFlashStep_;
+        const qreal strength = std::max(0.0, 1.0 - (feedbackFlashStep_ / 10.0));
+        ApplyTableStyle(strength);
+        if (strength <= 0.0)
+            feedbackFlashTimer_->stop();
+    });
+}
 
-    actionFeedbackLabel_->setStyleSheet(QString("color: %1;").arg(color));
-    actionFeedbackLabel_->setText(text);
-    actionFeedbackLabel_->setToolTip(text);
+void PrimarySettingsTab::ApplyTableStyle(qreal flashStrength)
+{
+    if (table_ == nullptr)
+        return;
+
+    const QColor baseBorder(208, 213, 221, 180);
+    QColor borderColor = baseBorder;
+    if (flashStrength > 0.0 && feedbackFlashColor_.isValid())
+    {
+        const auto mixChannel = [flashStrength](int base, int flash) {
+            return base + static_cast<int>((flash - base) * flashStrength);
+        };
+        borderColor.setRed(mixChannel(baseBorder.red(), feedbackFlashColor_.red()));
+        borderColor.setGreen(mixChannel(baseBorder.green(), feedbackFlashColor_.green()));
+        borderColor.setBlue(mixChannel(baseBorder.blue(), feedbackFlashColor_.blue()));
+        borderColor.setAlpha(mixChannel(baseBorder.alpha(), 255));
+    }
+
+    table_->setStyleSheet(buildPrimaryTableStyle(borderColor));
+}
+
+void PrimarySettingsTab::StartFeedbackFlash(const QColor& color)
+{
+    if (table_ == nullptr)
+        return;
+
+    EnsureFeedbackFlashTimer();
+    feedbackFlashColor_ = color;
+    feedbackFlashStep_ = 0;
+    ApplyTableStyle(1.0);
+    if (feedbackFlashTimer_ != nullptr)
+        feedbackFlashTimer_->start();
+}
+
+void PrimarySettingsTab::SetActionFeedback(const QString& text, FeedbackTone tone)
+{
+    Q_UNUSED(text)
+
+    if (tone == FeedbackTone::Info)
+        return;
+
+    if (tone == FeedbackTone::Success)
+        StartFeedbackFlash(QColor(6, 118, 71));
+    else if (tone == FeedbackTone::Error)
+        StartFeedbackFlash(QColor(180, 35, 24));
 }
 
 void PrimarySettingsTab::ClearActionFeedback()
 {
-    SetActionFeedback(trPrimary("Готово к чтению и записи."), FeedbackTone::Info);
+    if (feedbackFlashTimer_ != nullptr)
+        feedbackFlashTimer_->stop();
+    feedbackFlashColor_ = QColor();
+    feedbackFlashStep_ = 0;
+    ApplyTableStyle();
 }
 
 void PrimarySettingsTab::ApplySensorVisuals()
@@ -992,3 +1044,4 @@ void PrimarySettingsTab::NotifyTempCompChanged() const
         callbacks_.onTempCompChanged();
 }
 } // namespace app::ui::tabs
+

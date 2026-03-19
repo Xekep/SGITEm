@@ -5,6 +5,7 @@
 #include <QStatusBar>
 #include <QStyle>
 #include <QStyledItemDelegate>
+#include <QSizePolicy>
 #include <QTabWidget>
 #include <QTableWidget>
 #include <QToolBar>
@@ -50,6 +51,8 @@ void MainWindowBootstrapFeature::InitializeTables(const TablesContext& context) 
         table->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
         table->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
         table->horizontalHeader()->setStretchLastSection(false);
+        table->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        table->setMinimumHeight(0);
     };
 
     configurePollingTableBasics(context.workModeTableWidget);
@@ -203,7 +206,9 @@ void MainWindowBootstrapFeature::InitializeShell(const ShellContext& context) co
         context.setupAddressControlPanel();
 
     context.window->resize(context.fixedMainSize);
-    context.window->setMinimumSize(context.fixedMainSize);
-    context.window->setMaximumSize(context.fixedMainSize);
+    context.window->setMinimumWidth(context.fixedMainSize.width());
+    context.window->setMaximumWidth(context.fixedMainSize.width());
+    context.window->setMinimumHeight(520);
+    context.window->setMaximumHeight(QWIDGETSIZE_MAX);
 }
 } // namespace app::features
