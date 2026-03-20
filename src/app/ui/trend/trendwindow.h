@@ -55,6 +55,8 @@ public:
 private:
     QString ExportCsvDefaultFileName() const;
     QString BuildWindowTitle() const;
+    QString BuildLegendHtml(bool showVoltage) const;
+    void UpdateLegend(bool showVoltage);
     void ExportToCsv();
     QString SensorUnits() const;
     QVector<TrendEventPoint> DetectEvents(uint16_t currentFlags, const QDateTime& now, double concentration);
@@ -66,6 +68,7 @@ private:
     int sensorType = 0;
     uint deviceSerial = 0;
     TrendPlotWidget* plotWidget = nullptr;
+    QLabel* legendLabel = nullptr;
     QLabel* statsLabel = nullptr;
     QVector<TrendSample> samples;
     QVector<TrendEventPoint> eventPoints;

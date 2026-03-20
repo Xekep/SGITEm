@@ -286,6 +286,11 @@ public:
         exportCsvCallback = std::move(callback);
     }
 
+    void SetVoltageVisibilityChangedCallback(std::function<void(bool)> callback)
+    {
+        voltageVisibilityChangedCallback = std::move(callback);
+    }
+
 private:
     struct DataRefs
     {
@@ -899,6 +904,8 @@ protected:
         if(event->button() == Qt::LeftButton && VoltageToggleRect().contains(event->position()))
         {
             showVoltage = !showVoltage;
+            if(voltageVisibilityChangedCallback)
+                voltageVisibilityChangedCallback(showVoltage);
             unsetCursor();
             update();
             QToolTip::showText(event->globalPosition().toPoint(), VoltageToggleTooltip(), this);
@@ -1518,6 +1525,7 @@ private:
     bool showVoltage = false;
     std::function<void(const QString&)> statsCallback;
     std::function<void()> exportCsvCallback;
+    std::function<void(bool)> voltageVisibilityChangedCallback;
     QHash<QString, QString> previousMetricTexts;
     QHash<QString, qint64> metricHighlightUntilMs;
 
@@ -1541,6 +1549,11 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
     auto* hint = new QLabel(trTrend("Данные хранятся только в памяти до закрытия этого окна."), this);
     hint->setStyleSheet("color: #5a5a5a;");
     rootLayout->addWidget(hint);
+
+    legendLabel = new QLabel(this);
+    legendLabel->setTextFormat(Qt::RichText);
+    legendLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    rootLayout->addWidget(legendLabel);
 
     auto* statsLayout = new QHBoxLayout();
     statsLabel = new QLabel(this);
@@ -1584,7 +1597,9 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
             statsLabel->setText(text);
     });
     plotWidget->SetExportCsvCallback([this]() { ExportToCsv(); });
+    plotWidget->SetVoltageVisibilityChangedCallback([this](bool showVoltage) { UpdateLegend(showVoltage); });
     rootLayout->addWidget(plotWidget, 1);
+    UpdateLegend(false);
 }
 
 void TrendWindow::SetDeviceSerial(uint serial)
@@ -1657,6 +1672,25 @@ QString TrendWindow::BuildWindowTitle() const
     if (deviceSerial > 0)
         return trTrend("Тренд датчика #%1 (SN %2)").arg(deviceAddr).arg(deviceSerial);
     return trTrend("Тренд датчика #%1").arg(deviceAddr);
+}
+
+QString TrendWindow::BuildLegendHtml(bool showVoltage) const
+{
+    QString legend =
+        trTrend("<span style='color:#2878dc;'>■ Концентрация C(t)</span>"
+                "   <span style='color:#b43c96;'>◆ События</span>");
+    if (showVoltage)
+    {
+        legend += trTrend("   <span style='color:#5a5a5a;'>■ Напряжение U(t)</span>");
+    }
+    return legend;
+}
+
+void TrendWindow::UpdateLegend(bool showVoltage)
+{
+    if (legendLabel == nullptr)
+        return;
+    legendLabel->setText(BuildLegendHtml(showVoltage));
 }
 
 void TrendWindow::ExportToCsv()
