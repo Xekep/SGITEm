@@ -161,7 +161,7 @@ constexpr int kStatusIndicatorWidthPx = 14;
 constexpr int kStatusIndicatorOffGray = 78;
 constexpr int kPrimarySpinButtonWidthPx = 24;
 constexpr qint64 kSignalTooltipRefreshIntervalMs = 350;
-constexpr qint64 kPollingTabEntryIdleWaitMs = 300;
+constexpr qint64 kPollingTabEntryIdleWaitMs = 0;
 } // namespace
 
 MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
@@ -484,27 +484,22 @@ void MainWindow::initUI()
     if (ui->actionStart != nullptr)
     {
         ui->actionStart->setText(trMain("Пуск"));
-        ui->actionStart->setToolTip(trMain("Открыть COM-порт и начать обмен с датчиками"));
     }
     if (ui->actionSettings != nullptr)
     {
         ui->actionSettings->setText(trMain("Настройки"));
-        ui->actionSettings->setToolTip(trMain("Настроить порт, статистику сигнала и параметры приложения"));
     }
     if (ui->actionLicenseKey != nullptr)
     {
-        ui->actionLicenseKey->setText(trMain("Лицензия"));
-        ui->actionLicenseKey->setToolTip(trMain("Посмотреть сведения о лицензии или ввести ключ продукта"));
+        ui->actionLicenseKey->setText(trMain("Активация"));
     }
     if (ui->actionAbout != nullptr)
     {
         ui->actionAbout->setText(trMain("О программе"));
-        ui->actionAbout->setToolTip(trMain("Сведения о программе и версии"));
     }
     if (ui->actionResetDevices != nullptr)
     {
         ui->actionResetDevices->setText(trMain("Сброс"));
-        ui->actionResetDevices->setToolTip(trMain("Широковещательный сброс всех датчиков текущей линии"));
     }
 }
 

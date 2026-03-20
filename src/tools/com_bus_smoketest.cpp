@@ -101,7 +101,9 @@ struct SweepTarget
 ProbeResult probeAddress(device::DeviceBackend& backend, int sessionIndex, int addr, bool legacyEnabled);
 void printProbe(int addr, const ProbeResult& r);
 
-bool runSingleLegacyBroadcastSafeWrite(device::DeviceBackend& backend, int sessionIndex)
+bool runSingleLegacyBroadcastSafeWrite(device::DeviceBackend& backend,
+                                       int sessionIndex,
+                                       std::optional<int> targetNetAddr)
 {
     logInfo(QString("%1 Single legacy broadcast safe-write smoke started").arg(nowTs()));
 
@@ -144,11 +146,13 @@ bool runSingleLegacyBroadcastSafeWrite(device::DeviceBackend& backend, int sessi
                 .arg(beforeData->Livecnt));
 
     domain::PrimarySettings ps{};
-    ps.Nnum = beforeData->Nnum;
+    ps.Nnum = targetNetAddr.has_value()
+        ? static_cast<uint8_t>(targetNetAddr.value())
+        : beforeData->Nnum;
     ps.Valv = beforeData->Valv;
     ps.flags.Valve = true;
 
-    logInfo(QString("%1 issuing safe SetPrimarySettings via broadcast: keep net=%2 valve=%3")
+    logInfo(QString("%1 issuing safe SetPrimarySettings via broadcast: set net=%2 valve=%3")
                 .arg(nowTs())
                 .arg(ps.Nnum)
                 .arg(ps.Valv));
@@ -412,6 +416,23 @@ bool runModernResetExchangeCheck(device::DeviceBackend& backend,
                 .arg(readAfterReconnectData != nullptr));
 
     return readAfterReconnectState.Connected && readAfterReconnectState.NoError && readAfterReconnectData != nullptr;
+}
+
+bool runAddressedReadCheck(device::DeviceBackend& backend,
+                           int sessionIndex,
+                           int addr)
+{
+    logInfo(QString("%1 Addressed read check started for addr=%2").arg(nowTs()).arg(addr));
+    const auto result = probeAddress(backend, sessionIndex, addr, true);
+    printProbe(addr, result);
+    logInfo(QString("%1 addressed result: connected=%2 noError=%3 protocol=%4 deprecated=%5 data=%6")
+                .arg(nowTs())
+                .arg(result.connected)
+                .arg(result.noError)
+                .arg(result.protocolName)
+                .arg(result.deprecated)
+                .arg(result.data.has_value()));
+    return result.connected && result.noError && result.data.has_value();
 }
 
 ProbeResult probeAddress(device::DeviceBackend& backend, int sessionIndex, int addr, bool legacyEnabled)
@@ -855,6 +876,8 @@ int main(int argc, char* argv[])
     const bool singleLegacyBroadcastSafeWrite = args.contains("--single-legacy-broadcast-safe-write");
     const bool singleLegacyAddressSafeWrite = args.contains("--single-legacy-address-safe-write");
     const bool modernResetExchangeCheck = args.contains("--modern-reset-exchange-check");
+    const bool addressedReadCheck = args.contains("--addressed-read-check");
+    std::optional<int> targetNetAddr;
     int iterationsPerDelay = 10;
     const int sweepArgIndex = args.indexOf("--sweep-iterations");
     if (sweepArgIndex >= 0 && (sweepArgIndex + 1) < args.size())
@@ -914,6 +937,15 @@ int main(int argc, char* argv[])
         if (ok && parsed >= 0)
             postResetDelayMs = parsed;
     }
+
+    const int targetNetAddrArgIndex = args.indexOf("--set-net-addr");
+    if (targetNetAddrArgIndex >= 0 && (targetNetAddrArgIndex + 1) < args.size())
+    {
+        bool ok = false;
+        const int parsed = args.at(targetNetAddrArgIndex + 1).toInt(&ok);
+        if (ok && parsed >= 0 && parsed <= 247)
+            targetNetAddr = parsed;
+    }
     logInfo(QString("%1 Starting smoke test on %2").arg(nowTs(), portName));
     logInfo(QString("%1 Mode: %2").arg(nowTs(), destructive ? "destructive" : "read-only"));
     logInfo(QString("%1 Trace log: %2").arg(nowTs(), traceLogPath()));
@@ -925,11 +957,17 @@ int main(int argc, char* argv[])
     if (waitConnectSmoke)
         logInfo(QString("%1 WaitConnect smoke mode enabled").arg(nowTs()));
     if (singleLegacyBroadcastSafeWrite)
+    {
+        if (targetNetAddr.has_value())
+            logInfo(QString("%1 Broadcast write target net addr=%2").arg(nowTs()).arg(*targetNetAddr));
         logInfo(QString("%1 Single legacy broadcast safe-write mode enabled").arg(nowTs()));
+    }
     if (singleLegacyAddressSafeWrite)
         logInfo(QString("%1 Single legacy address safe-write mode enabled").arg(nowTs()));
     if (modernResetExchangeCheck)
         logInfo(QString("%1 Modern reset exchange check mode enabled").arg(nowTs()));
+    if (addressedReadCheck)
+        logInfo(QString("%1 Addressed read check mode enabled").arg(nowTs()));
 
     device::DeviceBackend backend;
     if (!backend.OpenPort(portName))
@@ -952,7 +990,7 @@ int main(int argc, char* argv[])
 
     if (singleLegacyBroadcastSafeWrite)
     {
-        const bool ok = runSingleLegacyBroadcastSafeWrite(backend, 0);
+        const bool ok = runSingleLegacyBroadcastSafeWrite(backend, 0, targetNetAddr);
         return ok ? 0 : 13;
     }
 
@@ -966,6 +1004,13 @@ int main(int argc, char* argv[])
     {
         const bool ok = runModernResetExchangeCheck(backend, 0, forcedModernAddr);
         return ok ? 0 : 15;
+    }
+
+    if (addressedReadCheck)
+    {
+        const int targetAddr = forcedModernAddr.value_or(1);
+        const bool ok = runAddressedReadCheck(backend, 0, targetAddr);
+        return ok ? 0 : 16;
     }
 
     std::optional<int> modernAddr = forcedModernAddr;
