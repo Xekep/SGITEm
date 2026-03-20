@@ -8,7 +8,6 @@
 #include <QHash>
 #include <QLabel>
 #include <QMenu>
-#include <QMessageBox>
 #include <QMouseEvent>
 #include <QOpenGLWidget>
 #include <QPainter>
@@ -17,6 +16,7 @@
 #include <QToolButton>
 #include <QToolTip>
 #include <QVBoxLayout>
+#include <QWhatsThis>
 #include <QWheelEvent>
 
 #include <algorithm>
@@ -87,71 +87,88 @@ bool ShouldSnapEventToThreshold(const TrendEventPoint& eventPoint)
     return (eventPoint.thresholdLevel == 1 || eventPoint.thresholdLevel == 2);
 }
 
-QString BuildMetricsHelpHtml(const QString& concentrationUnits)
+QString BuildMetricsQuickHelpHtml(const QString& concentrationUnits)
 {
     return trTrend(
-        "<html><body>"
-        "<div style='min-width:760px;'>"
-        "<h3>Метрики окна тренда</h3>"
-        "<p>Все метрики считаются <b>только по видимому окну графика</b>. "
-        "Если окно сдвинуть или изменить масштаб, значения пересчитываются заново.</p>"
-
-        "<h4>Концентрация C</h4>"
-        "<table cellspacing='0' cellpadding='4' border='0'>"
+        "<div style='max-width:460px;'>"
+        "<b>Метрики окна тренда</b><br/>"
+        "Все метрики считаются только по видимой части графика.<br/>"
+        "<br/>"
+        "<table cellspacing='0' cellpadding='3' border='0'>"
         "<tr><td><b>Cmin / Cmax / Cavg</b></td>"
-        "<td><code>C<sub>min</sub> = min(C<sub>i</sub>), "
-        "C<sub>max</sub> = max(C<sub>i</sub>), "
-        "C<sub>avg</sub> = (1/N) * &Sigma;C<sub>i</sub></code></td>"
-        "<td>Минимум, максимум и среднее значение концентрации в текущем окне.</td></tr>"
-
+        "<td><code>min(C), max(C), (1/N)&Sigma;C</code></td>"
+        "<td>Минимум, максимум и среднее.</td></tr>"
         "<tr><td><b>rC</b></td>"
-        "<td><code>RangeC = C<sub>max</sub> - C<sub>min</sub></code></td>"
-        "<td>Размах концентрации. Показывает, насколько сигнал гулял внутри окна.</td></tr>"
-
+        "<td><code>Cmax - Cmin</code></td>"
+        "<td>Размах концентрации.</td></tr>"
         "<tr><td><b>&Delta;C</b></td>"
-        "<td><code>&Delta;C = C<sub>last</sub> - C<sub>first</sub></code></td>"
-        "<td>Смещение концентрации от начала окна к концу. Полезно для оценки дрейфа.</td></tr>"
-
+        "<td><code>Clast - Cfirst</code></td>"
+        "<td>Смещение от начала окна к концу.</td></tr>"
         "<tr><td><b>&Delta;C/&Delta;t</b></td>"
-        "<td><code>&Delta;C/&Delta;t = (C<sub>last</sub> - C<sub>first</sub>) / (t<sub>last</sub> - t<sub>first</sub>)</code>, %1/мин</td>"
-        "<td>Средняя скорость изменения концентрации в окне. Показывает общий тренд роста или падения.</td></tr>"
-
+        "<td><code>(Clast - Cfirst) / (tlast - tfirst)</code></td>"
+        "<td>Средняя скорость изменения.</td></tr>"
         "<tr><td><b>sC</b></td>"
-        "<td><code>StdC = &radic;((1/N) * &Sigma;(C<sub>i</sub> - C<sub>avg</sub>)<sup>2</sup>)</code></td>"
-        "<td>Стандартное отклонение концентрации. Характеризует разброс и \"дрожание\" сигнала относительно среднего.</td></tr>"
-        "</table>"
-
-        "<h4>Напряжение U</h4>"
-        "<table cellspacing='0' cellpadding='4' border='0'>"
+        "<td><code>&radic;((1/N)&Sigma;(Ci - Cavg)<sup>2</sup>)</code></td>"
+        "<td>Разброс и шум сигнала.</td></tr>"
         "<tr><td><b>Umin / Umax / Uavg</b></td>"
-        "<td><code>U<sub>min</sub> = min(U<sub>i</sub>), "
-        "U<sub>max</sub> = max(U<sub>i</sub>), "
-        "U<sub>avg</sub> = (1/N) * &Sigma;U<sub>i</sub></code></td>"
-        "<td>Минимум, максимум и среднее напряжение в текущем окне.</td></tr>"
-
+        "<td><code>min(U), max(U), (1/N)&Sigma;U</code></td>"
+        "<td>Минимум, максимум и среднее по U.</td></tr>"
         "<tr><td><b>rU</b></td>"
-        "<td><code>RangeU = U<sub>max</sub> - U<sub>min</sub></code></td>"
-        "<td>Размах напряжения. Показывает амплитуду колебаний сигнала.</td></tr>"
-
+        "<td><code>Umax - Umin</code></td>"
+        "<td>Размах напряжения.</td></tr>"
         "<tr><td><b>&Delta;U</b></td>"
-        "<td><code>&Delta;U = U<sub>last</sub> - U<sub>first</sub></code></td>"
-        "<td>Смещение напряжения от начала окна к концу. Полезно для оценки медленного ухода сигнала.</td></tr>"
-
+        "<td><code>Ulast - Ufirst</code></td>"
+        "<td>Смещение напряжения.</td></tr>"
         "<tr><td><b>&Delta;U/&Delta;t</b></td>"
-        "<td><code>&Delta;U/&Delta;t = (U<sub>last</sub> - U<sub>first</sub>) / (t<sub>last</sub> - t<sub>first</sub>)</code>, V/мин</td>"
-        "<td>Средняя скорость изменения напряжения в окне.</td></tr>"
-
+        "<td><code>(Ulast - Ufirst) / (tlast - tfirst)</code></td>"
+        "<td>Средняя скорость изменения U.</td></tr>"
         "<tr><td><b>sU</b></td>"
-        "<td><code>StdU = &radic;((1/N) * &Sigma;(U<sub>i</sub> - U<sub>avg</sub>)<sup>2</sup>)</code></td>"
-        "<td>Стандартное отклонение напряжения. Показывает уровень разброса и шумоподобных колебаний.</td></tr>"
+        "<td><code>&radic;((1/N)&Sigma;(Ui - Uavg)<sup>2</sup>)</code></td>"
+        "<td>Разброс напряжения.</td></tr>"
         "</table>"
+        "<br/>"
+        "Единицы концентрации: <b>%1</b>."
+        "</div>")
+        .arg(concentrationUnits.toHtmlEscaped());
+}
 
-        "<p><b>Практически:</b> "
-        "<b>rC/rU</b> полезны для оценки размаха, "
-        "<b>&Delta;C/&Delta;U</b> и <b>&Delta;C/&Delta;t, &Delta;U/&Delta;t</b> показывают направленный дрейф, "
-        "<b>sC/sU</b> помогают понять, насколько сигнал стабилен.</p>"
-        "</div></body></html>")
-        .arg(concentrationUnits);
+QString BuildRulerQuickHelpHtml(const QString& concentrationUnits)
+{
+    return trTrend(
+        "<div style='max-width:420px;'>"
+        "<b>A/B-линейка</b><br/>"
+        "Щёлкните по графику два раза, чтобы поставить точки <b>A</b> и <b>B</b>.<br/>"
+        "Потом их можно перетаскивать мышью.<br/>"
+        "<br/>"
+        "<table cellspacing='0' cellpadding='3' border='0'>"
+        "<tr><td><b>&Delta;t</b></td>"
+        "<td><code>tB - tA</code></td>"
+        "<td>Время между точками.</td></tr>"
+        "<tr><td><b>&Delta;C</b></td>"
+        "<td><code>CB - CA</code></td>"
+        "<td>Изменение концентрации (%1).</td></tr>"
+        "<tr><td><b>&Delta;U</b></td>"
+        "<td><code>UB - UA</code></td>"
+        "<td>Изменение напряжения, если U отображается.</td></tr>"
+        "</table>"
+        "<br/>"
+        "Правая кнопка мыши по графику - точная установка или сброс A/B."
+        "</div>")
+        .arg(concentrationUnits.toHtmlEscaped());
+}
+
+QString BuildNavigationQuickHelpHtml()
+{
+    return trTrend(
+        "<div style='max-width:340px;'>"
+        "<b>Навигация</b><br/>"
+        "Левая кнопка - двигать график.<br/>"
+        "Колесо мыши - масштаб по времени.<br/>"
+        "<br/>"
+        "<b>Ctrl</b> или <b>Shift</b> с колесом меняют шаг масштаба.<br/>"
+        "Средняя кнопка возвращает график в режим реального времени.<br/>"
+        "Двойной щелчок по правой зоне <b>U</b> показывает или скрывает напряжение."
+        "</div>");
 }
 
 QString MetricBadgeStyle(bool highlighted)
@@ -2177,13 +2194,30 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
     auto* metricsHelpButton = new QToolButton(this);
     metricsHelpButton->setText("?");
     metricsHelpButton->setAutoRaise(true);
-    metricsHelpButton->setToolTip(trTrend("Пояснение метрик"));
+    metricsHelpButton->setToolTip(trTrend("Короткая справка"));
     metricsHelpButton->setFixedWidth(24);
-    connect(metricsHelpButton, &QToolButton::clicked, this, [this]() {
-        QMessageBox box(QMessageBox::Information, trTrend("Метрики"), BuildMetricsHelpHtml(SensorUnits()), QMessageBox::Ok, this);
-        box.setTextFormat(Qt::RichText);
-        box.setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::LinksAccessibleByMouse);
-        box.exec();
+    metricsHelpButton->setPopupMode(QToolButton::InstantPopup);
+    auto* helpMenu = new QMenu(metricsHelpButton);
+    QAction* metricsHelpAction = helpMenu->addAction(trTrend("Метрики окна"));
+    QAction* rulerHelpAction = helpMenu->addAction(trTrend("A/B-линейка"));
+    QAction* navigationHelpAction = helpMenu->addAction(trTrend("Навигация по графику"));
+    metricsHelpButton->setMenu(helpMenu);
+    auto showHelpPopup = [metricsHelpButton](const QString& html) {
+        QTimer::singleShot(0, metricsHelpButton, [metricsHelpButton, html]() {
+            QWhatsThis::showText(
+                metricsHelpButton->mapToGlobal(QPoint(metricsHelpButton->width(), metricsHelpButton->height())),
+                html,
+                metricsHelpButton);
+        });
+    };
+    connect(metricsHelpAction, &QAction::triggered, this, [this, showHelpPopup]() {
+        showHelpPopup(BuildMetricsQuickHelpHtml(SensorUnits()));
+    });
+    connect(rulerHelpAction, &QAction::triggered, this, [this, showHelpPopup]() {
+        showHelpPopup(BuildRulerQuickHelpHtml(SensorUnits()));
+    });
+    connect(navigationHelpAction, &QAction::triggered, this, [showHelpPopup]() {
+        showHelpPopup(BuildNavigationQuickHelpHtml());
     });
     statsLayout->addWidget(metricsHelpButton, 0, Qt::AlignTop);
 
