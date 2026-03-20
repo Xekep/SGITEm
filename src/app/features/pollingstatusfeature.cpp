@@ -1,5 +1,6 @@
 #include "app/features/pollingstatusfeature.h"
 
+#include <algorithm>
 #include <QDateTime>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -131,6 +132,7 @@ void PollingStatusFeature::SetPollingExchangePending(
     const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
     constexpr qint64 kUiUpdateIntervalMs = 280;
     constexpr qint64 kSuccessRateWindowMs = 4000;
+    constexpr int kRecentSuccessIntervals = 8;
     if (pollingStatusLastUiUpdateMs_ > 0 &&
         (nowMs - pollingStatusLastUiUpdateMs_) < kUiUpdateIntervalMs)
     {
@@ -146,12 +148,16 @@ void PollingStatusFeature::SetPollingExchangePending(
 
     if (pollingSuccessTimestampsMs_.size() >= 2)
     {
+        const int sampleCount =
+            std::min(static_cast<int>(pollingSuccessTimestampsMs_.size()),
+                     kRecentSuccessIntervals + 1);
         const qint64 spanMs =
-            pollingSuccessTimestampsMs_.back() - pollingSuccessTimestampsMs_.front();
+            pollingSuccessTimestampsMs_.back() -
+            pollingSuccessTimestampsMs_.at(pollingSuccessTimestampsMs_.size() - sampleCount);
         if (spanMs > 0)
         {
             pollingStatusLastSuccessHz_ =
-                (static_cast<double>(pollingSuccessTimestampsMs_.size() - 1) * 1000.0) /
+                (static_cast<double>(sampleCount - 1) * 1000.0) /
                 static_cast<double>(spanMs);
         }
     }

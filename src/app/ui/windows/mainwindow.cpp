@@ -2869,6 +2869,7 @@ MainWindow::makeActiveRangeTickContext(bool portOpen, int tabIndex)
                 activeDeviceCount,
                 activeMaxIndex,
                 addr,
+                mySettings != nullptr ? mySettings->LegacyProtocolEnabled : true,
                 [this](int index) { return sessionStateAt(index); },
                 [this, addr](int index) { sessionConnectAt(index, addr + index); },
                 [this](int index) { sessionRequestDataAt(index); },

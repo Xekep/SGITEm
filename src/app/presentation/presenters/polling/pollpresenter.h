@@ -22,6 +22,7 @@ public:
         int activeDeviceCount = 0;
         int activeMaxIndex = 0;
         int baseAddr = 0;
+        bool legacyFallbackEnabled = true;
 
         std::function<domain::DeviceState(int)> getState;
         std::function<void(int)> connectDevice;

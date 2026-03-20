@@ -77,14 +77,19 @@ void PollPresenter::HandleWaitConnect(Context& context) const
                          .arg(context.workflow.state.waitConnectProbeState));
 
         context.workflow.state.waitConnectTicks = 0;
-        if (staleRow && context.workflow.state.waitConnectProbeState == 0)
+        const bool shouldFollowupReadProbe =
+            context.workflow.state.waitConnectProbeState == 0 &&
+            (staleRow || context.legacyFallbackEnabled);
+        if (shouldFollowupReadProbe)
         {
             context.workflow.state.waitConnectProbeState = 1;
             context.requestData(context.workflow.pollIndex);
             context.onRequestIssued(absoluteAddr);
-            tracePolling(QString("wait-connect-followup-read row=%1 addr=%2")
+            tracePolling(QString("wait-connect-followup-read row=%1 addr=%2 stale=%3 legacyFallback=%4")
                              .arg(context.workflow.pollIndex)
-                             .arg(absoluteAddr));
+                             .arg(absoluteAddr)
+                             .arg(staleRow)
+                             .arg(context.legacyFallbackEnabled));
             context.workflow.currentMode = app::workflow::Mode::WaitResponse;
             return;
         }
