@@ -545,17 +545,17 @@ void MainWindow::setupAddressControlPanel()
                                       const int activeCount = activePollDeviceCount();
                                       const int minBase = 1;
                                       const int maxBase = std::max(1, 247 - (activeCount - 1));
-                                      pollBaseAddressCurrent =
+                                      const int nextBaseAddress =
                                           std::clamp(pollBaseAddressCurrent - 1, minBase, maxBase);
-                                      addrSpinChanged(pollBaseAddressCurrent);
+                                      addrSpinChanged(nextBaseAddress);
                                   },
                                   [this]() {
                                       const int activeCount = activePollDeviceCount();
                                       const int minBase = 1;
                                       const int maxBase = std::max(1, 247 - (activeCount - 1));
-                                      pollBaseAddressCurrent =
+                                      const int nextBaseAddress =
                                           std::clamp(pollBaseAddressCurrent + 1, minBase, maxBase);
-                                      addrSpinChanged(pollBaseAddressCurrent);
+                                      addrSpinChanged(nextBaseAddress);
                                   }
                               });
     refreshAddressControlPanel();
@@ -565,6 +565,131 @@ int MainWindow::activePollDeviceCount() const
 {
     const int maxCount = std::min(kWorkDeviceCount, kCalibrationDeviceCount);
     return std::clamp(pollDeviceCountCurrent, 1, maxCount);
+}
+
+void MainWindow::cachePollingRowState(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol)
+{
+    if (absoluteAddr < 0 || absoluteAddr >= static_cast<int>(pollingRowCache_.size()) ||
+        row < 0 || row >= activePollDeviceCount())
+    {
+        return;
+    }
+
+    const auto captureTableRow = [row](QTableWidget* table) {
+        CachedTableRowState state;
+        if (table == nullptr || row >= table->rowCount())
+            return state;
+
+        state.valid = true;
+        state.texts.reserve(table->columnCount());
+        state.backgrounds.reserve(table->columnCount());
+        for (int column = 0; column < table->columnCount(); ++column)
+        {
+            const auto* item = table->item(row, column);
+            state.texts.push_back(item != nullptr ? item->text() : QString());
+            state.backgrounds.push_back(
+                item != nullptr ? item->background().color() : QColor());
+        }
+
+        const auto* headerItem = table->verticalHeaderItem(row);
+        if (headerItem != nullptr)
+            state.headerText = headerItem->text();
+        return state;
+    };
+
+    auto& cache = pollingRowCache_[absoluteAddr];
+    cache.valid = true;
+    cache.noReply = noReply;
+    cache.deprecatedProtocol = deprecatedProtocol;
+    cache.work = captureTableRow(ui->workModeTableWidget);
+    cache.calibration = captureTableRow(ui->calibrationTableWidget);
+}
+
+void MainWindow::restorePollingRowsForCurrentRange()
+{
+    const int activeCount = activePollDeviceCount();
+
+    const auto applyCachedTableRow = [this](QTableWidget* table,
+                                            int row,
+                                            const CachedTableRowState* state,
+                                            const QString& defaultHeader,
+                                            bool rowExcluded) {
+        if (table == nullptr || row < 0 || row >= table->rowCount())
+            return;
+
+        const int columnCount = table->columnCount();
+        for (int column = 0; column < columnCount; ++column)
+        {
+            auto* item = table->item(row, column);
+            if (item == nullptr)
+            {
+                item = new QTableWidgetItem();
+                table->setItem(row, column, item);
+            }
+
+            if (state != nullptr && state->valid && column < static_cast<int>(state->texts.size()))
+            {
+                item->setText(state->texts[column]);
+                item->setBackground(
+                    rowExcluded
+                        ? QBrush(::ui::theme::kDisabled)
+                        : QBrush(state->backgrounds[column]));
+            }
+            else
+            {
+                item->setText(QString());
+                item->setBackground(rowExcluded ? QBrush(::ui::theme::kDisabled) : QBrush(::ui::theme::kNormal));
+            }
+        }
+
+        auto* headerItem = table->verticalHeaderItem(row);
+        if (headerItem != nullptr)
+            headerItem->setText((state != nullptr && state->valid) ? state->headerText : defaultHeader);
+    };
+
+    pollingVisualsFeature.ClearAllNoReply();
+    pollingVisualsFeature.ClearAllPreserved();
+
+    for (int row = 0; row < activeCount; ++row)
+    {
+        const int absoluteAddr = pollBaseAddressCurrent + row;
+        const bool hasCache =
+            absoluteAddr >= 0 &&
+            absoluteAddr < static_cast<int>(pollingRowCache_.size()) &&
+            pollingRowCache_[absoluteAddr].valid;
+        const auto* cache = hasCache ? &pollingRowCache_[absoluteAddr] : nullptr;
+        const bool rowExcluded = excluded.contains(row);
+
+        applyCachedTableRow(
+            ui->workModeTableWidget,
+            row,
+            cache != nullptr ? &cache->work : nullptr,
+            QString::number(absoluteAddr),
+            rowExcluded);
+        applyCachedTableRow(
+            ui->calibrationTableWidget,
+            row,
+            cache != nullptr ? &cache->calibration : nullptr,
+            QString::number(absoluteAddr),
+            rowExcluded);
+
+        const bool noReply = cache != nullptr && cache->noReply;
+        pollingVisualsFeature.SetNoReply(row, noReply);
+
+        app::presentation::models::DeviceUiState state;
+        state.excluded = rowExcluded;
+        state.noReply = noReply;
+        state.deprecatedProtocol = cache != nullptr && cache->deprecatedProtocol;
+        pollingVisualsFeature.PreserveRowVisualState(row, state);
+    }
+
+    for (int row = activeCount; row < kWorkDeviceCount; ++row)
+    {
+        pollingVisualsFeature.SetNoReply(row, false);
+        pollingVisualsFeature.ClearPreservedRow(row);
+    }
+
+    redrawAllPollingTables();
 }
 
 void MainWindow::applyPolledDeviceCountToTables()
@@ -583,10 +708,8 @@ void MainWindow::applyPolledDeviceCountToTables()
     }
 
     applyPollingRowVisibility();
-    resetTableVHeader(ui->workModeTableWidget);
-    resetTableVHeader(ui->calibrationTableWidget);
+    restorePollingRowsForCurrentRange();
     refreshSignalCellsForCurrentRange();
-    redrawAllPollingTables();
     syncExcludedRowInteractivity();
 }
 
@@ -1473,6 +1596,7 @@ void MainWindow::handlePollingDataSuccess(int tabIndex,
         [this]() { pollingStatusFeature.SetResponseOk(); }
     };
     pollViewPresenter.ApplySuccess(context);
+    cachePollingRowState(absoluteAddr, index, false, deprecatedProtocol);
     pollingSignalFeature.UpdateCellsForRow(index, absoluteAddr, activePollDeviceCount(), excluded);
     pollingStatusFeature.SetPollingExchangeResult(statusBarCoordinator, absoluteAddr, true);
 }
@@ -1530,6 +1654,7 @@ void MainWindow::handlePollingNoReply(int baseAddr, QTableWidget* table, int ind
         [this]() { pollingStatusFeature.SetResponseNoReply(); }
     };
     pollViewPresenter.ApplyNoReply(context);
+    cachePollingRowState(absoluteAddr, index, true, false);
     pollingSignalFeature.UpdateCellsForRow(index, absoluteAddr, activePollDeviceCount(), excluded);
     pollingStatusFeature.SetPollingExchangeResult(statusBarCoordinator, absoluteAddr, false);
 }
@@ -1818,9 +1943,7 @@ void MainWindow::addrSpinChanged(int value)
         [this](int absoluteAddr) { return isAbsoluteAddrInActivePollRange(absoluteAddr); }
     });
     tabChanged(ui->tabWidget->currentIndex());
-
-    resetTableVHeader(ui->workModeTableWidget);
-    resetTableVHeader(ui->calibrationTableWidget);
+    restorePollingRowsForCurrentRange();
     refreshSignalCellsForCurrentRange();
     refreshAddressControlPanel();
 }

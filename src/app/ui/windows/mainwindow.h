@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <vector>
+#include <QColor>
 #include <QMainWindow>
 #include <QString>
 #include <QVector>
@@ -117,6 +118,23 @@ public:
     ~MainWindow();
 
 private:
+    struct CachedTableRowState
+    {
+        bool valid = false;
+        std::vector<QString> texts;
+        std::vector<QColor> backgrounds;
+        QString headerText;
+    };
+
+    struct CachedPollingRowState
+    {
+        bool valid = false;
+        bool noReply = false;
+        bool deprecatedProtocol = false;
+        CachedTableRowState work;
+        CachedTableRowState calibration;
+    };
+
     Ui::MainWindow *ui;
     app::core::Activate& activate;
     std::unique_ptr<app::core::Settings> mySettings;
@@ -177,6 +195,7 @@ private:
     std::unique_ptr<app::ui::tabs::PrimarySettingsTab> primarySettingsTab_;
     std::unique_ptr<app::ui::tabs::CalibrationTab> calibrationTab_;
     std::unique_ptr<app::ui::tabs::WorkModeTab> workModeTab_;
+    std::array<CachedPollingRowState, 248> pollingRowCache_;
     void readSettingsFile();
     void setGasMixTableItem(int type, int indexColumn, const QString& value);
     void setItemColor(QTableWidgetItem* item, QColor color);
@@ -211,6 +230,8 @@ private:
                                   bool deprecatedProtocol);
     void handlePollingNoReply(int baseAddr, QTableWidget* table, int index);
     void handlePollingAfterResponse(int tabIndex, int index);
+    void cachePollingRowState(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol);
+    void restorePollingRowsForCurrentRange();
     void handleRangeOperationMode(int addr);
     app::features::RangeWriteFeature::Context makeRangeWriteContext(int addr);
     app::presentation::polling::PollRowStylePresenter::RedrawContext makePollingRowStyleContext(
