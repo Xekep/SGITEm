@@ -1066,8 +1066,6 @@ protected:
                 const double hoveredVoltage = std::clamp(effectiveHoveredPoint->voltage, voltageAxisMin, voltageAxisMax);
                 const qreal y = yForAxisVoltage(hoveredVoltage);
                 const QColor crosshairColor(13, 148, 136, 180);
-                p.setPen(QPen(crosshairColor, 1, Qt::DashLine));
-                p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y));
 
                 const double voltageX = plot.left() +
                     (static_cast<double>(effectiveHoveredPoint->timeMs - viewMinTime) /
@@ -1094,8 +1092,6 @@ protected:
             {
                 const qreal y = std::clamp(*hoveredVoltageY, plot.top(), plot.bottom());
                 const QColor crosshairColor(13, 148, 136, 180);
-                p.setPen(QPen(crosshairColor, 1, Qt::DashLine));
-                p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y));
                 if (hoveredVoltagePoint.has_value())
                 {
                     p.setPen(QPen(crosshairColor.darker(140), 1));
