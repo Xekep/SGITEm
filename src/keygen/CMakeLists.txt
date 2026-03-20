@@ -30,17 +30,11 @@ set(KEYGEN_FORMS
     mainwindow.ui
 )
 
-set(KEYGEN_PLATFORM_SOURCES)
-if(WIN32)
-    list(APPEND KEYGEN_PLATFORM_SOURCES ../resources/KeyGen_resource.rc)
-endif()
-
 qt_add_executable(KeyGen WIN32
     ${KEYGEN_SOURCES}
     ${KEYGEN_HEADERS}
     ${KEYGEN_FORMS}
     ../resources/fonts.qrc
-    ${KEYGEN_PLATFORM_SOURCES}
 )
 
 set_target_properties(KeyGen PROPERTIES
@@ -53,6 +47,16 @@ set_target_properties(KeyGen PROPERTIES
 
 if(MINGW)
     target_compile_options(KeyGen PRIVATE -finput-charset=UTF-8 -fexec-charset=UTF-8)
+
+    # MinGW driver launches cc1plus.exe from libexec, which does not sit next
+    # to the runtime DLLs. Copy them into this target's build dir so object
+    # compilation also works when make switches cwd into `keygen/`.
+    get_filename_component(MINGW_BIN_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
+    foreach(MINGW_RUNTIME_DLL IN ITEMS libstdc++-6.dll libgcc_s_seh-1.dll libwinpthread-1.dll)
+        if(EXISTS "${MINGW_BIN_DIR}/${MINGW_RUNTIME_DLL}")
+            file(COPY "${MINGW_BIN_DIR}/${MINGW_RUNTIME_DLL}" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")
+        endif()
+    endforeach()
 endif()
 
 target_include_directories(KeyGen PRIVATE
