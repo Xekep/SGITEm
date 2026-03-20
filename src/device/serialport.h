@@ -20,6 +20,7 @@ public:
     void Close();
     void Send(const QByteArray& buffer);
     QByteArray ReadAll();
+    bool WaitForReadyRead(int msecs = 300);
     bool WaitForBytesWritten(int msecs = 300);
 
 private:

@@ -27,6 +27,7 @@ public:
     bool OpenPort(const QString& portName, uint baudRate = 38400);
     bool IsPortOpen();
     void ClosePort();
+    void Shutdown();
 
     bool OpenProtocol(int index, bool autoReconnect = true);
     bool IsProtocolOpen(int index);
@@ -75,9 +76,11 @@ private:
     void InvokeAsync(std::function<void()> fn);
     void StartTrackedAsyncOperation(int index, std::function<void()> fn);
     void EnsureSnapshotIndex(int index);
+    bool ShouldRunOperation(int index, uint64_t operationToken) const;
     DeviceSnapshot CachedSnapshot(int index);
     uint64_t MarkBusy(int index);
     void MarkDisconnected(int index);
+    void MarkAllDisconnected();
     void RefreshSnapshotFromWorker(int index, uint64_t operationToken);
     void ScheduleSnapshotRefresh(int index, uint64_t operationToken);
 
@@ -88,6 +91,7 @@ private:
     QThread workerThread;
     QObject* worker = nullptr;
     std::atomic<int> pendingAsyncOps{0};
+    std::atomic_bool shutdownStarted{false};
 };
 } // namespace device
 

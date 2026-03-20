@@ -276,6 +276,8 @@ private:
     void handleSystemInfoContextAction(int requestedAbsoluteAddr,
                                        app::ui::systeminfo::SystemInfoWindow::ContextAction action,
                                        QWidget* dialogParent);
+    app::features::PortLifecycleFeature::Context makePortLifecycleContext(bool startRequested);
+    app::features::AppShutdownFeature::Context makeAppShutdownContext();
     void tryAutoReconnectPort();
     void cancelPrimaryReadRequest();
     void emitVerifyDataForCurrentOperation(bool success);

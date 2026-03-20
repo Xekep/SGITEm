@@ -1,4 +1,4 @@
-#ifndef APP_FEATURES_ACTIVATIONUIFEATURE_H
+﻿#ifndef APP_FEATURES_ACTIVATIONUIFEATURE_H
 #define APP_FEATURES_ACTIVATIONUIFEATURE_H
 
 #include <functional>
@@ -10,6 +10,7 @@ class QTabWidget;
 namespace app::core
 {
 class Activate;
+class Settings;
 }
 
 namespace app::features
@@ -38,6 +39,9 @@ public:
     };
 
     void ApplyRegisteredUi(const RegisteredContext& context) const;
+    void ShowSettingsWindow(app::core::Settings* settings,
+                            QWidget* parent,
+                            const std::function<void()>& onClosed) const;
     void ShowAboutWindow(QWidget* parent) const;
     void ShowLicenseWindow(app::core::Activate& activate, QWidget* parent) const;
 };

@@ -9,7 +9,6 @@ class QTimer;
 namespace device
 {
 class DeviceBackend;
-class IDeviceSession;
 }
 
 namespace app::presentation::controllers
@@ -34,7 +33,6 @@ public:
         app::features::PollingStatusFeature* pollingStatusFeature = nullptr;
         app::presentation::controllers::OperationQueueController* operationQueue = nullptr;
         app::features::devicewindows::DeviceWindowsFeature* deviceWindowsFeature = nullptr;
-        std::vector<std::unique_ptr<device::IDeviceSession>>* sessions = nullptr;
         device::DeviceBackend* deviceBackend = nullptr;
     };
 

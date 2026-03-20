@@ -53,6 +53,11 @@ QByteArray SerialPort::ReadAll()
     return serial.readAll();
 }
 
+bool SerialPort::WaitForReadyRead(int msecs)
+{
+    return serial.waitForReadyRead(msecs);
+}
+
 bool SerialPort::WaitForBytesWritten(int msecs)
 {
     return serial.waitForBytesWritten(msecs);

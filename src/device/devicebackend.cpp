@@ -309,16 +309,19 @@ private:
                !stopRequested.load(std::memory_order_acquire))
         {
             const QByteArray pending = serial->ReadAll();
-            if (pending.isEmpty())
-                quietElapsed += kWriteBarrierDrainStepMs;
-            else
+            if (!pending.isEmpty())
+            {
                 quietElapsed = 0;
+            }
+            else
+            {
+                const bool ready = serial->WaitForReadyRead(kWriteBarrierDrainStepMs);
+                totalElapsed += kWriteBarrierDrainStepMs;
+                quietElapsed = ready ? 0 : (quietElapsed + kWriteBarrierDrainStepMs);
+            }
 
             if (quietElapsed >= kWriteBarrierQuietWindowMs)
                 break;
-
-            SleepInterruptible(kWriteBarrierDrainStepMs);
-            totalElapsed += kWriteBarrierDrainStepMs;
         }
 
         int trailingDrainReads = 0;
@@ -449,20 +452,7 @@ DeviceBackend::DeviceBackend(QObject* parent)
 
 DeviceBackend::~DeviceBackend()
 {
-    if (worker != nullptr)
-    {
-        Impl(worker)->RequestStop();
-        QMetaObject::invokeMethod(worker, [this]() { Impl(worker)->Shutdown(); }, Qt::QueuedConnection);
-    }
-
-    workerThread.quit();
-    if (!workerThread.wait(kWorkerShutdownWaitMs))
-    {
-        qWarning() << "DeviceBackend worker did not stop in time; terminating thread";
-        workerThread.requestInterruption();
-        workerThread.terminate();
-        workerThread.wait(kWorkerTerminateWaitMs);
-    }
+    Shutdown();
 }
 
 void DeviceBackend::EnsureSnapshotIndex(int index)
@@ -473,6 +463,17 @@ void DeviceBackend::EnsureSnapshotIndex(int index)
     const size_t requiredSize = static_cast<size_t>(index + 1);
     if (snapshots.size() < requiredSize)
         snapshots.resize(requiredSize);
+}
+
+bool DeviceBackend::ShouldRunOperation(int index, uint64_t operationToken) const
+{
+    if (shutdownStarted.load(std::memory_order_acquire) || index < 0)
+        return false;
+
+    std::lock_guard<std::mutex> lock(snapshotMutex);
+    if (static_cast<size_t>(index) >= snapshots.size())
+        return false;
+    return snapshots[static_cast<size_t>(index)].operationToken == operationToken;
 }
 
 DeviceSnapshot DeviceBackend::CachedSnapshot(int index)
@@ -530,6 +531,18 @@ void DeviceBackend::MarkDisconnected(int index)
     slot.operationToken = nextSnapshotOperationToken++;
     slot.pendingRefreshToken = 0;
     slot.refreshPending = false;
+}
+
+void DeviceBackend::MarkAllDisconnected()
+{
+    std::lock_guard<std::mutex> lock(snapshotMutex);
+    for (auto& slot : snapshots)
+    {
+        slot.snapshot = DeviceSnapshot{};
+        slot.operationToken = nextSnapshotOperationToken++;
+        slot.pendingRefreshToken = 0;
+        slot.refreshPending = false;
+    }
 }
 
 void DeviceBackend::RefreshSnapshotFromWorker(int index, uint64_t operationToken)
@@ -628,8 +641,13 @@ void DeviceBackend::InvokeAsync(std::function<void()> fn)
 
 void DeviceBackend::StartTrackedAsyncOperation(int index, std::function<void()> fn)
 {
+    if (shutdownStarted.load(std::memory_order_acquire))
+        return;
+
     const uint64_t operationToken = MarkBusy(index);
     InvokeAsync([this, index, operationToken, call = std::move(fn)]() mutable {
+        if (!ShouldRunOperation(index, operationToken))
+            return;
         call();
         RefreshSnapshotFromWorker(index, operationToken);
     });
@@ -647,7 +665,30 @@ bool DeviceBackend::IsPortOpen()
 
 void DeviceBackend::ClosePort()
 {
-    InvokeAsync([this]() { Impl(worker)->ClosePort(); });
+    if (shutdownStarted.load(std::memory_order_acquire))
+        return;
+    MarkAllDisconnected();
+    Invoke([this]() { Impl(worker)->ClosePort(); });
+}
+
+void DeviceBackend::Shutdown()
+{
+    if (shutdownStarted.exchange(true, std::memory_order_acq_rel))
+        return;
+
+    MarkAllDisconnected();
+
+    if (worker != nullptr && workerThread.isRunning())
+        Invoke([this]() { Impl(worker)->Shutdown(); });
+
+    workerThread.quit();
+    if (!workerThread.wait(kWorkerShutdownWaitMs))
+    {
+        qWarning() << "DeviceBackend worker did not stop in time; terminating thread";
+        workerThread.requestInterruption();
+        workerThread.terminate();
+        workerThread.wait(kWorkerTerminateWaitMs);
+    }
 }
 
 bool DeviceBackend::OpenProtocol(int index, bool autoReconnect)
@@ -662,7 +703,10 @@ bool DeviceBackend::IsProtocolOpen(int index)
 
 void DeviceBackend::CloseProtocol(int index)
 {
-    InvokeAsync([this, index]() { Impl(worker)->CloseProtocol(index); });
+    if (shutdownStarted.load(std::memory_order_acquire))
+        return;
+    MarkDisconnected(index);
+    Invoke([this, index]() { Impl(worker)->CloseProtocol(index); });
 }
 
 void DeviceBackend::GetData(int index)
@@ -682,8 +726,7 @@ void DeviceBackend::ConnectDevice(int index, uint8_t slaveAddr)
 
 void DeviceBackend::DisconnectDevice(int index)
 {
-    MarkDisconnected(index);
-    InvokeAsync([this, index]() { Impl(worker)->DisconnectDevice(index); });
+    StartTrackedAsyncOperation(index, [this, index]() { Impl(worker)->DisconnectDevice(index); });
 }
 
 void DeviceBackend::SetGasMixSettings1(int index, numeric::fixed gasMix, uint orgID)

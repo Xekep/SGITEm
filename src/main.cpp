@@ -1,11 +1,9 @@
 ﻿#include "app/ui/windows/mainwindow.h"
 #include "app/core/activate.h"
 #include <QApplication>
-#include <QDate>
 #include <QFont>
 #include <QFontDatabase>
 #include <QLockFile>
-#include <QMessageBox>
 #include <QStandardPaths>
 
 int main(int argc, char *argv[])
@@ -40,16 +38,6 @@ int main(int argc, char *argv[])
             font.setFamily(uiFamily);
             a.setFont(font);
         }
-    }
-
-    if (QDate::currentDate().year() < 2026)
-    {
-        QMessageBox::warning(
-            nullptr,
-            nullptr,
-            QStringLiteral("Неверные настройки системных часов и календаря."),
-            QMessageBox::Ok);
-        return EXIT_SUCCESS;
     }
 
     app::core::Activate activate;

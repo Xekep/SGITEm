@@ -6,8 +6,6 @@
 #include "app/features/pollingstatusfeature.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
 #include "device/devicebackend.h"
-#include "device/devicesession.h"
-
 namespace app::features
 {
 void AppShutdownFeature::Shutdown(const Context& context) const
@@ -24,13 +22,7 @@ void AppShutdownFeature::Shutdown(const Context& context) const
     if (context.deviceWindowsFeature != nullptr)
         context.deviceWindowsFeature->CloseAll();
 
-    if (context.sessions != nullptr)
-    {
-        for (auto& session : *context.sessions)
-            session->CloseProtocol();
-    }
-
-    if (context.deviceBackend != nullptr && context.deviceBackend->IsPortOpen())
-        context.deviceBackend->ClosePort();
+    if (context.deviceBackend != nullptr)
+        context.deviceBackend->Shutdown();
 }
 } // namespace app::features

@@ -1,12 +1,14 @@
-#include "app/features/activationuifeature.h"
+﻿#include "app/features/activationuifeature.h"
 
 #include <QTabWidget>
 
 #include "app/core/accesskeys.h"
 #include "app/core/activate.h"
+#include "app/core/settings.h"
 #include "app/ui/windows/aboutwindow.h"
 #include "app/ui/windows/activatewindow.h"
 #include "app/ui/windows/enteringkeycode.h"
+#include "app/ui/windows/settingswindow.h"
 
 namespace app::features
 {
@@ -49,6 +51,16 @@ void ActivationUiFeature::ApplyRegisteredUi(const RegisteredContext& context) co
         context.verifyTempComp();
     if (context.onSettingsTabChanged)
         context.onSettingsTabChanged();
+}
+
+void ActivationUiFeature::ShowSettingsWindow(app::core::Settings* settings,
+                                             QWidget* parent,
+                                             const std::function<void()>& onClosed) const
+{
+    auto* window = new app::ui::SettingsWindow(settings, parent);
+    if (onClosed)
+        QObject::connect(window, &QObject::destroyed, [onClosed]() { onClosed(); });
+    window->show();
 }
 
 void ActivationUiFeature::ShowAboutWindow(QWidget* parent) const

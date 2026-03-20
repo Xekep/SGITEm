@@ -4,7 +4,6 @@
 #include "app/core/settings.h"
 #include "app/ui/theme.h"
 #include "app/ui/windowchrome.h"
-#include "app/ui/windows/settingswindow.h"
 #include "app/ui/trend/trendwindow.h"
 #include "device/devicebackend.h"
 #include "device/threadeddevicesession.h"
@@ -15,6 +14,7 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QFontMetrics>
+#include <QGuiApplication>
 #include <QGroupBox>
 #include <QHeaderView>
 #include <QKeyEvent>
@@ -23,6 +23,7 @@
 #include <QPushButton>
 #include <QSettings>
 #include <QScopedValueRollback>
+#include <QScreen>
 #include <QShortcut>
 #include <QSignalBlocker>
 #include <QSpinBox>
@@ -122,6 +123,7 @@ constexpr int kAutoReconnectIntervalTicks = 67;
 constexpr const char* kMainWindowSettingsFile = "settings.ini";
 constexpr const char* kMainWindowSettingsGroup = "MAIN";
 constexpr const char* kMainWindowHeightKey = "MainWindowHeight";
+constexpr const char* kMainWindowPosKey = "MainWindowPos";
 constexpr int kPrimaryRowVersion = 0;
 constexpr int kPrimaryRowAddress = 1;
 constexpr int kPrimaryRowSerial = 2;
@@ -264,8 +266,19 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
         QSettings settings(QString::fromLatin1(kMainWindowSettingsFile), QSettings::IniFormat);
         settings.beginGroup(QString::fromLatin1(kMainWindowSettingsGroup));
         const int savedHeight = settings.value(QString::fromLatin1(kMainWindowHeightKey), height()).toInt();
+        const QPoint savedPos = settings.value(QString::fromLatin1(kMainWindowPosKey), pos()).toPoint();
         settings.endGroup();
         resize(width(), std::max(minimumHeight(), savedHeight));
+
+        const auto screens = QGuiApplication::screens();
+        const bool posVisibleOnAnyScreen = std::any_of(
+            screens.cbegin(),
+            screens.cend(),
+            [&savedPos](const QScreen* screen) {
+                return screen != nullptr && screen->availableGeometry().contains(savedPos);
+            });
+        if (posVisibleOnAnyScreen)
+            move(savedPos);
     }
 
     readSettingsFile();
@@ -2515,96 +2528,60 @@ bool MainWindow::verifyMethaneTable()
 
 void MainWindow::settingsButton()
 {
-    SettingsWindow* _settings = new SettingsWindow(mySettings.get(), this);
-    _settings->setAttribute(Qt::WA_DeleteOnClose);
-    connect(_settings, &QObject::destroyed, this, [this]() { applySignalStatsSettings(); });
-    _settings->show();
+    activationUiFeature.ShowSettingsWindow(mySettings.get(), this, [this]() { applySignalStatsSettings(); });
+}
+
+app::features::PortLifecycleFeature::Context MainWindow::makePortLifecycleContext(bool startRequested)
+{
+    return {
+        startRequested,
+        mySettings->PortName,
+        mySettings->LegacyProtocolEnabled,
+        Tabs::settingsTab,
+        settingsAddressCurrent,
+        pollDeviceCountCurrent,
+        pollBaseAddressCurrent,
+        kAutoReconnectIntervalTicks,
+        ui->actionStart,
+        ui->actionResetDevices,
+        ui->actionSettings,
+        ui->actionLicenseKey,
+        ui->tabWidget,
+        ui->workToolbarContainer,
+        ui->calibrationToolbarContainer,
+        deviceBackend.get(),
+        &sgitemArr,
+        &operationQueue,
+        &workflow,
+        &pollCadenceController,
+        &pollingSignalFeature,
+        &pollingStatusFeature,
+        &pollingVisualsFeature,
+        &pollDriverFeature,
+        &rangeWriteFeature,
+        &statusBarCoordinator,
+        &settingsAddressCurrent,
+        &pollDeviceCountCurrent,
+        &pollBaseAddressCurrent,
+        [this]() { applySignalStatsSettings(); },
+        [this]() { refreshSignalCellsForCurrentRange(); },
+        [this]() { refreshAddressControlPanel(); },
+        [this]() { refreshActionButtonsState(); },
+        [this]() { releaseExclusiveWriteWindow(); },
+        [this](const QString& text) {
+            QMessageBox::critical(this, nullptr, text, QMessageBox::Ok);
+        }
+    };
 }
 
 void MainWindow::startButton()
 {
-    portLifecycleFeature.HandleStartStop({
-        ui->actionStart->isChecked(),
-        mySettings->PortName,
-        mySettings->LegacyProtocolEnabled,
-        Tabs::settingsTab,
-        0,
-        12,
-        1,
-        kAutoReconnectIntervalTicks,
-        ui->actionStart,
-        ui->actionResetDevices,
-        ui->actionSettings,
-        ui->actionLicenseKey,
-        ui->tabWidget,
-        ui->workToolbarContainer,
-        ui->calibrationToolbarContainer,
-        deviceBackend.get(),
-        &sgitemArr,
-        &operationQueue,
-        &workflow,
-        &pollCadenceController,
-        &pollingSignalFeature,
-        &pollingStatusFeature,
-        &pollingVisualsFeature,
-        &pollDriverFeature,
-        &rangeWriteFeature,
-        &statusBarCoordinator,
-        &settingsAddressCurrent,
-        &pollDeviceCountCurrent,
-        &pollBaseAddressCurrent,
-        [this]() { applySignalStatsSettings(); },
-        [this]() { refreshSignalCellsForCurrentRange(); },
-        [this]() { refreshAddressControlPanel(); },
-        [this]() { refreshActionButtonsState(); },
-        [this]() { releaseExclusiveWriteWindow(); },
-        [this](const QString& text) {
-            QMessageBox::critical(this, nullptr, text, QMessageBox::Ok);
-        }
-    });
+    portLifecycleFeature.HandleStartStop(makePortLifecycleContext(ui->actionStart->isChecked()));
 }
 
 void MainWindow::tryAutoReconnectPort()
 {
-    portLifecycleFeature.TryAutoReconnect({
-        ui->actionStart->isChecked(),
-        mySettings->PortName,
-        mySettings->LegacyProtocolEnabled,
-        Tabs::settingsTab,
-        0,
-        12,
-        1,
-        kAutoReconnectIntervalTicks,
-        ui->actionStart,
-        ui->actionResetDevices,
-        ui->actionSettings,
-        ui->actionLicenseKey,
-        ui->tabWidget,
-        ui->workToolbarContainer,
-        ui->calibrationToolbarContainer,
-        deviceBackend.get(),
-        &sgitemArr,
-        &operationQueue,
-        &workflow,
-        &pollCadenceController,
-        &pollingSignalFeature,
-        &pollingStatusFeature,
-        &pollingVisualsFeature,
-        &pollDriverFeature,
-        &rangeWriteFeature,
-        &statusBarCoordinator,
-        &settingsAddressCurrent,
-        &pollDeviceCountCurrent,
-        &pollBaseAddressCurrent,
-        [this]() { applySignalStatsSettings(); },
-        [this]() { refreshSignalCellsForCurrentRange(); },
-        [this]() { refreshAddressControlPanel(); },
-        [this]() { refreshActionButtonsState(); },
-        [this]() { releaseExclusiveWriteWindow(); },
-        [this](const QString& text) {
-            QMessageBox::critical(this, nullptr, text, QMessageBox::Ok);
-        }
-    });
+    portLifecycleFeature.TryAutoReconnect(makePortLifecycleContext(ui->actionStart->isChecked()));
 }
 
 void MainWindow::timerOverflow()
@@ -2823,6 +2800,17 @@ void MainWindow::licenseButton()
     activationUiFeature.ShowLicenseWindow(activate, this);
 }
 
+app::features::AppShutdownFeature::Context MainWindow::makeAppShutdownContext()
+{
+    return {
+        pollTimer,
+        &pollingStatusFeature,
+        &operationQueue,
+        &deviceWindowsFeature,
+        deviceBackend.get()
+    };
+}
+
 MainWindow::~MainWindow()
 {
     delete ui;
@@ -2834,22 +2822,17 @@ void MainWindow::closeEvent(QCloseEvent* event)
         QSettings settings(QString::fromLatin1(kMainWindowSettingsFile), QSettings::IniFormat);
         settings.beginGroup(QString::fromLatin1(kMainWindowSettingsGroup));
         settings.setValue(QString::fromLatin1(kMainWindowHeightKey), height());
+        settings.setValue(QString::fromLatin1(kMainWindowPosKey), pos());
         settings.endGroup();
         settings.sync();
     }
 
-    appShutdownFeature.Shutdown({
-        pollTimer,
-        &pollingStatusFeature,
-        &operationQueue,
-        &deviceWindowsFeature,
-        &sgitemArr,
-        deviceBackend.get()
-    });
+    appShutdownFeature.Shutdown(makeAppShutdownContext());
 
     QMainWindow::closeEvent(event);
 }
 } // namespace app::ui
+
 
 
 

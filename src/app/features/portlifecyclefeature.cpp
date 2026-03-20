@@ -29,7 +29,6 @@ void PortLifecycleFeature::ResetUiForStartedState(const Context& context) const
     if (context.actionStart != nullptr)
     {
         context.actionStart->setText(QObject::tr("Стоп"));
-        context.actionStart->setToolTip(QObject::tr("Остановить обмен и закрыть COM-порт"));
     }
     if (context.actionResetDevices != nullptr)
         context.actionResetDevices->setVisible(true);
@@ -87,7 +86,6 @@ void PortLifecycleFeature::ResetUiForStoppedState(const Context& context) const
     if (context.actionStart != nullptr)
     {
         context.actionStart->setText(QObject::tr("Пуск"));
-        context.actionStart->setToolTip(QObject::tr("Открыть COM-порт и начать обмен с датчиками"));
     }
     if (context.actionResetDevices != nullptr)
         context.actionResetDevices->setVisible(false);
