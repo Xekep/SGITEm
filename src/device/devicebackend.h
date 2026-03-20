@@ -82,7 +82,7 @@ private:
     void MarkDisconnected(int index);
     void MarkAllDisconnected();
     void RefreshSnapshotFromWorker(int index, uint64_t operationToken);
-    void ScheduleSnapshotRefresh(int index, uint64_t operationToken);
+    void ScheduleSnapshotRefresh(int index, uint64_t operationToken, int remainingAttempts = 8);
 
     mutable std::mutex snapshotMutex;
     std::vector<SnapshotSlot> snapshots;

@@ -7,6 +7,7 @@
 #include <QObject>
 #include <QDebug>
 #include <QThread>
+#include <QTimer>
 #include "device/serialport.h"
 #include "protocol/sgitemprotocol.h"
 
@@ -24,6 +25,7 @@ constexpr int kBroadcastResetGapMs = 40;
 constexpr int kBroadcastWriteFlushMs = 120;
 constexpr int kWorkerShutdownWaitMs = 1000;
 constexpr int kWorkerTerminateWaitMs = 500;
+constexpr int kSnapshotRefreshRetryMs = 10;
 
 using ProtocolSession = protocol::SgitemProtocol;
 
@@ -500,7 +502,7 @@ DeviceSnapshot DeviceBackend::CachedSnapshot(int index)
     }
 
     if (shouldRefresh)
-        ScheduleSnapshotRefresh(index, operationToken);
+        ScheduleSnapshotRefresh(index, operationToken, 1);
     return snapshot;
 }
 
@@ -564,13 +566,42 @@ void DeviceBackend::RefreshSnapshotFromWorker(int index, uint64_t operationToken
     }
 }
 
-void DeviceBackend::ScheduleSnapshotRefresh(int index, uint64_t operationToken)
+void DeviceBackend::ScheduleSnapshotRefresh(int index, uint64_t operationToken, int remainingAttempts)
 {
     if (index < 0)
         return;
 
-    const bool invoked = QMetaObject::invokeMethod(worker, [this, index, operationToken]() {
-        RefreshSnapshotFromWorker(index, operationToken);
+    const bool invoked = QMetaObject::invokeMethod(worker, [this, index, operationToken, remainingAttempts]() {
+        auto snapshot = Impl(worker)->Snapshot(index);
+        bool scheduleRetry = false;
+
+        {
+            std::lock_guard<std::mutex> lock(snapshotMutex);
+            EnsureSnapshotIndex(index);
+            auto& slot = snapshots[static_cast<size_t>(index)];
+            if (slot.operationToken != operationToken)
+                return;
+
+            slot.snapshot = std::move(snapshot);
+            scheduleRetry = slot.snapshot.state.Busy && remainingAttempts > 0;
+            if (scheduleRetry)
+            {
+                slot.pendingRefreshToken = operationToken;
+                slot.refreshPending = true;
+            }
+            else
+            {
+                slot.pendingRefreshToken = 0;
+                slot.refreshPending = false;
+            }
+        }
+
+        if (scheduleRetry)
+        {
+            QTimer::singleShot(kSnapshotRefreshRetryMs, worker, [this, index, operationToken, remainingAttempts]() {
+                ScheduleSnapshotRefresh(index, operationToken, remainingAttempts - 1);
+            });
+        }
     }, Qt::QueuedConnection);
 
     if (!invoked)
@@ -649,7 +680,7 @@ void DeviceBackend::StartTrackedAsyncOperation(int index, std::function<void()> 
         if (!ShouldRunOperation(index, operationToken))
             return;
         call();
-        RefreshSnapshotFromWorker(index, operationToken);
+        ScheduleSnapshotRefresh(index, operationToken, 8);
     });
 }
 
