@@ -6,8 +6,10 @@ namespace app::presentation::polling
 {
 namespace
 {
-constexpr int kTargetIntervalMs = 25;
-constexpr int kMinIntervalMs = 10;
+// Do not add an extra app-level pause on a healthy network:
+// the main poll timer already ticks every 15 ms and acts as the natural guard.
+constexpr int kTargetIntervalMs = 0;
+constexpr int kMinIntervalMs = 0;
 constexpr int kMaxIntervalMs = 1200;
 }
 
@@ -48,7 +50,7 @@ void PollCadenceController::CompleteCycle(bool success)
     {
         successStreak = std::min(successStreak + 1, 1000);
         failureStreak = 0;
-        // Recover quickly to normal speed after any successful response.
+        // Recover quickly to immediate polling after any successful response.
         const int step = std::max(2, kTargetIntervalMs / 4);
         dynamicIntervalMs = std::max(kMinIntervalMs, dynamicIntervalMs - step);
     }

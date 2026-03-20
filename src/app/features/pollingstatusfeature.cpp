@@ -68,7 +68,7 @@ void PollingStatusFeature::Setup(const SetupContext& context)
         ioBlinkTimer_ = new QTimer(context.timerOwner);
         ioBlinkTimer_->setInterval(context.blinkIntervalMs);
         QObject::connect(ioBlinkTimer_, &QTimer::timeout, context.timerOwner, [this]() {
-            UpdateIoIndicators(true);
+            UpdateIoIndicators();
         });
         ioBlinkTimer_->start();
     }
@@ -100,7 +100,7 @@ void PollingStatusFeature::PulseRx()
     if (rxIndicator_ == nullptr)
         return;
     rxLastActivityMs_ = QDateTime::currentMSecsSinceEpoch();
-    UpdateIoIndicators(false);
+    UpdateIoIndicators();
 }
 
 void PollingStatusFeature::PulseTx()
@@ -108,7 +108,7 @@ void PollingStatusFeature::PulseTx()
     if (txIndicator_ == nullptr)
         return;
     txLastActivityMs_ = QDateTime::currentMSecsSinceEpoch();
-    UpdateIoIndicators(false);
+    UpdateIoIndicators();
 }
 
 void PollingStatusFeature::SetOperationPending(app::presentation::controllers::StatusBarCoordinator& coordinator,
@@ -130,7 +130,7 @@ void PollingStatusFeature::SetPollingExchangePending(
     PulseTx();
     const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
     constexpr qint64 kUiUpdateIntervalMs = 280;
-    constexpr qint64 kSuccessRateWindowMs = 1500;
+    constexpr qint64 kSuccessRateWindowMs = 4000;
     if (pollingStatusLastUiUpdateMs_ > 0 &&
         (nowMs - pollingStatusLastUiUpdateMs_) < kUiUpdateIntervalMs)
     {
@@ -144,10 +144,20 @@ void PollingStatusFeature::SetPollingExchangePending(
         pollingSuccessTimestampsMs_.removeFirst();
     }
 
-    const double successHz =
-        (static_cast<double>(pollingSuccessTimestampsMs_.size()) * 1000.0) /
-        static_cast<double>(kSuccessRateWindowMs);
-    coordinator.SetQuery(QStringLiteral("Опрос: %1 Гц").arg(successHz, 0, 'f', 1));
+    if (pollingSuccessTimestampsMs_.size() >= 2)
+    {
+        const qint64 spanMs =
+            pollingSuccessTimestampsMs_.back() - pollingSuccessTimestampsMs_.front();
+        if (spanMs > 0)
+        {
+            pollingStatusLastSuccessHz_ =
+                (static_cast<double>(pollingSuccessTimestampsMs_.size() - 1) * 1000.0) /
+                static_cast<double>(spanMs);
+        }
+    }
+
+    coordinator.SetQuery(
+        QStringLiteral("\u041E\u043F\u0440\u043E\u0441: %1 \u0413\u0446").arg(pollingStatusLastSuccessHz_, 0, 'f', 1));
 }
 
 void PollingStatusFeature::SetPollingExchangeResult(
@@ -189,6 +199,7 @@ void PollingStatusFeature::ResetPollingStats()
     pollingStatusLastUiUpdateMs_ = 0;
     pollingStatsStartedMs_ = 0;
     pollingSuccessTimestampsMs_.clear();
+    pollingStatusLastSuccessHz_ = 0.0;
 }
 
 void PollingStatusFeature::SetIoVisible(bool visible)
@@ -230,7 +241,7 @@ void PollingStatusFeature::ShowActionResultToast(
     QToolTip::showText(owner->mapToGlobal(owner->rect().center()), text, owner, owner->rect(), 1400);
 }
 
-void PollingStatusFeature::UpdateIoIndicators(bool advanceBlinkPhase)
+void PollingStatusFeature::UpdateIoIndicators()
 {
     if (rxIndicator_ == nullptr || txIndicator_ == nullptr)
         return;
@@ -245,13 +256,9 @@ void PollingStatusFeature::UpdateIoIndicators(bool advanceBlinkPhase)
     const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
     const bool rxActive = rxLastActivityMs_ > 0 && (nowMs - rxLastActivityMs_) <= activityWindowMs_;
     const bool txActive = txLastActivityMs_ > 0 && (nowMs - txLastActivityMs_) <= activityWindowMs_;
-    if (advanceBlinkPhase)
-        ioBlinkPhase_ = !ioBlinkPhase_;
-    else if (!ioBlinkPhase_ && (rxActive || txActive))
-        ioBlinkPhase_ = true;
 
-    rxIndicator_->setState(rxActive && ioBlinkPhase_);
-    txIndicator_->setState(txActive && ioBlinkPhase_);
+    rxIndicator_->setState(rxActive);
+    txIndicator_->setState(txActive);
 }
 
 bool PollingStatusFeature::IsInitialized() const

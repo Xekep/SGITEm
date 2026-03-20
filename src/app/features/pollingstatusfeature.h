@@ -70,7 +70,7 @@ public:
                                bool success);
 
 private:
-    void UpdateIoIndicators(bool advanceBlinkPhase);
+    void UpdateIoIndicators();
     bool IsInitialized() const;
 
 private:
@@ -83,8 +83,6 @@ private:
     QTimer* ioBlinkTimer_ = nullptr;
     qint64 rxLastActivityMs_ = 0;
     qint64 txLastActivityMs_ = 0;
-    bool ioBlinkPhase_ = false;
-
     int activityWindowMs_ = 420;
     int pollingStatusCurrentAddr_ = -1;
     int pollingStatusSuccessCount_ = 0;
@@ -92,6 +90,7 @@ private:
     qint64 pollingStatusLastUiUpdateMs_ = 0;
     qint64 pollingStatsStartedMs_ = 0;
     QVector<qint64> pollingSuccessTimestampsMs_;
+    double pollingStatusLastSuccessHz_ = 0.0;
     bool pollingStatusActive_ = false;
 };
 } // namespace app::features
