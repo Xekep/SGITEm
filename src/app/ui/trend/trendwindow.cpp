@@ -379,21 +379,26 @@ QString BuildRulerHtml(const QDateTime& timeA,
                        const QDateTime& timeB,
                        double concentrationB,
                        double voltageB,
-                       const QString& units)
+                       const QString& units,
+                       bool showVoltage)
 {
     const qint64 deltaMs = timeA.msecsTo(timeB);
     const double deltaC = concentrationB - concentrationA;
     const double deltaU = voltageB - voltageA;
 
-    return trTrend(
+    QString html = trTrend(
         "<span style='color:#374151;'><b>A/B</b>: "
         "&Delta;t = <b>%1</b> &nbsp;&nbsp; "
-        "&Delta;C = <b>%2 %3</b> &nbsp;&nbsp; "
-        "&Delta;U = <b>%4 В</b></span>")
+        "&Delta;C = <b>%2 %3</b>")
         .arg(FormatDurationMs(deltaMs).toHtmlEscaped())
         .arg(deltaC, 0, 'f', 3)
-        .arg(units.toHtmlEscaped())
-        .arg(deltaU, 0, 'f', 3);
+        .arg(units.toHtmlEscaped());
+
+    if (showVoltage)
+        html += trTrend(" &nbsp;&nbsp; &Delta;U = <b>%1 В</b>").arg(deltaU, 0, 'f', 3);
+
+    html += "</span>";
+    return html;
 }
 
 } // namespace
@@ -529,6 +534,8 @@ protected:
 
         if(samples.isEmpty())
         {
+            renderedConcentrationSeries.clear();
+            renderedVoltageSeries.clear();
             hoveredVoltagePoint.reset();
             hoveredVoltageY.reset();
             hoveredVoltageValue.reset();
@@ -604,6 +611,7 @@ protected:
             });
         const QVector<QPair<qint64, double>> pathSeries =
             DecimateSeriesForPath(plottedSeries, plot, visibleRange.visibleSpanMs);
+        renderedConcentrationSeries = pathSeries;
         QPainterPath path;
         bool hasFirst = false;
         for(const auto& point : pathSeries)
@@ -663,6 +671,7 @@ protected:
                 });
             const QVector<QPair<qint64, double>> voltagePathSeries =
                 DecimateSeriesForPath(plottedVoltageSeries, plot, visibleRange.visibleSpanMs);
+            renderedVoltageSeries = voltagePathSeries;
 
             QPainterPath voltagePath;
             bool hasVoltagePoint = false;
@@ -721,6 +730,10 @@ protected:
             voltageAxisMax = maxU;
             voltageAxisYTop = yForU(maxU);
             voltageAxisYBottom = yForU(minU);
+        }
+        else
+        {
+            renderedVoltageSeries.clear();
         }
 
         // Concentration points are hidden while smoothing is enabled or when point density is too high.
@@ -869,7 +882,6 @@ protected:
                              .arg(formatTimeInfo(eventPoint.time))});
             }
         }
-
         auto drawRulerMarker = [&](const RulerPoint& point, const QColor& color, const QString& label) {
             const QPointF concentrationPoint = toPoint(point.timeMs, point.concentration);
             const qreal x = concentrationPoint.x();
@@ -1080,11 +1092,6 @@ protected:
         {
             dragging = false;
             leftPressActive = false;
-            // Restore auto-follow only when viewport is already at the newest edge.
-            const qint64 span = std::max<qint64>(1, viewMaxTime - viewMinTime);
-            const qint64 eps = std::max<qint64>(1000, span / 50);
-            if((dataMaxTime - viewMaxTime) <= eps)
-                followLatest = true;
             unsetCursor();
             event->accept();
             return;
@@ -1384,6 +1391,30 @@ private:
             update();
     }
 
+    std::optional<double> InterpolateSeriesValue(const QVector<QPair<qint64, double>>& series, qint64 targetTime) const
+    {
+        if (series.isEmpty())
+            return std::nullopt;
+
+        const auto cmp = [](const QPair<qint64, double>& point, qint64 value) {
+            return point.first < value;
+        };
+        auto it = std::lower_bound(series.begin(), series.end(), targetTime, cmp);
+        if (it == series.begin())
+            return it->second;
+        if (it == series.end())
+            return series.back().second;
+
+        const auto& right = *it;
+        const auto& left = *(it - 1);
+        if (right.first == left.first)
+            return right.second;
+
+        const double alpha = static_cast<double>(targetTime - left.first) /
+                             static_cast<double>(right.first - left.first);
+        return left.second + (right.second - left.second) * std::clamp(alpha, 0.0, 1.0);
+    }
+
     QPointF RulerPlotPoint(const RulerPoint& point) const
     {
         if (!plotArea.isValid() || !viewInitialized || std::abs(displayedMaxY - displayedMinY) < 1e-12)
@@ -1460,12 +1491,17 @@ private:
         }
 
         const TrendSample& sample = samples.at(index);
+        const qint64 sampleTimeMs = sample.time.toMSecsSinceEpoch();
+        const double concentrationValue =
+            InterpolateSeriesValue(renderedConcentrationSeries, sampleTimeMs).value_or(sample.concentration);
+        const double voltageValue =
+            InterpolateSeriesValue(renderedVoltageSeries, sampleTimeMs).value_or(sample.voltage);
         return RulerPoint{
             index,
-            sample.time.toMSecsSinceEpoch(),
+            sampleTimeMs,
             sample.time,
-            sample.concentration,
-            sample.voltage
+            concentrationValue,
+            voltageValue
         };
     }
 
@@ -1531,7 +1567,8 @@ private:
                                      rulerB->time,
                                      rulerB->concentration,
                                      rulerB->voltage,
-                                     yUnits));
+                                     yUnits,
+                                     showVoltage));
     }
 
     DataRefs ResolveDataRefs() const
@@ -2055,6 +2092,8 @@ private:
     QVector<QPair<QPointF, QString>> markerTooltipAnchors;
     QVector<QPair<QPointF, QString>> sampleTooltipAnchors;
     QVector<VoltageHoverAnchor> voltageTooltipAnchors;
+    QVector<QPair<qint64, double>> renderedConcentrationSeries;
+    QVector<QPair<qint64, double>> renderedVoltageSeries;
     std::optional<QPointF> hoveredVoltagePoint;
     std::optional<qreal> hoveredVoltageY;
     std::optional<double> hoveredVoltageValue;
