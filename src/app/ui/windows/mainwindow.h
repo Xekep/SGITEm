@@ -246,6 +246,7 @@ private:
         bool portOpen, int tabIndex);
     void handleResetAllDevicesMode();
     void disconnectSessionForReset(int index);
+    void disconnectPollingSessions();
     void disconnectAllSessionsForReset();
     void setupPrimarySettingsTabLayout();
     void setupWorkModeTabLayout();

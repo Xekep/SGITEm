@@ -164,6 +164,7 @@ constexpr int kStatusIndicatorOffGray = 78;
 constexpr int kPrimarySpinButtonWidthPx = 24;
 constexpr qint64 kSignalTooltipRefreshIntervalMs = 350;
 constexpr qint64 kPollingTabEntryIdleWaitMs = 0;
+constexpr qint64 kSettingsToPollingIdleWaitMs = 200;
 } // namespace
 
 MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
@@ -1423,6 +1424,13 @@ void MainWindow::disconnectSessionForReset(int index)
     sgitemArr.at(index)->Disconnect();
 }
 
+void MainWindow::disconnectPollingSessions()
+{
+    const int sessionCount = std::min(kDedicatedDeviceSessionIndex, static_cast<int>(sgitemArr.size()));
+    for (int i = 0; i < sessionCount; ++i)
+        sgitemArr.at(i)->Disconnect();
+}
+
 void MainWindow::disconnectAllSessionsForReset()
 {
     for (auto& sgitem : sgitemArr)
@@ -1835,6 +1843,8 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 
 void MainWindow::tabChanged(int index)
 {
+    const int previousTabIndex = lastTabIndex;
+
     if (index != Tabs::settingsTab)
         cancelPrimaryReadRequest();
 
@@ -1866,7 +1876,12 @@ void MainWindow::tabChanged(int index)
         [this]() { pollCadenceController.Reset(); },
         [this]() { workflow.currentMode = app::workflow::Mode::SendRequestData; },
         [this](int intervalMs) { pollTimer->start(intervalMs); },
-        [this, index]() {
+        [this, index, previousTabIndex]() {
+            if (previousTabIndex == Tabs::settingsTab)
+            {
+                workflow.resetWaitConnectState();
+                disconnectPollingSessions();
+            }
             pollingVisualsFeature.MarkRowsStaleForActiveRange(
                 activePollDeviceCount(),
                 excluded,
@@ -1878,12 +1893,14 @@ void MainWindow::tabChanged(int index)
                 });
             redrawAllPollingTables();
             refreshSignalCellsForCurrentRange();
+            const qint64 idleWaitMs =
+                (previousTabIndex == Tabs::settingsTab) ? kSettingsToPollingIdleWaitMs : kPollingTabEntryIdleWaitMs;
             pollDriverFeature.MarkPollingTabEntered(
                 index,
                 pollBaseAddressCurrent,
                 activePollDeviceCount(),
                 QDateTime::currentMSecsSinceEpoch(),
-                kPollingTabEntryIdleWaitMs);
+                idleWaitMs);
         },
         [this](int tabIndex, QTableWidget* table) {
             workflow.state.connectProbeBudget = 0;
