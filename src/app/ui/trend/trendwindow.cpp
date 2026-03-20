@@ -21,8 +21,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <deque>
 #include <functional>
+#include <iterator>
 #include <limits>
 #include <optional>
 
@@ -106,12 +108,12 @@ QString BuildMetricsHelpHtml(const QString& concentrationUnits)
         "<td><code>RangeC = C<sub>max</sub> - C<sub>min</sub></code></td>"
         "<td>Размах концентрации. Показывает, насколько сигнал гулял внутри окна.</td></tr>"
 
-        "<tr><td><b>dC</b></td>"
-        "<td><code>dC = C<sub>last</sub> - C<sub>first</sub></code></td>"
+        "<tr><td><b>&Delta;C</b></td>"
+        "<td><code>&Delta;C = C<sub>last</sub> - C<sub>first</sub></code></td>"
         "<td>Смещение концентрации от начала окна к концу. Полезно для оценки дрейфа.</td></tr>"
 
-        "<tr><td><b>dCdt</b></td>"
-        "<td><code>dCdt = (C<sub>last</sub> - C<sub>first</sub>) / (t<sub>last</sub> - t<sub>first</sub>)</code>, %1/мин</td>"
+        "<tr><td><b>&Delta;C/&Delta;t</b></td>"
+        "<td><code>&Delta;C/&Delta;t = (C<sub>last</sub> - C<sub>first</sub>) / (t<sub>last</sub> - t<sub>first</sub>)</code>, %1/мин</td>"
         "<td>Средняя скорость изменения концентрации в окне. Показывает общий тренд роста или падения.</td></tr>"
 
         "<tr><td><b>sC</b></td>"
@@ -131,12 +133,12 @@ QString BuildMetricsHelpHtml(const QString& concentrationUnits)
         "<td><code>RangeU = U<sub>max</sub> - U<sub>min</sub></code></td>"
         "<td>Размах напряжения. Показывает амплитуду колебаний сигнала.</td></tr>"
 
-        "<tr><td><b>dU</b></td>"
-        "<td><code>dU = U<sub>last</sub> - U<sub>first</sub></code></td>"
+        "<tr><td><b>&Delta;U</b></td>"
+        "<td><code>&Delta;U = U<sub>last</sub> - U<sub>first</sub></code></td>"
         "<td>Смещение напряжения от начала окна к концу. Полезно для оценки медленного ухода сигнала.</td></tr>"
 
-        "<tr><td><b>dUdt</b></td>"
-        "<td><code>dUdt = (U<sub>last</sub> - U<sub>first</sub>) / (t<sub>last</sub> - t<sub>first</sub>)</code>, V/мин</td>"
+        "<tr><td><b>&Delta;U/&Delta;t</b></td>"
+        "<td><code>&Delta;U/&Delta;t = (U<sub>last</sub> - U<sub>first</sub>) / (t<sub>last</sub> - t<sub>first</sub>)</code>, V/мин</td>"
         "<td>Средняя скорость изменения напряжения в окне.</td></tr>"
 
         "<tr><td><b>sU</b></td>"
@@ -146,7 +148,7 @@ QString BuildMetricsHelpHtml(const QString& concentrationUnits)
 
         "<p><b>Практически:</b> "
         "<b>rC/rU</b> полезны для оценки размаха, "
-        "<b>dC/dU</b> и <b>dCdt/dUdt</b> показывают направленный дрейф, "
+        "<b>&Delta;C/&Delta;U</b> и <b>&Delta;C/&Delta;t, &Delta;U/&Delta;t</b> показывают направленный дрейф, "
         "<b>sC/sU</b> помогают понять, насколько сигнал стабилен.</p>"
         "</div></body></html>")
         .arg(concentrationUnits);
@@ -201,8 +203,8 @@ MetricRowTitles BuildMetricRowTitles(const QString& label)
             "Umax",
             "Uavg",
             "rU",
-            "dU",
-            "dUdt",
+            "ΔU",
+            "ΔU/Δt",
             "sU"
         };
     }
@@ -212,8 +214,8 @@ MetricRowTitles BuildMetricRowTitles(const QString& label)
         "Cmax",
         "Cavg",
         "rC",
-        "dC",
-        "dCdt",
+        "ΔC",
+        "ΔC/Δt",
         "sC"
     };
 }
@@ -248,6 +250,152 @@ QString EmptyMetricBadgeHtml()
     return QString("<span style='%1'>-</span>").arg(MetricBadgeStyle(false));
 }
 
+double NiceLinearStep(double roughStep)
+{
+    if (roughStep <= 0.0)
+        return 1.0;
+
+    const double exponent = std::pow(10.0, std::floor(std::log10(roughStep)));
+    const double fraction = roughStep / exponent;
+    double niceFraction = 1.0;
+    if (fraction <= 1.0)
+        niceFraction = 1.0;
+    else if (fraction <= 2.0)
+        niceFraction = 2.0;
+    else if (fraction <= 5.0)
+        niceFraction = 5.0;
+    else
+        niceFraction = 10.0;
+    return niceFraction * exponent;
+}
+
+QVector<double> BuildLinearTicks(double minValue, double maxValue, int targetTickCount)
+{
+    QVector<double> ticks;
+    if (maxValue <= minValue || targetTickCount < 2)
+        return ticks;
+
+    const double roughStep = (maxValue - minValue) / static_cast<double>(targetTickCount - 1);
+    const double step = NiceLinearStep(roughStep);
+    const double epsilon = step * 1e-6;
+    const double firstTick = std::ceil((minValue - epsilon) / step) * step;
+    const double lastTick = std::floor((maxValue + epsilon) / step) * step;
+    for (double tick = firstTick; tick <= lastTick + epsilon; tick += step)
+        ticks.push_back(tick);
+    return ticks;
+}
+
+int AxisDecimals(double step)
+{
+    if (step <= 0.0)
+        return 3;
+
+    int decimals = 0;
+    double scaled = step;
+    while (scaled < 1.0 && decimals < 4)
+    {
+        scaled *= 10.0;
+        ++decimals;
+    }
+    return decimals;
+}
+
+QVector<qint64> BuildTimeTicks(qint64 minTime, qint64 maxTime, int targetTickCount)
+{
+    QVector<qint64> ticks;
+    if (maxTime <= minTime || targetTickCount < 2)
+        return ticks;
+
+    static constexpr qint64 kTickStepsMs[] = {
+        1000,
+        2000,
+        5000,
+        10000,
+        15000,
+        30000,
+        60000,
+        120000,
+        300000,
+        600000,
+        900000,
+        1800000,
+        3600000
+    };
+
+    const qint64 span = maxTime - minTime;
+    const qint64 roughStep = std::max<qint64>(1000, span / std::max(1, targetTickCount - 1));
+    qint64 chosenStep = kTickStepsMs[std::size(kTickStepsMs) - 1];
+    for (const qint64 step : kTickStepsMs)
+    {
+        if (step >= roughStep)
+        {
+            chosenStep = step;
+            break;
+        }
+    }
+
+    const qint64 firstTick = ((minTime + chosenStep - 1) / chosenStep) * chosenStep;
+    for (qint64 tick = firstTick; tick <= maxTime; tick += chosenStep)
+        ticks.push_back(tick);
+    return ticks;
+}
+
+QString FormatTimeTick(qint64 timeMs, qint64 spanMs)
+{
+    const QDateTime ts = QDateTime::fromMSecsSinceEpoch(timeMs);
+    if (spanMs < 60 * 1000)
+        return ts.time().toString("HH:mm:ss");
+    return ts.time().toString("HH:mm:ss");
+}
+
+QString FormatDurationMs(qint64 durationMs)
+{
+    const qint64 absMs = std::llabs(durationMs);
+    const qint64 totalSeconds = absMs / 1000;
+    const qint64 minutes = totalSeconds / 60;
+    const qint64 seconds = totalSeconds % 60;
+    const qint64 tenths = (absMs % 1000) / 100;
+
+    if (minutes > 0)
+        return QString("%1:%2.%3")
+            .arg(minutes)
+            .arg(seconds, 2, 10, QLatin1Char('0'))
+            .arg(tenths);
+
+    return QString("%1.%2 с").arg(seconds).arg(tenths);
+}
+
+QString BuildRulerHintHtml()
+{
+    return trTrend(
+        "<span style='color:#4b5563;'>"
+        "A/B-линейка: щёлкните по двум точкам графика, затем тяните A или B."
+        "</span>");
+}
+
+QString BuildRulerHtml(const QDateTime& timeA,
+                       double concentrationA,
+                       double voltageA,
+                       const QDateTime& timeB,
+                       double concentrationB,
+                       double voltageB,
+                       const QString& units)
+{
+    const qint64 deltaMs = timeA.msecsTo(timeB);
+    const double deltaC = concentrationB - concentrationA;
+    const double deltaU = voltageB - voltageA;
+
+    return trTrend(
+        "<span style='color:#374151;'><b>A/B</b>: "
+        "&Delta;t = <b>%1</b> &nbsp;&nbsp; "
+        "&Delta;C = <b>%2 %3</b> &nbsp;&nbsp; "
+        "&Delta;U = <b>%4 В</b></span>")
+        .arg(FormatDurationMs(deltaMs).toHtmlEscaped())
+        .arg(deltaC, 0, 'f', 3)
+        .arg(units.toHtmlEscaped())
+        .arg(deltaU, 0, 'f', 3);
+}
+
 } // namespace
 
 class TrendPlotWidget : public QOpenGLWidget
@@ -267,12 +415,21 @@ public:
         samplesPtr = &newSamples;
         eventPointsPtr = &newEventPoints;
         yUnits = units;
+        if (newSamples.isEmpty())
+            hoveredCursorPoint.reset();
+        UpdateRulerReadout();
         update();
     }
 
     void SetStatsCallback(std::function<void(const QString&)> callback)
     {
         statsCallback = std::move(callback);
+    }
+
+    void SetRulerCallback(std::function<void(const QString&)> callback)
+    {
+        rulerCallback = std::move(callback);
+        UpdateRulerReadout();
     }
 
     void SetShowVoltage(bool enabled)
@@ -302,6 +459,24 @@ private:
     {
         QPointF point;
         double voltage = 0.0;
+    };
+
+    struct RulerPoint
+    {
+        int sampleIndex = -1;
+        qint64 timeMs = 0;
+        QDateTime time;
+        double concentration = 0.0;
+        double voltage = 0.0;
+
+        bool IsValid() const { return sampleIndex >= 0; }
+    };
+
+    enum class RulerHandle
+    {
+        None = 0,
+        A,
+        B
     };
 
     struct VisibleSampleRange
@@ -340,7 +515,7 @@ protected:
         p.fillRect(rect(), QColor(Qt::white));
 
         const int rightMargin = showVoltage ? 82 : 20;
-        const QRectF plot = rect().adjusted(56, 20, -rightMargin, -40);
+        const QRectF plot = rect().adjusted(64, 20, -rightMargin, -56);
         plotArea = plot;
         p.setPen(QPen(QColor(220, 220, 220), 1));
         p.drawRect(plot);
@@ -354,6 +529,7 @@ protected:
 
         if(samples.isEmpty())
         {
+            hoveredVoltagePoint.reset();
             hoveredVoltageY.reset();
             hoveredVoltageValue.reset();
             p.setPen(QPen(QColor(Qt::darkGray)));
@@ -365,6 +541,10 @@ protected:
         const QPair<double, double> yRange = ComputeDisplayedYRange(samples);
         const double minY = yRange.first;
         const double maxY = yRange.second;
+        const QVector<double> yTicks = BuildLinearTicks(minY, maxY, 6);
+        const double yTickStep = (yTicks.size() >= 2) ? (yTicks.at(1) - yTicks.at(0)) : (maxY - minY);
+        const int yAxisDecimals = AxisDecimals(yTickStep);
+        const QVector<qint64> timeTicks = BuildTimeTicks(viewMinTime, viewMaxTime, 6);
 
         auto toPoint = [&](qint64 tMs, double yValue) -> QPointF {
             const double x = plot.left() + (static_cast<double>(tMs - viewMinTime) / static_cast<double>(viewMaxTime - viewMinTime)) * plot.width();
@@ -378,10 +558,38 @@ protected:
                 .arg(fromStartSec, 0, 'f', 1);
         };
 
+        p.save();
+        p.setClipRect(plot.adjusted(1, 1, -1, -1));
+        p.setPen(QPen(QColor(232, 235, 239), 1));
+        for (const double tick : yTicks)
+        {
+            const qreal y = toPoint(viewMinTime, tick).y();
+            p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y));
+        }
+        for (const qint64 tick : timeTicks)
+        {
+            const qreal x = toPoint(tick, minY).x();
+            p.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()));
+        }
+        p.restore();
+
         p.setPen(QPen(QColor(80, 80, 80), 1));
-        p.drawText(QRectF(4, plot.top() - 4, 48, 20), Qt::AlignRight | Qt::AlignVCenter, QString::number(maxY, 'f', 3));
-        p.drawText(QRectF(4, plot.bottom() - 8, 48, 20), Qt::AlignRight | Qt::AlignVCenter, QString::number(minY, 'f', 3));
-        p.drawText(QRectF(plot.left(), rect().bottom() - 20, plot.width(), 16), Qt::AlignCenter, trTrend("Время"));
+        for (const double tick : yTicks)
+        {
+            const qreal y = toPoint(viewMinTime, tick).y();
+            p.drawLine(QPointF(plot.left() - 5, y), QPointF(plot.left(), y));
+            p.drawText(QRectF(4, y - 10, plot.left() - 10, 20),
+                       Qt::AlignRight | Qt::AlignVCenter,
+                       QString::number(tick, 'f', yAxisDecimals));
+        }
+        for (const qint64 tick : timeTicks)
+        {
+            const qreal x = toPoint(tick, minY).x();
+            p.drawLine(QPointF(x, plot.bottom()), QPointF(x, plot.bottom() + 5));
+            p.drawText(QRectF(x - 36, plot.bottom() + 8, 72, 18),
+                       Qt::AlignHCenter | Qt::AlignTop,
+                       FormatTimeTick(tick, viewMaxTime - viewMinTime));
+        }
         p.drawText(QRectF(6, 2, 60, 16), Qt::AlignLeft, yUnits);
 
         const VisibleSampleRange visibleRange = ComputeVisibleSampleRange(samples, plot);
@@ -436,43 +644,11 @@ protected:
 
         if(showVoltage)
         {
-            double minUVisible = std::numeric_limits<double>::max();
-            double maxUVisible = std::numeric_limits<double>::lowest();
-            bool haveVoltage = false;
-            for(int i = firstIdx; i >= 0 && i <= lastIdx; ++i)
-            {
-                const auto& sample = samples.at(i);
-                const qint64 t = sample.time.toMSecsSinceEpoch();
-                if(t < viewMinTime || t > viewMaxTime)
-                    continue;
-                const double u = std::clamp(sample.voltage, 0.0, 5.0);
-                if(!haveVoltage)
-                {
-                    minUVisible = maxUVisible = u;
-                    haveVoltage = true;
-                }
-                else
-                {
-                    minUVisible = std::min(minUVisible, u);
-                    maxUVisible = std::max(maxUVisible, u);
-                }
-            }
-
-            double minU = 0.0;
-            double maxU = 5.0;
-            if(haveVoltage)
-            {
-                const double span = std::max(0.02, maxUVisible - minUVisible);
-                const double pad = span * 0.12;
-                minU = std::clamp(minUVisible - pad, 0.0, 5.0);
-                maxU = std::clamp(maxUVisible + pad, 0.0, 5.0);
-                if((maxU - minU) < 0.05)
-                {
-                    const double center = (maxU + minU) * 0.5;
-                    minU = std::clamp(center - 0.05, 0.0, 5.0);
-                    maxU = std::clamp(center + 0.05, 0.0, 5.0);
-                }
-            }
+            // Keep voltage on an absolute 0..5 V scale, otherwise a tiny local
+            // variation gets stretched to the full plot height and looks like
+            // a duplicate of the concentration curve.
+            const double minU = 0.0;
+            const double maxU = 5.0;
 
             auto toVoltagePoint = [&](qint64 tMs, double uValue) -> QPointF {
                 const double x = plot.left() + (static_cast<double>(tMs - viewMinTime) / static_cast<double>(viewMaxTime - viewMinTime)) * plot.width();
@@ -508,6 +684,18 @@ protected:
             {
                 p.setPen(QPen(QColor(90, 90, 90, 210), 1, Qt::DashLine, Qt::RoundCap, Qt::RoundJoin));
                 p.drawPath(voltagePath);
+            }
+
+            std::optional<QPointF> highlightedVoltagePoint;
+            if (hoveredCursorPoint.has_value())
+                highlightedVoltagePoint = toVoltagePoint(hoveredCursorPoint->timeMs, hoveredCursorPoint->voltage);
+            if (hoveredVoltagePoint.has_value())
+                highlightedVoltagePoint = hoveredVoltagePoint;
+            if (highlightedVoltagePoint.has_value() && plot.contains(*highlightedVoltagePoint))
+            {
+                p.setPen(QPen(QColor(55, 55, 55), 1));
+                p.setBrush(QColor(255, 255, 255, 230));
+                p.drawEllipse(*highlightedVoltagePoint, 3.5, 3.5);
             }
 
             for(const auto& point : voltagePathSeries)
@@ -681,7 +869,66 @@ protected:
                              .arg(formatTimeInfo(eventPoint.time))});
             }
         }
+
+        auto drawRulerMarker = [&](const RulerPoint& point, const QColor& color, const QString& label) {
+            const QPointF concentrationPoint = toPoint(point.timeMs, point.concentration);
+            const qreal x = concentrationPoint.x();
+            p.setPen(QPen(color, 1, Qt::DashLine));
+            p.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()));
+
+            p.setPen(QPen(color.darker(135), 2));
+            p.setBrush(Qt::white);
+            p.drawEllipse(concentrationPoint, 4.0, 4.0);
+
+            const QRectF labelRect(x - 14.0, plot.top() + 6.0, 28.0, 18.0);
+            p.fillRect(labelRect.adjusted(-2.0, 0.0, 2.0, 0.0), QColor(255, 255, 255, 225));
+            p.setPen(QPen(color.darker(150), 1));
+            p.drawText(labelRect, Qt::AlignCenter, label);
+        };
+
+        if (rulerA.has_value() && rulerB.has_value())
+        {
+            const qreal ax = toPoint(rulerA->timeMs, rulerA->concentration).x();
+            const qreal bx = toPoint(rulerB->timeMs, rulerB->concentration).x();
+            const QRectF bandRect(std::min(ax, bx),
+                                  plot.top(),
+                                  std::abs(bx - ax),
+                                  plot.height());
+            p.fillRect(bandRect, QColor(245, 197, 24, 22));
+        }
+        if (rulerA.has_value())
+            drawRulerMarker(*rulerA, QColor(217, 119, 6), "A");
+        if (rulerB.has_value())
+            drawRulerMarker(*rulerB, QColor(5, 150, 105), "B");
+        if (hoveredCursorPoint.has_value())
+        {
+            const QPointF cursorPoint = toPoint(hoveredCursorPoint->timeMs, hoveredCursorPoint->concentration);
+            const QColor crosshairColor(13, 148, 136, 180);
+            p.setPen(QPen(crosshairColor, 1, Qt::DashLine));
+            p.drawLine(QPointF(cursorPoint.x(), plot.top()), QPointF(cursorPoint.x(), plot.bottom()));
+            p.drawLine(QPointF(plot.left(), cursorPoint.y()), QPointF(plot.right(), cursorPoint.y()));
+            p.setPen(QPen(crosshairColor.darker(140), 1));
+            p.setBrush(QColor(255, 255, 255, 230));
+            p.drawEllipse(cursorPoint, 3.5, 3.5);
+        }
         p.restore();
+
+        if (hoveredCursorPoint.has_value())
+        {
+            const QPointF cursorPoint = toPoint(hoveredCursorPoint->timeMs, hoveredCursorPoint->concentration);
+            const QRectF leftLabelRect(4.0, cursorPoint.y() - 10.0, plot.left() - 10.0, 20.0);
+            p.fillRect(leftLabelRect.adjusted(0.0, 0.0, -4.0, 0.0), QColor(240, 253, 250, 240));
+            p.setPen(QPen(QColor(15, 118, 110), 1));
+            p.drawText(leftLabelRect.adjusted(0.0, 0.0, -6.0, 0.0),
+                       Qt::AlignRight | Qt::AlignVCenter,
+                       QString::number(hoveredCursorPoint->concentration, 'f', 3));
+
+            const QRectF bottomLabelRect(cursorPoint.x() - 42.0, plot.bottom() + 26.0, 84.0, 18.0);
+            p.fillRect(bottomLabelRect, QColor(240, 253, 250, 240));
+            p.drawText(bottomLabelRect,
+                       Qt::AlignHCenter | Qt::AlignVCenter,
+                       hoveredCursorPoint->time.time().toString("HH:mm:ss"));
+        }
 
         if (voltageAxisVisible)
         {
@@ -697,35 +944,63 @@ protected:
             p.setPen(QPen(QColor(50, 50, 50), 1));
             p.drawLine(QPointF(axisX, plot.top()), QPointF(axisX, plot.bottom()));
 
-            const double tickStart = std::ceil(voltageAxisMin * 2.0) / 2.0;
-            const double tickEnd = std::floor(voltageAxisMax * 2.0) / 2.0;
+            static constexpr double kVoltageTickStep = 0.25;
+            const double tickStart = std::ceil(voltageAxisMin / kVoltageTickStep) * kVoltageTickStep;
+            const double tickEnd = std::floor(voltageAxisMax / kVoltageTickStep) * kVoltageTickStep;
             p.setPen(QPen(QColor(45, 45, 45), 1));
-            for (double tick = tickStart; tick <= tickEnd + 1e-9; tick += 0.5)
+            for (double tick = tickStart; tick <= tickEnd + 1e-9; tick += kVoltageTickStep)
             {
                 const qreal y = yForAxisVoltage(tick);
-                p.drawLine(QPointF(axisX - 5, y), QPointF(axisX, y));
-                p.drawText(QRectF(textLeft, y - 10, textWidth, 20),
-                           Qt::AlignLeft | Qt::AlignVCenter,
-                           QString::number(tick, 'f', 1));
+                const bool majorTick = std::fmod(std::round(tick * 100.0), 50.0) == 0.0;
+                p.drawLine(QPointF(axisX - (majorTick ? 5.0 : 3.0), y), QPointF(axisX, y));
+                if (majorTick)
+                {
+                    p.drawText(QRectF(textLeft, y - 10, textWidth, 20),
+                               Qt::AlignLeft | Qt::AlignVCenter,
+                               QString::number(tick, 'f', 2));
+                }
             }
             p.drawText(QRectF(textLeft, plot.top() + 2, textWidth, 16), Qt::AlignLeft, trTrend("U, В"));
 
             if(hoveredVoltageY.has_value())
             {
                 const qreal y = std::clamp(*hoveredVoltageY, plot.top(), plot.bottom());
-                p.setPen(QPen(QColor(80, 80, 80, 170), 1, Qt::DashLine));
+                const QColor crosshairColor(13, 148, 136, 180);
+                p.setPen(QPen(crosshairColor, 1, Qt::DashLine));
                 p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y));
-                p.setPen(QPen(QColor(45, 45, 45), 1));
+                if (hoveredVoltagePoint.has_value())
+                {
+                    p.setPen(QPen(crosshairColor.darker(140), 1));
+                    p.setBrush(QColor(255, 255, 255, 230));
+                    p.drawEllipse(*hoveredVoltagePoint, 3.5, 3.5);
+                }
+                p.setPen(QPen(QColor(15, 118, 110), 1));
                 p.drawLine(QPointF(axisX - 7, y), QPointF(axisX + 2, y));
                 if (hoveredVoltageValue.has_value())
                 {
                     const qreal labelTop = std::clamp(y - 10.0, plot.top(), plot.bottom() - 20.0);
                     const QRectF labelRect(textLeft, labelTop, textWidth, 20.0);
-                    p.fillRect(labelRect.adjusted(-2.0, 0.0, 0.0, 0.0), QColor(255, 255, 255, 235));
+                    p.fillRect(labelRect.adjusted(-2.0, 0.0, 0.0, 0.0), QColor(240, 253, 250, 240));
                     p.drawText(labelRect,
                                Qt::AlignLeft | Qt::AlignVCenter,
                                QString::number(*hoveredVoltageValue, 'f', 3));
                 }
+            }
+            else if (hoveredCursorPoint.has_value())
+            {
+                const double hoveredVoltage = std::clamp(hoveredCursorPoint->voltage, voltageAxisMin, voltageAxisMax);
+                const qreal y = yForAxisVoltage(hoveredVoltage);
+                const QColor crosshairColor(13, 148, 136, 180);
+                p.setPen(QPen(crosshairColor, 1, Qt::DashLine));
+                p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y));
+                p.setPen(QPen(QColor(15, 118, 110), 1));
+                p.drawLine(QPointF(axisX - 7, y), QPointF(axisX + 2, y));
+                const qreal labelTop = std::clamp(y - 10.0, plot.top(), plot.bottom() - 20.0);
+                const QRectF labelRect(textLeft, labelTop, textWidth, 20.0);
+                p.fillRect(labelRect.adjusted(-2.0, 0.0, 0.0, 0.0), QColor(240, 253, 250, 240));
+                p.drawText(labelRect,
+                           Qt::AlignLeft | Qt::AlignVCenter,
+                           QString::number(hoveredVoltage, 'f', 3));
             }
         }
         else
@@ -736,16 +1011,6 @@ protected:
             p.setPen(QPen(QColor(175, 180, 188), 1));
             p.drawText(toggleRect.adjusted(0, 0, -2, 0), Qt::AlignCenter, "U");
         }
-
-        QString renderHintText;
-        if(useMovingAverage)
-            renderHintText = trTrend("Сглаживание: ВКЛ; синие точки скрыты; события: вертикальные линии");
-        else if(showConcentrationMarkers)
-            renderHintText = trTrend("Синие точки: концентрация; ромбы событий: цвет по типу");
-        else
-            renderHintText = trTrend("Плотный поток: показана только линия (точки скрыты)");
-        p.setPen(QPen(QColor(80, 80, 80), 1));
-        p.drawText(QRectF(plot.right() - 360, 2, 360, 16), Qt::AlignRight, renderHintText);
 
         const double leftSec = static_cast<double>(viewMinTime - dataMinTime) / 1000.0;
         const double rightSec = static_cast<double>(viewMaxTime - dataMinTime) / 1000.0;
@@ -770,12 +1035,18 @@ protected:
 
         if(event->button() == Qt::LeftButton && plotArea.contains(event->position()))
         {
-            dragging = true;
+            const std::optional<RulerHandle> handle = HitTestRulerHandle(event->position());
+            if (handle.has_value())
+            {
+                activeRulerHandle = *handle;
+                setCursor(Qt::SizeHorCursor);
+                event->accept();
+                return;
+            }
+            leftPressActive = true;
+            leftPressPos = event->position();
             lastDragPos = event->position();
             panRemainderMs = 0.0;
-            // While user holds mouse to pan, stop auto-following latest values.
-            followLatest = false;
-            setCursor(Qt::ClosedHandCursor);
             event->accept();
             return;
         }
@@ -784,9 +1055,31 @@ protected:
 
     void mouseReleaseEvent(QMouseEvent* event) override
     {
+        if (event->button() == Qt::LeftButton && activeRulerHandle != RulerHandle::None)
+        {
+            activeRulerHandle = RulerHandle::None;
+            unsetCursor();
+            event->accept();
+            return;
+        }
+
+        if(event->button() == Qt::LeftButton && leftPressActive && !dragging)
+        {
+            leftPressActive = false;
+            if(plotArea.contains(event->position()))
+            {
+                const std::optional<RulerPoint> point = PickRulerPoint(event->position());
+                if(point.has_value())
+                    ApplyRulerPoint(*point);
+            }
+            event->accept();
+            return;
+        }
+
         if(event->button() == Qt::LeftButton && dragging)
         {
             dragging = false;
+            leftPressActive = false;
             // Restore auto-follow only when viewport is already at the newest edge.
             const qint64 span = std::max<qint64>(1, viewMaxTime - viewMinTime);
             const qint64 eps = std::max<qint64>(1000, span / 50);
@@ -801,18 +1094,55 @@ protected:
 
     void mouseMoveEvent(QMouseEvent* event) override
     {
-        auto setHoveredVoltage = [this](std::optional<qreal> y, std::optional<double> value) {
+        auto setHoveredVoltage = [this](std::optional<QPointF> point, std::optional<qreal> y, std::optional<double> value) {
             const bool changed =
                 (hoveredVoltageY.has_value() != y.has_value()) ||
                 (hoveredVoltageY.has_value() && y.has_value() && std::abs(*hoveredVoltageY - *y) > 0.5) ||
                 (hoveredVoltageValue.has_value() != value.has_value()) ||
                 (hoveredVoltageValue.has_value() && value.has_value() &&
                  std::abs(*hoveredVoltageValue - *value) > 1e-6);
+            SetHoveredVoltagePoint(point);
             hoveredVoltageY = y;
             hoveredVoltageValue = value;
             if(changed)
                 update();
         };
+
+        const QPointF cursor = event->position();
+        if (plotArea.contains(cursor) && !dragging)
+            SetHoveredCursorPoint(PickRulerPoint(cursor));
+        else if (activeRulerHandle == RulerHandle::None)
+            SetHoveredCursorPoint(std::nullopt);
+
+        if (activeRulerHandle != RulerHandle::None)
+        {
+            const std::optional<RulerPoint> point = PickRulerPoint(event->position());
+            if (point.has_value())
+            {
+                SetHoveredCursorPoint(point);
+                if (activeRulerHandle == RulerHandle::A)
+                    SetRulerPointA(*point);
+                else
+                    SetRulerPointB(*point);
+            }
+            event->accept();
+            return;
+        }
+
+        if(leftPressActive && !dragging && plotArea.contains(event->position()))
+        {
+            const QPointF delta = event->position() - leftPressPos;
+            if((delta.x() * delta.x() + delta.y() * delta.y()) >= (kDragStartDistancePx * kDragStartDistancePx))
+            {
+                dragging = true;
+                leftPressActive = false;
+                followLatest = false;
+                setCursor(Qt::ClosedHandCursor);
+                QToolTip::hideText();
+                setHoveredVoltage(std::nullopt, std::nullopt, std::nullopt);
+                SetHoveredCursorPoint(std::nullopt);
+            }
+        }
 
         if(dragging && plotArea.width() > 1.0)
         {
@@ -850,14 +1180,21 @@ protected:
 
         constexpr double radius = 8.0;
         constexpr double radiusSquared = radius * radius;
-        const QPointF cursor = event->position();
+        if (HitTestRulerHandle(cursor).has_value())
+        {
+            setHoveredVoltage(std::nullopt, std::nullopt, std::nullopt);
+            if (!dragging)
+                setCursor(Qt::SizeHorCursor);
+            QToolTip::hideText();
+            return;
+        }
         for(const auto& marker : markerTooltipAnchors)
         {
             const QPointF delta = marker.first - cursor;
             const double distSquared = delta.x() * delta.x() + delta.y() * delta.y();
             if(distSquared <= radiusSquared)
             {
-                setHoveredVoltage(std::nullopt, std::nullopt);
+                setHoveredVoltage(std::nullopt, std::nullopt, std::nullopt);
                 QToolTip::showText(event->globalPosition().toPoint(), marker.second, this);
                 return;
             }
@@ -868,7 +1205,7 @@ protected:
             const double distSquared = delta.x() * delta.x() + delta.y() * delta.y();
             if(distSquared <= radiusSquared)
             {
-                setHoveredVoltage(std::nullopt, std::nullopt);
+                setHoveredVoltage(std::nullopt, std::nullopt, std::nullopt);
                 QToolTip::showText(event->globalPosition().toPoint(), sample.second, this);
                 return;
             }
@@ -879,24 +1216,34 @@ protected:
             const double distSquared = delta.x() * delta.x() + delta.y() * delta.y();
             if(distSquared <= radiusSquared)
             {
-                setHoveredVoltage(sample.point.y(), sample.voltage);
+                setHoveredVoltage(sample.point, sample.point.y(), sample.voltage);
                 QToolTip::hideText();
                 return;
             }
         }
         if(VoltageToggleRect().contains(cursor))
         {
-            setHoveredVoltage(std::nullopt, std::nullopt);
+            setHoveredVoltage(std::nullopt, std::nullopt, std::nullopt);
             if(!dragging)
                 setCursor(Qt::PointingHandCursor);
             QToolTip::showText(event->globalPosition().toPoint(), VoltageToggleTooltip(), this);
             return;
         }
-        if(!dragging && QWidget::cursor().shape() == Qt::PointingHandCursor)
+        if(!dragging && (QWidget::cursor().shape() == Qt::PointingHandCursor || QWidget::cursor().shape() == Qt::SizeHorCursor))
             unsetCursor();
-        setHoveredVoltage(std::nullopt, std::nullopt);
+        setHoveredVoltage(std::nullopt, std::nullopt, std::nullopt);
         QToolTip::hideText();
         QWidget::mouseMoveEvent(event);
+    }
+
+    void leaveEvent(QEvent* event) override
+    {
+        SetHoveredCursorPoint(std::nullopt);
+        SetHoveredVoltagePoint(std::nullopt);
+        hoveredVoltageY.reset();
+        hoveredVoltageValue.reset();
+        QToolTip::hideText();
+        QWidget::leaveEvent(event);
     }
 
     void mouseDoubleClickEvent(QMouseEvent* event) override
@@ -978,14 +1325,215 @@ protected:
         }
 
         QMenu menu(this);
+        const std::optional<RulerPoint> clickedPoint =
+            plotArea.contains(event->pos()) ? PickRulerPoint(event->pos()) : std::nullopt;
+        QAction* setAAction = nullptr;
+        QAction* setBAction = nullptr;
+        QAction* clearRulerAction = nullptr;
+        bool hasRulerActions = false;
+        if (clickedPoint.has_value())
+        {
+            setAAction = menu.addAction(trTrend("Поставить A здесь"));
+            setBAction = menu.addAction(trTrend("Поставить B здесь"));
+            hasRulerActions = true;
+        }
+        if (rulerA.has_value() || rulerB.has_value())
+        {
+            clearRulerAction = menu.addAction(trTrend("Сбросить A/B"));
+            hasRulerActions = true;
+        }
+        if (hasRulerActions)
+            menu.addSeparator();
         QAction* exportAction = menu.addAction(trTrend("Экспорт в CSV"));
         QAction* selected = menu.exec(event->globalPos());
-        if (selected == exportAction && exportCsvCallback)
+        if (selected == setAAction && clickedPoint.has_value())
+            SetRulerPointA(*clickedPoint);
+        else if (selected == setBAction && clickedPoint.has_value())
+            SetRulerPointB(*clickedPoint);
+        else if (selected == clearRulerAction)
+            ClearRuler();
+        else if (selected == exportAction && exportCsvCallback)
             exportCsvCallback();
         event->accept();
     }
 
 private:
+    void SetHoveredCursorPoint(std::optional<RulerPoint> point)
+    {
+        const bool changed =
+            (hoveredCursorPoint.has_value() != point.has_value()) ||
+            (hoveredCursorPoint.has_value() && point.has_value() &&
+             hoveredCursorPoint->sampleIndex != point->sampleIndex);
+        hoveredCursorPoint = std::move(point);
+        if (changed)
+        {
+            UpdateRulerReadout();
+            update();
+        }
+    }
+
+    void SetHoveredVoltagePoint(std::optional<QPointF> point)
+    {
+        const bool changed =
+            (hoveredVoltagePoint.has_value() != point.has_value()) ||
+            (hoveredVoltagePoint.has_value() && point.has_value() &&
+             (std::abs(hoveredVoltagePoint->x() - point->x()) > 0.5 ||
+              std::abs(hoveredVoltagePoint->y() - point->y()) > 0.5));
+        hoveredVoltagePoint = std::move(point);
+        if (changed)
+            update();
+    }
+
+    QPointF RulerPlotPoint(const RulerPoint& point) const
+    {
+        if (!plotArea.isValid() || !viewInitialized || std::abs(displayedMaxY - displayedMinY) < 1e-12)
+            return {};
+
+        const double x = plotArea.left() +
+            (static_cast<double>(point.timeMs - viewMinTime) / static_cast<double>(viewMaxTime - viewMinTime)) * plotArea.width();
+        const double y = plotArea.bottom() -
+            ((point.concentration - displayedMinY) / (displayedMaxY - displayedMinY)) * plotArea.height();
+        return {x, y};
+    }
+
+    std::optional<RulerHandle> HitTestRulerHandle(const QPointF& cursor) const
+    {
+        if (!plotArea.contains(cursor))
+            return std::nullopt;
+
+        auto distanceToHandle = [&](const RulerPoint& point) -> double {
+            const QPointF markerPoint = RulerPlotPoint(point);
+            const QPointF delta = markerPoint - cursor;
+            const double markerDistance = std::sqrt(delta.x() * delta.x() + delta.y() * delta.y());
+            const double lineDistance = std::abs(markerPoint.x() - cursor.x());
+            return std::min(markerDistance, lineDistance);
+        };
+
+        const bool haveA = rulerA.has_value();
+        const bool haveB = rulerB.has_value();
+        if (!haveA && !haveB)
+            return std::nullopt;
+
+        static constexpr double kHandleHitRadiusPx = 8.0;
+        const double distanceA = haveA ? distanceToHandle(*rulerA) : std::numeric_limits<double>::max();
+        const double distanceB = haveB ? distanceToHandle(*rulerB) : std::numeric_limits<double>::max();
+        const double bestDistance = std::min(distanceA, distanceB);
+        if (bestDistance > kHandleHitRadiusPx)
+            return std::nullopt;
+
+        if (distanceA <= distanceB)
+            return RulerHandle::A;
+        return RulerHandle::B;
+    }
+
+    std::optional<RulerPoint> PickRulerPoint(const QPointF& cursor) const
+    {
+        if (samplesPtr == nullptr || samplesPtr->isEmpty() || plotArea.isEmpty() || !viewInitialized)
+            return std::nullopt;
+
+        const double normalizedX = std::clamp((cursor.x() - plotArea.left()) / plotArea.width(), 0.0, 1.0);
+        const qint64 targetTime = viewMinTime + static_cast<qint64>(
+            std::llround(normalizedX * static_cast<double>(viewMaxTime - viewMinTime)));
+
+        const QVector<TrendSample>& samples = *samplesPtr;
+        const auto cmp = [](const TrendSample& sample, qint64 value) {
+            return sample.time.toMSecsSinceEpoch() < value;
+        };
+
+        auto it = std::lower_bound(samples.begin(), samples.end(), targetTime, cmp);
+        int index = 0;
+        if (it == samples.end())
+        {
+            index = samples.size() - 1;
+        }
+        else if (it == samples.begin())
+        {
+            index = 0;
+        }
+        else
+        {
+            const int rightIndex = static_cast<int>(std::distance(samples.begin(), it));
+            const int leftIndex = rightIndex - 1;
+            const qint64 leftDistance = std::llabs(samples.at(leftIndex).time.toMSecsSinceEpoch() - targetTime);
+            const qint64 rightDistance = std::llabs(samples.at(rightIndex).time.toMSecsSinceEpoch() - targetTime);
+            index = (leftDistance <= rightDistance) ? leftIndex : rightIndex;
+        }
+
+        const TrendSample& sample = samples.at(index);
+        return RulerPoint{
+            index,
+            sample.time.toMSecsSinceEpoch(),
+            sample.time,
+            sample.concentration,
+            sample.voltage
+        };
+    }
+
+    void SetRulerPointA(const RulerPoint& point)
+    {
+        rulerA = point;
+        UpdateRulerReadout();
+        update();
+    }
+
+    void SetRulerPointB(const RulerPoint& point)
+    {
+        rulerB = point;
+        UpdateRulerReadout();
+        update();
+    }
+
+    void ApplyRulerPoint(const RulerPoint& point)
+    {
+        if (!rulerA.has_value())
+            SetRulerPointA(point);
+        else if (!rulerB.has_value())
+            SetRulerPointB(point);
+        else
+        {
+            const qint64 distanceA = std::llabs(rulerA->timeMs - point.timeMs);
+            const qint64 distanceB = std::llabs(rulerB->timeMs - point.timeMs);
+            if (distanceA <= distanceB)
+                SetRulerPointA(point);
+            else
+                SetRulerPointB(point);
+        }
+    }
+
+    void ClearRuler()
+    {
+        rulerA.reset();
+        rulerB.reset();
+        UpdateRulerReadout();
+        update();
+    }
+
+    void UpdateRulerReadout()
+    {
+        if (!rulerCallback)
+            return;
+
+        if (!rulerA.has_value() && !rulerB.has_value())
+        {
+            rulerCallback(BuildRulerHintHtml());
+            return;
+        }
+
+        if (!rulerA.has_value() || !rulerB.has_value())
+        {
+            rulerCallback(trTrend("<span style='color:#4b5563;'>A/B-линейка: выберите вторую точку.</span>"));
+            return;
+        }
+
+        rulerCallback(BuildRulerHtml(rulerA->time,
+                                     rulerA->concentration,
+                                     rulerA->voltage,
+                                     rulerB->time,
+                                     rulerB->concentration,
+                                     rulerB->voltage,
+                                     yUnits));
+    }
+
     DataRefs ResolveDataRefs() const
     {
         static const QVector<TrendSample> kEmptySamples;
@@ -1507,6 +2055,7 @@ private:
     QVector<QPair<QPointF, QString>> markerTooltipAnchors;
     QVector<QPair<QPointF, QString>> sampleTooltipAnchors;
     QVector<VoltageHoverAnchor> voltageTooltipAnchors;
+    std::optional<QPointF> hoveredVoltagePoint;
     std::optional<qreal> hoveredVoltageY;
     std::optional<double> hoveredVoltageValue;
     QRectF plotArea;
@@ -1517,13 +2066,20 @@ private:
     bool viewInitialized = false;
     bool followLatest = true;
     bool dragging = false;
+    bool leftPressActive = false;
+    RulerHandle activeRulerHandle = RulerHandle::None;
+    QPointF leftPressPos;
     QPointF lastDragPos;
     double panRemainderMs = 0.0;
     bool hasDisplayedYRange = false;
     double displayedMinY = 0.0;
     double displayedMaxY = 1.0;
     bool showVoltage = false;
+    std::optional<RulerPoint> hoveredCursorPoint;
+    std::optional<RulerPoint> rulerA;
+    std::optional<RulerPoint> rulerB;
     std::function<void(const QString&)> statsCallback;
+    std::function<void(const QString&)> rulerCallback;
     std::function<void()> exportCsvCallback;
     std::function<void(bool)> voltageVisibilityChangedCallback;
     QHash<QString, QString> previousMetricTexts;
@@ -1532,6 +2088,7 @@ private:
     static constexpr qint64 kMinWindowMs = 30 * 1000;
     static constexpr qint64 kMaxWindowMs = 60 * 60 * 1000;
     static constexpr qint64 kMetricHighlightMs = 1200;
+    static constexpr qreal kDragStartDistancePx = 5.0;
 };
 
 TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
@@ -1553,7 +2110,8 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
     legendLabel = new QLabel(this);
     legendLabel->setTextFormat(Qt::RichText);
     legendLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    rootLayout->addWidget(legendLabel);
+    legendLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    legendLabel->setStyleSheet("color: #4b5563;");
 
     auto* statsLayout = new QHBoxLayout();
     statsLabel = new QLabel(this);
@@ -1596,9 +2154,28 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
         if (statsLabel != nullptr)
             statsLabel->setText(text);
     });
+    plotWidget->SetRulerCallback([this](const QString& text) {
+        if (rulerLabel != nullptr)
+            rulerLabel->setText(text);
+    });
     plotWidget->SetExportCsvCallback([this]() { ExportToCsv(); });
     plotWidget->SetVoltageVisibilityChangedCallback([this](bool showVoltage) { UpdateLegend(showVoltage); });
     rootLayout->addWidget(plotWidget, 1);
+
+    rulerLabel = new QLabel(this);
+    rulerLabel->setTextFormat(Qt::RichText);
+    rulerLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    rulerLabel->setWordWrap(true);
+    rulerLabel->setStyleSheet("color: #374151;");
+    rulerLabel->setText(BuildRulerHintHtml());
+
+    auto* footerLayout = new QHBoxLayout();
+    footerLayout->setContentsMargins(0, 0, 0, 0);
+    footerLayout->setSpacing(12);
+    footerLayout->addWidget(rulerLabel, 1);
+    footerLayout->addWidget(legendLabel, 0, Qt::AlignRight | Qt::AlignVCenter);
+    rootLayout->addLayout(footerLayout);
+
     UpdateLegend(false);
 }
 

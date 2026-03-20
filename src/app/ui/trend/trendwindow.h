@@ -69,6 +69,7 @@ private:
     uint deviceSerial = 0;
     TrendPlotWidget* plotWidget = nullptr;
     QLabel* legendLabel = nullptr;
+    QLabel* rulerLabel = nullptr;
     QLabel* statsLabel = nullptr;
     QVector<TrendSample> samples;
     QVector<TrendEventPoint> eventPoints;
