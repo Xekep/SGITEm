@@ -438,7 +438,12 @@ public:
         eventPointsPtr = &newEventPoints;
         yUnits = units;
         if (newSamples.isEmpty())
-            hoveredCursorPoint.reset();
+        {
+            SetHoveredPlotCursorPos(std::nullopt);
+            SetHoveredVoltagePoint(std::nullopt);
+            hoveredVoltageY.reset();
+            hoveredVoltageValue.reset();
+        }
         UpdateRulerReadout();
         update();
     }
@@ -669,11 +674,71 @@ protected:
 
         if(showVoltage)
         {
-            // Keep voltage on an absolute 0..5 V scale, otherwise a tiny local
-            // variation gets stretched to the full plot height and looks like
-            // a duplicate of the concentration curve.
-            const double minU = 0.0;
-            const double maxU = 5.0;
+            double minUVisible = std::numeric_limits<double>::max();
+            double maxUVisible = std::numeric_limits<double>::lowest();
+            bool haveVoltage = false;
+            for(int i = firstIdx; i >= 0 && i <= lastIdx; ++i)
+            {
+                const auto& sample = samples.at(i);
+                const qint64 t = sample.time.toMSecsSinceEpoch();
+                if(t < viewMinTime || t > viewMaxTime)
+                    continue;
+                const double u = std::clamp(sample.voltage, 0.0, 5.0);
+                if(!haveVoltage)
+                {
+                    minUVisible = maxUVisible = u;
+                    haveVoltage = true;
+                }
+                else
+                {
+                    minUVisible = std::min(minUVisible, u);
+                    maxUVisible = std::max(maxUVisible, u);
+                }
+            }
+
+            double minU = 0.0;
+            double maxU = 5.0;
+            if(haveVoltage)
+            {
+                // Use a local voltage window so oscillations stay readable,
+                // but keep a minimum span to avoid over-amplifying tiny noise
+                // into a fake "same shape as concentration" graph.
+                static constexpr double kVoltageAxisStep = 0.25;
+                static constexpr double kVoltageMinSpan = 1.0;
+                const double visibleSpan = std::max(0.01, maxUVisible - minUVisible);
+                const double paddedSpan = std::max(kVoltageMinSpan, visibleSpan * 1.8);
+                const double center = (minUVisible + maxUVisible) * 0.5;
+
+                minU = center - paddedSpan * 0.5;
+                maxU = center + paddedSpan * 0.5;
+
+                if(minU < 0.0)
+                {
+                    maxU -= minU;
+                    minU = 0.0;
+                }
+                if(maxU > 5.0)
+                {
+                    minU -= (maxU - 5.0);
+                    maxU = 5.0;
+                }
+
+                minU = std::clamp(minU, 0.0, 5.0);
+                maxU = std::clamp(maxU, 0.0, 5.0);
+
+                minU = std::floor(minU / kVoltageAxisStep) * kVoltageAxisStep;
+                maxU = std::ceil(maxU / kVoltageAxisStep) * kVoltageAxisStep;
+
+                minU = std::clamp(minU, 0.0, 5.0);
+                maxU = std::clamp(maxU, 0.0, 5.0);
+
+                if((maxU - minU) < kVoltageMinSpan)
+                {
+                    const double axisCenter = (maxU + minU) * 0.5;
+                    minU = std::clamp(axisCenter - kVoltageMinSpan * 0.5, 0.0, 5.0 - kVoltageMinSpan);
+                    maxU = minU + kVoltageMinSpan;
+                }
+            }
 
             auto toVoltagePoint = [&](qint64 tMs, double uValue) -> QPointF {
                 const double x = plot.left() + (static_cast<double>(tMs - viewMinTime) / static_cast<double>(viewMaxTime - viewMinTime)) * plot.width();
@@ -713,8 +778,6 @@ protected:
             }
 
             std::optional<QPointF> highlightedVoltagePoint;
-            if (hoveredCursorPoint.has_value())
-                highlightedVoltagePoint = toVoltagePoint(hoveredCursorPoint->timeMs, hoveredCursorPoint->voltage);
             if (hoveredVoltagePoint.has_value())
                 highlightedVoltagePoint = hoveredVoltagePoint;
             if (highlightedVoltagePoint.has_value() && plot.contains(*highlightedVoltagePoint))
@@ -741,7 +804,6 @@ protected:
             auto yForU = [&](double u) {
                 return plot.bottom() - ((u - minU) / (maxU - minU)) * plot.height();
             };
-            const double uMid = (minU + maxU) * 0.5;
             voltageAxisVisible = true;
             voltageAxisMin = minU;
             voltageAxisMax = maxU;
@@ -752,6 +814,11 @@ protected:
         {
             renderedVoltageSeries.clear();
         }
+
+        const std::optional<RulerPoint> effectiveHoveredPoint =
+            (hoveredPlotCursorPos.has_value() && plot.contains(*hoveredPlotCursorPos))
+                ? PickRulerPoint(*hoveredPlotCursorPos)
+                : std::nullopt;
 
         // Concentration points are hidden while smoothing is enabled or when point density is too high.
         if(showConcentrationMarkers)
@@ -929,9 +996,9 @@ protected:
             drawRulerMarker(*rulerA, QColor(217, 119, 6), "A");
         if (rulerB.has_value())
             drawRulerMarker(*rulerB, QColor(5, 150, 105), "B");
-        if (hoveredCursorPoint.has_value())
+        if (effectiveHoveredPoint.has_value())
         {
-            const QPointF cursorPoint = toPoint(hoveredCursorPoint->timeMs, hoveredCursorPoint->concentration);
+            const QPointF cursorPoint = toPoint(effectiveHoveredPoint->timeMs, effectiveHoveredPoint->concentration);
             const QColor crosshairColor(13, 148, 136, 180);
             p.setPen(QPen(crosshairColor, 1, Qt::DashLine));
             p.drawLine(QPointF(cursorPoint.x(), plot.top()), QPointF(cursorPoint.x(), plot.bottom()));
@@ -942,27 +1009,27 @@ protected:
         }
         p.restore();
 
-        if (hoveredCursorPoint.has_value())
+        if (effectiveHoveredPoint.has_value())
         {
-            const QPointF cursorPoint = toPoint(hoveredCursorPoint->timeMs, hoveredCursorPoint->concentration);
+            const QPointF cursorPoint = toPoint(effectiveHoveredPoint->timeMs, effectiveHoveredPoint->concentration);
             const QRectF leftLabelRect(4.0, cursorPoint.y() - 10.0, plot.left() - 10.0, 20.0);
             p.fillRect(leftLabelRect.adjusted(0.0, 0.0, -4.0, 0.0), QColor(240, 253, 250, 240));
             p.setPen(QPen(QColor(15, 118, 110), 1));
             p.drawText(leftLabelRect.adjusted(0.0, 0.0, -6.0, 0.0),
                        Qt::AlignRight | Qt::AlignVCenter,
-                       QString::number(hoveredCursorPoint->concentration, 'f', 3));
+                       QString::number(effectiveHoveredPoint->concentration, 'f', 3));
 
             const QRectF bottomLabelRect(cursorPoint.x() - 42.0, plot.bottom() + 26.0, 84.0, 18.0);
             p.fillRect(bottomLabelRect, QColor(240, 253, 250, 240));
             p.drawText(bottomLabelRect,
                        Qt::AlignHCenter | Qt::AlignVCenter,
-                       hoveredCursorPoint->time.time().toString("HH:mm:ss"));
+                       effectiveHoveredPoint->time.time().toString("HH:mm:ss"));
         }
 
         if (voltageAxisVisible)
         {
             const qreal axisX = plot.right() + 10.0;
-            const qreal textLeft = axisX + 4.0;
+            const qreal textLeft = axisX + 8.0;
             const qreal textWidth = std::max<qreal>(42.0, rect().right() - textLeft - 4.0);
             const double axisRange = std::max(1e-9, voltageAxisMax - voltageAxisMin);
             auto yForAxisVoltage = [&](double u) -> qreal {
@@ -989,9 +1056,41 @@ protected:
                                QString::number(tick, 'f', 2));
                 }
             }
-            p.drawText(QRectF(textLeft, plot.top() + 2, textWidth, 16), Qt::AlignLeft, trTrend("U, В"));
+            const QRectF axisTitleRect(textLeft, plot.top() - 18.0, 46.0, 16.0);
+            p.fillRect(axisTitleRect.adjusted(-2.0, 0.0, 2.0, 0.0), QColor(248, 250, 252, 235));
+            p.setPen(QPen(QColor(71, 85, 105), 1));
+            p.drawText(axisTitleRect, Qt::AlignLeft | Qt::AlignVCenter, trTrend("U, В"));
 
-            if(hoveredVoltageY.has_value())
+            if (effectiveHoveredPoint.has_value())
+            {
+                const double hoveredVoltage = std::clamp(effectiveHoveredPoint->voltage, voltageAxisMin, voltageAxisMax);
+                const qreal y = yForAxisVoltage(hoveredVoltage);
+                const QColor crosshairColor(13, 148, 136, 180);
+                p.setPen(QPen(crosshairColor, 1, Qt::DashLine));
+                p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y));
+
+                const double voltageX = plot.left() +
+                    (static_cast<double>(effectiveHoveredPoint->timeMs - viewMinTime) /
+                     static_cast<double>(viewMaxTime - viewMinTime)) *
+                        plot.width();
+                const QPointF voltagePoint(voltageX, y);
+                if (plot.contains(voltagePoint))
+                {
+                    p.setPen(QPen(crosshairColor.darker(140), 1));
+                    p.setBrush(QColor(255, 255, 255, 230));
+                    p.drawEllipse(voltagePoint, 3.5, 3.5);
+                }
+
+                p.setPen(QPen(QColor(15, 118, 110), 1));
+                p.drawLine(QPointF(axisX - 7, y), QPointF(axisX + 2, y));
+                const qreal labelTop = std::clamp(y - 10.0, plot.top(), plot.bottom() - 20.0);
+                const QRectF labelRect(textLeft, labelTop, textWidth, 20.0);
+                p.fillRect(labelRect.adjusted(-2.0, 0.0, 0.0, 0.0), QColor(240, 253, 250, 240));
+                p.drawText(labelRect,
+                           Qt::AlignLeft | Qt::AlignVCenter,
+                           QString::number(hoveredVoltage, 'f', 3));
+            }
+            else if(hoveredVoltageY.has_value())
             {
                 const qreal y = std::clamp(*hoveredVoltageY, plot.top(), plot.bottom());
                 const QColor crosshairColor(13, 148, 136, 180);
@@ -1014,22 +1113,6 @@ protected:
                                Qt::AlignLeft | Qt::AlignVCenter,
                                QString::number(*hoveredVoltageValue, 'f', 3));
                 }
-            }
-            else if (hoveredCursorPoint.has_value())
-            {
-                const double hoveredVoltage = std::clamp(hoveredCursorPoint->voltage, voltageAxisMin, voltageAxisMax);
-                const qreal y = yForAxisVoltage(hoveredVoltage);
-                const QColor crosshairColor(13, 148, 136, 180);
-                p.setPen(QPen(crosshairColor, 1, Qt::DashLine));
-                p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y));
-                p.setPen(QPen(QColor(15, 118, 110), 1));
-                p.drawLine(QPointF(axisX - 7, y), QPointF(axisX + 2, y));
-                const qreal labelTop = std::clamp(y - 10.0, plot.top(), plot.bottom() - 20.0);
-                const QRectF labelRect(textLeft, labelTop, textWidth, 20.0);
-                p.fillRect(labelRect.adjusted(-2.0, 0.0, 0.0, 0.0), QColor(240, 253, 250, 240));
-                p.drawText(labelRect,
-                           Qt::AlignLeft | Qt::AlignVCenter,
-                           QString::number(hoveredVoltage, 'f', 3));
             }
         }
         else
@@ -1134,16 +1217,16 @@ protected:
 
         const QPointF cursor = event->position();
         if (plotArea.contains(cursor) && !dragging)
-            SetHoveredCursorPoint(PickRulerPoint(cursor));
+            SetHoveredPlotCursorPos(cursor);
         else if (activeRulerHandle == RulerHandle::None)
-            SetHoveredCursorPoint(std::nullopt);
+            SetHoveredPlotCursorPos(std::nullopt);
 
         if (activeRulerHandle != RulerHandle::None)
         {
             const std::optional<RulerPoint> point = PickRulerPoint(event->position());
             if (point.has_value())
             {
-                SetHoveredCursorPoint(point);
+                SetHoveredPlotCursorPos(event->position());
                 if (activeRulerHandle == RulerHandle::A)
                     SetRulerPointA(*point);
                 else
@@ -1164,7 +1247,7 @@ protected:
                 setCursor(Qt::ClosedHandCursor);
                 QToolTip::hideText();
                 setHoveredVoltage(std::nullopt, std::nullopt, std::nullopt);
-                SetHoveredCursorPoint(std::nullopt);
+                SetHoveredPlotCursorPos(std::nullopt);
             }
         }
 
@@ -1262,7 +1345,7 @@ protected:
 
     void leaveEvent(QEvent* event) override
     {
-        SetHoveredCursorPoint(std::nullopt);
+        SetHoveredPlotCursorPos(std::nullopt);
         SetHoveredVoltagePoint(std::nullopt);
         hoveredVoltageY.reset();
         hoveredVoltageValue.reset();
@@ -1382,18 +1465,16 @@ protected:
     }
 
 private:
-    void SetHoveredCursorPoint(std::optional<RulerPoint> point)
+    void SetHoveredPlotCursorPos(std::optional<QPointF> point)
     {
         const bool changed =
-            (hoveredCursorPoint.has_value() != point.has_value()) ||
-            (hoveredCursorPoint.has_value() && point.has_value() &&
-             hoveredCursorPoint->sampleIndex != point->sampleIndex);
-        hoveredCursorPoint = std::move(point);
+            (hoveredPlotCursorPos.has_value() != point.has_value()) ||
+            (hoveredPlotCursorPos.has_value() && point.has_value() &&
+             (std::abs(hoveredPlotCursorPos->x() - point->x()) > 0.5 ||
+              std::abs(hoveredPlotCursorPos->y() - point->y()) > 0.5));
+        hoveredPlotCursorPos = std::move(point);
         if (changed)
-        {
-            UpdateRulerReadout();
             update();
-        }
     }
 
     void SetHoveredVoltagePoint(std::optional<QPointF> point)
@@ -2111,6 +2192,7 @@ private:
     QVector<VoltageHoverAnchor> voltageTooltipAnchors;
     QVector<QPair<qint64, double>> renderedConcentrationSeries;
     QVector<QPair<qint64, double>> renderedVoltageSeries;
+    std::optional<QPointF> hoveredPlotCursorPos;
     std::optional<QPointF> hoveredVoltagePoint;
     std::optional<qreal> hoveredVoltageY;
     std::optional<double> hoveredVoltageValue;
@@ -2131,7 +2213,6 @@ private:
     double displayedMinY = 0.0;
     double displayedMaxY = 1.0;
     bool showVoltage = false;
-    std::optional<RulerPoint> hoveredCursorPoint;
     std::optional<RulerPoint> rulerA;
     std::optional<RulerPoint> rulerB;
     std::function<void(const QString&)> statsCallback;
