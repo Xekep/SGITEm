@@ -87,7 +87,7 @@ private:
     int settingsAddressCurrent_ = 0;
     int pollBaseAddressCurrent_ = 1;
     int pollDeviceCountCurrent_ = 12;
-    QShortcut* ctrlTabShortcut_;
+    QShortcut* nextTabShortcut_;
     QTimer* pollTimer_ = nullptr;
     app::presentation::controllers::OperationQueueController operationQueue_;
     app::orchestration::CalibrationOrchestrator calibrationOrchestrator_;
@@ -120,11 +120,11 @@ private:
     void loadAppSettings();
     template<typename T>
     std::unique_ptr<std::vector<TableItem<T>>> getTableItems(QTableWidget* table, int row = 0);
-    void initHotkeys();
+    void initializeHotkeys();
     bool validatePrimarySettingsTab();
-    void initializeUi();
-    void setupAddressControlPanel();
-    void refreshAddressControlPanel();
+    void initializeWindowUi();
+    void initializeAddressControlPanel();
+    void updateAddressControlPanel();
     int activePollDeviceCount() const;
     void applyPolledDeviceCountToTables();
     void applyPollingRowVisibility();
@@ -141,8 +141,8 @@ private:
     void verifyCalibrationTables();
     void cachePollingRowState(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol);
     void restorePollingRowsForCurrentRange();
-    void tickRangeOperation(int addr);
-    app::features::RangeWriteFeature::Context makeRangeWriteContext(int addr);
+    void tickRangeWriteOperation(int addr);
+    app::features::RangeWriteFeature::Context buildRangeWriteContext(int addr);
     void redrawPollingTableForTab(int tabIndex);
     void redrawPollingRows(QTableWidget* table);
     void redrawAllPollingTables();
@@ -164,9 +164,9 @@ private:
     void updatePrimaryReadOverlayText();
     void setPrimaryReadInProgress(bool active);
     void syncExcludedRowInteractivity();
-    void setRowExcluded(int row, bool exclude);
-    bool hasAnyPolledConnectedDevice();
-    bool isCalibrationEligibleRow(int row);
+    void setPollingRowExcluded(int row, bool exclude);
+    bool hasAnyConnectedPolledDevice();
+    bool canCalibratePollingRow(int row);
     void refreshActionButtonsState();
     void updateCalibrateSelectedActionState();
     void applyCalibrationSelectionHeaderHighlight();
@@ -221,9 +221,9 @@ private slots:
     void showResetDeviceMenu(uint addr);
     void showResetCalibrationMenu(uint addr);
     void applyRegisteredUiState();
-    void resetAllDevicesButton();
+    void resetAllDevices();
     void togglePollingRowInclusion(int row);
-    void openTrendForPollingRow(int row, int column);
+    void openTrendWindowForPollingRow(int row, int column);
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -237,6 +237,7 @@ private:
 } // namespace app::ui
 
 #endif // MAINWINDOW_H
+
 
 
 
