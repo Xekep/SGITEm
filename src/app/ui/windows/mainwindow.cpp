@@ -440,7 +440,7 @@ void MainWindow::calibrationTableMenu(QPoint pos)
             if (!isCalibrationEligibleRow(targetRow))
                 return;
             workflow.resetWriteCalibState();
-            operationLaunchFeature.EnqueueLoading(
+            operationOrchestrator_.EnqueueLoading(
                 operationQueue,
                 app::workflow::Mode::WriteCalib,
                 static_cast<uint32_t>(targetRow),
@@ -1227,7 +1227,7 @@ void MainWindow::handleSystemInfoContextAction(
             return;
         if (!askConfirm(trMain("Сбросить градуировку ") + deviceLabel + "?"))
             return;
-        operationLaunchFeature.EnqueueLoading(
+        operationOrchestrator_.EnqueueLoading(
             operationQueue,
             app::workflow::Mode::ResetCalibration,
             static_cast<uint32_t>(index),
@@ -1239,7 +1239,7 @@ void MainWindow::handleSystemInfoContextAction(
             return;
         if (!askConfirm(trMain("Сбросить счетчики ") + deviceLabel + "?"))
             return;
-        operationLaunchFeature.EnqueueLoading(
+        operationOrchestrator_.EnqueueLoading(
             operationQueue,
             app::workflow::Mode::ResetCounters,
             static_cast<uint32_t>(index),
@@ -1251,7 +1251,7 @@ void MainWindow::handleSystemInfoContextAction(
             return;
         if (!askConfirm(trMain("Сбросить время жизни ") + deviceLabel + "?"))
             return;
-        operationLaunchFeature.EnqueueLoading(
+        operationOrchestrator_.EnqueueLoading(
             operationQueue,
             app::workflow::Mode::ResetTempData,
             static_cast<uint32_t>(index),
@@ -1323,7 +1323,7 @@ void MainWindow::resetDeviceMenu(uint addr)
     {
         pollingOrchestrator_.Signals().UpdateCellsForRow(row, static_cast<int>(addr), activePollDeviceCount(), excluded);
     }
-    operationLaunchFeature.EnqueueProgress(
+    operationOrchestrator_.EnqueueProgress(
         operationQueue,
         app::workflow::Mode::ResetDevice,
         addr,
@@ -1348,7 +1348,7 @@ void MainWindow::resetCalibrationMenu(uint absoluteAddr)
                                   QMessageBox::Ok, QMessageBox::Cancel);
     if(r == QMessageBox::Ok)
     {
-        operationLaunchFeature.EnqueueLoading(
+        operationOrchestrator_.EnqueueLoading(
             operationQueue,
             app::workflow::Mode::ResetCalibration,
             static_cast<uint32_t>(index),
@@ -1372,7 +1372,7 @@ void MainWindow::tempCorrButton()
                 trMain("Температурная правка запущена..."),
                 app::ui::tabs::CalibrationTab::FeedbackTone::Info);
         }
-        operationLaunchFeature.EnqueueProgress(
+        operationOrchestrator_.EnqueueProgress(
             operationQueue,
             app::workflow::Mode::WriteTempData,
             std::nullopt,
@@ -1401,7 +1401,7 @@ void MainWindow::handleResetDeviceMode(int baseAddr)
                 kBroadcastResetPollHoldMs);
         }
     };
-    resetPresenter.TickResetDevice(context);
+    operationOrchestrator_.ResetPresenter().TickResetDevice(context);
 }
 
 void MainWindow::handlePollingDataSuccess(int tabIndex,
@@ -1459,7 +1459,7 @@ void MainWindow::handlePollingDataSuccess(int tabIndex,
 
 void MainWindow::handleResetAllDevicesMode()
 {
-    const int operationId = operationLaunchFeature.AllocateOperationId();
+    const int operationId = operationOrchestrator_.AllocateOperationId();
     workflow.state.uiOperationId = operationId;
 
     operationQueue.Clear();
@@ -1632,11 +1632,7 @@ app::features::RangeWriteFeature::Context MainWindow::makeRangeWriteContext(int 
 void MainWindow::handleRangeOperationMode(int addr)
 {
     auto context = makeRangeWriteContext(addr);
-    rangeWriteFeature.Tick(
-        context,
-        writeOperationsPresenter,
-        calibrationOrchestrator_.WritePresenter(),
-        resetPresenter);
+    operationOrchestrator_.TickRangeWrite(context, calibrationOrchestrator_);
 }
 
 void MainWindow::togglePollRow(int row)
@@ -1834,13 +1830,13 @@ void MainWindow::calibrateAll()
     std::sort(selectedRowsEligible.begin(), selectedRowsEligible.end());
 
     const bool useSelectedRowsMode = selectedRowsRaw.size() > 1;
-    rangeWriteFeature.ResetBatchState(workflow);
+    operationOrchestrator_.ResetRangeWriteBatchState(workflow);
     QVector<int> targetRows;
     int progressTotal = 0;
     if (useSelectedRowsMode)
     {
         targetRows = selectedRowsEligible;
-        rangeWriteFeature.CalibrationTargetRows() = targetRows;
+        operationOrchestrator_.CalibrationTargetRows() = targetRows;
         progressTotal = targetRows.count();
     }
     else
@@ -1867,7 +1863,7 @@ void MainWindow::calibrateAll()
             app::ui::tabs::CalibrationTab::FeedbackTone::Info);
     }
 
-    operationLaunchFeature.EnqueueProgress(
+    operationOrchestrator_.EnqueueProgress(
         operationQueue,
         app::workflow::Mode::WriteCalibAll,
         std::nullopt,
@@ -1878,8 +1874,8 @@ void MainWindow::calibrateAll()
 
 void MainWindow::writeButton()
 {
-    const int operationId = operationLaunchFeature.AllocateOperationId();
-    operationLaunchFeature.ShowLoading(operationId, this);
+    const int operationId = operationOrchestrator_.AllocateOperationId();
+    operationOrchestrator_.ShowLoading(operationId, this);
     if(ui->tabWidget->currentIndex() == Tabs::settingsTab)
     {
         if (primarySettingsTab_ != nullptr)
@@ -1927,7 +1923,7 @@ void MainWindow::handleSettingsTabWrite(int uiOperationId)
     };
     context.onVerifyData = [this](bool success) { emitVerifyDataForCurrentOperation(success); };
     context.enqueueWriteSettings = [this, uiOperationId]() {
-        operationLaunchFeature.Enqueue(operationQueue, app::workflow::Mode::WriteSettings, std::nullopt, uiOperationId);
+        operationOrchestrator_.Enqueue(operationQueue, app::workflow::Mode::WriteSettings, std::nullopt, uiOperationId);
     };
     if (!primarySettingsOrchestrator_.Coordinator().HandleWrite(context) && primarySettingsTab_ != nullptr)
     {
@@ -1939,7 +1935,7 @@ void MainWindow::handleSettingsTabWrite(int uiOperationId)
 
 void MainWindow::handleCalibrationTabWrite(int uiOperationId)
 {
-    operationLaunchFeature.Enqueue(
+    operationOrchestrator_.Enqueue(
         operationQueue,
         app::workflow::Mode::WriteCalib,
         sender()->property("row").toUInt(),
@@ -2412,7 +2408,7 @@ app::features::PortLifecycleFeature::Context MainWindow::makePortLifecycleContex
     context.pollingStatusFeature = &pollingOrchestrator_.Status();
     context.pollingVisualsFeature = &pollingOrchestrator_.Visuals();
     context.pollDriverFeature = &pollDriverFeature;
-    context.rangeWriteFeature = &rangeWriteFeature;
+    context.resetRangeWriteBatchState = [this]() { operationOrchestrator_.ResetRangeWriteBatchState(workflow); };
     context.statusBarCoordinator = &statusBarCoordinator;
     context.settingsAddressCurrent = &settingsAddressCurrent;
     context.pollDeviceCountCurrent = &pollDeviceCountCurrent;

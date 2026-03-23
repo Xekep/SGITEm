@@ -9,7 +9,6 @@
 #include "app/features/pollingstatusfeature.h"
 #include "app/features/pollingvisualsfeature.h"
 #include "app/features/polldriverfeature.h"
-#include "app/features/rangewritefeature.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
 #include "app/presentation/controllers/statusbarcoordinator.h"
 #include "app/presentation/controllers/polling/pollcadencecontroller.h"
@@ -164,8 +163,8 @@ void PortLifecycleFeature::HandleStartStop(const Context& context)
     }
 
     ResetBroadcastResetState(context);
-    if (context.rangeWriteFeature != nullptr && context.workflow != nullptr)
-        context.rangeWriteFeature->ResetBatchState(*context.workflow);
+    if (context.resetRangeWriteBatchState)
+        context.resetRangeWriteBatchState();
 
     if (context.deviceSessionManager != nullptr)
         context.deviceSessionManager->CloseAllProtocols();

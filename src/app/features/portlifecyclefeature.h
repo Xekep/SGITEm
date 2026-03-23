@@ -35,7 +35,6 @@ class PollDriverFeature;
 class PollingSignalFeature;
 class PollingStatusFeature;
 class PollingVisualsFeature;
-class RangeWriteFeature;
 
 class PortLifecycleFeature
 {
@@ -67,7 +66,6 @@ public:
         app::features::PollingStatusFeature* pollingStatusFeature = nullptr;
         app::features::PollingVisualsFeature* pollingVisualsFeature = nullptr;
         app::features::PollDriverFeature* pollDriverFeature = nullptr;
-        app::features::RangeWriteFeature* rangeWriteFeature = nullptr;
         app::presentation::controllers::StatusBarCoordinator* statusBarCoordinator = nullptr;
 
         int* settingsAddressCurrent = nullptr;
@@ -78,6 +76,7 @@ public:
         std::function<void()> refreshSignalCellsForCurrentRange;
         std::function<void()> refreshAddressControlPanel;
         std::function<void()> refreshActionButtonsState;
+        std::function<void()> resetRangeWriteBatchState;
         std::function<void()> releaseExclusiveWriteWindow;
         std::function<void(const QString&)> showOpenPortError;
     };

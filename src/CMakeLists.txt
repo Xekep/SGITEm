@@ -164,6 +164,7 @@ set(SGITEM_APP_SOURCES
     app/core/chart.cpp
     app/orchestration/calibrationorchestrator.cpp
     app/orchestration/devicesessionmanager.cpp
+    app/orchestration/operationorchestrator.cpp
     app/orchestration/primarysettingsorchestrator.cpp
     app/ui/windows/primarysettingstab.cpp
     app/features/pollingtabsfeature.cpp
@@ -242,6 +243,7 @@ set(SGITEM_APP_HEADERS
     app/core/chart.h
     app/orchestration/calibrationorchestrator.h
     app/orchestration/devicesessionmanager.h
+    app/orchestration/operationorchestrator.h
     app/orchestration/primarysettingsorchestrator.h
     app/core/ledindicator.h
     app/orchestration/pollingorchestrator.h

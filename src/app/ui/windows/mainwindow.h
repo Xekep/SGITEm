@@ -12,6 +12,7 @@
 #include <QVector>
 #include "app/orchestration/calibrationorchestrator.h"
 #include "app/orchestration/devicesessionmanager.h"
+#include "app/orchestration/operationorchestrator.h"
 #include "app/orchestration/primarysettingsorchestrator.h"
 #include "app/orchestration/pollingorchestrator.h"
 #include "domain/sgitem.h"
@@ -20,10 +21,8 @@
 #include "app/features/appshutdownfeature.h"
 #include "app/features/devicewindows/devicewindowsfeature.h"
 #include "app/features/mainwindowbootstrapfeature.h"
-#include "app/features/operationlaunchfeature.h"
 #include "app/features/polldriverfeature.h"
 #include "app/features/portlifecyclefeature.h"
-#include "app/features/rangewritefeature.h"
 #include "app/ui/windows/addresscontrolpanel.h"
 #include "workflow/workflowcontroller.h"
 #include "app/ui/systeminfo/systeminfowindow.h"
@@ -34,9 +33,7 @@
 #include "app/presentation/controllers/contextmenu/workmenucontroller.h"
 #include "app/presentation/controllers/contextmenu/calibrationmenucontroller.h"
 #include "app/presentation/controllers/headerdragselectioncontroller.h"
-#include "app/presentation/presenters/writeoperationspresenter.h"
 #include "app/presentation/presenters/operationqueuepresenter.h"
-#include "app/presentation/presenters/resetpresenter.h"
 
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
 enum Tabs                       { settingsTab = 0, workModeTab, calibrationTab };
@@ -120,6 +117,7 @@ private:
     app::ui::services::TempCompChartService tempCompChartService;
     app::presentation::controllers::TabFlowCoordinator tabFlowCoordinator;
     app::orchestration::CalibrationOrchestrator calibrationOrchestrator_;
+    app::orchestration::OperationOrchestrator operationOrchestrator_;
     app::orchestration::PollingOrchestrator pollingOrchestrator_;
     app::orchestration::PrimarySettingsOrchestrator primarySettingsOrchestrator_;
     app::features::ActivationUiFeature activationUiFeature;
@@ -127,12 +125,8 @@ private:
     app::features::MainWindowBootstrapFeature mainWindowBootstrapFeature;
     app::features::PollDriverFeature pollDriverFeature;
     app::features::PortLifecycleFeature portLifecycleFeature;
-    app::features::OperationLaunchFeature operationLaunchFeature;
-    app::features::RangeWriteFeature rangeWriteFeature;
-    app::presentation::presenters::WriteOperationsPresenter writeOperationsPresenter;
     app::presentation::presenters::OperationQueuePresenter operationQueuePresenter;
     app::presentation::controllers::StatusBarCoordinator statusBarCoordinator;
-    app::presentation::presenters::ResetPresenter resetPresenter;
     QVector<int> excluded;
     bool settingsTableOk = false;
     bool tempCompTableOk = true;
