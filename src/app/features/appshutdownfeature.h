@@ -1,8 +1,7 @@
 #ifndef APP_FEATURES_APPSHUTDOWNFEATURE_H
 #define APP_FEATURES_APPSHUTDOWNFEATURE_H
 
-#include <memory>
-#include <vector>
+#include <functional>
 
 class QTimer;
 
@@ -19,10 +18,6 @@ class OperationQueueController;
 namespace app::features
 {
 class PollingStatusFeature;
-namespace devicewindows
-{
-class DeviceWindowsFeature;
-}
 
 class AppShutdownFeature
 {
@@ -32,8 +27,8 @@ public:
         QTimer* pollTimer = nullptr;
         app::features::PollingStatusFeature* pollingStatusFeature = nullptr;
         app::presentation::controllers::OperationQueueController* operationQueue = nullptr;
-        app::features::devicewindows::DeviceWindowsFeature* deviceWindowsFeature = nullptr;
         app::orchestration::DeviceSessionManager* deviceSessionManager = nullptr;
+        std::function<void()> closeDeviceWindows;
     };
 
     void Shutdown(const Context& context) const;

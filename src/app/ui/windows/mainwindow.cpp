@@ -420,7 +420,6 @@ void MainWindow::workTableMenu(QPoint pos)
         return;
 
     pollingOrchestrator_.Tabs().ShowWorkContextMenu({
-        &deviceWindowsFeature,
         *row,
         pollBaseAddressCurrent,
         kWorkDeviceCount,
@@ -445,7 +444,6 @@ void MainWindow::workTableMenu(QPoint pos)
         [this](int index) { return deviceSessionManager_.SessionAt(index).ProtocolName(); },
         [this](int targetRow) {
             pollingOrchestrator_.Tabs().OpenTrendWindowForRow({
-                &deviceWindowsFeature,
                 targetRow,
                 kWorkDeviceCount,
                 pollBaseAddressCurrent,
@@ -486,7 +484,6 @@ void MainWindow::calibrationTableMenu(QPoint pos)
         return;
 
     pollingOrchestrator_.Tabs().ShowCalibrationContextMenu({
-        &deviceWindowsFeature,
         *row,
         pollBaseAddressCurrent,
         kWorkDeviceCount,
@@ -635,7 +632,7 @@ void MainWindow::setupAddressControlPanel()
                                       for (auto& sgitem : *deviceSessionManager_.Sessions())
                                           sgitem->Disconnect();
                                       applyPolledDeviceCountToTables();
-                                      deviceWindowsFeature.SyncSystemInfoPermissions({
+                                      pollingOrchestrator_.Tabs().SyncSystemInfoPermissions({
                                           activate.HasAccess(app::core::access_keys::kCalibration),
                                           activate.HasAccess(app::core::access_keys::kLifeCounter),
                                           activate.HasAccess(app::core::access_keys::kLifeCounter),
@@ -1322,7 +1319,6 @@ void MainWindow::workOrCalibTableDoubleClicked(int row, int column)
         return;
 
     pollingOrchestrator_.Tabs().OpenTrendWindowForRow({
-        &deviceWindowsFeature,
         row,
         kWorkDeviceCount,
         pollBaseAddressCurrent,
@@ -1467,15 +1463,14 @@ void MainWindow::handlePollingDataSuccess(int tabIndex,
                 (rowIndex >= 0 && rowIndex < deviceSessionManager_.SessionCount())
                     ? deviceSessionManager_.SessionAt(rowIndex).ProtocolName()
                     : QStringLiteral("UNKNOWN");
-            pollingOrchestrator_.Tabs().AppendTrendSample({
-                &deviceWindowsFeature,
-                this,
-                deviceSessionManager_.IsPortOpen(),
-                absoluteAddr,
-                protocolName,
-                &rowData,
-                rowCaps
-            });
+            app::features::PollingTabsFeature::AppendTrendSampleContext appendContext{};
+            appendContext.parent = this;
+            appendContext.portOpen = deviceSessionManager_.IsPortOpen();
+            appendContext.absoluteAddr = absoluteAddr;
+            appendContext.protocolName = protocolName;
+            appendContext.data = &rowData;
+            appendContext.capabilities = rowCaps;
+            pollingOrchestrator_.Tabs().AppendTrendSample(appendContext);
         },
         [this]() { pollingOrchestrator_.Status().SetResponseOk(); }
     };
@@ -1534,7 +1529,7 @@ void MainWindow::handlePollingNoReply(int baseAddr, QTableWidget* table, int ind
         ui->workModeTableWidget,
         ui->calibrationTableWidget,
         [this](int row, bool noReply) { pollingOrchestrator_.Visuals().SetNoReply(row, noReply); },
-        [this](int absoluteAddr) { deviceWindowsFeature.ClearSystemInfoWindow(absoluteAddr); },
+        [this](int absoluteAddr) { pollingOrchestrator_.Tabs().ClearSystemInfoWindow(absoluteAddr); },
         [this]() { pollingOrchestrator_.Status().SetResponseNoReply(); }
     };
     pollingOrchestrator_.ViewPresenter().ApplyNoReply(context);
@@ -1789,7 +1784,7 @@ void MainWindow::tabChanged(int index)
             refreshAddressControlPanel();
             refreshActionButtonsState();
         }};
-    tabFlowCoordinator.HandleTabChanged(context);
+    pollingOrchestrator_.TabFlow().HandleTabChanged(context);
 }
 
 void MainWindow::resetTableVHeader(QTableWidget* table, bool clear)
@@ -1824,7 +1819,7 @@ void MainWindow::addrSpinChanged(int value)
     for (auto& sgitem : *deviceSessionManager_.Sessions())
         sgitem->Disconnect();
 
-    deviceWindowsFeature.SyncSystemInfoPermissions({
+    pollingOrchestrator_.Tabs().SyncSystemInfoPermissions({
         activate.HasAccess(app::core::access_keys::kCalibration),
         activate.HasAccess(app::core::access_keys::kLifeCounter),
         activate.HasAccess(app::core::access_keys::kLifeCounter),
@@ -2673,7 +2668,7 @@ app::features::AppShutdownFeature::Context MainWindow::makeAppShutdownContext()
     context.pollTimer = pollTimer;
     context.pollingStatusFeature = &pollingOrchestrator_.Status();
     context.operationQueue = &operationQueue;
-    context.deviceWindowsFeature = &deviceWindowsFeature;
+    context.closeDeviceWindows = [this]() { pollingOrchestrator_.Tabs().CloseAllWindows(); };
     context.deviceSessionManager = &deviceSessionManager_;
     return context;
 }

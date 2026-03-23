@@ -22,7 +22,6 @@ class PollingTabsFeature
 public:
     struct ShowWorkMenuContext
     {
-        app::features::devicewindows::DeviceWindowsFeature* deviceWindowsFeature = nullptr;
         int row = -1;
         int pollBaseAddress = 1;
         int workDeviceCount = 0;
@@ -47,7 +46,6 @@ public:
 
     struct ShowCalibrationMenuContext
     {
-        app::features::devicewindows::DeviceWindowsFeature* deviceWindowsFeature = nullptr;
         int row = -1;
         int pollBaseAddress = 1;
         int workDeviceCount = 0;
@@ -77,7 +75,6 @@ public:
 
     struct OpenTrendWindowContext
     {
-        app::features::devicewindows::DeviceWindowsFeature* deviceWindowsFeature = nullptr;
         int row = -1;
         int workDeviceCount = 0;
         int pollBaseAddress = 1;
@@ -95,16 +92,20 @@ public:
         device::DeviceCapabilities capabilities;
     };
 
-    void ShowWorkContextMenu(const ShowWorkMenuContext& context) const;
-    void ShowCalibrationContextMenu(const ShowCalibrationMenuContext& context) const;
-    void OpenTrendWindowForRow(const OpenTrendWindowContext& context) const;
+    void ShowWorkContextMenu(const ShowWorkMenuContext& context);
+    void ShowCalibrationContextMenu(const ShowCalibrationMenuContext& context);
+    void OpenTrendWindowForRow(const OpenTrendWindowContext& context);
     void ShowTempCompChart(const app::ui::services::TempCompChartService::Context& context);
-    void AppendTrendSample(const AppendTrendSampleContext& context) const;
+    void AppendTrendSample(const AppendTrendSampleContext& context);
+    void SyncSystemInfoPermissions(const app::features::devicewindows::DeviceWindowsFeature::SyncSystemInfoPermissionsContext& context);
+    void ClearSystemInfoWindow(int absoluteAddr);
+    void CloseAllWindows();
 
 private:
+    app::features::devicewindows::DeviceWindowsFeature deviceWindowsFeature_;
     app::presentation::controllers::WorkMenuController workMenuController_;
     app::presentation::controllers::CalibrationMenuController calibrationMenuController_;
-    mutable app::ui::services::TempCompChartService tempCompChartService_;
+    app::ui::services::TempCompChartService tempCompChartService_;
 };
 } // namespace app::features
 

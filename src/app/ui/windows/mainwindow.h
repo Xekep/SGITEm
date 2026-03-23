@@ -19,7 +19,6 @@
 #include "device/protocolinfo.h"
 #include "app/features/activationuifeature.h"
 #include "app/features/appshutdownfeature.h"
-#include "app/features/devicewindows/devicewindowsfeature.h"
 #include "app/features/mainwindowbootstrapfeature.h"
 #include "app/features/polldriverfeature.h"
 #include "app/features/portlifecyclefeature.h"
@@ -27,7 +26,6 @@
 #include "workflow/workflowcontroller.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
 #include "app/presentation/controllers/statusbarcoordinator.h"
-#include "app/presentation/controllers/tabflowcoordinator.h"
 #include "app/presentation/presenters/operationqueuepresenter.h"
 
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
@@ -106,7 +104,6 @@ private:
     QShortcut* keyCtrlTab;
     QTimer* pollTimer = nullptr;
     app::presentation::controllers::OperationQueueController operationQueue;
-    app::presentation::controllers::TabFlowCoordinator tabFlowCoordinator;
     app::orchestration::CalibrationOrchestrator calibrationOrchestrator_;
     app::orchestration::OperationOrchestrator operationOrchestrator_;
     app::orchestration::PollingOrchestrator pollingOrchestrator_;
@@ -129,7 +126,6 @@ private:
     app::workflow::WorkflowController workflow;
     domain::PrimarySettings newSettings;
     domain::TempComp newTCompSettings;
-    app::features::devicewindows::DeviceWindowsFeature deviceWindowsFeature;
     std::unique_ptr<app::ui::tabs::PrimarySettingsTab> primarySettingsTab_;
     std::unique_ptr<app::ui::tabs::CalibrationTab> calibrationTab_;
     std::unique_ptr<app::ui::tabs::WorkModeTab> workModeTab_;

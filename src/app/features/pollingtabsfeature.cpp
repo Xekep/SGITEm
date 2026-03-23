@@ -7,7 +7,7 @@
 
 namespace app::features
 {
-void PollingTabsFeature::ShowWorkContextMenu(const ShowWorkMenuContext& context) const
+void PollingTabsFeature::ShowWorkContextMenu(const ShowWorkMenuContext& context)
 {
     app::presentation::controllers::WorkMenuController::Context controllerContext;
     controllerContext.row = context.row;
@@ -21,10 +21,7 @@ void PollingTabsFeature::ShowWorkContextMenu(const ShowWorkMenuContext& context)
     controllerContext.isConnected = context.isConnected;
     controllerContext.serialAt = context.serialAt;
     controllerContext.onShowTempCompChart = context.onShowTempCompChart;
-    controllerContext.onShowSystemInfo = [context](int targetRow) {
-        if (context.deviceWindowsFeature == nullptr)
-            return;
-
+    controllerContext.onShowSystemInfo = [this, context](int targetRow) {
         app::features::devicewindows::DeviceWindowsFeature::ShowSystemInfoContext showContext{};
         showContext.hasAccess = context.canShowSystemInfo;
         showContext.row = targetRow;
@@ -38,13 +35,13 @@ void PollingTabsFeature::ShowWorkContextMenu(const ShowWorkMenuContext& context)
         showContext.capabilitiesAt = context.capabilitiesAt;
         showContext.protocolNameAt = context.protocolNameAt;
         showContext.onAction = context.onSystemInfoAction;
-        context.deviceWindowsFeature->ShowSystemInfoForRow(showContext);
+        deviceWindowsFeature_.ShowSystemInfoForRow(showContext);
     };
     controllerContext.onResetDevice = context.onResetDevice;
     workMenuController_.Handle(controllerContext);
 }
 
-void PollingTabsFeature::ShowCalibrationContextMenu(const ShowCalibrationMenuContext& context) const
+void PollingTabsFeature::ShowCalibrationContextMenu(const ShowCalibrationMenuContext& context)
 {
     app::presentation::controllers::CalibrationMenuController::Context controllerContext;
     controllerContext.row = context.row;
@@ -72,10 +69,7 @@ void PollingTabsFeature::ShowCalibrationContextMenu(const ShowCalibrationMenuCon
     controllerContext.sensorTypeAt = context.sensorTypeAt;
     controllerContext.onCalibrateCurrentPgs = context.onCalibrateCurrentPgs;
     controllerContext.onResetCalibration = context.onResetCalibration;
-    controllerContext.onShowSystemInfo = [context](int targetRow) {
-        if (context.deviceWindowsFeature == nullptr)
-            return;
-
+    controllerContext.onShowSystemInfo = [this, context](int targetRow) {
         app::features::devicewindows::DeviceWindowsFeature::ShowSystemInfoContext showContext{};
         showContext.hasAccess = context.canShowSystemInfo;
         showContext.row = targetRow;
@@ -89,16 +83,14 @@ void PollingTabsFeature::ShowCalibrationContextMenu(const ShowCalibrationMenuCon
         showContext.capabilitiesAt = context.capabilitiesAt;
         showContext.protocolNameAt = context.protocolNameAt;
         showContext.onAction = context.onSystemInfoAction;
-        context.deviceWindowsFeature->ShowSystemInfoForRow(showContext);
+        deviceWindowsFeature_.ShowSystemInfoForRow(showContext);
     };
     controllerContext.onResetDevice = context.onResetDevice;
     calibrationMenuController_.Handle(controllerContext);
 }
 
-void PollingTabsFeature::OpenTrendWindowForRow(const OpenTrendWindowContext& context) const
+void PollingTabsFeature::OpenTrendWindowForRow(const OpenTrendWindowContext& context)
 {
-    if (context.deviceWindowsFeature == nullptr)
-        return;
     if (context.row < 0 || context.row >= context.workDeviceCount)
         return;
 
@@ -108,7 +100,7 @@ void PollingTabsFeature::OpenTrendWindowForRow(const OpenTrendWindowContext& con
     if (current != nullptr)
         sensorType = current->Type.SensorType;
 
-    auto* window = context.deviceWindowsFeature->EnsureTrendWindow(absoluteAddr, sensorType);
+    auto* window = deviceWindowsFeature_.EnsureTrendWindow(absoluteAddr, sensorType);
     if (current != nullptr)
         window->SetDeviceSerial(current->Snum);
 
@@ -122,12 +114,12 @@ void PollingTabsFeature::ShowTempCompChart(const app::ui::services::TempCompChar
     tempCompChartService_.ShowFromContext(context);
 }
 
-void PollingTabsFeature::AppendTrendSample(const AppendTrendSampleContext& context) const
+void PollingTabsFeature::AppendTrendSample(const AppendTrendSampleContext& context)
 {
-    if (context.deviceWindowsFeature == nullptr || context.data == nullptr)
+    if (context.data == nullptr)
         return;
 
-    if (auto* window = context.deviceWindowsFeature->TrendWindowAt(context.absoluteAddr); window != nullptr)
+    if (auto* window = deviceWindowsFeature_.TrendWindowAt(context.absoluteAddr); window != nullptr)
     {
         window->SetDeviceSerial(context.data->Snum);
         window->AppendSample(static_cast<double>(context.data->C),
@@ -136,7 +128,7 @@ void PollingTabsFeature::AppendTrendSample(const AppendTrendSampleContext& conte
                              context.data->iFlags.raw());
     }
 
-    context.deviceWindowsFeature->UpdateSystemInfoWindow(
+    deviceWindowsFeature_.UpdateSystemInfoWindow(
         context.absoluteAddr,
         *context.data,
         context.capabilities,
@@ -151,5 +143,21 @@ void PollingTabsFeature::AppendTrendSample(const AppendTrendSampleContext& conte
     chartContext.capabilities = context.capabilities;
     chartContext.createIfMissing = false;
     tempCompChartService_.ShowFromContext(chartContext);
+}
+
+void PollingTabsFeature::SyncSystemInfoPermissions(
+    const app::features::devicewindows::DeviceWindowsFeature::SyncSystemInfoPermissionsContext& context)
+{
+    deviceWindowsFeature_.SyncSystemInfoPermissions(context);
+}
+
+void PollingTabsFeature::ClearSystemInfoWindow(int absoluteAddr)
+{
+    deviceWindowsFeature_.ClearSystemInfoWindow(absoluteAddr);
+}
+
+void PollingTabsFeature::CloseAllWindows()
+{
+    deviceWindowsFeature_.CloseAll();
 }
 } // namespace app::features
