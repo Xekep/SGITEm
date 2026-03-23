@@ -31,7 +31,7 @@ const QVector<int>& PollingResponseOrchestrator::EmptyExcluded()
     return kEmpty;
 }
 
-void PollingResponseOrchestrator::HandleSuccess(const SuccessContext& context)
+void PollingResponseOrchestrator::HandleSuccess(const SuccessArgs& context)
 {
     const int absoluteAddr = context.baseAddr + context.index;
     const auto& excluded = context.excluded != nullptr ? *context.excluded : EmptyExcluded();
@@ -80,7 +80,7 @@ void PollingResponseOrchestrator::HandleSuccess(const SuccessContext& context)
         statusFeature_.SetPollingExchangeResult(*context.statusBarCoordinator, absoluteAddr, true);
 }
 
-void PollingResponseOrchestrator::HandleNoReply(const NoReplyContext& context)
+void PollingResponseOrchestrator::HandleNoReply(const NoReplyArgs& context)
 {
     const int absoluteAddr = context.baseAddr + context.index;
     const auto& excluded = context.excluded != nullptr ? *context.excluded : EmptyExcluded();
@@ -111,7 +111,7 @@ void PollingResponseOrchestrator::HandleNoReply(const NoReplyContext& context)
         statusFeature_.SetPollingExchangeResult(*context.statusBarCoordinator, absoluteAddr, false);
 }
 
-void PollingResponseOrchestrator::HandleAfterResponse(const AfterResponseContext& context)
+void PollingResponseOrchestrator::HandleAfterResponse(const AfterResponseArgs& context)
 {
     app::presentation::polling::PollViewPresenter::AfterResponseContext presenterContext{
         context.isCalibrationTab,

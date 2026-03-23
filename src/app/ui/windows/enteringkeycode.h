@@ -13,13 +13,13 @@ class EnteringKeyCode;
 
 namespace app::ui
 {
-class EnteringKeyCode : public QDialog
+class ActivationKeyDialog : public QDialog
 {
     Q_OBJECT
 
 public:
-    explicit EnteringKeyCode(app::core::Activate& activate, QWidget *parent = 0);
-    ~EnteringKeyCode();
+    explicit ActivationKeyDialog(app::core::Activate& activate, QWidget *parent = 0);
+    ~ActivationKeyDialog();
 
 private:
     Ui::EnteringKeyCode *ui;
@@ -40,5 +40,4 @@ public slots:
 } // namespace app::ui
 
 #endif // ENTERINGKEYCODE_H
-
 

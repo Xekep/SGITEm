@@ -10,7 +10,7 @@
 
 namespace app::ui
 {
-EnteringKeyCode::EnteringKeyCode(app::core::Activate& activate, QWidget *parent) :
+ActivationKeyDialog::ActivationKeyDialog(app::core::Activate& activate, QWidget *parent) :
     QDialog(parent, Qt::Window | Qt::WindowTitleHint | Qt::CustomizeWindowHint | Qt::WindowCloseButtonHint),
     ui(new Ui::EnteringKeyCode),
     activate_(activate)
@@ -36,39 +36,39 @@ EnteringKeyCode::EnteringKeyCode(app::core::Activate& activate, QWidget *parent)
         ui->hwidEdit->selectAll();
     });
 
-    connect(ui->registerButton, &QPushButton::clicked, this, &EnteringKeyCode::applyEnteredKey);
+    connect(ui->registerButton, &QPushButton::clicked, this, &ActivationKeyDialog::applyEnteredKey);
     if (auto* clipboard = QApplication::clipboard())
     {
-        connect(clipboard, &QClipboard::dataChanged, this, &EnteringKeyCode::handleClipboardChanged);
-        connect(clipboard, &QClipboard::selectionChanged, this, &EnteringKeyCode::handleClipboardChanged);
+        connect(clipboard, &QClipboard::dataChanged, this, &ActivationKeyDialog::handleClipboardChanged);
+        connect(clipboard, &QClipboard::selectionChanged, this, &ActivationKeyDialog::handleClipboardChanged);
     }
     if (auto* mw = qobject_cast<MainWindow*>(parent))
     {
-        connect(this, &EnteringKeyCode::activationStateChanged, mw, [mw]() {
+        connect(this, &ActivationKeyDialog::activationStateChanged, mw, [mw]() {
             QMetaObject::invokeMethod(mw, "applyRegisteredUiState");
         });
     }
 
     ui->hwidEdit->setText(QString(activate_.GetHWID().toHex()));
-    QTimer::singleShot(0, this, &EnteringKeyCode::handleClipboardChanged);
+    QTimer::singleShot(0, this, &ActivationKeyDialog::handleClipboardChanged);
 }
 
-EnteringKeyCode::~EnteringKeyCode()
+ActivationKeyDialog::~ActivationKeyDialog()
 {
     delete ui;
 }
 
-void EnteringKeyCode::applyEnteredKey()
+void ActivationKeyDialog::applyEnteredKey()
 {
     tryApplyKey(ui->keyEdit->toPlainText(), true);
 }
 
-void EnteringKeyCode::handleClipboardChanged()
+void ActivationKeyDialog::handleClipboardChanged()
 {
     tryApplyClipboardKey();
 }
 
-bool EnteringKeyCode::tryApplyKey(const QString& keyText, bool showErrors)
+bool ActivationKeyDialog::tryApplyKey(const QString& keyText, bool showErrors)
 {
     if (!activate_.ActivateKey(keyText))
     {
@@ -88,7 +88,7 @@ bool EnteringKeyCode::tryApplyKey(const QString& keyText, bool showErrors)
     return true;
 }
 
-void EnteringKeyCode::tryApplyClipboardKey()
+void ActivationKeyDialog::tryApplyClipboardKey()
 {
     if (clipboardAutoApplyInProgress_)
         return;
@@ -120,4 +120,3 @@ void EnteringKeyCode::tryApplyClipboardKey()
     tryCandidate(clipboard->text(QClipboard::Selection));
 }
 } // namespace app::ui
-

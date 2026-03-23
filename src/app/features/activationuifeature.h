@@ -43,7 +43,7 @@ public:
                             QWidget* parent,
                             const std::function<void()>& onClosed) const;
     void ShowAboutWindow(QWidget* parent) const;
-    void ShowLicenseWindow(app::core::Activate& activate, QWidget* parent) const;
+    void ShowActivationWindow(app::core::Activate& activate, QWidget* parent) const;
 };
 } // namespace app::features
 

@@ -48,7 +48,7 @@ public:
                                 app::features::PollingSignalFeature& signalFeature,
                                 app::features::PollingStatusFeature& statusFeature);
 
-    struct SuccessContext
+    struct SuccessArgs
     {
         int tabIndex = 0;
         int workTabIndex = 0;
@@ -72,7 +72,7 @@ public:
         std::function<void(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol)> cacheRowState;
     };
 
-    struct NoReplyContext
+    struct NoReplyArgs
     {
         int baseAddr = 0;
         int index = 0;
@@ -85,15 +85,15 @@ public:
         std::function<void(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol)> cacheRowState;
     };
 
-    struct AfterResponseContext
+    struct AfterResponseArgs
     {
         bool isCalibrationTab = false;
         std::function<void()> onCalibrationRefresh;
     };
 
-    void HandleSuccess(const SuccessContext& context);
-    void HandleNoReply(const NoReplyContext& context);
-    void HandleAfterResponse(const AfterResponseContext& context);
+    void HandleSuccess(const SuccessArgs& context);
+    void HandleNoReply(const NoReplyArgs& context);
+    void HandleAfterResponse(const AfterResponseArgs& context);
 
 private:
     static const QVector<int>& EmptyExcluded();

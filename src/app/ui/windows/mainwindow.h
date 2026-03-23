@@ -1,4 +1,4 @@
-#ifndef MAINWINDOW_H
+﻿#ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
 #include <functional>
@@ -80,36 +80,36 @@ public:
     ~MainWindow();
 
 private:
-    Ui::MainWindow *ui;
-    app::core::Activate& activate;
+    Ui::MainWindow *ui_;
+    app::core::Activate& activate_;
     std::unique_ptr<app::core::Settings> appSettings_;
-    app::ui::AddressControlPanel addressControlPanel;
-    int settingsAddressCurrent = 0;
-    int pollBaseAddressCurrent = 1;
-    int pollDeviceCountCurrent = 12;
+    app::ui::AddressControlPanel addressControlPanel_;
+    int settingsAddressCurrent_ = 0;
+    int pollBaseAddressCurrent_ = 1;
+    int pollDeviceCountCurrent_ = 12;
     QShortcut* ctrlTabShortcut_;
-    QTimer* pollTimer = nullptr;
-    app::presentation::controllers::OperationQueueController operationQueue;
+    QTimer* pollTimer_ = nullptr;
+    app::presentation::controllers::OperationQueueController operationQueue_;
     app::orchestration::CalibrationOrchestrator calibrationOrchestrator_;
     app::orchestration::OperationOrchestrator operationOrchestrator_;
     app::orchestration::PollingOrchestrator pollingOrchestrator_;
     app::orchestration::PrimarySettingsOrchestrator primarySettingsOrchestrator_;
-    app::features::ActivationUiFeature activationUiFeature;
-    app::features::AppShutdownFeature appShutdownFeature;
-    app::features::MainWindowBootstrapFeature mainWindowBootstrapFeature;
-    app::features::PollDriverFeature pollDriverFeature;
-    app::features::PortLifecycleFeature portLifecycleFeature;
-    app::presentation::presenters::OperationQueuePresenter operationQueuePresenter;
-    app::presentation::controllers::StatusBarCoordinator statusBarCoordinator;
-    QVector<int> excluded;
-    bool settingsTableOk = false;
-    bool tempCompTableOk = true;
+    app::features::ActivationUiFeature activationUiFeature_;
+    app::features::AppShutdownFeature appShutdownFeature_;
+    app::features::MainWindowBootstrapFeature mainWindowBootstrapFeature_;
+    app::features::PollDriverFeature pollDriverFeature_;
+    app::features::PortLifecycleFeature portLifecycleFeature_;
+    app::presentation::presenters::OperationQueuePresenter operationQueuePresenter_;
+    app::presentation::controllers::StatusBarCoordinator statusBarCoordinator_;
+    QVector<int> excludedRows_;
+    bool isPrimarySettingsTableValid_ = false;
+    bool isTempCompTableValid_ = true;
     bool shouldWriteTempCompAfterPrimary_ = false;
-    QWidget* settingsTabPage;
-    QWidget* workModeTabPage;
-    QWidget* calibrationTabPage;
+    QWidget* settingsTabPage_;
+    QWidget* workModeTabPage_;
+    QWidget* calibrationTabPage_;
     app::orchestration::DeviceSessionManager deviceSessionManager_;
-    app::workflow::WorkflowController workflow;
+    app::workflow::WorkflowController workflow_;
     domain::PrimarySettings pendingPrimarySettings_;
     domain::TempComp pendingTempCompSettings_;
     std::unique_ptr<app::ui::tabs::PrimarySettingsTab> primarySettingsTab_;
@@ -230,9 +230,9 @@ protected:
     void closeEvent(QCloseEvent* event) override;
 
 private:
-    int lastTabIndex = Tabs::settingsTab;
-    bool exclusiveWriteWindowActive = false;
-    int exclusiveWriteWindowTarget = -1;
+    int lastTabIndex_ = Tabs::settingsTab;
+    bool exclusiveWriteWindowActive_ = false;
+    int exclusiveWriteWindowTarget_ = -1;
 };
 } // namespace app::ui
 

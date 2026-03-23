@@ -69,16 +69,16 @@ void ActivationUiFeature::ShowAboutWindow(QWidget* parent) const
     about->show();
 }
 
-void ActivationUiFeature::ShowLicenseWindow(app::core::Activate& activate, QWidget* parent) const
+void ActivationUiFeature::ShowActivationWindow(app::core::Activate& activate, QWidget* parent) const
 {
     if (activate.IsRegistered())
     {
-        auto* license = new app::ui::LicenseWindow(activate, parent);
-        license->show();
+        auto* activationWindow = new app::ui::ActivationWindow(activate, parent);
+        activationWindow->show();
         return;
     }
 
-    auto* entering = new app::ui::EnteringKeyCode(activate, parent);
-    entering->show();
+    auto* activationKeyDialog = new app::ui::ActivationKeyDialog(activate, parent);
+    activationKeyDialog->show();
 }
 } // namespace app::features

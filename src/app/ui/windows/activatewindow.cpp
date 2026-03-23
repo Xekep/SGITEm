@@ -8,7 +8,7 @@
 
 namespace app::ui
 {
-LicenseWindow::LicenseWindow(app::core::Activate& activate, QWidget *parent) :
+ActivationWindow::ActivationWindow(app::core::Activate& activate, QWidget *parent) :
     QMainWindow(parent),
     ui(new Ui::LicenseWindow),
     activate_(activate)
@@ -25,11 +25,11 @@ LicenseWindow::LicenseWindow(app::core::Activate& activate, QWidget *parent) :
                            .arg(VERSION_MICRO)
                            .arg(VERSION_BUILD));
 
-    connect(ui->okayButton, &QPushButton::clicked, this, &LicenseWindow::close);
-    connect(ui->deleteKeyButton, &QPushButton::clicked, this, &LicenseWindow::deleteActivationKey);
+    connect(ui->okayButton, &QPushButton::clicked, this, &ActivationWindow::close);
+    connect(ui->deleteKeyButton, &QPushButton::clicked, this, &ActivationWindow::deleteActivationKey);
     if (auto* mw = qobject_cast<MainWindow*>(parent))
     {
-        connect(this, &LicenseWindow::activationStateChanged, mw, [mw]() {
+        connect(this, &ActivationWindow::activationStateChanged, mw, [mw]() {
             QMetaObject::invokeMethod(mw, "applyRegisteredUiState");
         });
     }
@@ -76,19 +76,18 @@ LicenseWindow::LicenseWindow(app::core::Activate& activate, QWidget *parent) :
     ui->plainTextEdit->setReadOnly(true);
 }
 
-void LicenseWindow::deleteActivationKey()
+void ActivationWindow::deleteActivationKey()
 {
     activate_.DeleteKey();
     close();
     emit activationStateChanged();
 }
 
-LicenseWindow::~LicenseWindow()
+ActivationWindow::~ActivationWindow()
 {
     delete ui;
 }
 } // namespace app::ui
-
 
 
 

@@ -11,13 +11,13 @@ class LicenseWindow;
 
 namespace app::ui
 {
-class LicenseWindow : public QMainWindow
+class ActivationWindow : public QMainWindow
 {
     Q_OBJECT
 
 public:
-    explicit LicenseWindow(app::core::Activate& activate, QWidget *parent = nullptr);
-    ~LicenseWindow();
+    explicit ActivationWindow(app::core::Activate& activate, QWidget *parent = nullptr);
+    ~ActivationWindow();
 
 private slots:
     void deleteActivationKey();
@@ -32,5 +32,4 @@ private:
 } // namespace app::ui
 
 #endif // LICENSEWINDOW_H
-
 

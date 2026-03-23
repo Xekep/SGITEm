@@ -26,7 +26,7 @@ namespace app::orchestration
 class PollingTableOrchestrator
 {
 public:
-    struct CacheRowStateContext
+    struct CacheRowStateArgs
     {
         int absoluteAddr = 0;
         int row = 0;
@@ -37,7 +37,7 @@ public:
         QTableWidget* calibrationTable = nullptr;
     };
 
-    struct RestoreRowsContext
+    struct RestoreRowsArgs
     {
         int activeCount = 0;
         int baseAddr = 0;
@@ -48,7 +48,7 @@ public:
         std::function<void()> redrawAllTables;
     };
 
-    struct RowVisibilityContext
+    struct RowVisibilityArgs
     {
         int activeCount = 0;
         const QVector<int>* excluded = nullptr;
@@ -57,7 +57,7 @@ public:
         app::features::PollingVisualsFeature* visuals = nullptr;
     };
 
-    struct SyncExcludedRowInteractivityContext
+    struct SyncExcludedRowInteractivityArgs
     {
         QTableWidget* calibrationTable = nullptr;
         int activeCount = 0;
@@ -65,7 +65,7 @@ public:
         std::function<void()> onSelectionStateChanged;
     };
 
-    struct RedrawRowsContext
+    struct RedrawRowsArgs
     {
         QTableWidget* table = nullptr;
         int activePollIndex = -1;
@@ -77,29 +77,29 @@ public:
         std::function<void()> onAfterRedraw;
     };
 
-    struct RedrawAllTablesContext
+    struct RedrawAllTablesArgs
     {
-        RedrawRowsContext work;
-        RedrawRowsContext calibration;
+        RedrawRowsArgs work;
+        RedrawRowsArgs calibration;
     };
 
-    struct RedrawTableForTabContext
+    struct RedrawTableForTabArgs
     {
         int tabIndex = 0;
         int workTabIndex = 0;
         int calibrationTabIndex = 0;
-        RedrawRowsContext work;
-        RedrawRowsContext calibration;
+        RedrawRowsArgs work;
+        RedrawRowsArgs calibration;
     };
 
-    void CacheRowState(const CacheRowStateContext& context);
-    void RestoreRowsForCurrentRange(const RestoreRowsContext& context);
-    void ApplyRowVisibility(const RowVisibilityContext& context) const;
-    bool ToggleHideExcludedRows(const RowVisibilityContext& context);
-    void SyncExcludedRowInteractivity(const SyncExcludedRowInteractivityContext& context) const;
-    void RedrawRows(const RedrawRowsContext& context) const;
-    void RedrawAllTables(const RedrawAllTablesContext& context) const;
-    void RedrawTableForTab(const RedrawTableForTabContext& context) const;
+    void CacheRowState(const CacheRowStateArgs& context);
+    void RestoreRowsForCurrentRange(const RestoreRowsArgs& context);
+    void ApplyRowVisibility(const RowVisibilityArgs& context) const;
+    bool ToggleHideExcludedRows(const RowVisibilityArgs& context);
+    void SyncExcludedRowInteractivity(const SyncExcludedRowInteractivityArgs& context) const;
+    void RedrawRows(const RedrawRowsArgs& context) const;
+    void RedrawAllTables(const RedrawAllTablesArgs& context) const;
+    void RedrawTableForTab(const RedrawTableForTabArgs& context) const;
 
 private:
     struct CachedTableRowState

@@ -77,7 +77,7 @@ void PollingTableOrchestrator::ApplyCachedTableRow(QTableWidget* table,
         headerItem->setText((state != nullptr && state->valid) ? state->headerText : defaultHeader);
 }
 
-void PollingTableOrchestrator::CacheRowState(const CacheRowStateContext& context)
+void PollingTableOrchestrator::CacheRowState(const CacheRowStateArgs& context)
 {
     if (context.absoluteAddr < 0 ||
         context.absoluteAddr >= static_cast<int>(pollingRowCache_.size()) ||
@@ -95,7 +95,7 @@ void PollingTableOrchestrator::CacheRowState(const CacheRowStateContext& context
     cache.calibration = CaptureTableRow(context.calibrationTable, context.row);
 }
 
-void PollingTableOrchestrator::RestoreRowsForCurrentRange(const RestoreRowsContext& context)
+void PollingTableOrchestrator::RestoreRowsForCurrentRange(const RestoreRowsArgs& context)
 {
     if (context.visuals == nullptr)
         return;
@@ -146,7 +146,7 @@ void PollingTableOrchestrator::RestoreRowsForCurrentRange(const RestoreRowsConte
         context.redrawAllTables();
 }
 
-void PollingTableOrchestrator::ApplyRowVisibility(const RowVisibilityContext& context) const
+void PollingTableOrchestrator::ApplyRowVisibility(const RowVisibilityArgs& context) const
 {
     if (context.visuals == nullptr)
         return;
@@ -158,7 +158,7 @@ void PollingTableOrchestrator::ApplyRowVisibility(const RowVisibilityContext& co
         context.excluded != nullptr ? *context.excluded : QVector<int>{});
 }
 
-bool PollingTableOrchestrator::ToggleHideExcludedRows(const RowVisibilityContext& context)
+bool PollingTableOrchestrator::ToggleHideExcludedRows(const RowVisibilityArgs& context)
 {
     if (context.visuals == nullptr)
         return false;
@@ -168,7 +168,7 @@ bool PollingTableOrchestrator::ToggleHideExcludedRows(const RowVisibilityContext
     return hidden;
 }
 
-void PollingTableOrchestrator::SyncExcludedRowInteractivity(const SyncExcludedRowInteractivityContext& context) const
+void PollingTableOrchestrator::SyncExcludedRowInteractivity(const SyncExcludedRowInteractivityArgs& context) const
 {
     if (context.calibrationTable == nullptr)
         return;
@@ -209,7 +209,7 @@ void PollingTableOrchestrator::SyncExcludedRowInteractivity(const SyncExcludedRo
         context.onSelectionStateChanged();
 }
 
-void PollingTableOrchestrator::RedrawRows(const RedrawRowsContext& context) const
+void PollingTableOrchestrator::RedrawRows(const RedrawRowsArgs& context) const
 {
     if (context.table == nullptr || context.visuals == nullptr || context.rowStylePresenter == nullptr)
         return;
@@ -237,13 +237,13 @@ void PollingTableOrchestrator::RedrawRows(const RedrawRowsContext& context) cons
         context.onAfterRedraw();
 }
 
-void PollingTableOrchestrator::RedrawAllTables(const RedrawAllTablesContext& context) const
+void PollingTableOrchestrator::RedrawAllTables(const RedrawAllTablesArgs& context) const
 {
     RedrawRows(context.work);
     RedrawRows(context.calibration);
 }
 
-void PollingTableOrchestrator::RedrawTableForTab(const RedrawTableForTabContext& context) const
+void PollingTableOrchestrator::RedrawTableForTab(const RedrawTableForTabArgs& context) const
 {
     if (context.tabIndex == context.workTabIndex)
         RedrawRows(context.work);
