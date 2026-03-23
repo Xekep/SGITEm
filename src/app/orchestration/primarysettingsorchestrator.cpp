@@ -1,9 +1,15 @@
 #include "app/orchestration/primarysettingsorchestrator.h"
 
+#include <QBrush>
 #include <QComboBox>
+#include <QScopedValueRollback>
+#include <QSignalBlocker>
+#include <QTableWidget>
+#include <QTableWidgetItem>
 
 #include "app/core/accesskeys.h"
 #include "app/core/activate.h"
+#include "app/ui/theme.h"
 #include "app/ui/windows/primarysettingstab.h"
 
 namespace app::orchestration
@@ -93,6 +99,163 @@ constexpr double kDefaultTCompCoeff1 = 1.0;
 constexpr double kDefaultTCompCoeff2 = 0.915;
 constexpr double kDefaultTCompCoeff3 = 0.9;
 constexpr double kDefaultTCompCoeff4 = 1.075;
+}
+
+void PrimarySettingsOrchestrator::InitializeTabLayout(app::ui::tabs::PrimarySettingsTab* tab,
+                                                      QObject* eventFilterTarget,
+                                                      const app::ui::tabs::PrimarySettingsTab::Callbacks& callbacks) const
+{
+    if (tab == nullptr)
+        return;
+
+    tab->SetupLayout(eventFilterTarget, callbacks);
+}
+
+void PrimarySettingsOrchestrator::SyncUnifiedFromLegacy(app::core::Activate& activate,
+                                                        app::ui::tabs::PrimarySettingsTab* tab) const
+{
+    if (tab == nullptr)
+        return;
+
+    tab->SyncUnifiedFromLegacy({
+        activate.IsRegistered(),
+        activate.HasAccess(app::core::access_keys::kSerialNumber),
+        activate.HasAccess(app::core::access_keys::kThresholds),
+        activate.HasAccess(app::core::access_keys::kTempThresholds),
+        activate.HasAccess(app::core::access_keys::kTempComp),
+        activate.HasAccess(app::core::access_keys::kDeviceClass),
+        activate.HasAccess(app::core::access_keys::kSensorType)
+    });
+}
+
+void PrimarySettingsOrchestrator::SyncLegacyFromUnified(app::ui::tabs::PrimarySettingsTab* tab, int row) const
+{
+    if (tab != nullptr)
+        tab->SyncLegacyFromUnified(row);
+}
+
+void PrimarySettingsOrchestrator::SyncLegacyForVerification(app::ui::tabs::PrimarySettingsTab* tab) const
+{
+    if (tab != nullptr)
+        tab->SyncLegacyForVerification();
+}
+
+void PrimarySettingsOrchestrator::UpdateReadOverlayGeometry(app::ui::tabs::PrimarySettingsTab* tab) const
+{
+    if (tab != nullptr)
+        tab->UpdateReadOverlayGeometry();
+}
+
+void PrimarySettingsOrchestrator::UpdateReadOverlayText(app::ui::tabs::PrimarySettingsTab* tab) const
+{
+    if (tab != nullptr)
+        tab->UpdateReadOverlayText();
+}
+
+void PrimarySettingsOrchestrator::SetReadInProgress(app::ui::tabs::PrimarySettingsTab* tab, bool active) const
+{
+    if (tab != nullptr)
+        tab->SetReadInProgress(active);
+}
+
+PrimarySettingsOrchestrator::ValidationState
+PrimarySettingsOrchestrator::ValidateSettingsTab(app::core::Activate& activate,
+                                                 app::ui::tabs::PrimarySettingsTab* tab) const
+{
+    ValidationState state;
+    auto* primaryTable = tab == nullptr ? nullptr : tab->Table();
+    if (primaryTable == nullptr)
+        return state;
+
+    QScopedValueRollback<bool> syncGuard(tab->SyncInProgressRef(), true);
+    QSignalBlocker tableBlock(primaryTable);
+
+    SyncLegacyForVerification(tab);
+
+    auto itemAt = [tab](int row) -> QTableWidgetItem* {
+        auto* table = tab == nullptr ? nullptr : tab->Table();
+        return table == nullptr ? nullptr : table->item(row, 1);
+    };
+    auto textAt = [&](int row) -> QString {
+        auto* item = itemAt(row);
+        return item == nullptr ? QString() : item->text().trimmed();
+    };
+    auto setRowColor = [&](int row, const QColor& color) {
+        auto* item = itemAt(row);
+        if (item != nullptr)
+            item->setBackground(QBrush(color));
+    };
+
+    const auto context = MakeValidationContext(
+        activate,
+        tab,
+        ::ui::theme::kNormal,
+        ::ui::theme::kError,
+        textAt,
+        setRowColor);
+
+    const auto result = feature_.Validate(context);
+    state.tempCompTableOk = result.tempCompTableOk;
+    state.settingsTableOk = result.settingsTableOk;
+    return state;
+}
+
+bool PrimarySettingsOrchestrator::ValidateTempCompTab(app::ui::tabs::PrimarySettingsTab* tab) const
+{
+    auto* primaryTable = tab == nullptr ? nullptr : tab->Table();
+    if (primaryTable == nullptr)
+        return false;
+
+    QScopedValueRollback<bool> syncGuard(tab->SyncInProgressRef(), true);
+    QSignalBlocker tableBlock(primaryTable);
+
+    auto itemAt = [tab](int row) -> QTableWidgetItem* {
+        return tab->Table()->item(row, 1);
+    };
+    auto textAt = [&](int row) -> QString {
+        auto* item = itemAt(row);
+        return item == nullptr ? QString() : item->text().trimmed();
+    };
+    auto setRowColor = [&](int row, const QColor& color) {
+        auto* item = itemAt(row);
+        if (item != nullptr)
+            item->setBackground(QBrush(color));
+    };
+
+    app::presentation::settings::SettingsTempCompPresenter::Context context{};
+    context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
+    context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
+    context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
+    context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
+    context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
+    context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
+    context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
+    context.textAtRow = textAt;
+
+    const auto result = feature_.ValidateTempComp(context);
+    setRowColor(kPrimaryRowTCompTemp1, ::ui::theme::kNormal);
+    setRowColor(kPrimaryRowTCompTemp2, ::ui::theme::kNormal);
+    setRowColor(kPrimaryRowTCompTemp3, ::ui::theme::kNormal);
+    setRowColor(kPrimaryRowTCompCoeff1, ::ui::theme::kNormal);
+    setRowColor(kPrimaryRowTCompCoeff2, ::ui::theme::kNormal);
+    setRowColor(kPrimaryRowTCompCoeff3, ::ui::theme::kNormal);
+    setRowColor(kPrimaryRowTCompCoeff4, ::ui::theme::kNormal);
+    for (const int row : result.invalidTempRows)
+        setRowColor(row, ::ui::theme::kError);
+    for (const int row : result.invalidCoeffRows)
+        setRowColor(row, ::ui::theme::kError);
+    return result.tempCompTableOk;
+}
+
+void PrimarySettingsOrchestrator::FinalizeRead(app::core::Activate& activate,
+                                               app::ui::tabs::PrimarySettingsTab* tab,
+                                               const std::function<void()>& refreshWriteAvailability) const
+{
+    app::presentation::settings::PrimarySettingsCoordinator::FinalizeReadContext context;
+    context.syncUnifiedFromLegacy = [this, &activate, tab]() { SyncUnifiedFromLegacy(activate, tab); };
+    context.verifyTempComp = [this, tab]() { ValidateTempCompTab(tab); };
+    context.refreshWriteAvailability = refreshWriteAvailability;
+    coordinator_.FinalizeRead(context);
 }
 
 app::presentation::settings::SettingsReadPresenter::Context

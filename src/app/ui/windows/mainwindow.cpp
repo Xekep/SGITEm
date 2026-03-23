@@ -380,7 +380,7 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     if (primarySettingsTab_ != nullptr)
         primarySettingsTab_->EnsureDefaultSensorSelection();
     applySensorTypeDefaults();
-    validateTempCompTab();
+    isTempCompTableValid_ = primarySettingsOrchestrator_.ValidateTempCompTab(primarySettingsTab_.get());
 }
 
 
@@ -402,9 +402,11 @@ void MainWindow::applyRegisteredUiState()
         []() -> QWidget* { return new QWidget(); },
         [this]() {
             if (primarySettingsTab_ != nullptr)
-                syncPrimarySettingsUnifiedFromLegacy();
+                primarySettingsOrchestrator_.SyncUnifiedFromLegacy(activate_, primarySettingsTab_.get());
         },
-        [this]() { validateTempCompTab(); },
+        [this]() {
+            isTempCompTableValid_ = primarySettingsOrchestrator_.ValidateTempCompTab(primarySettingsTab_.get());
+        },
         [this]() { refreshSettingsTabState(); }
     });
 }
@@ -774,82 +776,19 @@ void MainWindow::setupPrimarySettingsTabLayout()
     if (primarySettingsTab_ == nullptr)
         return;
 
-    buildPrimarySettingsUnifiedTable();
-    syncPrimarySettingsUnifiedFromLegacy();
-}
-
-void MainWindow::buildPrimarySettingsUnifiedTable()
-{
-    if (primarySettingsTab_ == nullptr)
-        return;
-
-    primarySettingsTab_->SetupLayout(
+    primarySettingsOrchestrator_.InitializeTabLayout(
+        primarySettingsTab_.get(),
         this,
         {
             [this]() { refreshSettingsTabState(); },
             [this]() { applySensorTypeDefaults(); },
             [this]() {
-                validateTempCompTab();
+                isTempCompTableValid_ = primarySettingsOrchestrator_.ValidateTempCompTab(primarySettingsTab_.get());
                 refreshSettingsTabState();
             }
         });
-}
 
-void MainWindow::ensurePrimaryReadOverlay()
-{
-    if (primarySettingsTab_ != nullptr)
-        primarySettingsTab_->UpdateReadOverlayGeometry();
-}
-
-void MainWindow::updatePrimaryReadOverlayGeometry()
-{
-    if (primarySettingsTab_ != nullptr)
-        primarySettingsTab_->UpdateReadOverlayGeometry();
-}
-
-void MainWindow::updatePrimaryReadOverlayText()
-{
-    if (primarySettingsTab_ != nullptr)
-        primarySettingsTab_->UpdateReadOverlayText();
-}
-
-void MainWindow::setPrimaryReadInProgress(bool active)
-{
-    if (primarySettingsTab_ != nullptr)
-        primarySettingsTab_->SetReadInProgress(active);
-}
-
-void MainWindow::applyPrimarySensorVisuals()
-{
-    syncPrimarySettingsUnifiedFromLegacy();
-}
-
-void MainWindow::syncPrimarySettingsUnifiedFromLegacy()
-{
-    if (primarySettingsTab_ == nullptr)
-        return;
-
-    primarySettingsTab_->SyncUnifiedFromLegacy({
-        activate_.IsRegistered(),
-        activate_.HasAccess(app::core::access_keys::kSerialNumber),
-        activate_.HasAccess(app::core::access_keys::kThresholds),
-        activate_.HasAccess(app::core::access_keys::kTempThresholds),
-        activate_.HasAccess(app::core::access_keys::kTempComp),
-        activate_.HasAccess(app::core::access_keys::kDeviceClass),
-        activate_.HasAccess(app::core::access_keys::kSensorType)
-    });
-}
-
-void MainWindow::syncPrimarySettingsLegacyFromUnified(int row)
-{
-    if (primarySettingsTab_ != nullptr)
-        primarySettingsTab_->SyncLegacyFromUnified(row);
-}
-
-void MainWindow::syncPrimarySettingsLegacyForVerification()
-{
-    if (primarySettingsTab_ != nullptr)
-        primarySettingsTab_->SyncLegacyForVerification();
+    primarySettingsOrchestrator_.SyncUnifiedFromLegacy(activate_, primarySettingsTab_.get());
 }
 
 void MainWindow::setupCalibrationTabLayout()
@@ -1785,7 +1724,10 @@ void MainWindow::handleSettingsTabWrite(int uiOperationId)
     app::presentation::settings::PrimarySettingsCoordinator::WriteContext context;
     context.feature = &primarySettingsOrchestrator_.Feature();
     context.verifySettings = [this]() {
-        isPrimarySettingsTableValid_ = validatePrimarySettingsTab();
+        const auto state =
+            primarySettingsOrchestrator_.ValidateSettingsTab(activate_, primarySettingsTab_.get());
+        isTempCompTableValid_ = state.tempCompTableOk;
+        isPrimarySettingsTableValid_ = state.settingsTableOk;
         return isPrimarySettingsTableValid_;
     };
     context.textAtRow = [this](int row) { return primarySettingsValueAt(row); };
@@ -1871,7 +1813,9 @@ void MainWindow::showTempCompChartForRow(int row)
 void MainWindow::cancelPrimaryReadRequest()
 {
     primarySettingsOrchestrator_.ReadFlow().Cancel({
-        [this](bool active) { setPrimaryReadInProgress(active); },
+        [this](bool active) {
+            primarySettingsOrchestrator_.SetReadInProgress(primarySettingsTab_.get(), active);
+        },
         [this]() { releaseExclusiveWriteWindow(); }
     });
 }
@@ -1949,26 +1893,26 @@ void MainWindow::startPrimarySettingsRead()
                         app::ui::tabs::PrimarySettingsTab::FeedbackTone::Success);
                 }
             };
-            context.onFinalizeRead = [this]() { finalizePrimarySettingsRead(); };
+            context.onFinalizeRead = [this]() {
+                primarySettingsOrchestrator_.FinalizeRead(
+                    activate_,
+                    primarySettingsTab_.get(),
+                    [this]() { refreshSettingsWriteAvailability(); });
+                primarySettingsOrchestrator_.ReadFlow().Finish({
+                    [this](bool active) {
+                        primarySettingsOrchestrator_.SetReadInProgress(primarySettingsTab_.get(), active);
+                    },
+                    [this]() { releaseExclusiveWriteWindow(); }
+                });
+            };
             return primarySettingsOrchestrator_.Coordinator().HandleRead(context);
         },
         {
-            [this](bool active) { setPrimaryReadInProgress(active); },
+            [this](bool active) {
+                primarySettingsOrchestrator_.SetReadInProgress(primarySettingsTab_.get(), active);
+            },
             [this]() { releaseExclusiveWriteWindow(); }
         }
-    });
-}
-
-void MainWindow::finalizePrimarySettingsRead()
-{
-    app::presentation::settings::PrimarySettingsCoordinator::FinalizeReadContext context;
-    context.syncUnifiedFromLegacy = [this]() { syncPrimarySettingsUnifiedFromLegacy(); };
-    context.verifyTempComp = [this]() { validateTempCompTab(); };
-    context.refreshWriteAvailability = [this]() { refreshSettingsWriteAvailability(); };
-    primarySettingsOrchestrator_.Coordinator().FinalizeRead(context);
-    primarySettingsOrchestrator_.ReadFlow().Finish({
-        [this](bool active) { setPrimaryReadInProgress(active); },
-        [this]() { releaseExclusiveWriteWindow(); }
     });
 }
 
@@ -2103,8 +2047,8 @@ void MainWindow::applySensorTypeDefaults()
         setPrimary(kPrimaryRowTCompCoeff4, QString::number(kDefaultTCompCoeff4, 'f', 3));
     }
 
-    syncPrimarySettingsUnifiedFromLegacy();
-    validateTempCompTab();
+    primarySettingsOrchestrator_.SyncUnifiedFromLegacy(activate_, primarySettingsTab_.get());
+    isTempCompTableValid_ = primarySettingsOrchestrator_.ValidateTempCompTab(primarySettingsTab_.get());
     refreshSettingsTabState();
 }
 
@@ -2125,42 +2069,9 @@ void MainWindow::refreshSettingsWriteAvailability()
 
 bool MainWindow::validatePrimarySettingsTab()
 {
-    auto* primaryTable = primarySettingsTab_ == nullptr ? nullptr : primarySettingsTab_->Table();
-    if (primaryTable == nullptr)
-    {
-        isPrimarySettingsTableValid_ = false;
-        return false;
-    }
-
-    QScopedValueRollback<bool> syncGuard(primarySettingsTab_->SyncInProgressRef(), true);
-    QSignalBlocker tableBlock(primaryTable);
-
-    syncPrimarySettingsLegacyForVerification();
-
-    auto itemAt = [this](int row) -> QTableWidgetItem* {
-        auto* table = primarySettingsTab_ == nullptr ? nullptr : primarySettingsTab_->Table();
-        return table == nullptr ? nullptr : table->item(row, 1);
-    };
-    auto textAt = [&](int row) -> QString {
-        auto* item = itemAt(row);
-        return item == nullptr ? QString() : item->text().trimmed();
-    };
-    auto setRowColor = [&](int row, const QColor& color) {
-        auto* item = itemAt(row);
-        if (item != nullptr)
-            item->setBackground(QBrush(color));
-    };
-    const auto context = primarySettingsOrchestrator_.MakeValidationContext(
-        activate_,
-        primarySettingsTab_.get(),
-        ::ui::theme::kNormal,
-        ::ui::theme::kError,
-        textAt,
-        setRowColor);
-
-    const auto result = primarySettingsOrchestrator_.Feature().Validate(context);
-    isTempCompTableValid_ = result.tempCompTableOk;
-    isPrimarySettingsTableValid_ = result.settingsTableOk;
+    const auto state = primarySettingsOrchestrator_.ValidateSettingsTab(activate_, primarySettingsTab_.get());
+    isTempCompTableValid_ = state.tempCompTableOk;
+    isPrimarySettingsTableValid_ = state.settingsTableOk;
     return isPrimarySettingsTableValid_;
 }
 
@@ -2172,51 +2083,7 @@ void MainWindow::verifyCalibrationTables()
 
 void MainWindow::validateTempCompTab()
 {
-    auto* primaryTable = primarySettingsTab_ == nullptr ? nullptr : primarySettingsTab_->Table();
-    if (primaryTable == nullptr)
-    {
-        isTempCompTableValid_ = false;
-        return;
-    }
-
-    QScopedValueRollback<bool> syncGuard(primarySettingsTab_->SyncInProgressRef(), true);
-    QSignalBlocker tableBlock(primaryTable);
-
-    auto itemAt = [this](int row) -> QTableWidgetItem* {
-        return primarySettingsTab_->Table()->item(row, 1);
-    };
-    auto textAt = [&](int row) -> QString {
-        auto* item = itemAt(row);
-        return item == nullptr ? QString() : item->text().trimmed();
-    };
-    auto setRowColor = [&](int row, const QColor& color) {
-        auto* item = itemAt(row);
-        if (item != nullptr)
-            item->setBackground(QBrush(color));
-    };
-    app::presentation::settings::SettingsTempCompPresenter::Context context{};
-    context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
-    context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
-    context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
-    context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
-    context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
-    context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
-    context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
-    context.textAtRow = textAt;
-
-    const auto result = primarySettingsOrchestrator_.Feature().ValidateTempComp(context);
-    setRowColor(kPrimaryRowTCompTemp1, ::ui::theme::kNormal);
-    setRowColor(kPrimaryRowTCompTemp2, ::ui::theme::kNormal);
-    setRowColor(kPrimaryRowTCompTemp3, ::ui::theme::kNormal);
-    setRowColor(kPrimaryRowTCompCoeff1, ::ui::theme::kNormal);
-    setRowColor(kPrimaryRowTCompCoeff2, ::ui::theme::kNormal);
-    setRowColor(kPrimaryRowTCompCoeff3, ::ui::theme::kNormal);
-    setRowColor(kPrimaryRowTCompCoeff4, ::ui::theme::kNormal);
-    for (const int row : result.invalidTempRows)
-        setRowColor(row, ::ui::theme::kError);
-    for (const int row : result.invalidCoeffRows)
-        setRowColor(row, ::ui::theme::kError);
-    isTempCompTableValid_ = result.tempCompTableOk;
+    isTempCompTableValid_ = primarySettingsOrchestrator_.ValidateTempCompTab(primarySettingsTab_.get());
 }
 
 template <typename T>

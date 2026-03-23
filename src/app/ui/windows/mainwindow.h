@@ -126,7 +126,6 @@ private:
     void handleSettingsTabWrite(int uiOperationId);
     void handleCalibrationTabWrite(int uiOperationId);
     QString primarySettingsValueAt(int row) const;
-    void finalizePrimarySettingsRead();
     void refreshSettingsWriteAvailability();
     void startResetDeviceOperation(int baseAddr);
     void refreshCalibrationSelection();
@@ -146,15 +145,6 @@ private:
     void setupWorkModeTabLayout();
     void setupCalibrationTabLayout();
     void applyTableTypography();
-    void buildPrimarySettingsUnifiedTable();
-    void applyPrimarySensorVisuals();
-    void syncPrimarySettingsUnifiedFromLegacy();
-    void syncPrimarySettingsLegacyFromUnified(int row);
-    void syncPrimarySettingsLegacyForVerification();
-    void ensurePrimaryReadOverlay();
-    void updatePrimaryReadOverlayGeometry();
-    void updatePrimaryReadOverlayText();
-    void setPrimaryReadInProgress(bool active);
     void syncExcludedRowInteractivity();
     void setPollingRowExcluded(int row, bool exclude);
     bool hasAnyConnectedPolledDevice();

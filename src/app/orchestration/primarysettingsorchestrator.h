@@ -9,26 +9,47 @@
 #include "app/features/primarysettings/primarysettingsreadflowfeature.h"
 #include "app/presentation/controllers/primarysettingscoordinator.h"
 #include "app/presentation/presenters/settings/settingspresenter.h"
+#include "app/ui/windows/primarysettingstab.h"
 
 namespace app::core
 {
 class Activate;
 }
 
-namespace app::ui::tabs
-{
-class PrimarySettingsTab;
-}
+class QObject;
 
 namespace app::orchestration
 {
 class PrimarySettingsOrchestrator
 {
 public:
+    struct ValidationState
+    {
+        bool settingsTableOk = false;
+        bool tempCompTableOk = true;
+    };
+
     app::features::primarysettings::PrimarySettingsFeature& Feature() { return feature_; }
     app::features::primarysettings::PrimarySettingsReadFlowFeature& ReadFlow() { return readFlow_; }
     app::presentation::settings::PrimarySettingsCoordinator& Coordinator() { return coordinator_; }
     app::presentation::settings::SettingsPresenter& Presenter() { return settingsPresenter_; }
+
+    void InitializeTabLayout(app::ui::tabs::PrimarySettingsTab* tab,
+                             QObject* eventFilterTarget,
+                             const app::ui::tabs::PrimarySettingsTab::Callbacks& callbacks) const;
+    void SyncUnifiedFromLegacy(app::core::Activate& activate,
+                               app::ui::tabs::PrimarySettingsTab* tab) const;
+    void SyncLegacyFromUnified(app::ui::tabs::PrimarySettingsTab* tab, int row) const;
+    void SyncLegacyForVerification(app::ui::tabs::PrimarySettingsTab* tab) const;
+    void UpdateReadOverlayGeometry(app::ui::tabs::PrimarySettingsTab* tab) const;
+    void UpdateReadOverlayText(app::ui::tabs::PrimarySettingsTab* tab) const;
+    void SetReadInProgress(app::ui::tabs::PrimarySettingsTab* tab, bool active) const;
+    ValidationState ValidateSettingsTab(app::core::Activate& activate,
+                                        app::ui::tabs::PrimarySettingsTab* tab) const;
+    bool ValidateTempCompTab(app::ui::tabs::PrimarySettingsTab* tab) const;
+    void FinalizeRead(app::core::Activate& activate,
+                      app::ui::tabs::PrimarySettingsTab* tab,
+                      const std::function<void()>& refreshWriteAvailability) const;
 
     app::presentation::settings::SettingsReadPresenter::Context MakeReadContext(
         const app::ui::tabs::PrimarySettingsTab* tab,
