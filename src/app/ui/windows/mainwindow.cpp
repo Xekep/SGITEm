@@ -2,8 +2,6 @@
 #include "app/core/accesskeys.h"
 #include "app/core/activate.h"
 #include "app/core/settings.h"
-#include "app/orchestration/pollingresponseorchestrator.h"
-#include "app/orchestration/pollingtableorchestrator.h"
 #include "app/ui/theme.h"
 #include "app/ui/systeminfo/systeminfowindow.h"
 #include "app/ui/windowchrome.h"
@@ -251,13 +249,6 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     primarySettingsTab_ = std::make_unique<app::ui::tabs::PrimarySettingsTab>(ui_);
     calibrationTab_ = std::make_unique<app::ui::tabs::CalibrationTab>(ui_);
     workModeTab_ = std::make_unique<app::ui::tabs::WorkModeTab>(ui_);
-    pollingResponseOrchestrator_ = std::make_unique<app::orchestration::PollingResponseOrchestrator>(
-        pollingOrchestrator_.ViewPresenter(),
-        pollingOrchestrator_.Tabs(),
-        pollingOrchestrator_.Visuals(),
-        pollingOrchestrator_.Signals(),
-        pollingOrchestrator_.Status());
-    pollingTableOrchestrator_ = std::make_unique<app::orchestration::PollingTableOrchestrator>();
     lastTabIndex_ = ui_->tabWidget->currentIndex();
     windowchrome::applyNoMaximizeButtons(this, true);
 
@@ -677,7 +668,7 @@ int MainWindow::activePollDeviceCount() const
 
 void MainWindow::cachePollingRowState(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol)
 {
-    pollingTableOrchestrator_->CacheRowState({
+    pollingOrchestrator_.CacheRowState({
         absoluteAddr,
         row,
         activePollDeviceCount(),
@@ -690,7 +681,7 @@ void MainWindow::cachePollingRowState(int absoluteAddr, int row, bool noReply, b
 
 void MainWindow::restorePollingRowsForCurrentRange()
 {
-    pollingTableOrchestrator_->RestoreRowsForCurrentRange({
+    pollingOrchestrator_.RestoreRowsForCurrentRange({
         activePollDeviceCount(),
         pollBaseAddressCurrent_,
         &excludedRows_,
@@ -703,7 +694,7 @@ void MainWindow::restorePollingRowsForCurrentRange()
 
 void MainWindow::applyPollingRowVisibility()
 {
-    pollingTableOrchestrator_->ApplyRowVisibility({
+    pollingOrchestrator_.ApplyRowVisibility({
         activePollDeviceCount(),
         &excludedRows_,
         ui_->workModeTableWidget,
@@ -714,7 +705,7 @@ void MainWindow::applyPollingRowVisibility()
 
 void MainWindow::toggleHideExcludedRowsInTables()
 {
-    const bool hidden = pollingTableOrchestrator_->ToggleHideExcludedRows({
+    const bool hidden = pollingOrchestrator_.ToggleHideExcludedRows({
         activePollDeviceCount(),
         &excludedRows_,
         ui_->workModeTableWidget,
@@ -937,7 +928,7 @@ void MainWindow::applyTableTypography()
 
 void MainWindow::syncExcludedRowInteractivity()
 {
-    pollingTableOrchestrator_->SyncExcludedRowInteractivity({
+    pollingOrchestrator_.SyncExcludedRowInteractivity({
         ui_->calibrationTableWidget,
         activePollDeviceCount(),
         &excludedRows_,
@@ -1357,7 +1348,7 @@ void MainWindow::startResetAllDevicesOperation()
 
 void MainWindow::redrawPollingTableForTab(int tabIndex)
 {
-    pollingTableOrchestrator_->RedrawTableForTab({
+    pollingOrchestrator_.RedrawTableForTab({
         tabIndex,
         Tabs::workModeTab,
         Tabs::calibrationTab,
@@ -1402,7 +1393,7 @@ void MainWindow::redrawPollingTableForTab(int tabIndex)
 
 void MainWindow::redrawPollingRows(QTableWidget* table)
 {
-    pollingTableOrchestrator_->RedrawRows({
+    pollingOrchestrator_.RedrawRows({
         table,
         workflow_.pollIndex,
         &excludedRows_,
@@ -1426,7 +1417,7 @@ void MainWindow::redrawPollingRows(QTableWidget* table)
 
 void MainWindow::redrawAllPollingTables()
 {
-    pollingTableOrchestrator_->RedrawAllTables({
+    pollingOrchestrator_.RedrawAllTables({
         {
             ui_->workModeTableWidget,
             workflow_.pollIndex,
@@ -2483,7 +2474,7 @@ void MainWindow::timerOverflow()
                                 (index >= 0 && index < deviceSessionManager_.SessionCount())
                                     ? deviceSessionManager_.SessionAt(index).ProtocolName()
                                     : QStringLiteral("UNKNOWN");
-                            pollingResponseOrchestrator_->HandleSuccess({
+                            pollingOrchestrator_.HandleSuccess({
                                 tabIndex,
                                 Tabs::workModeTab,
                                 Tabs::calibrationTab,
@@ -2509,7 +2500,7 @@ void MainWindow::timerOverflow()
                             });
                         },
                         [this, addr, table](int index) {
-                            pollingResponseOrchestrator_->HandleNoReply({
+                            pollingOrchestrator_.HandleNoReply({
                                 addr,
                                 index,
                                 activePollDeviceCount(),
@@ -2524,7 +2515,7 @@ void MainWindow::timerOverflow()
                             });
                         },
                         [this, addr, table](int index) {
-                            pollingResponseOrchestrator_->HandleNoReply({
+                            pollingOrchestrator_.HandleNoReply({
                                 addr,
                                 index,
                                 activePollDeviceCount(),
@@ -2539,7 +2530,7 @@ void MainWindow::timerOverflow()
                             });
                         },
                         [this, tabIndex](int) {
-                            pollingResponseOrchestrator_->HandleAfterResponse({
+                            pollingOrchestrator_.HandleAfterResponse({
                                 tabIndex == Tabs::calibrationTab,
                                 [this]() { refreshCalibrationSelection(); }
                             });

@@ -5,6 +5,8 @@
 #include "app/features/pollingstatusfeature.h"
 #include "app/features/pollingtabsfeature.h"
 #include "app/features/pollingvisualsfeature.h"
+#include "app/orchestration/pollingresponseorchestrator.h"
+#include "app/orchestration/pollingtableorchestrator.h"
 #include "app/presentation/controllers/headerdragselectioncontroller.h"
 #include "app/presentation/controllers/tabflowcoordinator.h"
 #include "app/presentation/controllers/polling/pollcadencecontroller.h"
@@ -19,6 +21,26 @@ namespace app::orchestration
 class PollingOrchestrator
 {
 public:
+    using ResponseSuccessArgs = PollingResponseOrchestrator::SuccessArgs;
+    using ResponseNoReplyArgs = PollingResponseOrchestrator::NoReplyArgs;
+    using ResponseAfterArgs = PollingResponseOrchestrator::AfterResponseArgs;
+    using CacheRowStateArgs = PollingTableOrchestrator::CacheRowStateArgs;
+    using RestoreRowsArgs = PollingTableOrchestrator::RestoreRowsArgs;
+    using RowVisibilityArgs = PollingTableOrchestrator::RowVisibilityArgs;
+    using SyncExcludedRowInteractivityArgs = PollingTableOrchestrator::SyncExcludedRowInteractivityArgs;
+    using RedrawRowsArgs = PollingTableOrchestrator::RedrawRowsArgs;
+    using RedrawAllTablesArgs = PollingTableOrchestrator::RedrawAllTablesArgs;
+    using RedrawTableForTabArgs = PollingTableOrchestrator::RedrawTableForTabArgs;
+
+    PollingOrchestrator()
+        : pollingResponseOrchestrator_(pollViewPresenter_,
+                                       pollingTabsFeature_,
+                                       pollingVisualsFeature_,
+                                       pollingSignalFeature_,
+                                       pollingStatusFeature_)
+    {
+    }
+
     void Initialize(int activeDeviceCount)
     {
         pollingVisualsFeature_.Initialize(activeDeviceCount);
@@ -39,6 +61,25 @@ public:
     app::presentation::polling::PollRowStylePresenter& RowStylePresenter() { return pollRowStylePresenter_; }
     app::presentation::polling::PollHeaderPresenter& HeaderPresenter() { return pollHeaderPresenter_; }
 
+    void HandleSuccess(const ResponseSuccessArgs& args) { pollingResponseOrchestrator_.HandleSuccess(args); }
+    void HandleNoReply(const ResponseNoReplyArgs& args) { pollingResponseOrchestrator_.HandleNoReply(args); }
+    void HandleAfterResponse(const ResponseAfterArgs& args) { pollingResponseOrchestrator_.HandleAfterResponse(args); }
+
+    void CacheRowState(const CacheRowStateArgs& args) { pollingTableOrchestrator_.CacheRowState(args); }
+    void RestoreRowsForCurrentRange(const RestoreRowsArgs& args) { pollingTableOrchestrator_.RestoreRowsForCurrentRange(args); }
+    void ApplyRowVisibility(const RowVisibilityArgs& args) const { pollingTableOrchestrator_.ApplyRowVisibility(args); }
+    bool ToggleHideExcludedRows(const RowVisibilityArgs& args) { return pollingTableOrchestrator_.ToggleHideExcludedRows(args); }
+    void SyncExcludedRowInteractivity(const SyncExcludedRowInteractivityArgs& args) const
+    {
+        pollingTableOrchestrator_.SyncExcludedRowInteractivity(args);
+    }
+    void RedrawRows(const RedrawRowsArgs& args) const { pollingTableOrchestrator_.RedrawRows(args); }
+    void RedrawAllTables(const RedrawAllTablesArgs& args) const { pollingTableOrchestrator_.RedrawAllTables(args); }
+    void RedrawTableForTab(const RedrawTableForTabArgs& args) const
+    {
+        pollingTableOrchestrator_.RedrawTableForTab(args);
+    }
+
 private:
     app::presentation::polling::PollCadenceController pollCadenceController_;
     app::presentation::polling::PollEngineController pollEngineController_;
@@ -52,6 +93,8 @@ private:
     app::presentation::polling::PollViewPresenter pollViewPresenter_;
     app::presentation::polling::PollRowStylePresenter pollRowStylePresenter_;
     app::presentation::polling::PollHeaderPresenter pollHeaderPresenter_;
+    PollingResponseOrchestrator pollingResponseOrchestrator_;
+    PollingTableOrchestrator pollingTableOrchestrator_;
 };
 } // namespace app::orchestration
 

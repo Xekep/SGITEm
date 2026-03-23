@@ -56,12 +56,6 @@ class Settings;
 class Activate;
 }
 
-namespace app::orchestration
-{
-class PollingResponseOrchestrator;
-class PollingTableOrchestrator;
-}
-
 namespace app::ui::tabs
 {
 class PrimarySettingsTab;
@@ -115,8 +109,6 @@ private:
     std::unique_ptr<app::ui::tabs::PrimarySettingsTab> primarySettingsTab_;
     std::unique_ptr<app::ui::tabs::CalibrationTab> calibrationTab_;
     std::unique_ptr<app::ui::tabs::WorkModeTab> workModeTab_;
-    std::unique_ptr<app::orchestration::PollingResponseOrchestrator> pollingResponseOrchestrator_;
-    std::unique_ptr<app::orchestration::PollingTableOrchestrator> pollingTableOrchestrator_;
     void loadAppSettings();
     template<typename T>
     std::unique_ptr<std::vector<TableItem<T>>> getTableItems(QTableWidget* table, int row = 0);
