@@ -2,6 +2,7 @@
 #include "app/core/accesskeys.h"
 #include "app/core/activate.h"
 #include "app/core/settings.h"
+#include "app/orchestration/pollingresponseorchestrator.h"
 #include "app/orchestration/pollingtableorchestrator.h"
 #include "app/ui/theme.h"
 #include "app/ui/systeminfo/systeminfowindow.h"
@@ -250,6 +251,12 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     primarySettingsTab_ = std::make_unique<app::ui::tabs::PrimarySettingsTab>(ui);
     calibrationTab_ = std::make_unique<app::ui::tabs::CalibrationTab>(ui);
     workModeTab_ = std::make_unique<app::ui::tabs::WorkModeTab>(ui);
+    pollingResponseOrchestrator_ = std::make_unique<app::orchestration::PollingResponseOrchestrator>(
+        pollingOrchestrator_.ViewPresenter(),
+        pollingOrchestrator_.Tabs(),
+        pollingOrchestrator_.Visuals(),
+        pollingOrchestrator_.Signals(),
+        pollingOrchestrator_.Status());
     pollingTableOrchestrator_ = std::make_unique<app::orchestration::PollingTableOrchestrator>();
     lastTabIndex = ui->tabWidget->currentIndex();
     windowchrome::applyNoMaximizeButtons(this, true);
@@ -1313,57 +1320,6 @@ void MainWindow::handleResetDeviceMode(int baseAddr)
     operationOrchestrator_.ResetPresenter().TickResetDevice(context);
 }
 
-void MainWindow::handlePollingDataSuccess(int tabIndex,
-                                          int baseAddr,
-                                          QTableWidget* table,
-                                          int index,
-                                          const protocol::model::SgitemData& data,
-                                          const device::DeviceCapabilities& caps,
-                                          bool deprecatedProtocol)
-{
-    const int absoluteAddr = baseAddr + index;
-    pollingOrchestrator_.Visuals().ClearRowStale(index);
-    pollingOrchestrator_.Visuals().ClearPreservedRow(index);
-    pollingOrchestrator_.Signals().MarkSuccess(absoluteAddr);
-    pollingOrchestrator_.Signals().RecordSuccess(absoluteAddr);
-    app::presentation::polling::PollViewPresenter::SuccessContext context{
-        tabIndex == Tabs::workModeTab,
-        tabIndex == Tabs::calibrationTab,
-        activate.HasAccess(app::core::access_keys::kTempComp),
-        tempCompTableOk,
-        deprecatedProtocol,
-        baseAddr,
-        index,
-        table,
-        ui->workModeTableWidget,
-        ui->calibrationTableWidget,
-        data,
-        caps,
-        [this](int row, bool noReply) { pollingOrchestrator_.Visuals().SetNoReply(row, noReply); },
-        [this](int absoluteAddr, const protocol::model::SgitemData& rowData, const device::DeviceCapabilities& rowCaps) {
-            const int baseAddr = pollBaseAddressCurrent;
-            const int rowIndex = absoluteAddr - baseAddr;
-            const QString protocolName =
-                (rowIndex >= 0 && rowIndex < deviceSessionManager_.SessionCount())
-                    ? deviceSessionManager_.SessionAt(rowIndex).ProtocolName()
-                    : QStringLiteral("UNKNOWN");
-            app::features::PollingTabsFeature::AppendTrendSampleContext appendContext{};
-            appendContext.parent = this;
-            appendContext.portOpen = deviceSessionManager_.IsPortOpen();
-            appendContext.absoluteAddr = absoluteAddr;
-            appendContext.protocolName = protocolName;
-            appendContext.data = &rowData;
-            appendContext.capabilities = rowCaps;
-            pollingOrchestrator_.Tabs().AppendTrendSample(appendContext);
-        },
-        [this]() { pollingOrchestrator_.Status().SetResponseOk(); }
-    };
-    pollingOrchestrator_.ViewPresenter().ApplySuccess(context);
-    cachePollingRowState(absoluteAddr, index, false, deprecatedProtocol);
-    pollingOrchestrator_.Signals().UpdateCellsForRow(index, absoluteAddr, activePollDeviceCount(), excluded);
-    pollingOrchestrator_.Status().SetPollingExchangeResult(statusBarCoordinator, absoluteAddr, true);
-}
-
 void MainWindow::handleResetAllDevicesMode()
 {
     const int operationId = operationOrchestrator_.AllocateOperationId();
@@ -1397,40 +1353,6 @@ void MainWindow::handleResetAllDevicesMode()
     pollDriverFeature.BeginBroadcastReset(
         pollTimerWasActive,
         QDateTime::currentMSecsSinceEpoch() + 1500);
-}
-
-void MainWindow::handlePollingNoReply(int baseAddr, QTableWidget* table, int index)
-{
-    const int absoluteAddr = baseAddr + index;
-    pollingOrchestrator_.Visuals().ClearRowStale(index);
-    pollingOrchestrator_.Visuals().ClearPreservedRow(index);
-    pollingOrchestrator_.Signals().MarkNoReply(absoluteAddr);
-    pollingOrchestrator_.Signals().RecordError(absoluteAddr);
-    app::presentation::polling::PollViewPresenter::NoReplyContext context{
-        baseAddr,
-        index,
-        table,
-        ui->workModeTableWidget,
-        ui->calibrationTableWidget,
-        [this](int row, bool noReply) { pollingOrchestrator_.Visuals().SetNoReply(row, noReply); },
-        [this](int absoluteAddr) { pollingOrchestrator_.Tabs().ClearSystemInfoWindow(absoluteAddr); },
-        [this]() { pollingOrchestrator_.Status().SetResponseNoReply(); }
-    };
-    pollingOrchestrator_.ViewPresenter().ApplyNoReply(context);
-    cachePollingRowState(absoluteAddr, index, true, false);
-    pollingOrchestrator_.Signals().UpdateCellsForRow(index, absoluteAddr, activePollDeviceCount(), excluded);
-    pollingOrchestrator_.Status().SetPollingExchangeResult(statusBarCoordinator, absoluteAddr, false);
-}
-
-void MainWindow::handlePollingAfterResponse(int tabIndex, int index)
-{
-    Q_UNUSED(index);
-    app::presentation::polling::PollViewPresenter::AfterResponseContext context{
-        tabIndex == Tabs::calibrationTab,
-        [this]() { refreshCalibrationSelection(); },
-        [this]() {}
-    };
-    pollingOrchestrator_.ViewPresenter().ApplyAfterResponse(context);
 }
 
 void MainWindow::redrawPollingTableForTab(int tabIndex)
@@ -2557,11 +2479,71 @@ void MainWindow::timerOverflow()
                                                       const protocol::model::SgitemData& data,
                                                       const device::DeviceCapabilities& caps,
                                                       bool deprecated) {
-                            handlePollingDataSuccess(tabIndex, addr, table, index, data, caps, deprecated);
+                            const QString protocolName =
+                                (index >= 0 && index < deviceSessionManager_.SessionCount())
+                                    ? deviceSessionManager_.SessionAt(index).ProtocolName()
+                                    : QStringLiteral("UNKNOWN");
+                            pollingResponseOrchestrator_->HandleSuccess({
+                                tabIndex,
+                                Tabs::workModeTab,
+                                Tabs::calibrationTab,
+                                addr,
+                                index,
+                                activePollDeviceCount(),
+                                activate.HasAccess(app::core::access_keys::kTempComp),
+                                tempCompTableOk,
+                                deprecated,
+                                deviceSessionManager_.IsPortOpen(),
+                                this,
+                                table,
+                                ui->workModeTableWidget,
+                                ui->calibrationTableWidget,
+                                protocolName,
+                                data,
+                                caps,
+                                &excluded,
+                                &statusBarCoordinator,
+                                [this](int targetAbsoluteAddr, int row, bool noReply, bool deprecatedProtocol) {
+                                    cachePollingRowState(targetAbsoluteAddr, row, noReply, deprecatedProtocol);
+                                }
+                            });
                         },
-                        [this, addr, table](int index) { handlePollingNoReply(addr, table, index); },
-                        [this, addr, table](int index) { handlePollingNoReply(addr, table, index); },
-                        [this, tabIndex](int index) { handlePollingAfterResponse(tabIndex, index); }
+                        [this, addr, table](int index) {
+                            pollingResponseOrchestrator_->HandleNoReply({
+                                addr,
+                                index,
+                                activePollDeviceCount(),
+                                table,
+                                ui->workModeTableWidget,
+                                ui->calibrationTableWidget,
+                                &excluded,
+                                &statusBarCoordinator,
+                                [this](int targetAbsoluteAddr, int row, bool noReply, bool deprecatedProtocol) {
+                                    cachePollingRowState(targetAbsoluteAddr, row, noReply, deprecatedProtocol);
+                                }
+                            });
+                        },
+                        [this, addr, table](int index) {
+                            pollingResponseOrchestrator_->HandleNoReply({
+                                addr,
+                                index,
+                                activePollDeviceCount(),
+                                table,
+                                ui->workModeTableWidget,
+                                ui->calibrationTableWidget,
+                                &excluded,
+                                &statusBarCoordinator,
+                                [this](int targetAbsoluteAddr, int row, bool noReply, bool deprecatedProtocol) {
+                                    cachePollingRowState(targetAbsoluteAddr, row, noReply, deprecatedProtocol);
+                                }
+                            });
+                        },
+                        [this, tabIndex](int) {
+                            pollingResponseOrchestrator_->HandleAfterResponse({
+                                tabIndex == Tabs::calibrationTab,
+                                [this]() { refreshCalibrationSelection(); }
+                            });
+                        }
                     };
                     pollingOrchestrator_.Presenter().Tick(context);
                 },

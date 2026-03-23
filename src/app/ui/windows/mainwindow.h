@@ -58,6 +58,7 @@ class Activate;
 
 namespace app::orchestration
 {
+class PollingResponseOrchestrator;
 class PollingTableOrchestrator;
 }
 
@@ -114,6 +115,7 @@ private:
     std::unique_ptr<app::ui::tabs::PrimarySettingsTab> primarySettingsTab_;
     std::unique_ptr<app::ui::tabs::CalibrationTab> calibrationTab_;
     std::unique_ptr<app::ui::tabs::WorkModeTab> workModeTab_;
+    std::unique_ptr<app::orchestration::PollingResponseOrchestrator> pollingResponseOrchestrator_;
     std::unique_ptr<app::orchestration::PollingTableOrchestrator> pollingTableOrchestrator_;
     void readSettingsFile();
     template<typename T>
@@ -137,15 +139,6 @@ private:
     void handleResetDeviceMode(int baseAddr);
     void refreshCalibrationSelection();
     void verifyCalibrationTables();
-    void handlePollingDataSuccess(int tabIndex,
-                                  int baseAddr,
-                                  QTableWidget* table,
-                                  int index,
-                                  const protocol::model::SgitemData& data,
-                                  const device::DeviceCapabilities& caps,
-                                  bool deprecatedProtocol);
-    void handlePollingNoReply(int baseAddr, QTableWidget* table, int index);
-    void handlePollingAfterResponse(int tabIndex, int index);
     void cachePollingRowState(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol);
     void restorePollingRowsForCurrentRange();
     void handleRangeOperationMode(int addr);

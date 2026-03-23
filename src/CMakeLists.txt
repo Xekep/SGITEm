@@ -166,6 +166,7 @@ set(SGITEM_APP_SOURCES
     app/orchestration/devicesessionmanager.cpp
     app/orchestration/operationorchestrator.cpp
     app/orchestration/primarysettingsorchestrator.cpp
+    app/orchestration/pollingresponseorchestrator.cpp
     app/orchestration/pollingtableorchestrator.cpp
     app/ui/windows/primarysettingstab.cpp
     app/features/pollingtabsfeature.cpp
@@ -246,6 +247,7 @@ set(SGITEM_APP_HEADERS
     app/orchestration/devicesessionmanager.h
     app/orchestration/operationorchestrator.h
     app/orchestration/primarysettingsorchestrator.h
+    app/orchestration/pollingresponseorchestrator.h
     app/orchestration/pollingtableorchestrator.h
     app/core/ledindicator.h
     app/orchestration/pollingorchestrator.h
