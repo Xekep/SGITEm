@@ -6,9 +6,9 @@
 
 class QTimer;
 
-namespace device
+namespace app::orchestration
 {
-class DeviceBackend;
+class DeviceSessionManager;
 }
 
 namespace app::presentation::controllers
@@ -33,7 +33,7 @@ public:
         app::features::PollingStatusFeature* pollingStatusFeature = nullptr;
         app::presentation::controllers::OperationQueueController* operationQueue = nullptr;
         app::features::devicewindows::DeviceWindowsFeature* deviceWindowsFeature = nullptr;
-        device::DeviceBackend* deviceBackend = nullptr;
+        app::orchestration::DeviceSessionManager* deviceSessionManager = nullptr;
     };
 
     void Shutdown(const Context& context) const;

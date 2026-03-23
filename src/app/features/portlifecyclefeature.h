@@ -2,19 +2,15 @@
 #define APP_FEATURES_PORTLIFECYCLEFEATURE_H
 
 #include <functional>
-#include <memory>
-#include <vector>
-
 #include <QString>
 
 class QAction;
 class QTabWidget;
 class QWidget;
 
-namespace device
+namespace app::orchestration
 {
-class DeviceBackend;
-class IDeviceSession;
+class DeviceSessionManager;
 }
 
 namespace app::presentation::controllers
@@ -63,8 +59,7 @@ public:
         QWidget* workToolbarContainer = nullptr;
         QWidget* calibrationToolbarContainer = nullptr;
 
-        device::DeviceBackend* deviceBackend = nullptr;
-        std::vector<std::unique_ptr<device::IDeviceSession>>* sessions = nullptr;
+        app::orchestration::DeviceSessionManager* deviceSessionManager = nullptr;
         app::presentation::controllers::OperationQueueController* operationQueue = nullptr;
         app::workflow::WorkflowController* workflow = nullptr;
         app::presentation::polling::PollCadenceController* pollCadenceController = nullptr;

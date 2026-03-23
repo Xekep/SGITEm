@@ -2,10 +2,10 @@
 
 #include <QTimer>
 
+#include "app/orchestration/devicesessionmanager.h"
 #include "app/features/devicewindows/devicewindowsfeature.h"
 #include "app/features/pollingstatusfeature.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
-#include "device/devicebackend.h"
 namespace app::features
 {
 void AppShutdownFeature::Shutdown(const Context& context) const
@@ -22,7 +22,7 @@ void AppShutdownFeature::Shutdown(const Context& context) const
     if (context.deviceWindowsFeature != nullptr)
         context.deviceWindowsFeature->CloseAll();
 
-    if (context.deviceBackend != nullptr)
-        context.deviceBackend->Shutdown();
+    if (context.deviceSessionManager != nullptr)
+        context.deviceSessionManager->Shutdown();
 }
 } // namespace app::features

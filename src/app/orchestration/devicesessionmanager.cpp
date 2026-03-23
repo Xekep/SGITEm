@@ -1,0 +1,162 @@
+#include "app/orchestration/devicesessionmanager.h"
+
+#include <algorithm>
+#include <stdexcept>
+
+#include "device/devicebackend.h"
+#include "device/threadeddevicesession.h"
+
+namespace app::orchestration
+{
+struct DeviceSessionManager::Impl
+{
+    std::unique_ptr<device::DeviceBackend> backend;
+    std::vector<std::unique_ptr<device::IDeviceSession>> sessions;
+};
+
+DeviceSessionManager::DeviceSessionManager() : impl_(std::make_unique<Impl>())
+{
+}
+
+DeviceSessionManager::~DeviceSessionManager() = default;
+
+void DeviceSessionManager::Initialize(int sessionCount)
+{
+    impl_->backend = std::make_unique<device::DeviceBackend>();
+    impl_->sessions.clear();
+    impl_->sessions.reserve(std::max(0, sessionCount));
+    for (int i = 0; i < sessionCount; ++i)
+        impl_->sessions.push_back(std::make_unique<device::ThreadedDeviceSession>(*impl_->backend, i));
+}
+
+bool DeviceSessionManager::OpenPort(const QString& portName, uint baudRate)
+{
+    return impl_->backend != nullptr && impl_->backend->OpenPort(portName, baudRate);
+}
+
+void DeviceSessionManager::ClosePort()
+{
+    if (impl_->backend != nullptr)
+        impl_->backend->ClosePort();
+}
+
+void DeviceSessionManager::Shutdown()
+{
+    if (impl_->backend != nullptr)
+        impl_->backend->Shutdown();
+}
+
+device::DeviceBackend* DeviceSessionManager::Backend()
+{
+    return impl_->backend.get();
+}
+
+const device::DeviceBackend* DeviceSessionManager::Backend() const
+{
+    return impl_->backend.get();
+}
+
+std::vector<std::unique_ptr<device::IDeviceSession>>* DeviceSessionManager::Sessions()
+{
+    return &impl_->sessions;
+}
+
+const std::vector<std::unique_ptr<device::IDeviceSession>>* DeviceSessionManager::Sessions() const
+{
+    return &impl_->sessions;
+}
+
+int DeviceSessionManager::SessionCount() const
+{
+    return static_cast<int>(impl_->sessions.size());
+}
+
+device::IDeviceSession& DeviceSessionManager::SessionAt(int index)
+{
+    return *impl_->sessions.at(index);
+}
+
+const device::IDeviceSession& DeviceSessionManager::SessionAt(int index) const
+{
+    return *impl_->sessions.at(index);
+}
+
+bool DeviceSessionManager::IsPortOpen() const
+{
+    return impl_->backend != nullptr && impl_->backend->IsPortOpen();
+}
+
+bool DeviceSessionManager::IsTransportIdle() const
+{
+    return impl_->backend != nullptr && impl_->backend->IsTransportIdle(SessionCount());
+}
+
+void DeviceSessionManager::ResetDeviceBroadcast()
+{
+    if (impl_->backend != nullptr)
+        impl_->backend->ResetDeviceBroadcast();
+}
+
+void DeviceSessionManager::OpenAllProtocols(bool autoReconnect, bool legacyFallbackEnabled)
+{
+    for (auto& session : impl_->sessions)
+    {
+        session->OpenProtocol(autoReconnect);
+        session->SetLegacyFallbackEnabled(legacyFallbackEnabled);
+    }
+}
+
+void DeviceSessionManager::CloseAllProtocols()
+{
+    for (auto& session : impl_->sessions)
+        session->CloseProtocol();
+}
+
+domain::DeviceState DeviceSessionManager::StateAt(int index)
+{
+    return SessionAt(index).GetState();
+}
+
+void DeviceSessionManager::ConnectAt(int index, int absoluteAddr)
+{
+    SessionAt(index).Connect(static_cast<uint8_t>(absoluteAddr));
+}
+
+void DeviceSessionManager::RequestDataAt(int index)
+{
+    SessionAt(index).GetData();
+}
+
+std::unique_ptr<protocol::model::SgitemData> DeviceSessionManager::ResultAt(int index)
+{
+    return SessionAt(index).Result();
+}
+
+device::DeviceCapabilities DeviceSessionManager::CapabilitiesAt(int index)
+{
+    return SessionAt(index).Capabilities();
+}
+
+bool DeviceSessionManager::IsDeprecatedProtocolAt(int index)
+{
+    return SessionAt(index).IsDeprecatedProtocol();
+}
+
+void DeviceSessionManager::DisconnectAt(int index)
+{
+    SessionAt(index).Disconnect();
+}
+
+void DeviceSessionManager::DisconnectPollingSessions(int dedicatedSessionIndex)
+{
+    const int sessionCount = std::min(dedicatedSessionIndex, SessionCount());
+    for (int i = 0; i < sessionCount; ++i)
+        impl_->sessions.at(i)->Disconnect();
+}
+
+void DeviceSessionManager::DisconnectAll()
+{
+    for (auto& session : impl_->sessions)
+        session->Disconnect();
+}
+} // namespace app::orchestration

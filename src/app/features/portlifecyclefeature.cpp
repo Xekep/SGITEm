@@ -4,8 +4,7 @@
 #include <QMessageBox>
 #include <QTabWidget>
 
-#include "device/devicebackend.h"
-#include "device/devicesession.h"
+#include "app/orchestration/devicesessionmanager.h"
 #include "app/features/pollingsignalfeature.h"
 #include "app/features/pollingstatusfeature.h"
 #include "app/features/pollingvisualsfeature.h"
@@ -136,7 +135,7 @@ void PortLifecycleFeature::HandleStartStop(const Context& context)
 
     if (context.startRequested)
     {
-        if (context.deviceBackend == nullptr || !context.deviceBackend->OpenPort(context.portName))
+        if (context.deviceSessionManager == nullptr || !context.deviceSessionManager->OpenPort(context.portName))
         {
             if (context.actionStart != nullptr)
                 context.actionStart->setChecked(false);
@@ -153,14 +152,7 @@ void PortLifecycleFeature::HandleStartStop(const Context& context)
         if (context.applySignalStatsSettings)
             context.applySignalStatsSettings();
 
-        if (context.sessions != nullptr)
-        {
-            for (auto& session : *context.sessions)
-            {
-                session->OpenProtocol(false);
-                session->SetLegacyFallbackEnabled(context.legacyProtocolEnabled);
-            }
-        }
+        context.deviceSessionManager->OpenAllProtocols(false, context.legacyProtocolEnabled);
 
         if (context.workflow != nullptr)
             context.workflow->currentMode = app::workflow::Mode::SendRequestData;
@@ -175,26 +167,23 @@ void PortLifecycleFeature::HandleStartStop(const Context& context)
     if (context.rangeWriteFeature != nullptr && context.workflow != nullptr)
         context.rangeWriteFeature->ResetBatchState(*context.workflow);
 
-    if (context.sessions != nullptr)
-    {
-        for (auto& session : *context.sessions)
-            session->CloseProtocol();
-    }
+    if (context.deviceSessionManager != nullptr)
+        context.deviceSessionManager->CloseAllProtocols();
 
     ResetUiForStoppedState(context);
 
-    if (context.deviceBackend != nullptr)
-        context.deviceBackend->ClosePort();
+    if (context.deviceSessionManager != nullptr)
+        context.deviceSessionManager->ClosePort();
 }
 
 void PortLifecycleFeature::TryAutoReconnect(const Context& context)
 {
     if (context.actionStart == nullptr || !context.actionStart->isChecked())
         return;
-    if (context.deviceBackend == nullptr)
+    if (context.deviceSessionManager == nullptr)
         return;
 
-    if (context.deviceBackend->IsPortOpen())
+    if (context.deviceSessionManager->IsPortOpen())
     {
         autoReconnectTicksLeft_ = 0;
         return;
@@ -207,22 +196,15 @@ void PortLifecycleFeature::TryAutoReconnect(const Context& context)
     }
     autoReconnectTicksLeft_ = context.autoReconnectIntervalTicks;
 
-    if (!context.deviceBackend->OpenPort(context.portName))
+    if (!context.deviceSessionManager->OpenPort(context.portName))
     {
         if (context.statusBarCoordinator != nullptr)
             context.statusBarCoordinator->SetQuery(QObject::tr("Ожидание COM-порта ") + context.portName);
         return;
     }
 
-    if (context.sessions != nullptr)
-    {
-        for (auto& session : *context.sessions)
-        {
-            session->OpenProtocol(false);
-            session->SetLegacyFallbackEnabled(context.legacyProtocolEnabled);
-            session->Disconnect();
-        }
-    }
+    context.deviceSessionManager->OpenAllProtocols(false, context.legacyProtocolEnabled);
+    context.deviceSessionManager->DisconnectAll();
 
     if (context.workflow != nullptr)
         context.workflow->currentMode = app::workflow::Mode::SendRequestData;

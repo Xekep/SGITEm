@@ -5,8 +5,9 @@
 #include "app/ui/theme.h"
 #include "app/ui/windowchrome.h"
 #include "app/ui/trend/trendwindow.h"
-#include "device/devicebackend.h"
-#include "device/threadeddevicesession.h"
+#include "app/ui/windows/calibrationtab.h"
+#include "app/ui/windows/primarysettingstab.h"
+#include "app/ui/windows/workmodetab.h"
 #include "ui_mainwindow.h"
 #include "build_version.h"
 #include <QCloseEvent>
@@ -179,22 +180,18 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     lastTabIndex = ui->tabWidget->currentIndex();
     windowchrome::applyNoMaximizeButtons(this, true);
 
-    deviceBackend = std::make_unique<device::DeviceBackend>();
-    for (int i = 0; i < kDeviceSessionCount; i++)
-        sgitemArr.push_back(std::make_unique<device::ThreadedDeviceSession>(*deviceBackend, i));
-    pollingVisualsFeature.Initialize(kWorkDeviceCount);
-    pollingSignalFeature.ResetScheduling();
+    deviceSessionManager_.Initialize(kDeviceSessionCount);
+    pollingOrchestrator_.Initialize(kWorkDeviceCount);
 
     pollTimer = new QTimer(this);
     pollTimer->start(kPollDriverTickMs);
-    pollCadenceController.Reset();
 
     mainWindowBootstrapFeature.InitializeTables({
         ui->workModeTableWidget,
         ui->calibrationTableWidget,
         ui->methaneTableWidget,
         ui->carbonMonoxideTableWidget,
-        &pollingSignalFeature,
+        &pollingOrchestrator_.Signals(),
         kWorkDeviceCount,
         kCalibrationDeviceCount,
         kSignalColumnWork,
@@ -340,11 +337,11 @@ void MainWindow::workTableMenu(QPoint pos)
         return;
 
     QTableWidget* table = workModeTab_->Table();
-    const auto row = workModeTab_->ResolveContextMenuRow(pos, static_cast<int>(sgitemArr.size()));
+    const auto row = workModeTab_->ResolveContextMenuRow(pos, deviceSessionManager_.SessionCount());
     if (!row.has_value())
         return;
 
-    pollingTabsFeature.ShowWorkContextMenu({
+    pollingOrchestrator_.Tabs().ShowWorkContextMenu({
         &workMenuController,
         &deviceWindowsFeature,
         *row,
@@ -359,23 +356,23 @@ void MainWindow::workTableMenu(QPoint pos)
         activate.HasAccess(app::core::access_keys::kLifeCounter),
         activate.HasAccess(app::core::access_keys::kLifeCounter),
         [this](int index) { return excluded.contains(index); },
-        [this](int index) { return sgitemArr.at(index)->GetState().Connected; },
+        [this](int index) { return deviceSessionManager_.SessionAt(index).GetState().Connected; },
         [this](int index) -> std::optional<uint> {
-            auto data = sgitemArr.at(index)->Result();
+            auto data = deviceSessionManager_.SessionAt(index).Result();
             if (data == nullptr)
                 return std::nullopt;
             return data->Snum;
         },
-        [this](int index) { return sgitemArr.at(index)->Result(); },
-        [this](int index) { return sgitemArr.at(index)->Capabilities(); },
-        [this](int index) { return sgitemArr.at(index)->ProtocolName(); },
+        [this](int index) { return deviceSessionManager_.SessionAt(index).Result(); },
+        [this](int index) { return deviceSessionManager_.SessionAt(index).Capabilities(); },
+        [this](int index) { return deviceSessionManager_.SessionAt(index).ProtocolName(); },
         [this](int targetRow) {
-            pollingTabsFeature.OpenTrendWindowForRow({
+            pollingOrchestrator_.Tabs().OpenTrendWindowForRow({
                 &deviceWindowsFeature,
                 targetRow,
                 kWorkDeviceCount,
                 pollBaseAddressCurrent,
-                [this](int index) { return sgitemArr.at(index)->Result(); }
+                [this](int index) { return deviceSessionManager_.SessionAt(index).Result(); }
             });
         },
         [this](int requestedAbsoluteAddr,
@@ -393,11 +390,11 @@ void MainWindow::calibrationTableMenu(QPoint pos)
         return;
 
     QTableWidget* table = calibrationTab_->Table();
-    const auto row = calibrationTab_->ResolveContextMenuRow(pos, static_cast<int>(sgitemArr.size()));
+    const auto row = calibrationTab_->ResolveContextMenuRow(pos, deviceSessionManager_.SessionCount());
     if (!row.has_value())
         return;
 
-    pollingTabsFeature.ShowCalibrationContextMenu({
+    pollingOrchestrator_.Tabs().ShowCalibrationContextMenu({
         &calibrationMenuController,
         &deviceWindowsFeature,
         *row,
@@ -415,24 +412,24 @@ void MainWindow::calibrationTableMenu(QPoint pos)
         activate.HasAccess(app::core::access_keys::kLifeCounter),
         activate.HasAccess(app::core::access_keys::kLifeCounter),
         [this](int index) { return excluded.contains(index); },
-        [this](int index) { return sgitemArr.at(index)->GetState().Connected; },
+        [this](int index) { return deviceSessionManager_.SessionAt(index).GetState().Connected; },
         [this](int index) -> std::optional<uint> {
-            auto data = sgitemArr.at(index)->Result();
+            auto data = deviceSessionManager_.SessionAt(index).Result();
             if (data == nullptr)
                 return std::nullopt;
             return data->Snum;
         },
-        [this](int index) { return sgitemArr.at(index)->Result(); },
-        [this](int index) { return sgitemArr.at(index)->Capabilities(); },
-        [this](int index) { return sgitemArr.at(index)->ProtocolName(); },
+        [this](int index) { return deviceSessionManager_.SessionAt(index).Result(); },
+        [this](int index) { return deviceSessionManager_.SessionAt(index).Capabilities(); },
+        [this](int index) { return deviceSessionManager_.SessionAt(index).ProtocolName(); },
         [this](int index) -> std::optional<int> {
-            auto data = sgitemArr.at(index)->Result();
+            auto data = deviceSessionManager_.SessionAt(index).Result();
             if (data == nullptr)
                 return std::nullopt;
             return static_cast<int>(data->Type.SensorType);
         },
         [this, targetRow = *row]() {
-            if (targetRow < 0 || targetRow >= activePollDeviceCount() || targetRow >= static_cast<int>(sgitemArr.size()))
+            if (targetRow < 0 || targetRow >= activePollDeviceCount() || targetRow >= deviceSessionManager_.SessionCount())
                 return;
             if (!isCalibrationEligibleRow(targetRow))
                 return;
@@ -477,7 +474,7 @@ void MainWindow::initUI()
         ui->statusBar,
         ui->workModeTableWidget,
         ui->calibrationTableWidget,
-        &pollingStatusFeature,
+        &pollingOrchestrator_.Status(),
         &statusBarCoordinator,
         kStatusIoBlinkIntervalMs,
         kStatusIoActivityWindowMs,
@@ -531,7 +528,7 @@ void MainWindow::setupAddressControlPanel()
                                       const int maxBase = std::max(1, 247 - (pollDeviceCountCurrent - 1));
                                       if (pollBaseAddressCurrent > maxBase)
                                           pollBaseAddressCurrent = maxBase;
-                                      for (auto& sgitem : sgitemArr)
+                                      for (auto& sgitem : *deviceSessionManager_.Sessions())
                                           sgitem->Disconnect();
                                       applyPolledDeviceCountToTables();
                                       deviceWindowsFeature.SyncSystemInfoPermissions({
@@ -648,8 +645,8 @@ void MainWindow::restorePollingRowsForCurrentRange()
             headerItem->setText((state != nullptr && state->valid) ? state->headerText : defaultHeader);
     };
 
-    pollingVisualsFeature.ClearAllNoReply();
-    pollingVisualsFeature.ClearAllPreserved();
+    pollingOrchestrator_.Visuals().ClearAllNoReply();
+    pollingOrchestrator_.Visuals().ClearAllPreserved();
 
     for (int row = 0; row < activeCount; ++row)
     {
@@ -675,19 +672,19 @@ void MainWindow::restorePollingRowsForCurrentRange()
             rowExcluded);
 
         const bool noReply = cache != nullptr && cache->noReply;
-        pollingVisualsFeature.SetNoReply(row, noReply);
+        pollingOrchestrator_.Visuals().SetNoReply(row, noReply);
 
         app::presentation::models::DeviceUiState state;
         state.excluded = rowExcluded;
         state.noReply = noReply;
         state.deprecatedProtocol = cache != nullptr && cache->deprecatedProtocol;
-        pollingVisualsFeature.PreserveRowVisualState(row, state);
+        pollingOrchestrator_.Visuals().PreserveRowVisualState(row, state);
     }
 
     for (int row = activeCount; row < kWorkDeviceCount; ++row)
     {
-        pollingVisualsFeature.SetNoReply(row, false);
-        pollingVisualsFeature.ClearPreservedRow(row);
+        pollingOrchestrator_.Visuals().SetNoReply(row, false);
+        pollingOrchestrator_.Visuals().ClearPreservedRow(row);
     }
 
     redrawAllPollingTables();
@@ -705,7 +702,7 @@ void MainWindow::applyPolledDeviceCountToTables()
             excluded.append(row);
 
         if (row >= count)
-            pollingVisualsFeature.SetNoReply(row, false);
+            pollingOrchestrator_.Visuals().SetNoReply(row, false);
     }
 
     applyPollingRowVisibility();
@@ -716,7 +713,7 @@ void MainWindow::applyPolledDeviceCountToTables()
 
 void MainWindow::applyPollingRowVisibility()
 {
-    pollingVisualsFeature.ApplyRowVisibility(
+    pollingOrchestrator_.Visuals().ApplyRowVisibility(
         ui->workModeTableWidget,
         ui->calibrationTableWidget,
         activePollDeviceCount(),
@@ -725,7 +722,7 @@ void MainWindow::applyPollingRowVisibility()
 
 void MainWindow::toggleHideExcludedRowsInTables()
 {
-    const bool hidden = pollingVisualsFeature.ToggleHideExcludedRows();
+    const bool hidden = pollingOrchestrator_.Visuals().ToggleHideExcludedRows();
     applyPollingRowVisibility();
 
     statusBarCoordinator.SetQuery(
@@ -816,139 +813,6 @@ void MainWindow::setPrimaryReadInProgress(bool active)
 void MainWindow::applyPrimarySensorVisuals()
 {
     syncPrimarySettingsUnifiedFromLegacy();
-}
-
-app::presentation::settings::SettingsReadPresenter::Context
-MainWindow::makePrimarySettingsReadContext(bool disableTempComp) const
-{
-    app::presentation::settings::SettingsReadPresenter::Context context{};
-    context.rowVersion = kPrimaryRowVersion;
-    context.rowAddress = kPrimaryRowAddress;
-    context.rowSerial = kPrimaryRowSerial;
-    context.rowThreshold1 = kPrimaryRowThreshold1;
-    context.rowThreshold2 = kPrimaryRowThreshold2;
-    context.rowOverload = kPrimaryRowOverload;
-    context.rowTempThreshold1 = kPrimaryRowTempThreshold1;
-    context.rowTempThreshold2 = kPrimaryRowTempThreshold2;
-    context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
-    context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
-    context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
-    context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
-    context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
-    context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
-    context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
-    context.defaultTempThreshold1 = 40;
-    context.defaultTempThreshold2 = 70;
-    context.defaultTCompTemp1 = kDefaultTCompTemp1;
-    context.defaultTCompTemp2 = kDefaultTCompTemp2;
-    context.defaultTCompTemp3 = kDefaultTCompTemp3;
-    context.defaultTCompCoeff1 = kDefaultTCompCoeff1;
-    context.defaultTCompCoeff2 = kDefaultTCompCoeff2;
-    context.defaultTCompCoeff3 = kDefaultTCompCoeff3;
-    context.defaultTCompCoeff4 = kDefaultTCompCoeff4;
-    context.hasValveCombo = (primarySettingsTab_ != nullptr && primarySettingsTab_->ValveModeCombo() != nullptr);
-    context.hasClassCombo = (primarySettingsTab_ != nullptr && primarySettingsTab_->DeviceClassCombo() != nullptr);
-    context.hasSensorCombo = (primarySettingsTab_ != nullptr && primarySettingsTab_->SensorTypeCombo() != nullptr);
-    context.disableTempComp = disableTempComp;
-    return context;
-}
-
-app::presentation::settings::SettingsWritePresenter::Context
-MainWindow::makePrimarySettingsWriteContext(const std::function<QString(int)>& textAtRow) const
-{
-    app::presentation::settings::SettingsWritePresenter::Context context{};
-    context.isRegistered = activate.IsRegistered();
-    context.hasLifeCounterAccess = activate.HasAccess(app::core::access_keys::kLifeCounter);
-    context.hasSerialNumberAccess = activate.HasAccess(app::core::access_keys::kSerialNumber);
-    context.hasThresholdsAccess = activate.HasAccess(app::core::access_keys::kThresholds);
-    context.hasTempThresholdsAccess = activate.HasAccess(app::core::access_keys::kTempThresholds);
-    context.hasTempCompAccess = activate.HasAccess(app::core::access_keys::kTempComp);
-    context.hasSensorTypeAccess = activate.HasAccess(app::core::access_keys::kSensorType);
-    context.hasDeviceClassAccess = activate.HasAccess(app::core::access_keys::kDeviceClass);
-    context.canResetCalibration = activate.HasAccess(app::core::access_keys::kCalibration) &&
-                                  activate.HasAccess(app::core::access_keys::kTempComp);
-    context.resetRequested = ui->resetCheckBox->isChecked();
-    context.methaneSelected = sensorTypeFromCombo(primarySettingsTab_ == nullptr ? nullptr : primarySettingsTab_->SensorTypeCombo()) == UiSensorType::CH4;
-    context.tempCompTableOk = tempCompTableOk;
-    context.lifeCounterValue = ui->lifeCounterSpinBox->value();
-    context.valveValue = toProtocolValve(valveModeFromCombo(primarySettingsTab_ == nullptr ? nullptr : primarySettingsTab_->ValveModeCombo()));
-    context.sensorTypeValue = toProtocolSensorType(sensorTypeFromCombo(primarySettingsTab_ == nullptr ? nullptr : primarySettingsTab_->SensorTypeCombo()));
-    context.deviceClassValue = toProtocolDeviceClass(deviceClassFromCombo(primarySettingsTab_ == nullptr ? nullptr : primarySettingsTab_->DeviceClassCombo()));
-    context.rowAddress = kPrimaryRowAddress;
-    context.rowSerial = kPrimaryRowSerial;
-    context.rowThreshold1 = kPrimaryRowThreshold1;
-    context.rowThreshold2 = kPrimaryRowThreshold2;
-    context.rowOverload = kPrimaryRowOverload;
-    context.rowTempThreshold1 = kPrimaryRowTempThreshold1;
-    context.rowTempThreshold2 = kPrimaryRowTempThreshold2;
-    context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
-    context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
-    context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
-    context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
-    context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
-    context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
-    context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
-    context.textAtRow = textAtRow;
-    return context;
-}
-
-app::presentation::settings::SettingsValidationPresenter::Context
-MainWindow::makePrimarySettingsValidationContext(
-    const std::function<QString(int)>& textAtRow,
-    const std::function<void(int, const QColor&)>& setRowColor) const
-{
-    const auto* valveCombo = primarySettingsTab_ == nullptr ? nullptr : primarySettingsTab_->ValveModeCombo();
-    const auto* classCombo = primarySettingsTab_ == nullptr ? nullptr : primarySettingsTab_->DeviceClassCombo();
-    const auto* sensorCombo = primarySettingsTab_ == nullptr ? nullptr : primarySettingsTab_->SensorTypeCombo();
-    const bool valveOk = (valveCombo == nullptr ||
-                          (valveModeFromCombo(valveCombo) == UiValveMode::WithValve ||
-                           valveModeFromCombo(valveCombo) == UiValveMode::WithoutValve));
-    const bool classOk = (classCombo != nullptr &&
-                          (deviceClassFromCombo(classCombo) == UiDeviceClass::Domestic ||
-                           deviceClassFromCombo(classCombo) == UiDeviceClass::Industrial));
-    const bool sensorOk = (sensorCombo != nullptr &&
-                           (sensorTypeFromCombo(sensorCombo) == UiSensorType::CH4 ||
-                            sensorTypeFromCombo(sensorCombo) == UiSensorType::CO));
-
-    app::presentation::settings::SettingsValidationPresenter::Context context{};
-    context.isRegistered = activate.IsRegistered();
-    context.hasSerialNumberAccess = activate.HasAccess(app::core::access_keys::kSerialNumber);
-    context.hasThresholdsAccess = activate.HasAccess(app::core::access_keys::kThresholds);
-    context.hasTempThresholdsAccess = activate.HasAccess(app::core::access_keys::kTempThresholds);
-    context.hasTempCompAccess = activate.HasAccess(app::core::access_keys::kTempComp);
-    context.hasDeviceClassAccess = activate.HasAccess(app::core::access_keys::kDeviceClass);
-    context.hasSensorTypeAccess = activate.HasAccess(app::core::access_keys::kSensorType);
-    context.methaneSelected = sensorTypeFromCombo(sensorCombo) == UiSensorType::CH4;
-    context.valveValid = valveOk;
-    context.classValid = classOk;
-    context.sensorValid = sensorOk;
-    context.rowAddress = kPrimaryRowAddress;
-    context.rowSerial = kPrimaryRowSerial;
-    context.rowThreshold1 = kPrimaryRowThreshold1;
-    context.rowThreshold2 = kPrimaryRowThreshold2;
-    context.rowOverload = kPrimaryRowOverload;
-    context.rowValveMode = kPrimaryRowValveMode;
-    context.rowTempThreshold1 = kPrimaryRowTempThreshold1;
-    context.rowTempThreshold2 = kPrimaryRowTempThreshold2;
-    context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
-    context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
-    context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
-    context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
-    context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
-    context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
-    context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
-    context.normalColor = ::ui::theme::kNormal;
-    context.errorColor = ::ui::theme::kError;
-    context.textAtRow = textAtRow;
-    context.setRowColor = setRowColor;
-    return context;
-}
-
-void MainWindow::applyPrimarySettingsReadResult(
-    const app::presentation::settings::SettingsReadPresenter::Result& result)
-{
-    if (primarySettingsTab_ != nullptr)
-        primarySettingsTab_->ApplyReadResult(result);
 }
 
 void MainWindow::syncPrimarySettingsUnifiedFromLegacy()
@@ -1099,7 +963,7 @@ void MainWindow::setRowExcluded(int row, bool exclude)
     if (exclude == alreadyExcluded)
         return;
 
-    pollingVisualsFeature.ClearRowStale(row);
+    pollingOrchestrator_.Visuals().ClearRowStale(row);
 
     if (exclude)
     {
@@ -1107,25 +971,25 @@ void MainWindow::setRowExcluded(int row, bool exclude)
             excluded.append(row);
         if (row < ui->workModeTableWidget->rowCount())
         {
-            pollRowStylePresenter.ClearRow(ui->workModeTableWidget, row);
-            pollRowStylePresenter.SetRowColor(ui->workModeTableWidget, row, ::ui::theme::kDisabled);
+            pollingOrchestrator_.RowStylePresenter().ClearRow(ui->workModeTableWidget, row);
+            pollingOrchestrator_.RowStylePresenter().SetRowColor(ui->workModeTableWidget, row, ::ui::theme::kDisabled);
         }
         if (row < ui->calibrationTableWidget->rowCount())
         {
-            pollRowStylePresenter.ClearRow(ui->calibrationTableWidget, row);
-            pollRowStylePresenter.SetRowColor(ui->calibrationTableWidget, row, ::ui::theme::kDisabled);
+            pollingOrchestrator_.RowStylePresenter().ClearRow(ui->calibrationTableWidget, row);
+            pollingOrchestrator_.RowStylePresenter().SetRowColor(ui->calibrationTableWidget, row, ::ui::theme::kDisabled);
         }
     }
     else
     {
         excluded.removeAll(row);
-        pollingVisualsFeature.SetNoReply(row, false);
+        pollingOrchestrator_.Visuals().SetNoReply(row, false);
         const int absoluteAddr = pollBaseAddressCurrent + row;
-        pollingSignalFeature.MarkSuccess(absoluteAddr);
+        pollingOrchestrator_.Signals().MarkSuccess(absoluteAddr);
         if (row < ui->workModeTableWidget->rowCount())
-            pollRowStylePresenter.SetRowColor(ui->workModeTableWidget, row, ::ui::theme::kNormal);
+            pollingOrchestrator_.RowStylePresenter().SetRowColor(ui->workModeTableWidget, row, ::ui::theme::kNormal);
         if (row < ui->calibrationTableWidget->rowCount())
-            pollRowStylePresenter.SetRowColor(ui->calibrationTableWidget, row, ::ui::theme::kNormal);
+            pollingOrchestrator_.RowStylePresenter().SetRowColor(ui->calibrationTableWidget, row, ::ui::theme::kNormal);
     }
 
     // If the user excluded the currently processed row, abort pending wait
@@ -1137,11 +1001,11 @@ void MainWindow::setRowExcluded(int row, bool exclude)
     {
         workflow.resetWaitConnectState();
         workflow.currentMode = app::workflow::Mode::SendRequestData;
-        pollCadenceController.CompleteCycle(false);
+        pollingOrchestrator_.Cadence().CompleteCycle(false);
     }
 
     const int absoluteAddr = pollBaseAddressCurrent + row;
-    pollingSignalFeature.UpdateCellsForRow(row, absoluteAddr, activePollDeviceCount(), excluded);
+    pollingOrchestrator_.Signals().UpdateCellsForRow(row, absoluteAddr, activePollDeviceCount(), excluded);
 
     applyPollingRowVisibility();
 }
@@ -1149,11 +1013,11 @@ void MainWindow::setRowExcluded(int row, bool exclude)
 bool MainWindow::hasAnyPolledConnectedDevice()
 {
     const int activeCount = activePollDeviceCount();
-    for (int row = 0; row < activeCount && row < static_cast<int>(sgitemArr.size()); ++row)
+    for (int row = 0; row < activeCount && row < deviceSessionManager_.SessionCount(); ++row)
     {
         if (excluded.contains(row))
             continue;
-        if (sgitemArr.at(row)->GetState().Connected)
+        if (deviceSessionManager_.SessionAt(row).GetState().Connected)
             return true;
     }
     return false;
@@ -1162,13 +1026,13 @@ bool MainWindow::hasAnyPolledConnectedDevice()
 bool MainWindow::isCalibrationEligibleRow(int row)
 {
     const int activeCount = activePollDeviceCount();
-    if (row < 0 || row >= activeCount || row >= static_cast<int>(sgitemArr.size()))
+    if (row < 0 || row >= activeCount || row >= deviceSessionManager_.SessionCount())
         return false;
     if (excluded.contains(row))
         return false;
-    if (!sgitemArr.at(row)->GetState().Connected)
+    if (!deviceSessionManager_.SessionAt(row).GetState().Connected)
         return false;
-    if (currentGasMix == GasMixTable::GasMix3 && sgitemArr.at(row)->GetGasType() == FLAG_CO_TYPE)
+    if (currentGasMix == GasMixTable::GasMix3 && deviceSessionManager_.SessionAt(row).GetGasType() == FLAG_CO_TYPE)
         return false;
     return true;
 }
@@ -1195,7 +1059,7 @@ void MainWindow::refreshActionButtonsState()
     const bool enabledByGas = ui->calibrateSelectedButton->property("gas_enabled").toBool();
     const int activeCount = activePollDeviceCount();
     int polledEligibleCount = 0;
-    for (int row = 0; row < activeCount && row < static_cast<int>(sgitemArr.size()); ++row)
+    for (int row = 0; row < activeCount && row < deviceSessionManager_.SessionCount(); ++row)
     {
         if (isCalibrationEligibleRow(row))
             ++polledEligibleCount;
@@ -1233,7 +1097,7 @@ void MainWindow::updateCalibrateSelectedActionState()
 
 void MainWindow::applyCalibrationSelectionHeaderHighlight()
 {
-    pollHeaderPresenter.Apply(
+    pollingOrchestrator_.HeaderPresenter().Apply(
         ui->calibrationTableWidget,
         ui->calibrationTableWidget != nullptr ? ui->calibrationTableWidget->selectionModel() : nullptr,
         workflow.pollIndex,
@@ -1255,39 +1119,39 @@ QString MainWindow::gasMixLabel(int gasMix) const
 
 domain::DeviceState MainWindow::sessionStateAt(int index)
 {
-    return sgitemArr.at(index)->GetState();
+    return deviceSessionManager_.SessionAt(index).GetState();
 }
 
 void MainWindow::sessionConnectAt(int index, int absoluteAddr)
 {
     if (absoluteAddr < 0 || absoluteAddr > 255)
         return;
-    sgitemArr.at(index)->Connect(static_cast<uint8_t>(absoluteAddr));
+    deviceSessionManager_.SessionAt(index).Connect(static_cast<uint8_t>(absoluteAddr));
 }
 
 void MainWindow::sessionRequestDataAt(int index)
 {
-    sgitemArr.at(index)->GetData();
+    deviceSessionManager_.SessionAt(index).GetData();
 }
 
 std::unique_ptr<protocol::model::SgitemData> MainWindow::sessionResultAt(int index)
 {
-    return sgitemArr.at(index)->Result();
+    return deviceSessionManager_.SessionAt(index).Result();
 }
 
 device::DeviceCapabilities MainWindow::sessionCapabilitiesAt(int index)
 {
-    return sgitemArr.at(index)->Capabilities();
+    return deviceSessionManager_.SessionAt(index).Capabilities();
 }
 
 bool MainWindow::sessionIsDeprecatedProtocolAt(int index)
 {
-    return sgitemArr.at(index)->IsDeprecatedProtocol();
+    return deviceSessionManager_.SessionAt(index).IsDeprecatedProtocol();
 }
 
 void MainWindow::refreshSignalCellsForCurrentRange(bool preserveExcluded)
 {
-    pollingSignalFeature.RefreshCellsForCurrentRange(
+    pollingOrchestrator_.Signals().RefreshCellsForCurrentRange(
         pollBaseAddressCurrent,
         activePollDeviceCount(),
         excluded,
@@ -1297,7 +1161,7 @@ void MainWindow::refreshSignalCellsForCurrentRange(bool preserveExcluded)
 void MainWindow::applySignalStatsSettings()
 {
     const bool enabled = (mySettings != nullptr) ? mySettings->SignalStatsEnabled : true;
-    pollingSignalFeature.ApplyEnabled(
+    pollingOrchestrator_.Signals().ApplyEnabled(
         enabled,
         pollBaseAddressCurrent,
         activePollDeviceCount(),
@@ -1318,7 +1182,7 @@ std::vector<numeric::fixed> MainWindow::gasMixValuesForSensor(int sensorType)
 
 void MainWindow::resetAllDevicesButton()
 {
-    if (!deviceBackend->IsPortOpen())
+    if (!deviceSessionManager_.IsPortOpen())
     {
         emit dataSent(0, trMain("Ошибка: COM-порт закрыт"), false);
         return;
@@ -1328,7 +1192,7 @@ void MainWindow::resetAllDevicesButton()
     operationQueue.Clear();
     workflow.currentMode = app::workflow::Mode::SendRequestData;
     workflow.resetWaitConnectState();
-    pollCadenceController.Reset();
+    pollingOrchestrator_.Cadence().Reset();
     handleResetAllDevicesMode();
 }
 
@@ -1367,7 +1231,7 @@ void MainWindow::handleSystemInfoContextAction(
         return QMessageBox::question(parentWindow, nullptr, text, QMessageBox::Ok, QMessageBox::Cancel) == QMessageBox::Ok;
     };
 
-    auto currentData = sgitemArr.at(index)->Result();
+    auto currentData = deviceSessionManager_.SessionAt(index).Result();
     const uint serial = currentData != nullptr ? currentData->Snum : 0;
     const QString deviceLabel = serial != 0
         ? QString(trMain("прибора № %1 (SN %2)")).arg(requestedAbsoluteAddr).arg(serial)
@@ -1418,22 +1282,22 @@ void MainWindow::handleSystemInfoContextAction(
 
 void MainWindow::disconnectSessionForReset(int index)
 {
-    if (index < 0 || index >= static_cast<int>(sgitemArr.size()))
+    if (index < 0 || index >= deviceSessionManager_.SessionCount())
         return;
 
-    sgitemArr.at(index)->Disconnect();
+    deviceSessionManager_.SessionAt(index).Disconnect();
 }
 
 void MainWindow::disconnectPollingSessions()
 {
-    const int sessionCount = std::min(kDedicatedDeviceSessionIndex, static_cast<int>(sgitemArr.size()));
+    const int sessionCount = std::min(kDedicatedDeviceSessionIndex, deviceSessionManager_.SessionCount());
     for (int i = 0; i < sessionCount; ++i)
-        sgitemArr.at(i)->Disconnect();
+        deviceSessionManager_.SessionAt(i).Disconnect();
 }
 
 void MainWindow::disconnectAllSessionsForReset()
 {
-    for (auto& sgitem : sgitemArr)
+    for (auto& sgitem : *deviceSessionManager_.Sessions())
         sgitem->Disconnect();
 }
 
@@ -1444,12 +1308,12 @@ void MainWindow::workOrCalibTableDoubleClicked(int row, int column)
     if (excluded.contains(row))
         return;
 
-    pollingTabsFeature.OpenTrendWindowForRow({
+    pollingOrchestrator_.Tabs().OpenTrendWindowForRow({
         &deviceWindowsFeature,
         row,
         kWorkDeviceCount,
         pollBaseAddressCurrent,
-        [this](int index) { return sgitemArr.at(index)->Result(); }
+        [this](int index) { return deviceSessionManager_.SessionAt(index).Result(); }
     });
 }
 
@@ -1458,14 +1322,14 @@ void MainWindow::resetDeviceMenu(uint addr)
     operationQueue.Clear();
     workflow.currentMode = app::workflow::Mode::SendRequestData;
     workflow.resetWaitConnectState();
-    pollCadenceController.Reset();
+    pollingOrchestrator_.Cadence().Reset();
     const int row = static_cast<int>(addr) - pollBaseAddressCurrent;
-    pollingVisualsFeature.ClearPreservedRow(row);
-    pollingVisualsFeature.MarkRowStale(
+    pollingOrchestrator_.Visuals().ClearPreservedRow(row);
+    pollingOrchestrator_.Visuals().MarkRowStale(
         row,
         excluded,
         [this](int targetRow) {
-            return pollingVisualsFeature.HasVisibleData(
+            return pollingOrchestrator_.Visuals().HasVisibleData(
                 targetRow,
                 ui->workModeTableWidget,
                 ui->calibrationTableWidget);
@@ -1473,7 +1337,7 @@ void MainWindow::resetDeviceMenu(uint addr)
     redrawAllPollingTables();
     if (row >= 0)
     {
-        pollingSignalFeature.UpdateCellsForRow(row, static_cast<int>(addr), activePollDeviceCount(), excluded);
+        pollingOrchestrator_.Signals().UpdateCellsForRow(row, static_cast<int>(addr), activePollDeviceCount(), excluded);
     }
     operationLaunchFeature.EnqueueProgress(
         operationQueue,
@@ -1487,10 +1351,10 @@ void MainWindow::resetDeviceMenu(uint addr)
 void MainWindow::resetCalibrationMenu(uint absoluteAddr)
 {
     const int index = static_cast<int>(absoluteAddr) - pollBaseAddressCurrent;
-    if (index < 0 || index >= activePollDeviceCount() || index >= static_cast<int>(sgitemArr.size()))
+    if (index < 0 || index >= activePollDeviceCount() || index >= deviceSessionManager_.SessionCount())
         return;
 
-    auto buff = sgitemArr.at(index)->Result();
+    auto buff = deviceSessionManager_.SessionAt(index).Result();
 
     if(buff == nullptr) return;
 
@@ -1539,14 +1403,14 @@ void MainWindow::handleResetDeviceMode(int baseAddr)
     app::presentation::presenters::ResetPresenter::ResetDeviceContext context{
         workflow,
         baseAddr,
-        static_cast<int>(sgitemArr.size()),
+        deviceSessionManager_.SessionCount(),
         kResetDeviceTimeoutTicks,
         [this](int index) { return sessionStateAt(index); },
         [this](int index) { disconnectSessionForReset(index); },
-        [this](int index) { sgitemArr.at(index)->ResetDevice(); },
+        [this](int index) { deviceSessionManager_.SessionAt(index).ResetDevice(); },
         [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
         [this]() { emitEndDataSendingForCurrentOperation(); },
-        [this](const QString& text) { pollingStatusFeature.SetOperationPending(statusBarCoordinator, text); },
+        [this](const QString& text) { pollingOrchestrator_.Status().SetOperationPending(statusBarCoordinator, text); },
         [this]() {
             pollDriverFeature.SchedulePollingResumeDelay(
                 QDateTime::currentMSecsSinceEpoch(),
@@ -1565,10 +1429,10 @@ void MainWindow::handlePollingDataSuccess(int tabIndex,
                                           bool deprecatedProtocol)
 {
     const int absoluteAddr = baseAddr + index;
-    pollingVisualsFeature.ClearRowStale(index);
-    pollingVisualsFeature.ClearPreservedRow(index);
-    pollingSignalFeature.MarkSuccess(absoluteAddr);
-    pollingSignalFeature.RecordSuccess(absoluteAddr);
+    pollingOrchestrator_.Visuals().ClearRowStale(index);
+    pollingOrchestrator_.Visuals().ClearPreservedRow(index);
+    pollingOrchestrator_.Signals().MarkSuccess(absoluteAddr);
+    pollingOrchestrator_.Signals().RecordSuccess(absoluteAddr);
     app::presentation::polling::PollViewPresenter::SuccessContext context{
         tabIndex == Tabs::workModeTab,
         tabIndex == Tabs::calibrationTab,
@@ -1582,31 +1446,31 @@ void MainWindow::handlePollingDataSuccess(int tabIndex,
         ui->calibrationTableWidget,
         data,
         caps,
-        [this](int row, bool noReply) { pollingVisualsFeature.SetNoReply(row, noReply); },
+        [this](int row, bool noReply) { pollingOrchestrator_.Visuals().SetNoReply(row, noReply); },
         [this](int absoluteAddr, const protocol::model::SgitemData& rowData, const device::DeviceCapabilities& rowCaps) {
             const int baseAddr = pollBaseAddressCurrent;
             const int rowIndex = absoluteAddr - baseAddr;
             const QString protocolName =
-                (rowIndex >= 0 && rowIndex < static_cast<int>(sgitemArr.size()))
-                    ? sgitemArr.at(rowIndex)->ProtocolName()
+                (rowIndex >= 0 && rowIndex < deviceSessionManager_.SessionCount())
+                    ? deviceSessionManager_.SessionAt(rowIndex).ProtocolName()
                     : QStringLiteral("UNKNOWN");
-            pollingTabsFeature.AppendTrendSample({
+            pollingOrchestrator_.Tabs().AppendTrendSample({
                 &deviceWindowsFeature,
                 &tempCompChartService,
                 this,
-                deviceBackend->IsPortOpen(),
+                deviceSessionManager_.IsPortOpen(),
                 absoluteAddr,
                 protocolName,
                 &rowData,
                 rowCaps
             });
         },
-        [this]() { pollingStatusFeature.SetResponseOk(); }
+        [this]() { pollingOrchestrator_.Status().SetResponseOk(); }
     };
-    pollViewPresenter.ApplySuccess(context);
+    pollingOrchestrator_.ViewPresenter().ApplySuccess(context);
     cachePollingRowState(absoluteAddr, index, false, deprecatedProtocol);
-    pollingSignalFeature.UpdateCellsForRow(index, absoluteAddr, activePollDeviceCount(), excluded);
-    pollingStatusFeature.SetPollingExchangeResult(statusBarCoordinator, absoluteAddr, true);
+    pollingOrchestrator_.Signals().UpdateCellsForRow(index, absoluteAddr, activePollDeviceCount(), excluded);
+    pollingOrchestrator_.Status().SetPollingExchangeResult(statusBarCoordinator, absoluteAddr, true);
 }
 
 void MainWindow::handleResetAllDevicesMode()
@@ -1615,16 +1479,16 @@ void MainWindow::handleResetAllDevicesMode()
     workflow.state.uiOperationId = operationId;
 
     operationQueue.Clear();
-    pollCadenceController.Reset();
+    pollingOrchestrator_.Cadence().Reset();
     workflow.currentMode = app::workflow::Mode::SendRequestData;
     workflow.resetWaitConnectState();
     statusBarCoordinator.SetQuery(trMain("Широковещательный сброс датчиков"));
-    pollingVisualsFeature.ClearAllPreserved();
-    pollingVisualsFeature.MarkRowsStaleForActiveRange(
+    pollingOrchestrator_.Visuals().ClearAllPreserved();
+    pollingOrchestrator_.Visuals().MarkRowsStaleForActiveRange(
         activePollDeviceCount(),
         excluded,
         [this](int row) {
-            return pollingVisualsFeature.HasVisibleData(
+            return pollingOrchestrator_.Visuals().HasVisibleData(
                 row,
                 ui->workModeTableWidget,
                 ui->calibrationTableWidget);
@@ -1633,7 +1497,7 @@ void MainWindow::handleResetAllDevicesMode()
     refreshSignalCellsForCurrentRange(true);
 
     disconnectAllSessionsForReset();
-    deviceBackend->ResetDeviceBroadcast();
+    deviceSessionManager_.ResetDeviceBroadcast();
     disconnectAllSessionsForReset();
 
     const bool pollTimerWasActive = (pollTimer != nullptr && pollTimer->isActive());
@@ -1647,24 +1511,24 @@ void MainWindow::handleResetAllDevicesMode()
 void MainWindow::handlePollingNoReply(int baseAddr, QTableWidget* table, int index)
 {
     const int absoluteAddr = baseAddr + index;
-    pollingVisualsFeature.ClearRowStale(index);
-    pollingVisualsFeature.ClearPreservedRow(index);
-    pollingSignalFeature.MarkNoReply(absoluteAddr);
-    pollingSignalFeature.RecordError(absoluteAddr);
+    pollingOrchestrator_.Visuals().ClearRowStale(index);
+    pollingOrchestrator_.Visuals().ClearPreservedRow(index);
+    pollingOrchestrator_.Signals().MarkNoReply(absoluteAddr);
+    pollingOrchestrator_.Signals().RecordError(absoluteAddr);
     app::presentation::polling::PollViewPresenter::NoReplyContext context{
         baseAddr,
         index,
         table,
         ui->workModeTableWidget,
         ui->calibrationTableWidget,
-        [this](int row, bool noReply) { pollingVisualsFeature.SetNoReply(row, noReply); },
+        [this](int row, bool noReply) { pollingOrchestrator_.Visuals().SetNoReply(row, noReply); },
         [this](int absoluteAddr) { deviceWindowsFeature.ClearSystemInfoWindow(absoluteAddr); },
-        [this]() { pollingStatusFeature.SetResponseNoReply(); }
+        [this]() { pollingOrchestrator_.Status().SetResponseNoReply(); }
     };
-    pollViewPresenter.ApplyNoReply(context);
+    pollingOrchestrator_.ViewPresenter().ApplyNoReply(context);
     cachePollingRowState(absoluteAddr, index, true, false);
-    pollingSignalFeature.UpdateCellsForRow(index, absoluteAddr, activePollDeviceCount(), excluded);
-    pollingStatusFeature.SetPollingExchangeResult(statusBarCoordinator, absoluteAddr, false);
+    pollingOrchestrator_.Signals().UpdateCellsForRow(index, absoluteAddr, activePollDeviceCount(), excluded);
+    pollingOrchestrator_.Status().SetPollingExchangeResult(statusBarCoordinator, absoluteAddr, false);
 }
 
 void MainWindow::handlePollingAfterResponse(int tabIndex, int index)
@@ -1675,37 +1539,7 @@ void MainWindow::handlePollingAfterResponse(int tabIndex, int index)
         [this]() { gasMixRadioButtons(); },
         [this]() {}
     };
-    pollViewPresenter.ApplyAfterResponse(context);
-}
-
-app::presentation::polling::PollRowStylePresenter::RedrawContext
-MainWindow::makePollingRowStyleContext(QTableWidget* table)
-{
-    return app::presentation::polling::PollRowStylePresenter::RedrawContext{
-        table,
-        workflow.pollIndex,
-        [this](int index) {
-            if (pollingVisualsFeature.HasPreservedState(index))
-            {
-                auto state = pollingVisualsFeature.PreservedState(index);
-                state.excluded = excluded.contains(index);
-                return state;
-            }
-            return pollingVisualsFeature.CurrentState(
-                index,
-                excluded,
-                [this](int row) {
-                    return row >= 0 &&
-                           row < static_cast<int>(sgitemArr.size()) &&
-                           sgitemArr.at(row)->GetState().Connected;
-                },
-                [this](int row) {
-                    return row >= 0 &&
-                           row < static_cast<int>(sgitemArr.size()) &&
-                           sgitemArr.at(row)->IsDeprecatedProtocol();
-                });
-        }
-    };
+    pollingOrchestrator_.ViewPresenter().ApplyAfterResponse(context);
 }
 
 void MainWindow::redrawPollingTableForTab(int tabIndex)
@@ -1721,7 +1555,32 @@ void MainWindow::redrawPollingRows(QTableWidget* table)
     if (table == nullptr)
         return;
 
-    pollRowStylePresenter.RedrawRows(makePollingRowStyleContext(table));
+    app::presentation::polling::PollRowStylePresenter::RedrawContext context{
+        table,
+        workflow.pollIndex,
+        [this](int index) {
+            if (pollingOrchestrator_.Visuals().HasPreservedState(index))
+            {
+                auto state = pollingOrchestrator_.Visuals().PreservedState(index);
+                state.excluded = excluded.contains(index);
+                return state;
+            }
+            return pollingOrchestrator_.Visuals().CurrentState(
+                index,
+                excluded,
+                [this](int row) {
+                    return row >= 0 &&
+                           row < deviceSessionManager_.SessionCount() &&
+                           deviceSessionManager_.SessionAt(row).GetState().Connected;
+                },
+                [this](int row) {
+                    return row >= 0 &&
+                           row < deviceSessionManager_.SessionCount() &&
+                           deviceSessionManager_.SessionAt(row).IsDeprecatedProtocol();
+                });
+        }
+    };
+    pollingOrchestrator_.RowStylePresenter().RedrawRows(context);
     if (table == ui->calibrationTableWidget)
         applyCalibrationSelectionHeaderHighlight();
 }
@@ -1739,7 +1598,7 @@ app::features::RangeWriteFeature::Context MainWindow::makeRangeWriteContext(int 
     context.addr = addr;
     context.workflow = &workflow;
     context.excluded = &excluded;
-    context.deviceCount = static_cast<int>(sgitemArr.size());
+    context.deviceCount = deviceSessionManager_.SessionCount();
     context.activePollDeviceCount = activePollDeviceCount();
     context.currentGasMix = currentGasMix;
     context.orgId = static_cast<uint>(activate.GetOrgID());
@@ -1749,27 +1608,27 @@ app::features::RangeWriteFeature::Context MainWindow::makeRangeWriteContext(int 
     context.refreshActionButtonsState = [this]() { refreshActionButtonsState(); };
     context.ensureExclusiveWriteWindow = [this](int index) { return ensureExclusiveWriteWindow(index); };
     context.getState = [this](int index) { return sessionStateAt(index); };
-    context.getGasType = [this](int index) { return sgitemArr.at(index)->GetGasType(); };
+    context.getGasType = [this](int index) { return deviceSessionManager_.SessionAt(index).GetGasType(); };
     context.connectDevice = [this](int index, int absoluteAddr) { sessionConnectAt(index, absoluteAddr); };
     context.requestData = [this](int index) { sessionRequestDataAt(index); };
     context.getResult = [this](int index) { return sessionResultAt(index); };
-    context.setTempCorr = [this](int index, int8_t temp) { sgitemArr.at(index)->SetTempCorr(temp); };
+    context.setTempCorr = [this](int index, int8_t temp) { deviceSessionManager_.SessionAt(index).SetTempCorr(temp); };
     context.gasMixValuesForSensor = [this](int sensorType) { return gasMixValuesForSensor(sensorType); };
     context.setGasMix1 = [this](int index, numeric::fixed value, uint orgId) {
-        sgitemArr.at(index)->SetGasMixSettings1(value, orgId);
+        deviceSessionManager_.SessionAt(index).SetGasMixSettings1(value, orgId);
     };
     context.setGasMix2 = [this](int index, numeric::fixed value, uint orgId) {
-        sgitemArr.at(index)->SetGasMixSettings2(value, orgId);
+        deviceSessionManager_.SessionAt(index).SetGasMixSettings2(value, orgId);
     };
     context.setGasMix3 = [this](int index, numeric::fixed value, uint orgId) {
-        sgitemArr.at(index)->SetGasMixSettings3(value, orgId);
+        deviceSessionManager_.SessionAt(index).SetGasMixSettings3(value, orgId);
     };
-    context.resetCounters = [this](int index) { sgitemArr.at(index)->ResetCounters(); };
+    context.resetCounters = [this](int index) { deviceSessionManager_.SessionAt(index).ResetCounters(); };
     context.setPrimarySettings = [this](int index, const domain::PrimarySettings& settings) {
-        sgitemArr.at(index)->SetPrimarySettings(settings);
+        deviceSessionManager_.SessionAt(index).SetPrimarySettings(settings);
     };
-    context.disconnectSession = [this](int index) { sgitemArr.at(index)->Disconnect(); };
-    context.resetCalibration = [this](int index) { sgitemArr.at(index)->ResetCalibration(); };
+    context.disconnectSession = [this](int index) { deviceSessionManager_.SessionAt(index).Disconnect(); };
+    context.resetCalibration = [this](int index) { deviceSessionManager_.SessionAt(index).ResetCalibration(); };
     context.isBusIdle = [this]() { return isBusIdle(); };
     context.verifyData = [this](bool success) { emitVerifyDataForCurrentOperation(success); };
     context.releaseExclusiveWriteWindow = [this]() { releaseExclusiveWriteWindow(); };
@@ -1779,7 +1638,7 @@ app::features::RangeWriteFeature::Context MainWindow::makeRangeWriteContext(int 
     };
     context.onEndSending = [this]() { emitEndDataSendingForCurrentOperation(); };
     context.setPendingStatus = [this](const QString& text) {
-        pollingStatusFeature.SetOperationPending(statusBarCoordinator, text);
+        pollingOrchestrator_.Status().SetOperationPending(statusBarCoordinator, text);
     };
     context.onResetDevice = [this](int baseAddr) { handleResetDeviceMode(baseAddr); };
     context.onResetAllDevices = [this]() { handleResetAllDevicesMode(); };
@@ -1862,8 +1721,8 @@ void MainWindow::tabChanged(int index)
         kPollDriverTickMs,
         workflow.pollIndex,
         [this](int sessionIndex) {
-            if (sessionIndex >= 0 && sessionIndex < static_cast<int>(sgitemArr.size()))
-                sgitemArr.at(sessionIndex)->Disconnect();
+            if (sessionIndex >= 0 && sessionIndex < deviceSessionManager_.SessionCount())
+                deviceSessionManager_.SessionAt(sessionIndex).Disconnect();
         },
         [this](int tabIndex) -> QTableWidget* {
             if (tabIndex == Tabs::workModeTab)
@@ -1873,7 +1732,7 @@ void MainWindow::tabChanged(int index)
             return nullptr;
         },
         [this](QTableWidget* table, bool clear) { resetTableVHeader(table, clear); },
-        [this]() { pollCadenceController.Reset(); },
+        [this]() { pollingOrchestrator_.Cadence().Reset(); },
         [this]() { workflow.currentMode = app::workflow::Mode::SendRequestData; },
         [this](int intervalMs) { pollTimer->start(intervalMs); },
         [this, index, previousTabIndex]() {
@@ -1882,11 +1741,11 @@ void MainWindow::tabChanged(int index)
                 workflow.resetWaitConnectState();
                 disconnectPollingSessions();
             }
-            pollingVisualsFeature.MarkRowsStaleForActiveRange(
+            pollingOrchestrator_.Visuals().MarkRowsStaleForActiveRange(
                 activePollDeviceCount(),
                 excluded,
                 [this](int row) {
-                    return pollingVisualsFeature.HasVisibleData(
+                    return pollingOrchestrator_.Visuals().HasVisibleData(
                         row,
                         ui->workModeTableWidget,
                         ui->calibrationTableWidget);
@@ -1905,7 +1764,7 @@ void MainWindow::tabChanged(int index)
         [this](int tabIndex, QTableWidget* table) {
             workflow.state.connectProbeBudget = 0;
             workflow.state.transientNoReplyBudget = 0;
-            pollingSignalFeature.ResetScheduling();
+            pollingOrchestrator_.Signals().ResetScheduling();
             redrawPollingRows(table);
             syncExcludedRowInteractivity();
             applyPolledDeviceCountToTables();
@@ -1938,19 +1797,19 @@ void MainWindow::resetTableVHeader(QTableWidget* table, bool clear)
 void MainWindow::addrSpinChanged2(int value)
 {
     settingsAddressCurrent = value;
-    if (kDedicatedDeviceSessionIndex < 0 || kDedicatedDeviceSessionIndex >= static_cast<int>(sgitemArr.size()))
+    if (kDedicatedDeviceSessionIndex < 0 || kDedicatedDeviceSessionIndex >= deviceSessionManager_.SessionCount())
         return;
-    sgitemArr.at(kDedicatedDeviceSessionIndex)->Disconnect();
+    deviceSessionManager_.SessionAt(kDedicatedDeviceSessionIndex).Disconnect();
     refreshAddressControlPanel();
 }
 
 void MainWindow::addrSpinChanged(int value)
 {
     pollBaseAddressCurrent = value;
-    pollingVisualsFeature.ClearAllStale();
-    pollingVisualsFeature.ClearAllPreserved();
+    pollingOrchestrator_.Visuals().ClearAllStale();
+    pollingOrchestrator_.Visuals().ClearAllPreserved();
 
-    for(auto& sgitem : sgitemArr)
+    for (auto& sgitem : *deviceSessionManager_.Sessions())
         sgitem->Disconnect();
 
     deviceWindowsFeature.SyncSystemInfoPermissions({
@@ -2058,14 +1917,20 @@ void MainWindow::writeButton()
 void MainWindow::handleSettingsTabWrite(int uiOperationId)
 {
     app::presentation::settings::PrimarySettingsCoordinator::WriteContext context;
-    context.feature = &primarySettingsFeature;
+    context.feature = &primarySettingsOrchestrator_.Feature();
     context.verifySettings = [this]() {
         settingsTableOk = verifySettingsTab();
         return settingsTableOk;
     };
     context.textAtRow = [this](int row) { return primarySettingsValueAt(row); };
     context.makeWriteContext = [this](const std::function<QString(int)>& textAtRow) {
-        return makePrimarySettingsWriteContext(textAtRow);
+        return primarySettingsOrchestrator_.MakeWriteContext(
+            activate,
+            primarySettingsTab_.get(),
+            tempCompTableOk,
+            ui->resetCheckBox->isChecked(),
+            ui->lifeCounterSpinBox->value(),
+            textAtRow);
     };
     context.onWriteResult = [this](const app::features::primarysettings::PrimarySettingsFeature::WriteResult& result) {
         newSettings = result.primarySettings;
@@ -2076,7 +1941,7 @@ void MainWindow::handleSettingsTabWrite(int uiOperationId)
     context.enqueueWriteSettings = [this, uiOperationId]() {
         operationLaunchFeature.Enqueue(operationQueue, app::workflow::Mode::WriteSettings, std::nullopt, uiOperationId);
     };
-    if (!primarySettingsCoordinator.HandleWrite(context) && primarySettingsTab_ != nullptr)
+    if (!primarySettingsOrchestrator_.Coordinator().HandleWrite(context) && primarySettingsTab_ != nullptr)
     {
         primarySettingsTab_->SetActionFeedback(
             trMain("Проверьте заполнение полей перед записью."),
@@ -2120,26 +1985,26 @@ void MainWindow::emitEndDataSendingForCurrentOperation()
 
 void MainWindow::showTempCompChartForRow(int row)
 {
-    if (row < 0 || row >= kWorkDeviceCount || row >= static_cast<int>(sgitemArr.size()))
+    if (row < 0 || row >= kWorkDeviceCount || row >= deviceSessionManager_.SessionCount())
         return;
 
     const int absoluteAddr = pollBaseAddressCurrent + row;
-    const auto state = sgitemArr.at(row)->GetState();
-    auto data = sgitemArr.at(row)->Result();
+    const auto state = deviceSessionManager_.SessionAt(row).GetState();
+    auto data = deviceSessionManager_.SessionAt(row).Result();
     app::ui::services::TempCompChartService::Context context;
     context.parent = this;
     context.absoluteAddr = absoluteAddr;
-    context.portOpen = deviceBackend->IsPortOpen();
+    context.portOpen = deviceSessionManager_.IsPortOpen();
     context.connected = state.Connected;
     context.data = data.get();
-    context.capabilities = sgitemArr.at(row)->Capabilities();
+    context.capabilities = deviceSessionManager_.SessionAt(row).Capabilities();
     context.createIfMissing = true;
     tempCompChartService.ShowFromContext(context);
 }
 
 void MainWindow::cancelPrimaryReadRequest()
 {
-    primarySettingsReadFlowFeature.Cancel({
+    primarySettingsOrchestrator_.ReadFlow().Cancel({
         [this](bool active) { setPrimaryReadInProgress(active); },
         [this]() { releaseExclusiveWriteWindow(); }
     });
@@ -2148,7 +2013,7 @@ void MainWindow::cancelPrimaryReadRequest()
 void MainWindow::readSettingsButton()
 {
     const int index = kDedicatedDeviceSessionIndex;
-    if (index < 0 || index >= static_cast<int>(sgitemArr.size()))
+    if (index < 0 || index >= deviceSessionManager_.SessionCount())
         return;
 
     const int targetAddr = settingsAddressCurrent;
@@ -2160,22 +2025,22 @@ void MainWindow::readSettingsButton()
                 : trMain("Чтение настроек датчика..."),
             app::ui::tabs::PrimarySettingsTab::FeedbackTone::Info);
     }
-    primarySettingsReadFlowFeature.Start({
+    primarySettingsOrchestrator_.ReadFlow().Start({
         this,
         Tabs::settingsTab,
         index,
-        static_cast<int>(sgitemArr.size()),
+        deviceSessionManager_.SessionCount(),
         targetAddr,
         25,
         80,
         [this]() { return ui->tabWidget->currentIndex(); },
         [this](int targetIndex) { return ensureExclusiveWriteWindow(targetIndex); },
         [this](int sessionIndex) -> device::IDeviceSession* {
-            if (sessionIndex < 0 || sessionIndex >= static_cast<int>(sgitemArr.size()))
+            if (sessionIndex < 0 || sessionIndex >= deviceSessionManager_.SessionCount())
                 return nullptr;
-            return sgitemArr.at(sessionIndex).get();
+            return &deviceSessionManager_.SessionAt(sessionIndex);
         },
-        [this]() { pollingStatusFeature.PulseTx(); },
+        [this]() { pollingOrchestrator_.Status().PulseTx(); },
         [this]() {
             emit verifyData(0, false);
         },
@@ -2202,14 +2067,15 @@ void MainWindow::readSettingsButton()
         },
         [this](const device::DeviceSnapshot& snapshot) {
             app::presentation::settings::PrimarySettingsCoordinator::ReadContext context;
-            context.feature = &primarySettingsFeature;
+            context.feature = &primarySettingsOrchestrator_.Feature();
             context.snapshot = snapshot;
             context.makeReadContext = [this](bool isDeprecated) {
-                return makePrimarySettingsReadContext(isDeprecated);
+                return primarySettingsOrchestrator_.MakeReadContext(primarySettingsTab_.get(), isDeprecated);
             };
             context.onReadResult = [this](const app::features::primarysettings::PrimarySettingsFeature::ReadResult& result) {
-                pollingStatusFeature.SetResponseOk();
-                applyPrimarySettingsReadResult(result);
+                pollingOrchestrator_.Status().SetResponseOk();
+                if (primarySettingsTab_ != nullptr)
+                    primarySettingsTab_->ApplyReadResult(result);
                 if (primarySettingsTab_ != nullptr)
                 {
                     primarySettingsTab_->SetActionFeedback(
@@ -2218,7 +2084,7 @@ void MainWindow::readSettingsButton()
                 }
             };
             context.onFinalizeRead = [this]() { finalizePrimarySettingsRead(); };
-            return primarySettingsCoordinator.HandleRead(context);
+            return primarySettingsOrchestrator_.Coordinator().HandleRead(context);
         },
         {
             [this](bool active) { setPrimaryReadInProgress(active); },
@@ -2233,8 +2099,8 @@ void MainWindow::finalizePrimarySettingsRead()
     context.syncUnifiedFromLegacy = [this]() { syncPrimarySettingsUnifiedFromLegacy(); };
     context.verifyTempComp = [this]() { verifyTempCompTab(); };
     context.refreshWriteAvailability = [this]() { refreshSettingsWriteAvailability(); };
-    primarySettingsCoordinator.FinalizeRead(context);
-    primarySettingsReadFlowFeature.Finish({
+    primarySettingsOrchestrator_.Coordinator().FinalizeRead(context);
+    primarySettingsOrchestrator_.ReadFlow().Finish({
         [this](bool active) { setPrimaryReadInProgress(active); },
         [this]() { releaseExclusiveWriteWindow(); }
     });
@@ -2310,7 +2176,7 @@ void MainWindow::updateCurrentGasMixLabel(int gasMix)
 
 void MainWindow::showActionResultToast(const QString& text, bool success)
 {
-    pollingStatusFeature.ShowActionResultToast(this, statusBarCoordinator, text, success);
+    pollingOrchestrator_.Status().ShowActionResultToast(this, statusBarCoordinator, text, success);
 
     if (ui->tabWidget->currentIndex() == Tabs::settingsTab && primarySettingsTab_ != nullptr)
     {
@@ -2330,23 +2196,21 @@ void MainWindow::showActionResultToast(const QString& text, bool success)
 
 bool MainWindow::isBusIdle()
 {
-    if (deviceBackend == nullptr)
-        return true;
-    return deviceBackend->IsTransportIdle(static_cast<int>(sgitemArr.size()));
+    return deviceSessionManager_.IsTransportIdle();
 }
 
 bool MainWindow::ensureExclusiveWriteWindow(int targetIndex)
 {
-    if (targetIndex < 0 || targetIndex >= static_cast<int>(sgitemArr.size()))
+    if (targetIndex < 0 || targetIndex >= deviceSessionManager_.SessionCount())
         return false;
 
     if (!exclusiveWriteWindowActive || exclusiveWriteWindowTarget != targetIndex)
     {
-        for (int i = 0; i < static_cast<int>(sgitemArr.size()); ++i)
+        for (int i = 0; i < deviceSessionManager_.SessionCount(); ++i)
         {
             if (i == targetIndex)
                 continue;
-            sgitemArr.at(i)->Disconnect();
+            deviceSessionManager_.SessionAt(i).Disconnect();
         }
         exclusiveWriteWindowActive = true;
         exclusiveWriteWindowTarget = targetIndex;
@@ -2473,9 +2337,15 @@ bool MainWindow::verifySettingsTab()
         if (item != nullptr)
             item->setBackground(QBrush(color));
     };
-    const auto context = makePrimarySettingsValidationContext(textAt, setRowColor);
+    const auto context = primarySettingsOrchestrator_.MakeValidationContext(
+        activate,
+        primarySettingsTab_.get(),
+        ::ui::theme::kNormal,
+        ::ui::theme::kError,
+        textAt,
+        setRowColor);
 
-    const auto result = primarySettingsFeature.Validate(context);
+    const auto result = primarySettingsOrchestrator_.Feature().Validate(context);
     tempCompTableOk = result.tempCompTableOk;
     settingsTableOk = result.settingsTableOk;
     return settingsTableOk;
@@ -2524,7 +2394,7 @@ void MainWindow::verifyTempCompTab()
     context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
     context.textAtRow = textAt;
 
-    const auto result = primarySettingsFeature.ValidateTempComp(context);
+    const auto result = primarySettingsOrchestrator_.Feature().ValidateTempComp(context);
     setRowColor(kPrimaryRowTCompTemp1, ::ui::theme::kNormal);
     setRowColor(kPrimaryRowTCompTemp2, ::ui::theme::kNormal);
     setRowColor(kPrimaryRowTCompTemp3, ::ui::theme::kNormal);
@@ -2673,45 +2543,44 @@ void MainWindow::settingsButton()
 
 app::features::PortLifecycleFeature::Context MainWindow::makePortLifecycleContext(bool startRequested)
 {
-    return {
-        startRequested,
-        mySettings->PortName,
-        mySettings->LegacyProtocolEnabled,
-        Tabs::settingsTab,
-        settingsAddressCurrent,
-        pollDeviceCountCurrent,
-        pollBaseAddressCurrent,
-        kAutoReconnectIntervalTicks,
-        ui->actionStart,
-        ui->actionResetDevices,
-        ui->actionSettings,
-        ui->actionLicenseKey,
-        ui->tabWidget,
-        ui->workToolbarContainer,
-        ui->calibrationToolbarContainer,
-        deviceBackend.get(),
-        &sgitemArr,
-        &operationQueue,
-        &workflow,
-        &pollCadenceController,
-        &pollingSignalFeature,
-        &pollingStatusFeature,
-        &pollingVisualsFeature,
-        &pollDriverFeature,
-        &rangeWriteFeature,
-        &statusBarCoordinator,
-        &settingsAddressCurrent,
-        &pollDeviceCountCurrent,
-        &pollBaseAddressCurrent,
-        [this]() { applySignalStatsSettings(); },
-        [this]() { refreshSignalCellsForCurrentRange(); },
-        [this]() { refreshAddressControlPanel(); },
-        [this]() { refreshActionButtonsState(); },
-        [this]() { releaseExclusiveWriteWindow(); },
-        [this](const QString& text) {
-            QMessageBox::critical(this, nullptr, text, QMessageBox::Ok);
-        }
+    app::features::PortLifecycleFeature::Context context{};
+    context.startRequested = startRequested;
+    context.portName = mySettings->PortName;
+    context.legacyProtocolEnabled = mySettings->LegacyProtocolEnabled;
+    context.settingsTabIndex = Tabs::settingsTab;
+    context.defaultSettingsAddress = settingsAddressCurrent;
+    context.defaultPollDeviceCount = pollDeviceCountCurrent;
+    context.defaultPollBaseAddress = pollBaseAddressCurrent;
+    context.autoReconnectIntervalTicks = kAutoReconnectIntervalTicks;
+    context.actionStart = ui->actionStart;
+    context.actionResetDevices = ui->actionResetDevices;
+    context.actionSettings = ui->actionSettings;
+    context.actionLicenseKey = ui->actionLicenseKey;
+    context.tabWidget = ui->tabWidget;
+    context.workToolbarContainer = ui->workToolbarContainer;
+    context.calibrationToolbarContainer = ui->calibrationToolbarContainer;
+    context.deviceSessionManager = &deviceSessionManager_;
+    context.operationQueue = &operationQueue;
+    context.workflow = &workflow;
+    context.pollCadenceController = &pollingOrchestrator_.Cadence();
+    context.pollingSignalFeature = &pollingOrchestrator_.Signals();
+    context.pollingStatusFeature = &pollingOrchestrator_.Status();
+    context.pollingVisualsFeature = &pollingOrchestrator_.Visuals();
+    context.pollDriverFeature = &pollDriverFeature;
+    context.rangeWriteFeature = &rangeWriteFeature;
+    context.statusBarCoordinator = &statusBarCoordinator;
+    context.settingsAddressCurrent = &settingsAddressCurrent;
+    context.pollDeviceCountCurrent = &pollDeviceCountCurrent;
+    context.pollBaseAddressCurrent = &pollBaseAddressCurrent;
+    context.applySignalStatsSettings = [this]() { applySignalStatsSettings(); };
+    context.refreshSignalCellsForCurrentRange = [this]() { refreshSignalCellsForCurrentRange(); };
+    context.refreshAddressControlPanel = [this]() { refreshAddressControlPanel(); };
+    context.refreshActionButtonsState = [this]() { refreshActionButtonsState(); };
+    context.releaseExclusiveWriteWindow = [this]() { releaseExclusiveWriteWindow(); };
+    context.showOpenPortError = [this](const QString& text) {
+        QMessageBox::critical(this, nullptr, text, QMessageBox::Ok);
     };
+    return context;
 }
 
 void MainWindow::startButton()
@@ -2727,14 +2596,14 @@ void MainWindow::tryAutoReconnectPort()
 void MainWindow::timerOverflow()
 {
     const int sessionIndex = kDedicatedDeviceSessionIndex;
-    if (sessionIndex < 0 || sessionIndex >= static_cast<int>(sgitemArr.size()))
+    if (sessionIndex < 0 || sessionIndex >= deviceSessionManager_.SessionCount())
         return;
 
-    const bool portOpen = deviceBackend->IsPortOpen();
+    const bool portOpen = deviceSessionManager_.IsPortOpen();
     const int tabIndex = ui->tabWidget->currentIndex();
 
     pollDriverFeature.Tick({
-        deviceBackend.get(),
+        deviceSessionManager_.Backend(),
         pollTimer,
         kDeviceSessionCount,
         tabIndex,
@@ -2744,191 +2613,179 @@ void MainWindow::timerOverflow()
         kBroadcastResetPollHoldMs,
         [this]() { tryAutoReconnectPort(); },
         [this, portOpen, tabIndex, sessionIndex]() {
-            auto settingsContext = makeSettingsTickContext(
+            app::presentation::polling::PollEngineController::SettingsContext settingsContext{
                 portOpen,
                 tabIndex == Tabs::settingsTab,
                 sessionIndex,
-                settingsAddressCurrent);
+                settingsAddressCurrent,
+                workflow,
+                operationQueue,
+                operationQueuePresenter,
+                [this](int targetIndex) { return ensureExclusiveWriteWindow(targetIndex); },
+                [this]() { releaseExclusiveWriteWindow(); },
+                [this](int targetSessionIndex, int targetAddr) {
+                    if (targetSessionIndex < 0 || targetSessionIndex >= deviceSessionManager_.SessionCount())
+                        return;
+
+                    app::presentation::settings::SettingsPresenter::Context context{
+                        deviceSessionManager_.SessionAt(targetSessionIndex),
+                        workflow,
+                        newSettings,
+                        newTCompSettings,
+                        writeTempCompAfterPrimary,
+                        targetSessionIndex,
+                        targetAddr,
+                        [this](bool success) { emitVerifyDataForCurrentOperation(success); },
+                        [this]() { pollingOrchestrator_.Status().SetResponseOk(); },
+                        [this]() { pollingOrchestrator_.Status().SetResponseNoReply(); },
+                        [this]() { pollingOrchestrator_.Status().SetResponseNA(); },
+                        [this]() { pollingOrchestrator_.Status().PulseTx(); },
+                        {},
+                        [](int) {},
+                        [this](const QString& text) { statusBarCoordinator.SetQuery(text); }
+                    };
+                    primarySettingsOrchestrator_.Presenter().Tick(context);
+                },
+                [this]() { refreshActionButtonsState(); }
+            };
             if (primarySettingsTab_ == nullptr || !primarySettingsTab_->ReadInProgress())
-                pollEngineController.TickSettings(settingsContext);
+                pollingOrchestrator_.Engine().TickSettings(settingsContext);
         },
         [this, portOpen]() {
-            auto rangeContext = makeInactiveRangeTickContext(portOpen);
-            pollEngineController.TickRange(rangeContext);
+            app::presentation::polling::PollEngineController::RangeContext rangeContext{
+                portOpen,
+                false,
+                workflow,
+                operationQueue,
+                operationQueuePresenter,
+                pollingOrchestrator_.Cadence(),
+                []() {},
+                []() {},
+                [this]() { refreshActionButtonsState(); }
+            };
+            pollingOrchestrator_.Engine().TickRange(rangeContext);
         },
         [this, portOpen, tabIndex]() {
-            auto rangeContext = makeActiveRangeTickContext(portOpen, tabIndex);
-            pollEngineController.TickRange(rangeContext);
+            const int activeDeviceCount = activePollDeviceCount();
+            const int activeMaxIndex = activeDeviceCount - 1;
+            workflow.normalizePollIndex(activeMaxIndex);
+            const int addr = pollBaseAddressCurrent;
+            auto* table = tabIndex == Tabs::workModeTab ? ui->workModeTableWidget : ui->calibrationTableWidget;
+
+            app::presentation::polling::PollEngineController::RangeContext rangeContext{
+                portOpen,
+                true,
+                workflow,
+                operationQueue,
+                operationQueuePresenter,
+                pollingOrchestrator_.Cadence(),
+                [this, tabIndex, addr, table, activeDeviceCount, activeMaxIndex]() {
+                    pollingOrchestrator_.Signals().ResetForNonPolledAddrs(addr, activeDeviceCount, excluded);
+                    app::presentation::polling::PollPresenter::Context context{
+                        workflow,
+                        pollingOrchestrator_.Cadence(),
+                        excluded,
+                        activeDeviceCount,
+                        activeMaxIndex,
+                        addr,
+                        mySettings != nullptr ? mySettings->LegacyProtocolEnabled : true,
+                        [this](int index) { return sessionStateAt(index); },
+                        [this, addr](int index) { sessionConnectAt(index, addr + index); },
+                        [this](int index) { sessionRequestDataAt(index); },
+                        [this](int index) { return sessionResultAt(index); },
+                        [this](int index) { return sessionCapabilitiesAt(index); },
+                        [this](int index) { return sessionIsDeprecatedProtocolAt(index); },
+                        [this]() { refreshActionButtonsState(); },
+                        [this]() {
+                            pollingOrchestrator_.Status().SetPollingIdle(
+                                statusBarCoordinator,
+                                trMain("Опрос: ожидание"));
+                            pollingOrchestrator_.Status().SetResponseNA();
+                        },
+                        [this](int index) {
+                            return pollingOrchestrator_.Visuals().CurrentState(
+                                       index,
+                                       excluded,
+                                       [this](int row) {
+                                           return row >= 0 &&
+                                                  row < deviceSessionManager_.SessionCount() &&
+                                                  deviceSessionManager_.SessionAt(row).GetState().Connected;
+                                       },
+                                       [this](int row) {
+                                           return row >= 0 &&
+                                                  row < deviceSessionManager_.SessionCount() &&
+                                                  deviceSessionManager_.SessionAt(row).IsDeprecatedProtocol();
+                                       })
+                                .stale;
+                        },
+                        [this, addr, activeDeviceCount](int index) {
+                            return pollingOrchestrator_.Signals().ShouldDeferInRange(
+                                addr + index,
+                                addr,
+                                activeDeviceCount,
+                                excluded);
+                        },
+                        [this, addr](int index) { pollingOrchestrator_.Signals().ConsumeDeferred(addr + index); },
+                        [this, table, addr](int index) {
+                            pollingOrchestrator_.Signals().OnScheduled(addr + index);
+                            redrawPollingRows(table);
+                        },
+                        [this](int absoluteAddr) {
+                            pollingOrchestrator_.Status().SetPollingExchangePending(
+                                statusBarCoordinator,
+                                absoluteAddr,
+                                "connect");
+                        },
+                        [this](int absoluteAddr) {
+                            pollingOrchestrator_.Signals().RecordRequestIssued(absoluteAddr);
+                            pollingOrchestrator_.Status().SetPollingExchangePending(
+                                statusBarCoordinator,
+                                absoluteAddr,
+                                "request");
+                        },
+                        [this, tabIndex, addr, table](int index,
+                                                      const protocol::model::SgitemData& data,
+                                                      const device::DeviceCapabilities& caps,
+                                                      bool deprecated) {
+                            handlePollingDataSuccess(tabIndex, addr, table, index, data, caps, deprecated);
+                        },
+                        [this, addr, table](int index) { handlePollingNoReply(addr, table, index); },
+                        [this, addr, table](int index) { handlePollingNoReply(addr, table, index); },
+                        [this, tabIndex](int index) { handlePollingAfterResponse(tabIndex, index); }
+                    };
+                    pollingOrchestrator_.Presenter().Tick(context);
+                },
+                [this, addr]() { handleRangeOperationMode(addr); },
+                [this]() { refreshActionButtonsState(); }
+            };
+            pollingOrchestrator_.Engine().TickRange(rangeContext);
         },
         [this]() { refreshActionButtonsState(); },
         [this]() {
             const qint64 tooltipNowMs = QDateTime::currentMSecsSinceEpoch();
-            if (!pollingSignalFeature.ConsumeTooltipRefreshDue(
+            if (!pollingOrchestrator_.Signals().ConsumeTooltipRefreshDue(
                     tooltipNowMs,
                     kSignalTooltipRefreshIntervalMs))
                 return;
 
-            pollingSignalFeature.RefreshTooltipsForCurrentRange(
+            pollingOrchestrator_.Signals().RefreshTooltipsForCurrentRange(
                 pollBaseAddressCurrent,
                 activePollDeviceCount(),
                 excluded);
-            pollingSignalFeature.RefreshVisibleTooltipAtCursor(
+            pollingOrchestrator_.Signals().RefreshVisibleTooltipAtCursor(
                 pollBaseAddressCurrent,
                 activePollDeviceCount(),
                 excluded);
         },
         [this]() {
-            pollingSignalFeature.ResetScheduling();
+            pollingOrchestrator_.Signals().ResetScheduling();
             workflow.state.connectProbeBudget = 0;
             workflow.state.transientNoReplyBudget = 0;
-            pollingSignalFeature.ResetStats();
+            pollingOrchestrator_.Signals().ResetStats();
             emitDataSentForCurrentOperation(trMain("Широковещательный сброс всех датчиков"), true);
             emitEndDataSendingForCurrentOperation();
         }
     });
-}
-
-app::presentation::polling::PollEngineController::SettingsContext
-MainWindow::makeSettingsTickContext(bool portOpen, bool settingsTabActive, int index, int addr)
-{
-    return app::presentation::polling::PollEngineController::SettingsContext{
-        portOpen,
-        settingsTabActive,
-        index,
-        addr,
-        workflow,
-        operationQueue,
-        operationQueuePresenter,
-        [this](int targetIndex) { return ensureExclusiveWriteWindow(targetIndex); },
-        [this]() { releaseExclusiveWriteWindow(); },
-        [this](int sessionIndex, int targetAddr) {
-            if (sessionIndex < 0 || sessionIndex >= static_cast<int>(sgitemArr.size()))
-                return;
-
-            app::presentation::settings::SettingsPresenter::Context context{
-                *sgitemArr.at(sessionIndex),
-                workflow,
-                newSettings,
-                newTCompSettings,
-                writeTempCompAfterPrimary,
-                sessionIndex,
-                targetAddr,
-                [this](bool success) { emitVerifyDataForCurrentOperation(success); },
-                [this]() { pollingStatusFeature.SetResponseOk(); },
-                [this]() { pollingStatusFeature.SetResponseNoReply(); },
-                [this]() { pollingStatusFeature.SetResponseNA(); },
-                [this]() { pollingStatusFeature.PulseTx(); },
-                {},
-                [](int) {},
-                [this](const QString& text) { statusBarCoordinator.SetQuery(text); }
-            };
-            settingsPresenter.Tick(context);
-        },
-        [this]() { refreshActionButtonsState(); }
-    };
-}
-
-app::presentation::polling::PollEngineController::RangeContext
-MainWindow::makeInactiveRangeTickContext(bool portOpen)
-{
-    return app::presentation::polling::PollEngineController::RangeContext{
-        portOpen,
-        false,
-        workflow,
-        operationQueue,
-        operationQueuePresenter,
-        pollCadenceController,
-        []() {},
-        []() {},
-        [this]() { refreshActionButtonsState(); }
-    };
-}
-
-app::presentation::polling::PollEngineController::RangeContext
-MainWindow::makeActiveRangeTickContext(bool portOpen, int tabIndex)
-{
-    const int activeDeviceCount = activePollDeviceCount();
-    const int activeMaxIndex = activeDeviceCount - 1;
-    workflow.normalizePollIndex(activeMaxIndex);
-    const int addr = pollBaseAddressCurrent;
-    auto* table = tabIndex == Tabs::workModeTab ? ui->workModeTableWidget : ui->calibrationTableWidget;
-
-    return app::presentation::polling::PollEngineController::RangeContext{
-        portOpen,
-        true,
-        workflow,
-        operationQueue,
-        operationQueuePresenter,
-        pollCadenceController,
-        [this, tabIndex, addr, table, activeDeviceCount, activeMaxIndex]() {
-            pollingSignalFeature.ResetForNonPolledAddrs(addr, activeDeviceCount, excluded);
-            app::presentation::polling::PollPresenter::Context context{
-                workflow,
-                pollCadenceController,
-                excluded,
-                activeDeviceCount,
-                activeMaxIndex,
-                addr,
-                mySettings != nullptr ? mySettings->LegacyProtocolEnabled : true,
-                [this](int index) { return sessionStateAt(index); },
-                [this, addr](int index) { sessionConnectAt(index, addr + index); },
-                [this](int index) { sessionRequestDataAt(index); },
-                [this](int index) { return sessionResultAt(index); },
-                [this](int index) { return sessionCapabilitiesAt(index); },
-                [this](int index) { return sessionIsDeprecatedProtocolAt(index); },
-                [this]() { refreshActionButtonsState(); },
-                [this]() {
-                    pollingStatusFeature.SetPollingIdle(statusBarCoordinator, trMain("Опрос: ожидание"));
-                    pollingStatusFeature.SetResponseNA();
-                },
-                [this](int index) {
-                    return pollingVisualsFeature.CurrentState(
-                               index,
-                               excluded,
-                               [this](int row) {
-                                   return row >= 0 &&
-                                          row < static_cast<int>(sgitemArr.size()) &&
-                                          sgitemArr.at(row)->GetState().Connected;
-                               },
-                               [this](int row) {
-                                   return row >= 0 &&
-                                          row < static_cast<int>(sgitemArr.size()) &&
-                                          sgitemArr.at(row)->IsDeprecatedProtocol();
-                               })
-                        .stale;
-                },
-                [this, addr, activeDeviceCount](int index) {
-                    return pollingSignalFeature.ShouldDeferInRange(addr + index, addr, activeDeviceCount, excluded);
-                },
-                [this, addr](int index) { pollingSignalFeature.ConsumeDeferred(addr + index); },
-                [this, table, addr](int index) {
-                    pollingSignalFeature.OnScheduled(addr + index);
-                    redrawPollingRows(table);
-                },
-                [this](int absoluteAddr) {
-                    pollingStatusFeature.SetPollingExchangePending(statusBarCoordinator, absoluteAddr, "connect");
-                },
-                [this](int absoluteAddr) {
-                    pollingSignalFeature.RecordRequestIssued(absoluteAddr);
-                    pollingStatusFeature.SetPollingExchangePending(statusBarCoordinator, absoluteAddr, "request");
-                },
-                [this, tabIndex, addr, table](int index,
-                                              const protocol::model::SgitemData& data,
-                                              const device::DeviceCapabilities& caps,
-                                              bool deprecated) {
-                    handlePollingDataSuccess(tabIndex, addr, table, index, data, caps, deprecated);
-                },
-                [this, addr, table](int index) {
-                    handlePollingNoReply(addr, table, index);
-                },
-                [this, addr, table](int index) { handlePollingNoReply(addr, table, index); },
-                [this, tabIndex](int index) { handlePollingAfterResponse(tabIndex, index); }
-            };
-            pollPresenter.Tick(context);
-        },
-        [this, addr]() { handleRangeOperationMode(addr); },
-        [this]() { refreshActionButtonsState(); }
-    };
 }
 
 void MainWindow::aboutButton()
@@ -2943,13 +2800,13 @@ void MainWindow::licenseButton()
 
 app::features::AppShutdownFeature::Context MainWindow::makeAppShutdownContext()
 {
-    return {
-        pollTimer,
-        &pollingStatusFeature,
-        &operationQueue,
-        &deviceWindowsFeature,
-        deviceBackend.get()
-    };
+    app::features::AppShutdownFeature::Context context{};
+    context.pollTimer = pollTimer;
+    context.pollingStatusFeature = &pollingOrchestrator_.Status();
+    context.operationQueue = &operationQueue;
+    context.deviceWindowsFeature = &deviceWindowsFeature;
+    context.deviceSessionManager = &deviceSessionManager_;
+    return context;
 }
 
 MainWindow::~MainWindow()
@@ -2973,6 +2830,10 @@ void MainWindow::closeEvent(QCloseEvent* event)
     QMainWindow::closeEvent(event);
 }
 } // namespace app::ui
+
+
+
+
 
 
 
