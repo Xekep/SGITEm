@@ -152,12 +152,6 @@ private:
     void refreshActionButtonsState();
     void updateCalibrateSelectedActionState();
     void applyCalibrationSelectionHeaderHighlight();
-    domain::DeviceState sessionStateAt(int index);
-    void sessionConnectAt(int index, int absoluteAddr);
-    void sessionRequestDataAt(int index);
-    std::unique_ptr<protocol::model::SgitemData> sessionResultAt(int index);
-    device::DeviceCapabilities sessionCapabilitiesAt(int index);
-    bool sessionIsDeprecatedProtocolAt(int index);
     void refreshSignalCellsForCurrentRange(bool preserveExcluded = false);
     void applySignalStatsSettings();
     void showActionResultToast(const QString& text, bool success);

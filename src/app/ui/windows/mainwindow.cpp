@@ -989,38 +989,6 @@ void MainWindow::applyCalibrationSelectionHeaderHighlight()
         ::ui::theme::kRequest);
 }
 
-domain::DeviceState MainWindow::sessionStateAt(int index)
-{
-    return deviceSessionManager_.SessionAt(index).GetState();
-}
-
-void MainWindow::sessionConnectAt(int index, int absoluteAddr)
-{
-    if (absoluteAddr < 0 || absoluteAddr > 255)
-        return;
-    deviceSessionManager_.SessionAt(index).Connect(static_cast<uint8_t>(absoluteAddr));
-}
-
-void MainWindow::sessionRequestDataAt(int index)
-{
-    deviceSessionManager_.SessionAt(index).GetData();
-}
-
-std::unique_ptr<protocol::model::SgitemData> MainWindow::sessionResultAt(int index)
-{
-    return deviceSessionManager_.SessionAt(index).Result();
-}
-
-device::DeviceCapabilities MainWindow::sessionCapabilitiesAt(int index)
-{
-    return deviceSessionManager_.SessionAt(index).Capabilities();
-}
-
-bool MainWindow::sessionIsDeprecatedProtocolAt(int index)
-{
-    return deviceSessionManager_.SessionAt(index).IsDeprecatedProtocol();
-}
-
 void MainWindow::refreshSignalCellsForCurrentRange(bool preserveExcluded)
 {
     pollingOrchestrator_.Signals().RefreshCellsForCurrentRange(
@@ -1191,7 +1159,7 @@ void MainWindow::startResetDeviceOperation(int baseAddr)
         baseAddr,
         deviceSessionManager_.SessionCount(),
         kResetDeviceTimeoutTicks,
-        [this](int index) { return sessionStateAt(index); },
+        [this](int index) { return deviceSessionManager_.SessionAt(index).GetState(); },
         [this](int index) { disconnectSessionForReset(index); },
         [this](int index) { deviceSessionManager_.SessionAt(index).ResetDevice(); },
         [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
@@ -1368,11 +1336,15 @@ app::features::RangeWriteFeature::Context MainWindow::buildRangeWriteContext(int
     context.resetCalibrationDrainTicks = kResetCalibrationDrainTicks;
     context.refreshActionButtonsState = [this]() { refreshActionButtonsState(); };
     context.ensureExclusiveWriteWindow = [this](int index) { return ensureExclusiveWriteWindow(index); };
-    context.getState = [this](int index) { return sessionStateAt(index); };
+    context.getState = [this](int index) { return deviceSessionManager_.SessionAt(index).GetState(); };
     context.getGasType = [this](int index) { return deviceSessionManager_.SessionAt(index).GetGasType(); };
-    context.connectDevice = [this](int index, int absoluteAddr) { sessionConnectAt(index, absoluteAddr); };
-    context.requestData = [this](int index) { sessionRequestDataAt(index); };
-    context.getResult = [this](int index) { return sessionResultAt(index); };
+    context.connectDevice = [this](int index, int absoluteAddr) {
+        if (absoluteAddr < 0 || absoluteAddr > 255)
+            return;
+        deviceSessionManager_.SessionAt(index).Connect(static_cast<uint8_t>(absoluteAddr));
+    };
+    context.requestData = [this](int index) { deviceSessionManager_.SessionAt(index).GetData(); };
+    context.getResult = [this](int index) { return deviceSessionManager_.SessionAt(index).Result(); };
     context.setTempCorr = [this](int index, int8_t temp) { deviceSessionManager_.SessionAt(index).SetTempCorr(temp); };
     context.gasMixValuesForSensor = [this](int sensorType) { return calibrationOrchestrator_.GasMixValuesForSensor(*appSettings_, sensorType); };
     context.setGasMix1 = [this](int index, numeric::fixed value, uint orgId) {
@@ -2202,12 +2174,17 @@ void MainWindow::timerOverflow()
                         activeMaxIndex,
                         addr,
                         appSettings_ != nullptr ? appSettings_->LegacyProtocolEnabled : true,
-                        [this](int index) { return sessionStateAt(index); },
-                        [this, addr](int index) { sessionConnectAt(index, addr + index); },
-                        [this](int index) { sessionRequestDataAt(index); },
-                        [this](int index) { return sessionResultAt(index); },
-                        [this](int index) { return sessionCapabilitiesAt(index); },
-                        [this](int index) { return sessionIsDeprecatedProtocolAt(index); },
+                        [this](int index) { return deviceSessionManager_.SessionAt(index).GetState(); },
+                        [this, addr](int index) {
+                            const int absoluteAddr = addr + index;
+                            if (absoluteAddr < 0 || absoluteAddr > 255)
+                                return;
+                            deviceSessionManager_.SessionAt(index).Connect(static_cast<uint8_t>(absoluteAddr));
+                        },
+                        [this](int index) { deviceSessionManager_.SessionAt(index).GetData(); },
+                        [this](int index) { return deviceSessionManager_.SessionAt(index).Result(); },
+                        [this](int index) { return deviceSessionManager_.SessionAt(index).Capabilities(); },
+                        [this](int index) { return deviceSessionManager_.SessionAt(index).IsDeprecatedProtocol(); },
                         [this]() { refreshActionButtonsState(); },
                         [this]() {
                             pollingOrchestrator_.Status().SetPollingIdle(
