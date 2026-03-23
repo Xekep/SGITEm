@@ -1,7 +1,10 @@
 #include "app/orchestration/calibrationorchestrator.h"
 
 #include <QBrush>
+#include <QItemSelectionModel>
 #include <QLabel>
+#include <QObject>
+#include <QPushButton>
 #include <QTableWidget>
 #include <QTableWidgetItem>
 
@@ -160,6 +163,62 @@ bool CalibrationOrchestrator::VerifyTables(app::core::Settings& settings,
 
     calibrationTableValid_ = ok;
     return ok;
+}
+
+void CalibrationOrchestrator::RefreshActionButtons(const ActionButtonsArgs& args) const
+{
+    if (args.temperatureCorrectionButton != nullptr)
+        args.temperatureCorrectionButton->setEnabled(args.hasConnectedPolledDevice);
+
+    if (args.calibrateButton == nullptr)
+        return;
+
+    int selectedRowsCount = 0;
+    int eligibleSelectedCount = 0;
+    if (args.selectionModel != nullptr)
+    {
+        const auto rows = args.selectionModel->selectedRows();
+        selectedRowsCount = rows.count();
+        for (const QModelIndex& idx : rows)
+        {
+            if (args.canCalibrateRow && args.canCalibrateRow(idx.row()))
+                ++eligibleSelectedCount;
+        }
+    }
+
+    const bool enabledByGas = args.calibrateButton->property("gas_enabled").toBool();
+    int polledEligibleCount = 0;
+    for (int row = 0; row < args.activePollDeviceCount; ++row)
+    {
+        if (args.canCalibrateRow && args.canCalibrateRow(row))
+            ++polledEligibleCount;
+    }
+
+    const bool useSelectedRows = selectedRowsCount > 1;
+    args.calibrateButton->setText(useSelectedRows
+                                      ? QObject::tr("Градуировать выбранные")
+                                      : QObject::tr("Градуировать опрашиваемые"));
+
+    const int targetCount = useSelectedRows ? eligibleSelectedCount : polledEligibleCount;
+    const bool enabled = calibrationTableValid_ && enabledByGas && targetCount > 0;
+    args.calibrateButton->setEnabled(enabled);
+
+    if (!calibrationTableValid_)
+    {
+        args.calibrateButton->setToolTip(QObject::tr("Проверьте значения ПГС в таблицах: есть ошибки ввода."));
+    }
+    else if (!args.hasConnectedPolledDevice)
+    {
+        args.calibrateButton->setToolTip(QObject::tr("Нет опрашиваемых датчиков для градуировки."));
+    }
+    else
+    {
+        const QString pgs = GasMixLabel(currentGasMix_);
+        args.calibrateButton->setToolTip(
+            useSelectedRows
+                ? QObject::tr("Градуировать выбранные датчики ") + pgs
+                : QObject::tr("Градуировать опрашиваемые датчики ") + pgs);
+    }
 }
 
 std::vector<numeric::fixed> CalibrationOrchestrator::GasMixValuesForSensor(const app::core::Settings& settings,

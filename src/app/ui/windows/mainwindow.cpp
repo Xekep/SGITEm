@@ -960,54 +960,14 @@ bool MainWindow::canCalibratePollingRow(int row)
 
 void MainWindow::refreshActionButtonsState()
 {
-    const bool hasConnectedPolled = hasAnyConnectedPolledDevice();
-    ui_->tempCorrButton->setEnabled(hasConnectedPolled);
-
-    int selectedRowsCount = 0;
-    int eligibleSelectedCount = 0;
-    const auto* selectionModel = ui_->calibrationTableWidget->selectionModel();
-    if (selectionModel != nullptr)
-    {
-        const auto rows = selectionModel->selectedRows();
-        selectedRowsCount = rows.count();
-        for (const QModelIndex& idx : rows)
-        {
-            if (canCalibratePollingRow(idx.row()))
-                ++eligibleSelectedCount;
-        }
-    }
-
-    const bool enabledByGas = ui_->calibrateSelectedButton->property("gas_enabled").toBool();
-    const int activeCount = activePollDeviceCount();
-    int polledEligibleCount = 0;
-    for (int row = 0; row < activeCount && row < deviceSessionManager_.SessionCount(); ++row)
-    {
-        if (canCalibratePollingRow(row))
-            ++polledEligibleCount;
-    }
-
-    const bool useSelectedRows = selectedRowsCount > 1;
-    ui_->calibrateSelectedButton->setText(useSelectedRows
-                                         ? trMain("Градуировать выбранные")
-                                         : trMain("Градуировать опрашиваемые"));
-
-    const int targetCount = useSelectedRows ? eligibleSelectedCount : polledEligibleCount;
-    const bool enabled = calibrationOrchestrator_.IsTableValid() && enabledByGas && targetCount > 0;
-    ui_->calibrateSelectedButton->setEnabled(enabled);
-
-    if (!calibrationOrchestrator_.IsTableValid())
-        ui_->calibrateSelectedButton->setToolTip(trMain("Проверьте значения ПГС в таблицах: есть ошибки ввода."));
-    else if (!hasConnectedPolled)
-        ui_->calibrateSelectedButton->setToolTip(trMain("Нет опрашиваемых датчиков для градуировки."));
-    else
-    {
-        const QString pgs = calibrationOrchestrator_.GasMixLabel(calibrationOrchestrator_.CurrentGasMix());
-
-        if (useSelectedRows)
-            ui_->calibrateSelectedButton->setToolTip(trMain("Градуировать выбранные датчики ") + pgs);
-        else
-            ui_->calibrateSelectedButton->setToolTip(trMain("Градуировать опрашиваемые датчики ") + pgs);
-    }
+    calibrationOrchestrator_.RefreshActionButtons({
+        ui_->calibrateSelectedButton,
+        ui_->tempCorrButton,
+        ui_->calibrationTableWidget != nullptr ? ui_->calibrationTableWidget->selectionModel() : nullptr,
+        hasAnyConnectedPolledDevice(),
+        std::min(activePollDeviceCount(), deviceSessionManager_.SessionCount()),
+        [this](int row) { return canCalibratePollingRow(row); }
+    });
 }
 
 void MainWindow::updateCalibrateSelectedActionState()

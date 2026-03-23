@@ -10,6 +10,8 @@
 #include "app/presentation/presenters/calibration/calibrationwritepresenter.h"
 
 class QLabel;
+class QItemSelectionModel;
+class QPushButton;
 class QTableWidget;
 
 namespace app::core
@@ -22,6 +24,16 @@ namespace app::orchestration
 class CalibrationOrchestrator
 {
 public:
+    struct ActionButtonsArgs
+    {
+        QPushButton* calibrateButton = nullptr;
+        QPushButton* temperatureCorrectionButton = nullptr;
+        QItemSelectionModel* selectionModel = nullptr;
+        bool hasConnectedPolledDevice = false;
+        int activePollDeviceCount = 0;
+        std::function<bool(int)> canCalibrateRow;
+    };
+
     app::presentation::presenters::CalibrationWritePresenter& WritePresenter() { return writePresenter_; }
 
     void BindCurrentGasMixLabel(QLabel* label);
@@ -44,6 +56,7 @@ public:
     bool VerifyTables(app::core::Settings& settings,
                       QTableWidget* methaneTable,
                       QTableWidget* carbonMonoxideTable);
+    void RefreshActionButtons(const ActionButtonsArgs& args) const;
 
 private:
     void UpdateCurrentGasMixLabel();
