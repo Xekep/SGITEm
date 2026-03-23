@@ -122,14 +122,12 @@ private:
     void applyPollingRowVisibility();
     void toggleHideExcludedRowsInTables();
     void resetTableVHeader(QTableWidget* table, bool clear = false);
-    void setEnabledGasMixAllButton(int gasMix, bool enable);
     void handleSettingsTabWrite(int uiOperationId);
     void handleCalibrationTabWrite(int uiOperationId);
     QString primarySettingsValueAt(int row) const;
     void refreshSettingsWriteAvailability();
     void startResetDeviceOperation(int baseAddr);
     void refreshCalibrationSelection();
-    void verifyCalibrationTables();
     void cachePollingRowState(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol);
     void restorePollingRowsForCurrentRange();
     void tickRangeWriteOperation(int addr);
@@ -150,7 +148,6 @@ private:
     bool hasAnyConnectedPolledDevice();
     bool canCalibratePollingRow(int row);
     void refreshActionButtonsState();
-    void updateCalibrateSelectedActionState();
     void applyCalibrationSelectionHeaderHighlight();
     void refreshSignalCellsForCurrentRange(bool preserveExcluded = false);
     void applySignalStatsSettings();

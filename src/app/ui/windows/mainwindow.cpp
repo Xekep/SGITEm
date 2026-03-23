@@ -291,11 +291,17 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     connect(ui_->carbonMonoxideTableWidget,
             &QTableWidget::itemChanged,
             this,
-            [this](QTableWidgetItem*) { verifyCalibrationTables(); });
+            [this](QTableWidgetItem*) {
+                calibrationOrchestrator_.VerifyTables(*appSettings_, ui_->methaneTableWidget, ui_->carbonMonoxideTableWidget);
+                refreshCalibrationSelection();
+            });
     connect(ui_->methaneTableWidget,
             &QTableWidget::itemChanged,
             this,
-            [this](QTableWidgetItem*) { verifyCalibrationTables(); });
+            [this](QTableWidgetItem*) {
+                calibrationOrchestrator_.VerifyTables(*appSettings_, ui_->methaneTableWidget, ui_->carbonMonoxideTableWidget);
+                refreshCalibrationSelection();
+            });
     connect(ui_->defaultLifeButton, SIGNAL(clicked()), SLOT(applyDefaultLifeCounter()));
     connect(ui_->setGasMix1RadioButton, &QRadioButton::clicked, this, [this]() { refreshCalibrationSelection(); });
     connect(ui_->setGasMix2RadioButton, &QRadioButton::clicked, this, [this]() { refreshCalibrationSelection(); });
@@ -368,10 +374,14 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     ui_->calibrationTableWidget->setSelectionMode(QAbstractItemView::ExtendedSelection);
     // By default all active rows are included in polling.
     connect(ui_->calibrationTableWidget->selectionModel(), &QItemSelectionModel::selectionChanged,
-            this, [this]() { updateCalibrateSelectedActionState(); });
+            this, [this]() {
+                refreshActionButtonsState();
+                applyCalibrationSelectionHeaderHighlight();
+            });
     applyPolledDeviceCountToTables();
     syncExcludedRowInteractivity();
-    updateCalibrateSelectedActionState();
+    refreshActionButtonsState();
+    applyCalibrationSelectionHeaderHighlight();
     connect(this,
             &MainWindow::dataSent,
             this,
@@ -871,7 +881,10 @@ void MainWindow::syncExcludedRowInteractivity()
         ui_->calibrationTableWidget,
         activePollDeviceCount(),
         &excludedRows_,
-        [this]() { updateCalibrateSelectedActionState(); }
+        [this]() {
+            refreshActionButtonsState();
+            applyCalibrationSelectionHeaderHighlight();
+        }
     });
 }
 
@@ -968,12 +981,6 @@ void MainWindow::refreshActionButtonsState()
         std::min(activePollDeviceCount(), deviceSessionManager_.SessionCount()),
         [this](int row) { return canCalibratePollingRow(row); }
     });
-}
-
-void MainWindow::updateCalibrateSelectedActionState()
-{
-    refreshActionButtonsState();
-    applyCalibrationSelectionHeaderHighlight();
 }
 
 void MainWindow::applyCalibrationSelectionHeaderHighlight()
@@ -1842,7 +1849,10 @@ void MainWindow::refreshCalibrationSelection()
         ui_->setGasMix2RadioButton->isChecked(),
         ui_->setGasMix3RadioButton->isChecked(),
         [this](bool enable) { ui_->calibrateSelectedButton->setProperty("gas_enabled", enable); },
-        [this]() { updateCalibrateSelectedActionState(); });
+        [this]() {
+            refreshActionButtonsState();
+            applyCalibrationSelectionHeaderHighlight();
+        });
 }
 
 void MainWindow::showActionResultToast(const QString& text, bool success)
@@ -1968,12 +1978,6 @@ bool MainWindow::validatePrimarySettingsTab()
     isTempCompTableValid_ = state.tempCompTableOk;
     isPrimarySettingsTableValid_ = state.settingsTableOk;
     return isPrimarySettingsTableValid_;
-}
-
-void MainWindow::verifyCalibrationTables()
-{
-    calibrationOrchestrator_.VerifyTables(*appSettings_, ui_->methaneTableWidget, ui_->carbonMonoxideTableWidget);
-    refreshCalibrationSelection();
 }
 
 void MainWindow::validateTempCompTab()
