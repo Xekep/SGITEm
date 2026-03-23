@@ -1,0 +1,265 @@
+#include "app/orchestration/calibrationorchestrator.h"
+
+#include <QBrush>
+#include <QLabel>
+#include <QTableWidget>
+#include <QTableWidgetItem>
+
+#include "app/core/settings.h"
+#include "app/ui/theme.h"
+
+namespace app::orchestration
+{
+namespace
+{
+enum GasType { Methane, CarbonMonoxide };
+enum GasMixTable { GasMix1 = 0, GasMix2, GasMix3 };
+
+template <class T>
+struct TableItem {
+    QTableWidgetItem* item;
+    T value;
+    bool ok;
+};
+
+template <typename T>
+std::vector<TableItem<T>> getTableItems(QTableWidget* table, int row = 0)
+{
+    std::vector<TableItem<T>> items;
+    const int columnCount = table == nullptr ? 0 : table->columnCount();
+    items.reserve(columnCount);
+
+    for (int i = 0; i < columnCount; ++i)
+    {
+        QTableWidgetItem* tableItem = table->item(row, i);
+        if (tableItem == nullptr)
+        {
+            tableItem = new QTableWidgetItem();
+            table->setItem(row, i, tableItem);
+        }
+
+        bool ok = false;
+        const auto value = static_cast<T>(tableItem->text().toDouble(&ok));
+        items.push_back({tableItem, value, ok});
+    }
+
+    return items;
+}
+
+void setItemColor(QTableWidgetItem* item, QColor color)
+{
+    if (item != nullptr)
+        item->setBackground(QBrush(color));
+}
+
+void setGasMixTableItem(QTableWidget* table, int indexColumn, const QString& value)
+{
+    if (table == nullptr)
+        return;
+
+    auto* item = table->item(0, indexColumn);
+    if (item == nullptr)
+    {
+        item = new QTableWidgetItem();
+        table->setItem(0, indexColumn, item);
+    }
+    item->setText(value);
+}
+} // namespace
+
+void CalibrationOrchestrator::BindCurrentGasMixLabel(QLabel* label)
+{
+    currentGasMixLabel_ = label;
+    UpdateCurrentGasMixLabel();
+}
+
+QString CalibrationOrchestrator::GasMixLabel(int gasMix) const
+{
+    switch (gasMix)
+    {
+    case GasMixTable::GasMix1:
+        return QStringLiteral("ПГС 1");
+    case GasMixTable::GasMix2:
+        return QStringLiteral("ПГС 2");
+    case GasMixTable::GasMix3:
+        return QStringLiteral("ПГС 3");
+    default:
+        return QStringLiteral("ПГС");
+    }
+}
+
+void CalibrationOrchestrator::UpdateCurrentGasMixLabel()
+{
+    if (currentGasMixLabel_ == nullptr)
+        return;
+
+    currentGasMixLabel_->setText(QStringLiteral("Текущий ПГС: ") + GasMixLabel(currentGasMix_));
+}
+
+void CalibrationOrchestrator::SetGasMixTableValues(const app::core::Settings& settings,
+                                                   QTableWidget* methaneTable,
+                                                   QTableWidget* carbonMonoxideTable) const
+{
+    setGasMixTableItem(methaneTable, GasMixTable::GasMix1, QString::number(settings.MethaneGasMix1));
+    setGasMixTableItem(methaneTable, GasMixTable::GasMix2, QString::number(settings.MethaneGasMix2));
+    setGasMixTableItem(methaneTable, GasMixTable::GasMix3, QString::number(settings.MethaneGasMix3));
+    setGasMixTableItem(
+        carbonMonoxideTable,
+        GasMixTable::GasMix1,
+        QString::number(settings.CarbonMonoxideGasMix1));
+    setGasMixTableItem(
+        carbonMonoxideTable,
+        GasMixTable::GasMix2,
+        QString::number(settings.CarbonMonoxideGasMix2));
+}
+
+void CalibrationOrchestrator::RefreshGasMixSelection(bool gasMix1Checked,
+                                                     bool gasMix2Checked,
+                                                     bool gasMix3Checked,
+                                                     const std::function<void(bool)>& applyEnabledState,
+                                                     const std::function<void()>& onStateChanged)
+{
+    if (!calibrationTableValid_)
+    {
+        if (applyEnabledState)
+            applyEnabledState(false);
+        UpdateCurrentGasMixLabel();
+        if (onStateChanged)
+            onStateChanged();
+        return;
+    }
+
+    int selectedGasMix = currentGasMix_;
+    if (gasMix1Checked)
+        selectedGasMix = GasMixTable::GasMix1;
+    if (gasMix2Checked)
+        selectedGasMix = GasMixTable::GasMix2;
+    if (gasMix3Checked)
+        selectedGasMix = GasMixTable::GasMix3;
+
+    if (currentGasMix_ != selectedGasMix && applyEnabledState)
+        applyEnabledState(false);
+
+    currentGasMix_ = selectedGasMix;
+    if (applyEnabledState)
+        applyEnabledState(true);
+    UpdateCurrentGasMixLabel();
+    if (onStateChanged)
+        onStateChanged();
+}
+
+bool CalibrationOrchestrator::VerifyTables(app::core::Settings& settings,
+                                           QTableWidget* methaneTable,
+                                           QTableWidget* carbonMonoxideTable)
+{
+    const bool ok =
+        VerifyCarbonMonoxideTable(settings, carbonMonoxideTable) &
+        VerifyMethaneTable(settings, methaneTable);
+    if (ok)
+        settings.saveSettings();
+
+    calibrationTableValid_ = ok;
+    return ok;
+}
+
+std::vector<numeric::fixed> CalibrationOrchestrator::GasMixValuesForSensor(const app::core::Settings& settings,
+                                                                           int sensorType) const
+{
+    if (sensorType == FLAG_CO_TYPE)
+    {
+        return {
+            static_cast<numeric::fixed>(settings.CarbonMonoxideGasMix1),
+            static_cast<numeric::fixed>(settings.CarbonMonoxideGasMix2)
+        };
+    }
+
+    return {
+        static_cast<numeric::fixed>(settings.MethaneGasMix1),
+        static_cast<numeric::fixed>(settings.MethaneGasMix2),
+        static_cast<numeric::fixed>(settings.MethaneGasMix3)
+    };
+}
+
+bool CalibrationOrchestrator::VerifyCarbonMonoxideTable(app::core::Settings& settings, QTableWidget* table) const
+{
+    if (table == nullptr)
+        return false;
+
+    table->blockSignals(true);
+    bool ok = true;
+    auto items = getTableItems<numeric::fixed>(table);
+
+    static constexpr double mins[] = {CarbonMonoxideGasMix1Min, CarbonMonoxideGasMix2Min};
+    static constexpr double maxs[] = {CarbonMonoxideGasMix1Max, CarbonMonoxideGasMix2Max};
+
+    for (int i = 0; i < static_cast<int>(items.size()); ++i)
+    {
+        auto& current = items.at(i);
+        auto& previous = items.at(i ? i - 1 : i);
+
+        if (current.value < 0 || !current.ok || (i > 0 && current.value <= previous.value))
+        {
+            setItemColor(current.item, ::ui::theme::kError);
+            if (i > 0)
+                setItemColor(previous.item, ::ui::theme::kError);
+            ok = false;
+            break;
+        }
+
+        if (current.value < mins[i] || current.value > maxs[i])
+            setItemColor(current.item, ::ui::theme::kWarning);
+        else
+            setItemColor(current.item, ::ui::theme::kNormal);
+    }
+
+    if (ok && items.size() >= 2)
+    {
+        settings.CarbonMonoxideGasMix1 = items.at(0).value;
+        settings.CarbonMonoxideGasMix2 = items.at(1).value;
+    }
+    table->blockSignals(false);
+    return ok;
+}
+
+bool CalibrationOrchestrator::VerifyMethaneTable(app::core::Settings& settings, QTableWidget* table) const
+{
+    if (table == nullptr)
+        return false;
+
+    table->blockSignals(true);
+    bool ok = true;
+    auto items = getTableItems<numeric::fixed>(table);
+
+    static constexpr double mins[] = {MethaneGasMix1Min, MethaneGasMix2Min, MethaneGasMix3Min};
+    static constexpr double maxs[] = {MethaneGasMix1Max, MethaneGasMix2Max, MethaneGasMix3Max};
+
+    for (int i = 0; i < static_cast<int>(items.size()); ++i)
+    {
+        auto& current = items.at(i);
+        auto& previous = items.at(i ? i - 1 : i);
+
+        if (current.value < 0 || !current.ok || (i > 0 && current.value <= previous.value))
+        {
+            setItemColor(current.item, ::ui::theme::kError);
+            if (i > 0)
+                setItemColor(previous.item, ::ui::theme::kError);
+            ok = false;
+            break;
+        }
+
+        if (current.value < mins[i] || current.value > maxs[i])
+            setItemColor(current.item, ::ui::theme::kWarning);
+        else
+            setItemColor(current.item, ::ui::theme::kNormal);
+    }
+
+    if (ok && items.size() >= 3)
+    {
+        settings.MethaneGasMix1 = items.at(0).value;
+        settings.MethaneGasMix2 = items.at(1).value;
+        settings.MethaneGasMix3 = items.at(2).value;
+    }
+    table->blockSignals(false);
+    return ok;
+}
+} // namespace app::orchestration

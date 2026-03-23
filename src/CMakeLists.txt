@@ -162,6 +162,7 @@ set(SGITEM_APP_SOURCES
     app/ui/windows/calibrationtab.cpp
     app/core/activate.cpp
     app/core/chart.cpp
+    app/orchestration/calibrationorchestrator.cpp
     app/orchestration/devicesessionmanager.cpp
     app/orchestration/primarysettingsorchestrator.cpp
     app/ui/windows/primarysettingstab.cpp
@@ -239,6 +240,7 @@ set(SGITEM_APP_HEADERS
     app/ui/windows/calibrationtab.h
     app/core/activate.h
     app/core/chart.h
+    app/orchestration/calibrationorchestrator.h
     app/orchestration/devicesessionmanager.h
     app/orchestration/primarysettingsorchestrator.h
     app/core/ledindicator.h

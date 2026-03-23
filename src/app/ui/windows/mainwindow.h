@@ -10,6 +10,7 @@
 #include <QMainWindow>
 #include <QString>
 #include <QVector>
+#include "app/orchestration/calibrationorchestrator.h"
 #include "app/orchestration/devicesessionmanager.h"
 #include "app/orchestration/primarysettingsorchestrator.h"
 #include "app/orchestration/pollingorchestrator.h"
@@ -34,11 +35,9 @@
 #include "app/presentation/controllers/contextmenu/calibrationmenucontroller.h"
 #include "app/presentation/controllers/headerdragselectioncontroller.h"
 #include "app/presentation/presenters/writeoperationspresenter.h"
-#include "app/presentation/presenters/calibration/calibrationwritepresenter.h"
 #include "app/presentation/presenters/operationqueuepresenter.h"
 #include "app/presentation/presenters/resetpresenter.h"
 
-enum GasType                    { Methane, CarbonMonoxide };
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
 enum Tabs                       { settingsTab = 0, workModeTab, calibrationTab };
 class QTableWidgetItem;
@@ -47,20 +46,6 @@ struct TableItem {
     QTableWidgetItem* item;
     T value;
     bool ok;
-};
-
-template <class T>
-struct Range
-{
-private:
-    T _min;
-    T _max;
-public:
-    Range(T min, T max) : _min(min), _max(max) { }
-    bool Contains(T value) const
-    {
-        return (value >= _min && value <= _max);
-    }
 };
 
 namespace Ui {
@@ -122,8 +107,6 @@ private:
     Ui::MainWindow *ui;
     app::core::Activate& activate;
     std::unique_ptr<app::core::Settings> mySettings;
-    int currentGasMix = GasMixTable::GasMix1;
-    QLabel* currentGasMixLabel = nullptr;
     app::ui::AddressControlPanel addressControlPanel;
     int settingsAddressCurrent = 0;
     int pollBaseAddressCurrent = 1;
@@ -136,6 +119,7 @@ private:
     app::presentation::controllers::HeaderDragSelectionController headerDragSelectionController;
     app::ui::services::TempCompChartService tempCompChartService;
     app::presentation::controllers::TabFlowCoordinator tabFlowCoordinator;
+    app::orchestration::CalibrationOrchestrator calibrationOrchestrator_;
     app::orchestration::PollingOrchestrator pollingOrchestrator_;
     app::orchestration::PrimarySettingsOrchestrator primarySettingsOrchestrator_;
     app::features::ActivationUiFeature activationUiFeature;
@@ -146,12 +130,10 @@ private:
     app::features::OperationLaunchFeature operationLaunchFeature;
     app::features::RangeWriteFeature rangeWriteFeature;
     app::presentation::presenters::WriteOperationsPresenter writeOperationsPresenter;
-    app::presentation::presenters::CalibrationWritePresenter calibrationWritePresenter;
     app::presentation::presenters::OperationQueuePresenter operationQueuePresenter;
     app::presentation::controllers::StatusBarCoordinator statusBarCoordinator;
     app::presentation::presenters::ResetPresenter resetPresenter;
     QVector<int> excluded;
-    bool calibTableOk = false;
     bool settingsTableOk = false;
     bool tempCompTableOk = true;
     bool writeTempCompAfterPrimary = false;
@@ -168,10 +150,6 @@ private:
     std::unique_ptr<app::ui::tabs::WorkModeTab> workModeTab_;
     std::array<CachedPollingRowState, 248> pollingRowCache_;
     void readSettingsFile();
-    void setGasMixTableItem(int type, int indexColumn, const QString& value);
-    void setItemColor(QTableWidgetItem* item, QColor color);
-    bool verifyMethaneTable();
-    bool verifyCarbonMonoxideTable();
     template<typename T>
     std::unique_ptr<std::vector<TableItem<T>>> getTableItems(QTableWidget* table, int row = 0);
     void initHotkeys();
@@ -190,8 +168,9 @@ private:
     QString primarySettingsValueAt(int row) const;
     void finalizePrimarySettingsRead();
     void refreshSettingsWriteAvailability();
-    std::vector<numeric::fixed> gasMixValuesForSensor(int sensorType);
     void handleResetDeviceMode(int baseAddr);
+    void refreshCalibrationSelection();
+    void verifyCalibrationTables();
     void handlePollingDataSuccess(int tabIndex,
                                   int baseAddr,
                                   QTableWidget* table,
@@ -232,7 +211,6 @@ private:
     void refreshActionButtonsState();
     void updateCalibrateSelectedActionState();
     void applyCalibrationSelectionHeaderHighlight();
-    QString gasMixLabel(int gasMix) const;
     domain::DeviceState sessionStateAt(int index);
     void sessionConnectAt(int index, int absoluteAddr);
     void sessionRequestDataAt(int index);
@@ -241,7 +219,6 @@ private:
     bool sessionIsDeprecatedProtocolAt(int index);
     void refreshSignalCellsForCurrentRange(bool preserveExcluded = false);
     void applySignalStatsSettings();
-    void updateCurrentGasMixLabel(int gasMix);
     void showActionResultToast(const QString& text, bool success);
     void showTempCompChartForRow(int row);
     bool isBusIdle();
@@ -274,8 +251,6 @@ private slots:
     void licenseButton();
     void defaultButton();
     void typeGasDetector();
-    void gasMixRadioButtons();
-    void verifyCalibrationTab();
     void nextTab();
     void settingsTabChanged();
     void readSettingsButton();

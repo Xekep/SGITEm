@@ -114,8 +114,8 @@ uint8_t toProtocolValve(UiValveMode value)
     return value == UiValveMode::WithValve ? 1 : 0;
 }
 
-constexpr int kWorkDeviceCount = 24;
-constexpr int kCalibrationDeviceCount = 24;
+constexpr int kWorkDeviceCount = 32;
+constexpr int kCalibrationDeviceCount = 32;
 constexpr int kDedicatedDeviceSessionIndex = kWorkDeviceCount;
 constexpr int kDeviceSessionCount = kDedicatedDeviceSessionIndex + 1;
 constexpr int kSettingsTimerIntervalMs = 15;
@@ -216,12 +216,18 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     connect(ui->actionSettings, SIGNAL(triggered()), SLOT(settingsButton()));
     connect(ui->actionStart, SIGNAL(triggered()), SLOT(startButton()));
     connect(ui->actionLicenseKey, SIGNAL(triggered()), SLOT(licenseButton()));
-    connect(ui->carbonMonoxideTableWidget, SIGNAL(itemChanged(QTableWidgetItem*)), SLOT(verifyCalibrationTab()));
-    connect(ui->methaneTableWidget, SIGNAL(itemChanged(QTableWidgetItem*)), SLOT(verifyCalibrationTab()));
+    connect(ui->carbonMonoxideTableWidget,
+            &QTableWidget::itemChanged,
+            this,
+            [this](QTableWidgetItem*) { verifyCalibrationTables(); });
+    connect(ui->methaneTableWidget,
+            &QTableWidget::itemChanged,
+            this,
+            [this](QTableWidgetItem*) { verifyCalibrationTables(); });
     connect(ui->defaultLifeButton, SIGNAL(clicked()), SLOT(defaultButton()));
-    connect(ui->setGasMix1RadioButton, SIGNAL(clicked()), SLOT(gasMixRadioButtons()));
-    connect(ui->setGasMix2RadioButton, SIGNAL(clicked()), SLOT(gasMixRadioButtons()));
-    connect(ui->setGasMix3RadioButton, SIGNAL(clicked()), SLOT(gasMixRadioButtons()));
+    connect(ui->setGasMix1RadioButton, &QRadioButton::clicked, this, [this]() { refreshCalibrationSelection(); });
+    connect(ui->setGasMix2RadioButton, &QRadioButton::clicked, this, [this]() { refreshCalibrationSelection(); });
+    connect(ui->setGasMix3RadioButton, &QRadioButton::clicked, this, [this]() { refreshCalibrationSelection(); });
     connect(ui->readSettingsButton, SIGNAL(clicked()), SLOT(readSettingsButton()));
     connect(ui->writeSettingsButton, SIGNAL(clicked()), SLOT(writeButton()));
     connect(ui->tabWidget, SIGNAL(currentChanged(int)), SLOT(tabChanged(int)));
@@ -400,7 +406,7 @@ void MainWindow::calibrationTableMenu(QPoint pos)
         *row,
         pollBaseAddressCurrent,
         kWorkDeviceCount,
-        currentGasMix,
+        calibrationOrchestrator_.CurrentGasMix(),
         GasMixTable::GasMix2,
         GasMixTable::GasMix3,
         FLAG_CO_TYPE,
@@ -849,8 +855,7 @@ void MainWindow::setupCalibrationTabLayout()
         return;
 
     calibrationTab_->SetupLayout();
-    currentGasMixLabel = calibrationTab_->CurrentGasMixLabel();
-    updateCurrentGasMixLabel(currentGasMix);
+    calibrationOrchestrator_.BindCurrentGasMixLabel(calibrationTab_->CurrentGasMixLabel());
 }
 
 void MainWindow::applyTableTypography()
@@ -1032,7 +1037,7 @@ bool MainWindow::isCalibrationEligibleRow(int row)
         return false;
     if (!deviceSessionManager_.SessionAt(row).GetState().Connected)
         return false;
-    if (currentGasMix == GasMixTable::GasMix3 && deviceSessionManager_.SessionAt(row).GetGasType() == FLAG_CO_TYPE)
+    if (calibrationOrchestrator_.CurrentGasMix() == GasMixTable::GasMix3 && deviceSessionManager_.SessionAt(row).GetGasType() == FLAG_CO_TYPE)
         return false;
     return true;
 }
@@ -1071,16 +1076,16 @@ void MainWindow::refreshActionButtonsState()
                                          : trMain("Градуировать опрашиваемые"));
 
     const int targetCount = useSelectedRows ? eligibleSelectedCount : polledEligibleCount;
-    const bool enabled = calibTableOk && enabledByGas && targetCount > 0;
+    const bool enabled = calibrationOrchestrator_.IsTableValid() && enabledByGas && targetCount > 0;
     ui->calibrateSelectedButton->setEnabled(enabled);
 
-    if (!calibTableOk)
+    if (!calibrationOrchestrator_.IsTableValid())
         ui->calibrateSelectedButton->setToolTip(trMain("Проверьте значения ПГС в таблицах: есть ошибки ввода."));
     else if (!hasConnectedPolled)
         ui->calibrateSelectedButton->setToolTip(trMain("Нет опрашиваемых датчиков для градуировки."));
     else
     {
-        const QString pgs = gasMixLabel(currentGasMix);
+        const QString pgs = calibrationOrchestrator_.GasMixLabel(calibrationOrchestrator_.CurrentGasMix());
 
         if (useSelectedRows)
             ui->calibrateSelectedButton->setToolTip(trMain("Градуировать выбранные датчики ") + pgs);
@@ -1106,15 +1111,6 @@ void MainWindow::applyCalibrationSelectionHeaderHighlight()
         palette().color(QPalette::Base),
         ::ui::theme::kRequest,
         ::ui::theme::kRequest);
-}
-
-QString MainWindow::gasMixLabel(int gasMix) const
-{
-    if (gasMix == GasMixTable::GasMix2)
-        return trMain("ПГС 2");
-    if (gasMix == GasMixTable::GasMix3)
-        return trMain("ПГС 3");
-    return trMain("ПГС 1");
 }
 
 domain::DeviceState MainWindow::sessionStateAt(int index)
@@ -1166,18 +1162,6 @@ void MainWindow::applySignalStatsSettings()
         pollBaseAddressCurrent,
         activePollDeviceCount(),
         excluded);
-}
-
-std::vector<numeric::fixed> MainWindow::gasMixValuesForSensor(int sensorType)
-{
-    auto items = getTableItems<numeric::fixed>(
-        sensorType == FLAG_CO_TYPE ? ui->carbonMonoxideTableWidget : ui->methaneTableWidget);
-
-    std::vector<numeric::fixed> values;
-    values.reserve(items->size());
-    for (const auto& it : *items)
-        values.push_back(it.value);
-    return values;
 }
 
 void MainWindow::resetAllDevicesButton()
@@ -1536,7 +1520,7 @@ void MainWindow::handlePollingAfterResponse(int tabIndex, int index)
     Q_UNUSED(index);
     app::presentation::polling::PollViewPresenter::AfterResponseContext context{
         tabIndex == Tabs::calibrationTab,
-        [this]() { gasMixRadioButtons(); },
+        [this]() { refreshCalibrationSelection(); },
         [this]() {}
     };
     pollingOrchestrator_.ViewPresenter().ApplyAfterResponse(context);
@@ -1600,7 +1584,7 @@ app::features::RangeWriteFeature::Context MainWindow::makeRangeWriteContext(int 
     context.excluded = &excluded;
     context.deviceCount = deviceSessionManager_.SessionCount();
     context.activePollDeviceCount = activePollDeviceCount();
-    context.currentGasMix = currentGasMix;
+    context.currentGasMix = calibrationOrchestrator_.CurrentGasMix();
     context.orgId = static_cast<uint>(activate.GetOrgID());
     context.tempValue = ui->TempSpinBox->value();
     context.defaultLife = ::ui::theme::kDefaultLife;
@@ -1613,7 +1597,7 @@ app::features::RangeWriteFeature::Context MainWindow::makeRangeWriteContext(int 
     context.requestData = [this](int index) { sessionRequestDataAt(index); };
     context.getResult = [this](int index) { return sessionResultAt(index); };
     context.setTempCorr = [this](int index, int8_t temp) { deviceSessionManager_.SessionAt(index).SetTempCorr(temp); };
-    context.gasMixValuesForSensor = [this](int sensorType) { return gasMixValuesForSensor(sensorType); };
+    context.gasMixValuesForSensor = [this](int sensorType) { return calibrationOrchestrator_.GasMixValuesForSensor(*mySettings, sensorType); };
     context.setGasMix1 = [this](int index, numeric::fixed value, uint orgId) {
         deviceSessionManager_.SessionAt(index).SetGasMixSettings1(value, orgId);
     };
@@ -1648,7 +1632,11 @@ app::features::RangeWriteFeature::Context MainWindow::makeRangeWriteContext(int 
 void MainWindow::handleRangeOperationMode(int addr)
 {
     auto context = makeRangeWriteContext(addr);
-    rangeWriteFeature.Tick(context, writeOperationsPresenter, calibrationWritePresenter, resetPresenter);
+    rangeWriteFeature.Tick(
+        context,
+        writeOperationsPresenter,
+        calibrationOrchestrator_.WritePresenter(),
+        resetPresenter);
 }
 
 void MainWindow::togglePollRow(int row)
@@ -1671,7 +1659,7 @@ void MainWindow::togglePollRow(int row)
     syncExcludedRowInteractivity();
 
     if (tabIndex == Tabs::calibrationTab)
-        gasMixRadioButtons();
+        refreshCalibrationSelection();
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)
@@ -1693,7 +1681,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
             redrawPollingTableForTab(tabIndex);
             syncExcludedRowInteractivity();
             if (tabIndex == Tabs::calibrationTab)
-                gasMixRadioButtons();
+                refreshCalibrationSelection();
         }};
     headerDragSelectionController.HandleEvent(watched, event, context);
 
@@ -1769,7 +1757,7 @@ void MainWindow::tabChanged(int index)
             syncExcludedRowInteractivity();
             applyPolledDeviceCountToTables();
             if (tabIndex == Tabs::calibrationTab)
-                gasMixRadioButtons();
+                refreshCalibrationSelection();
             refreshAddressControlPanel();
             refreshActionButtonsState();
         },
@@ -1826,7 +1814,7 @@ void MainWindow::addrSpinChanged(int value)
 
 void MainWindow::calibrateAll()
 {
-    if(!calibTableOk)
+    if (!calibrationOrchestrator_.IsTableValid())
         return;
 
     QVector<int> selectedRowsRaw;
@@ -2127,51 +2115,17 @@ void MainWindow::readSettingsFile()
 {
     mySettings = std::make_unique<app::core::Settings>();
 
-    setGasMixTableItem(GasType::Methane, GasMixTable::GasMix1, QString::number(mySettings->MethaneGasMix1));
-    setGasMixTableItem(GasType::Methane, GasMixTable::GasMix2, QString::number(mySettings->MethaneGasMix2));
-    setGasMixTableItem(GasType::Methane, GasMixTable::GasMix3, QString::number(mySettings->MethaneGasMix3));
-    setGasMixTableItem(GasType::CarbonMonoxide, GasMixTable::GasMix1,
-                       QString::number(mySettings->CarbonMonoxideGasMix1));
-    setGasMixTableItem(GasType::CarbonMonoxide, GasMixTable::GasMix2,
-                       QString::number(mySettings->CarbonMonoxideGasMix2));
+    calibrationOrchestrator_.SetGasMixTableValues(*mySettings, ui->methaneTableWidget, ui->carbonMonoxideTableWidget);
 }
 
-void MainWindow::gasMixRadioButtons()
+void MainWindow::refreshCalibrationSelection()
 {
-    if(!calibTableOk)
-    {
-        setEnabledGasMixAllButton(currentGasMix, false);
-        return;
-    }
-
-    int _currentGasMix = currentGasMix;
-    if(ui->setGasMix1RadioButton->isChecked())
-        _currentGasMix = GasMixTable::GasMix1;
-    if(ui->setGasMix2RadioButton->isChecked())
-        _currentGasMix = GasMixTable::GasMix2;
-    if(ui->setGasMix3RadioButton->isChecked())
-        _currentGasMix = GasMixTable::GasMix3;
-
-    if(currentGasMix != _currentGasMix)
-    {
-        setEnabledGasMixAllButton(currentGasMix, false);
-    }
-    currentGasMix = _currentGasMix;
-    setEnabledGasMixAllButton(_currentGasMix, true);
-}
-
-void MainWindow::setEnabledGasMixAllButton(int gasMix, bool enable)
-{
-    ui->calibrateSelectedButton->setProperty("gas_enabled", enable);
-    updateCurrentGasMixLabel(gasMix);
-    updateCalibrateSelectedActionState();
-}
-
-void MainWindow::updateCurrentGasMixLabel(int gasMix)
-{
-    if (currentGasMixLabel == nullptr)
-        return;
-    currentGasMixLabel->setText(trMain("Текущий ПГС: ") + gasMixLabel(gasMix));
+    calibrationOrchestrator_.RefreshGasMixSelection(
+        ui->setGasMix1RadioButton->isChecked(),
+        ui->setGasMix2RadioButton->isChecked(),
+        ui->setGasMix3RadioButton->isChecked(),
+        [this](bool enable) { ui->calibrateSelectedButton->setProperty("gas_enabled", enable); },
+        [this]() { updateCalibrateSelectedActionState(); });
 }
 
 void MainWindow::showActionResultToast(const QString& text, bool success)
@@ -2281,25 +2235,6 @@ void MainWindow::defaultButton()
     ui->lifeCounterSpinBox->setValue(::ui::theme::kDefaultLife);
 }
 
-void MainWindow::setGasMixTableItem(int type, int indexColumn, const QString& value)
-{
-    switch(type)
-    {
-    case GasType::Methane:
-        ui->methaneTableWidget->item(0, indexColumn)->setText(value);
-        break;
-    case GasType::CarbonMonoxide:
-        ui->carbonMonoxideTableWidget->item(0, indexColumn)->setText(value);
-        break;
-    }
-}
-
-void MainWindow::setItemColor(QTableWidgetItem* item, QColor color)
-{
-    if(item != nullptr)
-        item->setBackground(color);
-}
-
 void MainWindow::settingsTabChanged()
 {
     refreshSettingsWriteAvailability();
@@ -2351,13 +2286,10 @@ bool MainWindow::verifySettingsTab()
     return settingsTableOk;
 }
 
-void MainWindow::verifyCalibrationTab()
+void MainWindow::verifyCalibrationTables()
 {
-    bool ok = verifyCarbonMonoxideTable() & verifyMethaneTable();
-    if (ok)
-        mySettings->saveSettings();
-    calibTableOk = ok;
-    gasMixRadioButtons();
+    calibrationOrchestrator_.VerifyTables(*mySettings, ui->methaneTableWidget, ui->carbonMonoxideTableWidget);
+    refreshCalibrationSelection();
 }
 
 void MainWindow::verifyTempCompTab()
@@ -2447,93 +2379,6 @@ std::unique_ptr<std::vector<TableItem<T>>> MainWindow::getTableItems(QTableWidge
         items->push_back(item);
     }
     return items;
-}
-
-bool MainWindow::verifyCarbonMonoxideTable()
-{
-    auto table = ui->carbonMonoxideTableWidget;
-    table->blockSignals(true);
-    bool ok = true;
-    auto items = getTableItems<numeric::fixed>(table);
-
-    typedef numeric::fixed fixed;
-    std::array<Range<fixed>, 2> range = {
-        Range<fixed>(CarbonMonoxideGasMix1Min, CarbonMonoxideGasMix1Max),
-        Range<fixed>(CarbonMonoxideGasMix2Min, CarbonMonoxideGasMix2Max)
-    };
-
-    // Проверка возрастающей последовательности
-    for(int i = 0; i < (int)items->size(); i++){
-
-        auto& current = items->at(i);
-        auto& preview = items->at(i ? i - 1 : i);
-
-        if(current.value < 0 || !current.ok ||
-            (i > 0 && current.value <= preview.value))
-        {
-            setItemColor(current.item, ::ui::theme::kError);
-            if(i > 0) setItemColor(preview.item, ::ui::theme::kError);
-            ok = false;
-            break;
-        }
-
-        if(!range.at(i).Contains(current.value))
-            setItemColor(current.item, ::ui::theme::kWarning);
-        else
-            setItemColor(current.item, ::ui::theme::kNormal);
-    }
-
-    if(ok)
-    {
-        mySettings->CarbonMonoxideGasMix1 = items->at(0).value;
-        mySettings->CarbonMonoxideGasMix2 = items->at(1).value;
-    }
-    table->blockSignals(false);
-    return ok;
-}
-
-bool MainWindow::verifyMethaneTable()
-{
-    auto table = ui->methaneTableWidget;
-    table->blockSignals(true);
-    bool ok = true;
-    auto items = getTableItems<numeric::fixed>(table);
-
-    typedef numeric::fixed fixed;
-    std::array<Range<fixed>, 3> range = {
-        Range<fixed>(MethaneGasMix1Min, MethaneGasMix1Max),
-        Range<fixed>(MethaneGasMix2Min, MethaneGasMix2Max),
-        Range<fixed>(MethaneGasMix3Min, MethaneGasMix3Max),
-    };
-
-    // Проверка возрастающей последовательности
-    for(int i = 0; i < (int)items->size(); i++){
-        auto& current = items->at(i);
-        auto& preview = items->at(i ? i - 1 : i);
-
-        if(current.value < 0 || !current.ok ||
-                (i > 0 && current.value <= preview.value))
-        {
-            setItemColor(current.item, ::ui::theme::kError);
-            if(i > 0) setItemColor(preview.item, ::ui::theme::kError);
-            ok = false;
-            break;
-        }
-
-        if(!range.at(i).Contains(current.value))
-            setItemColor(current.item, ::ui::theme::kWarning);
-        else
-            setItemColor(current.item, ::ui::theme::kNormal);
-    }
-
-    if(ok)
-    {
-        mySettings->MethaneGasMix1 = items->at(0).value;
-        mySettings->MethaneGasMix2 = items->at(1).value;
-        mySettings->MethaneGasMix3 = items->at(2).value;
-    }
-    table->blockSignals(false);
-    return ok;
 }
 
 void MainWindow::settingsButton()
@@ -2830,6 +2675,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
     QMainWindow::closeEvent(event);
 }
 } // namespace app::ui
+
 
 
 
