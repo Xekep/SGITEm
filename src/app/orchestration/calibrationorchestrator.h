@@ -5,6 +5,7 @@
 #include <vector>
 
 #include <QString>
+#include <QVector>
 
 #include "domain/fixed.h"
 #include "app/presentation/presenters/calibration/calibrationwritepresenter.h"
@@ -34,6 +35,30 @@ public:
         std::function<bool(int)> canCalibrateRow;
     };
 
+    struct CalibrationBatchPlan
+    {
+        bool useSelectedRowsMode = false;
+        QVector<int> targetRows;
+        int progressTotal = 0;
+        QString feedbackText;
+
+        bool ShouldStart() const
+        {
+            return progressTotal > 0 && (!useSelectedRowsMode || !targetRows.isEmpty());
+        }
+    };
+
+    struct TemperatureCorrectionPlan
+    {
+        int progressTotal = 0;
+        QString feedbackText;
+
+        bool ShouldStart() const
+        {
+            return progressTotal > 0;
+        }
+    };
+
     app::presentation::presenters::CalibrationWritePresenter& WritePresenter() { return writePresenter_; }
 
     void BindCurrentGasMixLabel(QLabel* label);
@@ -57,6 +82,13 @@ public:
                       QTableWidget* methaneTable,
                       QTableWidget* carbonMonoxideTable);
     void RefreshActionButtons(const ActionButtonsArgs& args) const;
+    CalibrationBatchPlan BuildCalibrationBatchPlan(const QItemSelectionModel* selectionModel,
+                                                   int activePollDeviceCount,
+                                                   int calibrationDeviceCount,
+                                                   const QVector<int>& excludedRows,
+                                                   const std::function<bool(int)>& canCalibrateRow) const;
+    TemperatureCorrectionPlan BuildTemperatureCorrectionPlan(int calibrationDeviceCount,
+                                                             const QVector<int>& excludedRows) const;
 
 private:
     void UpdateCurrentGasMixLabel();

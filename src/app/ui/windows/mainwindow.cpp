@@ -1164,28 +1164,24 @@ void MainWindow::showResetCalibrationMenu(uint absoluteAddr)
 
 void MainWindow::startTemperatureCorrection()
 {
-    int excludedInCalibrationRange = 0;
-    for (int i = 0; i < kCalibrationDeviceCount; ++i)
+    const auto plan =
+        calibrationOrchestrator_.BuildTemperatureCorrectionPlan(kCalibrationDeviceCount, excludedRows_);
+    if (!plan.ShouldStart())
+        return;
+
+    if (calibrationTab_ != nullptr)
     {
-        if (excludedRows_.contains(i))
-            ++excludedInCalibrationRange;
+        calibrationTab_->SetActionFeedback(
+            plan.feedbackText,
+            app::ui::tabs::CalibrationTab::FeedbackTone::Info);
     }
-    if (excludedInCalibrationRange != kCalibrationDeviceCount)
-    {
-        if (calibrationTab_ != nullptr)
-        {
-            calibrationTab_->SetActionFeedback(
-                trMain("Температурная правка запущена..."),
-                app::ui::tabs::CalibrationTab::FeedbackTone::Info);
-        }
-        operationOrchestrator_.EnqueueProgress(
-            operationQueue_,
-            app::workflow::Mode::WriteTempData,
-            std::nullopt,
-            trMain("Корректировка температуры"),
-            kCalibrationDeviceCount - excludedInCalibrationRange,
-            this);
-    }
+    operationOrchestrator_.EnqueueProgress(
+        operationQueue_,
+        app::workflow::Mode::WriteTempData,
+        std::nullopt,
+        trMain("Корректировка температуры"),
+        plan.progressTotal,
+        this);
 }
 
 void MainWindow::startResetDeviceOperation(int baseAddr)
@@ -1591,56 +1587,23 @@ void MainWindow::onPollBaseAddressChanged(int value)
 
 void MainWindow::startCalibration()
 {
-    if (!calibrationOrchestrator_.IsTableValid())
+    const auto plan = calibrationOrchestrator_.BuildCalibrationBatchPlan(
+        ui_->calibrationTableWidget != nullptr ? ui_->calibrationTableWidget->selectionModel() : nullptr,
+        activePollDeviceCount(),
+        kCalibrationDeviceCount,
+        excludedRows_,
+        [this](int row) { return canCalibratePollingRow(row); });
+    if (!plan.ShouldStart())
         return;
 
-    QVector<int> selectedRowsRaw;
-    QVector<int> selectedRowsEligible;
-    const auto selected = ui_->calibrationTableWidget->selectionModel()->selectedRows();
-    for (const QModelIndex& idx : selected)
-    {
-        const int row = idx.row();
-        if (row < 0 || row >= kCalibrationDeviceCount)
-            continue;
-        if (!selectedRowsRaw.contains(row))
-            selectedRowsRaw.append(row);
-        if (canCalibratePollingRow(row) && !selectedRowsEligible.contains(row))
-            selectedRowsEligible.append(row);
-    }
-    std::sort(selectedRowsRaw.begin(), selectedRowsRaw.end());
-    std::sort(selectedRowsEligible.begin(), selectedRowsEligible.end());
-
-    const bool useSelectedRowsMode = selectedRowsRaw.size() > 1;
     operationOrchestrator_.ResetRangeWriteBatchState(workflow_);
-    QVector<int> targetRows;
-    int progressTotal = 0;
-    if (useSelectedRowsMode)
-    {
-        targetRows = selectedRowsEligible;
-        operationOrchestrator_.CalibrationTargetRows() = targetRows;
-        progressTotal = targetRows.count();
-    }
-    else
-    {
-        const int activeCount = activePollDeviceCount();
-        for (int row = 0; row < activeCount && row < kCalibrationDeviceCount; ++row)
-        {
-            if (canCalibratePollingRow(row))
-                targetRows.append(row);
-            if (!excludedRows_.contains(row))
-                ++progressTotal;
-        }
-    }
-
-    if ((useSelectedRowsMode && targetRows.isEmpty()) || progressTotal <= 0)
-        return;
+    if (plan.useSelectedRowsMode)
+        operationOrchestrator_.CalibrationTargetRows() = plan.targetRows;
 
     if (calibrationTab_ != nullptr)
     {
         calibrationTab_->SetActionFeedback(
-            useSelectedRowsMode
-                ? trMain("Градуировка выбранных датчиков запущена...")
-                : trMain("Градуировка диапазона запущена..."),
+            plan.feedbackText,
             app::ui::tabs::CalibrationTab::FeedbackTone::Info);
     }
 
@@ -1649,7 +1612,7 @@ void MainWindow::startCalibration()
         app::workflow::Mode::WriteCalibAll,
         std::nullopt,
         trMain("Градуировка датчиков"),
-        progressTotal,
+        plan.progressTotal,
         this);
 }
 

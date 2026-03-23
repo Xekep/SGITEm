@@ -1,5 +1,7 @@
 #include "app/orchestration/calibrationorchestrator.h"
 
+#include <algorithm>
+
 #include <QBrush>
 #include <QItemSelectionModel>
 #include <QLabel>
@@ -219,6 +221,81 @@ void CalibrationOrchestrator::RefreshActionButtons(const ActionButtonsArgs& args
                 ? QObject::tr("Градуировать выбранные датчики ") + pgs
                 : QObject::tr("Градуировать опрашиваемые датчики ") + pgs);
     }
+}
+
+CalibrationOrchestrator::CalibrationBatchPlan
+CalibrationOrchestrator::BuildCalibrationBatchPlan(const QItemSelectionModel* selectionModel,
+                                                   int activePollDeviceCount,
+                                                   int calibrationDeviceCount,
+                                                   const QVector<int>& excludedRows,
+                                                   const std::function<bool(int)>& canCalibrateRow) const
+{
+    CalibrationBatchPlan plan;
+    if (!calibrationTableValid_)
+        return plan;
+
+    QVector<int> selectedRowsRaw;
+    QVector<int> selectedRowsEligible;
+    if (selectionModel != nullptr)
+    {
+        const auto selected = selectionModel->selectedRows();
+        for (const QModelIndex& idx : selected)
+        {
+            const int row = idx.row();
+            if (row < 0 || row >= calibrationDeviceCount)
+                continue;
+            if (!selectedRowsRaw.contains(row))
+                selectedRowsRaw.append(row);
+            if (canCalibrateRow && canCalibrateRow(row) && !selectedRowsEligible.contains(row))
+                selectedRowsEligible.append(row);
+        }
+    }
+
+    std::sort(selectedRowsRaw.begin(), selectedRowsRaw.end());
+    std::sort(selectedRowsEligible.begin(), selectedRowsEligible.end());
+
+    plan.useSelectedRowsMode = selectedRowsRaw.size() > 1;
+    if (plan.useSelectedRowsMode)
+    {
+        plan.targetRows = selectedRowsEligible;
+        plan.progressTotal = plan.targetRows.count();
+    }
+    else
+    {
+        for (int row = 0; row < activePollDeviceCount && row < calibrationDeviceCount; ++row)
+        {
+            if (canCalibrateRow && canCalibrateRow(row))
+                plan.targetRows.append(row);
+            if (!excludedRows.contains(row))
+                ++plan.progressTotal;
+        }
+    }
+
+    if (plan.ShouldStart())
+    {
+        plan.feedbackText = plan.useSelectedRowsMode
+                                ? QObject::tr("Градуировка выбранных датчиков запущена...")
+                                : QObject::tr("Градуировка диапазона запущена...");
+    }
+    return plan;
+}
+
+CalibrationOrchestrator::TemperatureCorrectionPlan
+CalibrationOrchestrator::BuildTemperatureCorrectionPlan(int calibrationDeviceCount,
+                                                        const QVector<int>& excludedRows) const
+{
+    TemperatureCorrectionPlan plan;
+    int excludedInCalibrationRange = 0;
+    for (int i = 0; i < calibrationDeviceCount; ++i)
+    {
+        if (excludedRows.contains(i))
+            ++excludedInCalibrationRange;
+    }
+
+    plan.progressTotal = calibrationDeviceCount - excludedInCalibrationRange;
+    if (plan.ShouldStart())
+        plan.feedbackText = QObject::tr("Температурная правка запущена...");
+    return plan;
 }
 
 std::vector<numeric::fixed> CalibrationOrchestrator::GasMixValuesForSensor(const app::core::Settings& settings,
