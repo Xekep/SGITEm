@@ -1,25 +1,15 @@
-﻿#include "app/ui/windows/mainwindow.h"
+#include "app/ui/windows/mainwindow.h"
 #include "app/core/activate.h"
+#include "app/orchestration/singleinstanceservice.h"
+
 #include <QApplication>
 #include <QFont>
 #include <QFontDatabase>
-#include <QLockFile>
-#include <QStandardPaths>
 
 int main(int argc, char *argv[])
 {
     qputenv("QT_QUICK_BACKEND", "software");
     QCoreApplication::setAttribute(Qt::AA_UseSoftwareOpenGL);
-
-    const QString lockDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
-    QLockFile lockFile(lockDir + "/cSGITEM.lock");
-    lockFile.setStaleLockTime(30 * 1000);
-    if (!lockFile.tryLock())
-    {
-        const bool recovered = lockFile.removeStaleLockFile() && lockFile.tryLock();
-        if (!recovered)
-            return EXIT_SUCCESS;
-    }
 
     QApplication a(argc, argv);
     QApplication::setStyle("fusion");
@@ -42,6 +32,13 @@ int main(int argc, char *argv[])
 
     app::core::Activate activate;
     app::ui::MainWindow w(activate);
+    app::orchestration::SingleInstanceService singleInstanceService;
+    const auto startupResult = singleInstanceService.Initialize(&w);
+    if (startupResult == app::orchestration::SingleInstanceService::StartupResult::ExistingInstanceHandled)
+        return EXIT_SUCCESS;
+    if (startupResult == app::orchestration::SingleInstanceService::StartupResult::StartupFailed)
+        return EXIT_FAILURE;
+
     w.show();
     return a.exec();
 }
