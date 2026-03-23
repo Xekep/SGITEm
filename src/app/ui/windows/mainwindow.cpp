@@ -292,11 +292,11 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
 
     connect(pollTimer, SIGNAL(timeout()), SLOT(timerOverflow()));
 
-    connect(ui->actionAbout, SIGNAL(triggered()), SLOT(aboutButton()));
+    connect(ui->actionAbout, SIGNAL(triggered()), SLOT(openAboutWindow()));
     connect(ui->actionResetDevices, SIGNAL(triggered()), SLOT(resetAllDevicesButton()));
-    connect(ui->actionSettings, SIGNAL(triggered()), SLOT(settingsButton()));
-    connect(ui->actionStart, SIGNAL(triggered()), SLOT(startButton()));
-    connect(ui->actionLicenseKey, SIGNAL(triggered()), SLOT(licenseButton()));
+    connect(ui->actionSettings, SIGNAL(triggered()), SLOT(openSettingsWindow()));
+    connect(ui->actionStart, SIGNAL(triggered()), SLOT(togglePortConnection()));
+    connect(ui->actionLicenseKey, SIGNAL(triggered()), SLOT(openActivationWindow()));
     connect(ui->carbonMonoxideTableWidget,
             &QTableWidget::itemChanged,
             this,
@@ -305,16 +305,16 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
             &QTableWidget::itemChanged,
             this,
             [this](QTableWidgetItem*) { verifyCalibrationTables(); });
-    connect(ui->defaultLifeButton, SIGNAL(clicked()), SLOT(defaultButton()));
+    connect(ui->defaultLifeButton, SIGNAL(clicked()), SLOT(applyDefaultLifeCounter()));
     connect(ui->setGasMix1RadioButton, &QRadioButton::clicked, this, [this]() { refreshCalibrationSelection(); });
     connect(ui->setGasMix2RadioButton, &QRadioButton::clicked, this, [this]() { refreshCalibrationSelection(); });
     connect(ui->setGasMix3RadioButton, &QRadioButton::clicked, this, [this]() { refreshCalibrationSelection(); });
-    connect(ui->readSettingsButton, SIGNAL(clicked()), SLOT(readSettingsButton()));
-    connect(ui->writeSettingsButton, SIGNAL(clicked()), SLOT(writeButton()));
+    connect(ui->readSettingsButton, SIGNAL(clicked()), SLOT(startPrimarySettingsRead()));
+    connect(ui->writeSettingsButton, SIGNAL(clicked()), SLOT(startWriteOperation()));
     connect(ui->tabWidget, SIGNAL(currentChanged(int)), SLOT(tabChanged(int)));
-    connect(ui->tempCorrButton, SIGNAL(clicked()), SLOT(tempCorrButton()));
+    connect(ui->tempCorrButton, SIGNAL(clicked()), SLOT(startTemperatureCorrection()));
 
-    connect(ui->calibrateSelectedButton,  SIGNAL(clicked()), SLOT(calibrateAll()));
+    connect(ui->calibrateSelectedButton,  SIGNAL(clicked()), SLOT(startCalibration()));
 
     const QString pollHeaderHint =
         trMain("Клик: включить/исключить строку из опроса. Протяжка ЛКМ: исключить диапазон. Протяжка ПКМ: включить диапазон.");
@@ -324,7 +324,7 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
         connect(table->verticalHeader(), SIGNAL(sectionClicked(int)), SLOT(togglePollingRowInclusion(int)));
         table->verticalHeader()->viewport()->installEventFilter(this);
         table->verticalHeader()->setToolTip(pollHeaderHint);
-        connect(table, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
+        connect(table, SIGNAL(cellDoubleClicked(int,int)), SLOT(openTrendForPollingRow(int,int)));
         connect(table->horizontalHeader(),
                 &QHeaderView::sectionDoubleClicked,
                 this,
@@ -345,7 +345,7 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     activate.ActivateKeyFile();
     applyRegisteredUiState();
 
-    initUI();
+    initializeUi();
 
     {
         QSettings settings(QString::fromLatin1(kMainWindowSettingsFile), QSettings::IniFormat);
@@ -366,7 +366,7 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
             move(savedPos);
     }
 
-    readSettingsFile();
+    loadAppSettings();
     applySignalStatsSettings();
     initHotkeys();
     ui->calibrateSelectedButton->setText(trMain("Градуировать"));
@@ -389,7 +389,7 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     if (primarySettingsTab_ != nullptr)
         primarySettingsTab_->EnsureDefaultSensorSelection();
     applySensorTypeDefaults();
-    verifyTempCompTab();
+    validateTempCompTab();
 }
 
 
@@ -413,8 +413,8 @@ void MainWindow::applyRegisteredUiState()
             if (primarySettingsTab_ != nullptr)
                 syncPrimarySettingsUnifiedFromLegacy();
         },
-        [this]() { verifyTempCompTab(); },
-        [this]() { settingsTabChanged(); }
+        [this]() { validateTempCompTab(); },
+        [this]() { refreshSettingsTabState(); }
     });
 }
 
@@ -478,7 +478,7 @@ void MainWindow::showWorkTableContextMenu(QPoint pos)
                 action,
                 dialogParent);
         },
-        [this](uint addr) { resetDeviceMenu(addr); }
+        [this](uint addr) { showResetDeviceMenu(addr); }
     });
 }
 
@@ -555,12 +555,12 @@ void MainWindow::showCalibrationTableContextMenu(QPoint pos)
                 action,
                 dialogParent);
         },
-        [this](uint absoluteAddr) { resetCalibrationMenu(absoluteAddr); },
-        [this](uint addr) { resetDeviceMenu(addr); }
+        [this](uint absoluteAddr) { showResetCalibrationMenu(absoluteAddr); },
+        [this](uint addr) { showResetDeviceMenu(addr); }
     });
 }
 
-void MainWindow::initUI()
+void MainWindow::initializeUi()
 {
     const QString debugSuffix =
 #ifdef QT_DEBUG
@@ -655,7 +655,7 @@ void MainWindow::setupAddressControlPanel()
                                       const int maxBase = std::max(1, 247 - (activeCount - 1));
                                       const int nextBaseAddress =
                                           std::clamp(pollBaseAddressCurrent - 1, minBase, maxBase);
-                                      addrSpinChanged(nextBaseAddress);
+                                      onPollBaseAddressChanged(nextBaseAddress);
                                   },
                                   [this]() {
                                       const int activeCount = activePollDeviceCount();
@@ -663,7 +663,7 @@ void MainWindow::setupAddressControlPanel()
                                       const int maxBase = std::max(1, 247 - (activeCount - 1));
                                       const int nextBaseAddress =
                                           std::clamp(pollBaseAddressCurrent + 1, minBase, maxBase);
-                                      addrSpinChanged(nextBaseAddress);
+                                      onPollBaseAddressChanged(nextBaseAddress);
                                   }
                               });
     refreshAddressControlPanel();
@@ -795,11 +795,11 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
     primarySettingsTab_->SetupLayout(
         this,
         {
-            [this]() { settingsTabChanged(); },
+            [this]() { refreshSettingsTabState(); },
             [this]() { applySensorTypeDefaults(); },
             [this]() {
-                verifyTempCompTab();
-                settingsTabChanged();
+                validateTempCompTab();
+                refreshSettingsTabState();
             }
         });
 }
@@ -1142,7 +1142,7 @@ void MainWindow::refreshSignalCellsForCurrentRange(bool preserveExcluded)
 
 void MainWindow::applySignalStatsSettings()
 {
-    const bool enabled = (mySettings != nullptr) ? mySettings->SignalStatsEnabled : true;
+    const bool enabled = (appSettings_ != nullptr) ? appSettings_->SignalStatsEnabled : true;
     pollingOrchestrator_.Signals().ApplyEnabled(
         enabled,
         pollBaseAddressCurrent,
@@ -1163,7 +1163,7 @@ void MainWindow::resetAllDevicesButton()
     workflow.currentMode = app::workflow::Mode::SendRequestData;
     workflow.resetWaitConnectState();
     pollingOrchestrator_.Cadence().Reset();
-    handleResetAllDevicesMode();
+    startResetAllDevicesOperation();
 }
 
 std::optional<int> MainWindow::activePollingRowForAbsoluteAddr(int absoluteAddr) const
@@ -1202,7 +1202,7 @@ void MainWindow::disconnectAllSessionsForReset()
         sgitem->Disconnect();
 }
 
-void MainWindow::workOrCalibTableDoubleClicked(int row, int column)
+void MainWindow::openTrendForPollingRow(int row, int column)
 {
     Q_UNUSED(column)
 
@@ -1217,7 +1217,7 @@ void MainWindow::workOrCalibTableDoubleClicked(int row, int column)
     });
 }
 
-void MainWindow::resetDeviceMenu(uint addr)
+void MainWindow::showResetDeviceMenu(uint addr)
 {
     operationQueue.Clear();
     workflow.currentMode = app::workflow::Mode::SendRequestData;
@@ -1248,7 +1248,7 @@ void MainWindow::resetDeviceMenu(uint addr)
         this);
 }
 
-void MainWindow::resetCalibrationMenu(uint absoluteAddr)
+void MainWindow::showResetCalibrationMenu(uint absoluteAddr)
 {
     const int index = static_cast<int>(absoluteAddr) - pollBaseAddressCurrent;
     if (index < 0 || index >= activePollDeviceCount() || index >= deviceSessionManager_.SessionCount())
@@ -1272,7 +1272,7 @@ void MainWindow::resetCalibrationMenu(uint absoluteAddr)
     }
 }
 
-void MainWindow::tempCorrButton()
+void MainWindow::startTemperatureCorrection()
 {
     int excludedInCalibrationRange = 0;
     for (int i = 0; i < kCalibrationDeviceCount; ++i)
@@ -1298,7 +1298,7 @@ void MainWindow::tempCorrButton()
     }
 }
 
-void MainWindow::handleResetDeviceMode(int baseAddr)
+void MainWindow::startResetDeviceOperation(int baseAddr)
 {
     app::presentation::presenters::ResetPresenter::ResetDeviceContext context{
         workflow,
@@ -1320,7 +1320,7 @@ void MainWindow::handleResetDeviceMode(int baseAddr)
     operationOrchestrator_.ResetPresenter().TickResetDevice(context);
 }
 
-void MainWindow::handleResetAllDevicesMode()
+void MainWindow::startResetAllDevicesOperation()
 {
     const int operationId = operationOrchestrator_.AllocateOperationId();
     workflow.state.uiOperationId = operationId;
@@ -1488,7 +1488,7 @@ app::features::RangeWriteFeature::Context MainWindow::makeRangeWriteContext(int 
     context.requestData = [this](int index) { sessionRequestDataAt(index); };
     context.getResult = [this](int index) { return sessionResultAt(index); };
     context.setTempCorr = [this](int index, int8_t temp) { deviceSessionManager_.SessionAt(index).SetTempCorr(temp); };
-    context.gasMixValuesForSensor = [this](int sensorType) { return calibrationOrchestrator_.GasMixValuesForSensor(*mySettings, sensorType); };
+    context.gasMixValuesForSensor = [this](int sensorType) { return calibrationOrchestrator_.GasMixValuesForSensor(*appSettings_, sensorType); };
     context.setGasMix1 = [this](int index, numeric::fixed value, uint orgId) {
         deviceSessionManager_.SessionAt(index).SetGasMixSettings1(value, orgId);
     };
@@ -1515,12 +1515,12 @@ app::features::RangeWriteFeature::Context MainWindow::makeRangeWriteContext(int 
     context.setPendingStatus = [this](const QString& text) {
         pollingOrchestrator_.Status().SetOperationPending(statusBarCoordinator, text);
     };
-    context.onResetDevice = [this](int baseAddr) { handleResetDeviceMode(baseAddr); };
-    context.onResetAllDevices = [this]() { handleResetAllDevicesMode(); };
+    context.onResetDevice = [this](int baseAddr) { startResetDeviceOperation(baseAddr); };
+    context.onResetAllDevices = [this]() { startResetAllDevicesOperation(); };
     return context;
 }
 
-void MainWindow::handleRangeOperationMode(int addr)
+void MainWindow::tickRangeOperation(int addr)
 {
     auto context = makeRangeWriteContext(addr);
     operationOrchestrator_.TickRangeWrite(context, calibrationOrchestrator_);
@@ -1678,7 +1678,7 @@ void MainWindow::onSettingsAddressChanged(int value)
     refreshAddressControlPanel();
 }
 
-void MainWindow::addrSpinChanged(int value)
+void MainWindow::onPollBaseAddressChanged(int value)
 {
     pollBaseAddressCurrent = value;
     pollingOrchestrator_.Visuals().ClearAllStale();
@@ -1699,7 +1699,7 @@ void MainWindow::addrSpinChanged(int value)
     refreshAddressControlPanel();
 }
 
-void MainWindow::calibrateAll()
+void MainWindow::startCalibration()
 {
     if (!calibrationOrchestrator_.IsTableValid())
         return;
@@ -1763,7 +1763,7 @@ void MainWindow::calibrateAll()
         this);
 }
 
-void MainWindow::writeButton()
+void MainWindow::startWriteOperation()
 {
     const int operationId = operationOrchestrator_.AllocateOperationId();
     operationOrchestrator_.ShowLoading(operationId, this);
@@ -1794,7 +1794,7 @@ void MainWindow::handleSettingsTabWrite(int uiOperationId)
     app::presentation::settings::PrimarySettingsCoordinator::WriteContext context;
     context.feature = &primarySettingsOrchestrator_.Feature();
     context.verifySettings = [this]() {
-        settingsTableOk = verifySettingsTab();
+        settingsTableOk = validatePrimarySettingsTab();
         return settingsTableOk;
     };
     context.textAtRow = [this](int row) { return primarySettingsValueAt(row); };
@@ -1808,9 +1808,9 @@ void MainWindow::handleSettingsTabWrite(int uiOperationId)
             textAtRow);
     };
     context.onWriteResult = [this](const app::features::primarysettings::PrimarySettingsFeature::WriteResult& result) {
-        newSettings = result.primarySettings;
-        newTCompSettings = result.tempComp;
-        writeTempCompAfterPrimary = result.writeTempCompAfterPrimary;
+        pendingPrimarySettings_ = result.primarySettings;
+        pendingTempCompSettings_ = result.tempComp;
+        shouldWriteTempCompAfterPrimary_ = result.writeTempCompAfterPrimary;
     };
     context.onVerifyData = [this](bool success) { emitVerifyDataForCurrentOperation(success); };
     context.enqueueWriteSettings = [this, uiOperationId]() {
@@ -1885,7 +1885,7 @@ void MainWindow::cancelPrimaryReadRequest()
     });
 }
 
-void MainWindow::readSettingsButton()
+void MainWindow::startPrimarySettingsRead()
 {
     const int index = kDedicatedDeviceSessionIndex;
     if (index < 0 || index >= deviceSessionManager_.SessionCount())
@@ -1972,7 +1972,7 @@ void MainWindow::finalizePrimarySettingsRead()
 {
     app::presentation::settings::PrimarySettingsCoordinator::FinalizeReadContext context;
     context.syncUnifiedFromLegacy = [this]() { syncPrimarySettingsUnifiedFromLegacy(); };
-    context.verifyTempComp = [this]() { verifyTempCompTab(); };
+    context.verifyTempComp = [this]() { validateTempCompTab(); };
     context.refreshWriteAvailability = [this]() { refreshSettingsWriteAvailability(); };
     primarySettingsOrchestrator_.Coordinator().FinalizeRead(context);
     primarySettingsOrchestrator_.ReadFlow().Finish({
@@ -1983,12 +1983,12 @@ void MainWindow::finalizePrimarySettingsRead()
 
 void MainWindow::initHotkeys()
 {
-    keyCtrlTab = new QShortcut(this);
-    keyCtrlTab->setKey(Qt::CTRL | Qt::Key_Tab);
-    connect(keyCtrlTab, SIGNAL(activated()), SLOT(nextTab()));
+    ctrlTabShortcut_ = new QShortcut(this);
+    ctrlTabShortcut_->setKey(Qt::CTRL | Qt::Key_Tab);
+    connect(ctrlTabShortcut_, SIGNAL(activated()), SLOT(switchToNextTab()));
 }
 
-void MainWindow::nextTab()
+void MainWindow::switchToNextTab()
 {
     int count = ui->tabWidget->count();
     int index = ui->tabWidget->currentIndex();
@@ -1998,11 +1998,11 @@ void MainWindow::nextTab()
         ui->tabWidget->setCurrentIndex(++index);
 }
 
-void MainWindow::readSettingsFile()
+void MainWindow::loadAppSettings()
 {
-    mySettings = std::make_unique<app::core::Settings>();
+    appSettings_ = std::make_unique<app::core::Settings>();
 
-    calibrationOrchestrator_.SetGasMixTableValues(*mySettings, ui->methaneTableWidget, ui->carbonMonoxideTableWidget);
+    calibrationOrchestrator_.SetGasMixTableValues(*appSettings_, ui->methaneTableWidget, ui->carbonMonoxideTableWidget);
 }
 
 void MainWindow::refreshCalibrationSelection()
@@ -2092,15 +2092,15 @@ void MainWindow::applySensorTypeDefaults()
     const bool methaneSelected = sensorTypeFromCombo(sensorCombo) == UiSensorType::CH4;
     if (!methaneSelected)
     {
-        setPrimary(kPrimaryRowThreshold1, QString::number(mySettings->CarbonMonoxideThreshold1));
-        setPrimary(kPrimaryRowThreshold2, QString::number(mySettings->CarbonMonoxideThreshold2));
-        setPrimary(kPrimaryRowOverload, QString::number(mySettings->CarbonMonoxideOverload));
+        setPrimary(kPrimaryRowThreshold1, QString::number(appSettings_->CarbonMonoxideThreshold1));
+        setPrimary(kPrimaryRowThreshold2, QString::number(appSettings_->CarbonMonoxideThreshold2));
+        setPrimary(kPrimaryRowOverload, QString::number(appSettings_->CarbonMonoxideOverload));
     }
     else
     {
-        setPrimary(kPrimaryRowThreshold1, QString::number(mySettings->MethaneThreshold1));
-        setPrimary(kPrimaryRowThreshold2, QString::number(mySettings->MethaneThreshold2));
-        setPrimary(kPrimaryRowOverload, QString::number(mySettings->MethaneOverload));
+        setPrimary(kPrimaryRowThreshold1, QString::number(appSettings_->MethaneThreshold1));
+        setPrimary(kPrimaryRowThreshold2, QString::number(appSettings_->MethaneThreshold2));
+        setPrimary(kPrimaryRowOverload, QString::number(appSettings_->MethaneOverload));
         setPrimary(kPrimaryRowTempThreshold1, QString::number(40));
         setPrimary(kPrimaryRowTempThreshold2, QString::number(70));
         setPrimary(kPrimaryRowTCompTemp1, QString::number(kDefaultTCompTemp1));
@@ -2113,26 +2113,26 @@ void MainWindow::applySensorTypeDefaults()
     }
 
     syncPrimarySettingsUnifiedFromLegacy();
-    verifyTempCompTab();
-    settingsTabChanged();
+    validateTempCompTab();
+    refreshSettingsTabState();
 }
 
-void MainWindow::defaultButton()
+void MainWindow::applyDefaultLifeCounter()
 {
     ui->lifeCounterSpinBox->setValue(::ui::theme::kDefaultLife);
 }
 
-void MainWindow::settingsTabChanged()
+void MainWindow::refreshSettingsTabState()
 {
     refreshSettingsWriteAvailability();
 }
 
 void MainWindow::refreshSettingsWriteAvailability()
 {
-    ui->writeSettingsButton->setEnabled(verifySettingsTab());
+    ui->writeSettingsButton->setEnabled(validatePrimarySettingsTab());
 }
 
-bool MainWindow::verifySettingsTab()
+bool MainWindow::validatePrimarySettingsTab()
 {
     auto* primaryTable = primarySettingsTab_ == nullptr ? nullptr : primarySettingsTab_->Table();
     if (primaryTable == nullptr)
@@ -2175,11 +2175,11 @@ bool MainWindow::verifySettingsTab()
 
 void MainWindow::verifyCalibrationTables()
 {
-    calibrationOrchestrator_.VerifyTables(*mySettings, ui->methaneTableWidget, ui->carbonMonoxideTableWidget);
+    calibrationOrchestrator_.VerifyTables(*appSettings_, ui->methaneTableWidget, ui->carbonMonoxideTableWidget);
     refreshCalibrationSelection();
 }
 
-void MainWindow::verifyTempCompTab()
+void MainWindow::validateTempCompTab()
 {
     auto* primaryTable = primarySettingsTab_ == nullptr ? nullptr : primarySettingsTab_->Table();
     if (primaryTable == nullptr)
@@ -2268,17 +2268,17 @@ std::unique_ptr<std::vector<TableItem<T>>> MainWindow::getTableItems(QTableWidge
     return items;
 }
 
-void MainWindow::settingsButton()
+void MainWindow::openSettingsWindow()
 {
-    activationUiFeature.ShowSettingsWindow(mySettings.get(), this, [this]() { applySignalStatsSettings(); });
+    activationUiFeature.ShowSettingsWindow(appSettings_.get(), this, [this]() { applySignalStatsSettings(); });
 }
 
 app::features::PortLifecycleFeature::Context MainWindow::makePortLifecycleContext(bool startRequested)
 {
     app::features::PortLifecycleFeature::Context context{};
     context.startRequested = startRequested;
-    context.portName = mySettings->PortName;
-    context.legacyProtocolEnabled = mySettings->LegacyProtocolEnabled;
+    context.portName = appSettings_->PortName;
+    context.legacyProtocolEnabled = appSettings_->LegacyProtocolEnabled;
     context.settingsTabIndex = Tabs::settingsTab;
     context.defaultSettingsAddress = settingsAddressCurrent;
     context.defaultPollDeviceCount = pollDeviceCountCurrent;
@@ -2315,7 +2315,7 @@ app::features::PortLifecycleFeature::Context MainWindow::makePortLifecycleContex
     return context;
 }
 
-void MainWindow::startButton()
+void MainWindow::togglePortConnection()
 {
     portLifecycleFeature.HandleStartStop(makePortLifecycleContext(ui->actionStart->isChecked()));
 }
@@ -2362,9 +2362,9 @@ void MainWindow::timerOverflow()
                     app::presentation::settings::SettingsPresenter::Context context{
                         deviceSessionManager_.SessionAt(targetSessionIndex),
                         workflow,
-                        newSettings,
-                        newTCompSettings,
-                        writeTempCompAfterPrimary,
+                        pendingPrimarySettings_,
+                        pendingTempCompSettings_,
+                        shouldWriteTempCompAfterPrimary_,
                         targetSessionIndex,
                         targetAddr,
                         [this](bool success) { emitVerifyDataForCurrentOperation(success); },
@@ -2420,7 +2420,7 @@ void MainWindow::timerOverflow()
                         activeDeviceCount,
                         activeMaxIndex,
                         addr,
-                        mySettings != nullptr ? mySettings->LegacyProtocolEnabled : true,
+                        appSettings_ != nullptr ? appSettings_->LegacyProtocolEnabled : true,
                         [this](int index) { return sessionStateAt(index); },
                         [this, addr](int index) { sessionConnectAt(index, addr + index); },
                         [this](int index) { sessionRequestDataAt(index); },
@@ -2547,7 +2547,7 @@ void MainWindow::timerOverflow()
                     };
                     pollingOrchestrator_.Presenter().Tick(context);
                 },
-                [this, addr]() { handleRangeOperationMode(addr); },
+                [this, addr]() { tickRangeOperation(addr); },
                 [this]() { refreshActionButtonsState(); }
             };
             pollingOrchestrator_.Engine().TickRange(rangeContext);
@@ -2580,12 +2580,12 @@ void MainWindow::timerOverflow()
     });
 }
 
-void MainWindow::aboutButton()
+void MainWindow::openAboutWindow()
 {
     activationUiFeature.ShowAboutWindow(this);
 }
 
-void MainWindow::licenseButton()
+void MainWindow::openActivationWindow()
 {
     activationUiFeature.ShowLicenseWindow(activate, this);
 }
@@ -2622,6 +2622,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
     QMainWindow::closeEvent(event);
 }
 } // namespace app::ui
+
 
 
 

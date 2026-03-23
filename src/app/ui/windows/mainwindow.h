@@ -1,4 +1,4 @@
-﻿#ifndef MAINWINDOW_H
+#ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
 #include <functional>
@@ -82,12 +82,12 @@ public:
 private:
     Ui::MainWindow *ui;
     app::core::Activate& activate;
-    std::unique_ptr<app::core::Settings> mySettings;
+    std::unique_ptr<app::core::Settings> appSettings_;
     app::ui::AddressControlPanel addressControlPanel;
     int settingsAddressCurrent = 0;
     int pollBaseAddressCurrent = 1;
     int pollDeviceCountCurrent = 12;
-    QShortcut* keyCtrlTab;
+    QShortcut* ctrlTabShortcut_;
     QTimer* pollTimer = nullptr;
     app::presentation::controllers::OperationQueueController operationQueue;
     app::orchestration::CalibrationOrchestrator calibrationOrchestrator_;
@@ -104,25 +104,25 @@ private:
     QVector<int> excluded;
     bool settingsTableOk = false;
     bool tempCompTableOk = true;
-    bool writeTempCompAfterPrimary = false;
+    bool shouldWriteTempCompAfterPrimary_ = false;
     QWidget* settingsTabPage;
     QWidget* workModeTabPage;
     QWidget* calibrationTabPage;
     app::orchestration::DeviceSessionManager deviceSessionManager_;
     app::workflow::WorkflowController workflow;
-    domain::PrimarySettings newSettings;
-    domain::TempComp newTCompSettings;
+    domain::PrimarySettings pendingPrimarySettings_;
+    domain::TempComp pendingTempCompSettings_;
     std::unique_ptr<app::ui::tabs::PrimarySettingsTab> primarySettingsTab_;
     std::unique_ptr<app::ui::tabs::CalibrationTab> calibrationTab_;
     std::unique_ptr<app::ui::tabs::WorkModeTab> workModeTab_;
     std::unique_ptr<app::orchestration::PollingResponseOrchestrator> pollingResponseOrchestrator_;
     std::unique_ptr<app::orchestration::PollingTableOrchestrator> pollingTableOrchestrator_;
-    void readSettingsFile();
+    void loadAppSettings();
     template<typename T>
     std::unique_ptr<std::vector<TableItem<T>>> getTableItems(QTableWidget* table, int row = 0);
     void initHotkeys();
-    bool verifySettingsTab();
-    void initUI();
+    bool validatePrimarySettingsTab();
+    void initializeUi();
     void setupAddressControlPanel();
     void refreshAddressControlPanel();
     int activePollDeviceCount() const;
@@ -136,17 +136,17 @@ private:
     QString primarySettingsValueAt(int row) const;
     void finalizePrimarySettingsRead();
     void refreshSettingsWriteAvailability();
-    void handleResetDeviceMode(int baseAddr);
+    void startResetDeviceOperation(int baseAddr);
     void refreshCalibrationSelection();
     void verifyCalibrationTables();
     void cachePollingRowState(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol);
     void restorePollingRowsForCurrentRange();
-    void handleRangeOperationMode(int addr);
+    void tickRangeOperation(int addr);
     app::features::RangeWriteFeature::Context makeRangeWriteContext(int addr);
     void redrawPollingTableForTab(int tabIndex);
     void redrawPollingRows(QTableWidget* table);
     void redrawAllPollingTables();
-    void handleResetAllDevicesMode();
+    void startResetAllDevicesOperation();
     void disconnectSessionForReset(int index);
     void disconnectPollingSessions();
     void disconnectAllSessionsForReset();
@@ -199,31 +199,31 @@ signals:
     void endDataSending(int operationId);
 
 private slots:
-    void aboutButton();
-    void verifyTempCompTab();
-    void calibrateAll();
-    void settingsButton();
-    void startButton();
-    void licenseButton();
-    void defaultButton();
+    void openAboutWindow();
+    void validateTempCompTab();
+    void startCalibration();
+    void openSettingsWindow();
+    void togglePortConnection();
+    void openActivationWindow();
+    void applyDefaultLifeCounter();
     void applySensorTypeDefaults();
-    void nextTab();
-    void settingsTabChanged();
-    void readSettingsButton();
+    void switchToNextTab();
+    void refreshSettingsTabState();
+    void startPrimarySettingsRead();
     void timerOverflow();
-    void addrSpinChanged(int value);
+    void onPollBaseAddressChanged(int value);
     void onSettingsAddressChanged(int value);
-    void writeButton();
+    void startWriteOperation();
     void tabChanged(int index);
-    void tempCorrButton();
+    void startTemperatureCorrection();
     void showWorkTableContextMenu(QPoint pos);
     void showCalibrationTableContextMenu(QPoint pos);
-    void resetDeviceMenu(uint addr);
-    void resetCalibrationMenu(uint addr);
+    void showResetDeviceMenu(uint addr);
+    void showResetCalibrationMenu(uint addr);
     void applyRegisteredUiState();
     void resetAllDevicesButton();
     void togglePollingRowInclusion(int row);
-    void workOrCalibTableDoubleClicked(int row, int column);
+    void openTrendForPollingRow(int row, int column);
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -237,6 +237,8 @@ private:
 } // namespace app::ui
 
 #endif // MAINWINDOW_H
+
+
 
 
 

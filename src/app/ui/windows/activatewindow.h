@@ -20,10 +20,10 @@ public:
     ~LicenseWindow();
 
 private slots:
-    void deleteKeyButton();
+    void deleteActivationKey();
 
 signals:
-    void registered();
+    void activationStateChanged();
 
 private:
     Ui::LicenseWindow *ui;
@@ -32,4 +32,5 @@ private:
 } // namespace app::ui
 
 #endif // LICENSEWINDOW_H
+
 

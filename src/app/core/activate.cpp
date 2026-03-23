@@ -1,4 +1,4 @@
-﻿#include "app/core/activate.h"
+#include "app/core/activate.h"
 
 namespace app::core
 {
@@ -16,14 +16,14 @@ bool Activate::IsRegistered()
 {
     if (kDebugFullAccess)
         return true;
-    return registered;
+    return isRegistered_;
 }
 
 bool Activate::ActivateKey(const QString &key)
 {
     if (ParseKey(key))
         SaveKeyFile(key);
-    return registered;
+    return isRegistered_;
 }
 
 bool Activate::CanActivateKey(const QString &key)
@@ -43,7 +43,7 @@ bool Activate::ActivateKeyFile()
     }
 
     ParseKey(activateKey);
-    return registered;
+    return isRegistered_;
 }
 
 bool Activate::ParseKey(const QString &activateKey)
@@ -53,9 +53,9 @@ bool Activate::ParseKey(const QString &activateKey)
     if (!TryParseKeyInfo(activateKey, &parsedKeyInfo, &parsedExpired))
         return false;
 
-    keyInfo = std::move(parsedKeyInfo);
-    expired = parsedExpired;
-    registered = true;
+    keyInfo_ = std::move(parsedKeyInfo);
+    isExpired_ = parsedExpired;
+    isRegistered_ = true;
     return true;
 }
 
@@ -79,25 +79,25 @@ bool Activate::TryParseKeyInfo(
             *parsedExpired = true;
     }
 
-    QString buff = activateKey;
-    buff.remove(QRegularExpression("-+\\s*(BEGIN|END)[^\\r\\n]*-+",
+    QString normalizedKey = activateKey;
+    normalizedKey.remove(QRegularExpression("-+\\s*(BEGIN|END)[^\\r\\n]*-+",
                                    QRegularExpression::CaseInsensitiveOption));
-    buff.remove(QRegularExpression("\\s+"));
-    if (buff.startsWith(QChar(0xFEFF)))
-        buff.remove(0, 1);
-    if (buff.isEmpty())
+    normalizedKey.remove(QRegularExpression("\\s+"));
+    if (normalizedKey.startsWith(QChar(0xFEFF)))
+        normalizedKey.remove(0, 1);
+    if (normalizedKey.isEmpty())
         return false;
 
     static const QRegularExpression kBase64Re("^[A-Za-z0-9+/=]+$");
-    if (!kBase64Re.match(buff).hasMatch())
+    if (!kBase64Re.match(normalizedKey).hasMatch())
         return false;
-    if ((buff.size() % 4) != 0)
+    if ((normalizedKey.size() % 4) != 0)
         return false;
 
-    buff = Decrypt(buff);
+    normalizedKey = Decrypt(normalizedKey);
 
     QJsonParseError parseError;
-    auto doc = QJsonDocument::fromJson(buff.toUtf8(), &parseError);
+    auto doc = QJsonDocument::fromJson(normalizedKey.toUtf8(), &parseError);
     if (doc.isNull())
         return false;
     if (!doc.isObject())
@@ -120,12 +120,12 @@ bool Activate::TryParseKeyInfo(
 
 QString Activate::GetExpireDate()
 {
-    return keyInfo["expiredate"].toString();
+    return keyInfo_["expiredate"].toString();
 }
 
 int Activate::GetOrgID()
 {
-   return keyInfo["orgid"].toInt();
+   return keyInfo_["orgid"].toInt();
 }
 
 QString Activate::ReadKeyFile()
@@ -151,7 +151,7 @@ void Activate::SaveKeyFile(const QString &key)
 void Activate::DeleteKey()
 {
     QFile(KeyFilePath()).remove();
-    registered = false;
+    isRegistered_ = false;
 }
 
 QByteArray Activate::GetHWID()
@@ -234,14 +234,14 @@ QString Activate::Decrypt(const QString &data)
 
 QString Activate::KeyFilePath() const
 {
-    return QDir(QCoreApplication::applicationDirPath()).filePath(keyFile);
+    return QDir(QCoreApplication::applicationDirPath()).filePath(keyFileName_);
 }
 
 QString Activate::GetOrgName()
 {
-    if (!registered) return QString();
+    if (!isRegistered_) return QString();
 
-    return keyInfo["orgname"].toString();
+    return keyInfo_["orgname"].toString();
 }
 
 bool Activate::HasAccess(const QString &key)
@@ -250,9 +250,9 @@ bool Activate::HasAccess(const QString &key)
     if (kDebugFullAccess)
         return true;
 
-    if (!registered || IsExpired()) return false;
+    if (!isRegistered_ || IsExpired()) return false;
 
-    return keyInfo[key].toBool();
+    return keyInfo_[key].toBool();
 }
 
 bool Activate::IsExpired()
@@ -260,14 +260,17 @@ bool Activate::IsExpired()
     if (kDebugFullAccess)
         return false;
 
-    QString date = keyInfo["expiredate"].toString();
+    QString date = keyInfo_["expiredate"].toString();
     if (date.isEmpty()) return false;
-    if (expired) return true;
+    if (isExpired_) return true;
     QDate expireDate = QDate::fromString(date, "dd-MM-yyyy");
     return QDate::currentDate() > expireDate;
 }
 
 } // namespace app::core
+
+
+
 
 
 

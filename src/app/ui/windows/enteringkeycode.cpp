@@ -1,4 +1,4 @@
-#include "app/ui/windows/enteringkeycode.h"
+﻿#include "app/ui/windows/enteringkeycode.h"
 #include "app/ui/windows/mainwindow.h"
 
 #include <QApplication>
@@ -36,21 +36,21 @@ EnteringKeyCode::EnteringKeyCode(app::core::Activate& activate, QWidget *parent)
         ui->hwidEdit->selectAll();
     });
 
-    connect(ui->registerButton, &QPushButton::clicked, this, &EnteringKeyCode::registerButton);
+    connect(ui->registerButton, &QPushButton::clicked, this, &EnteringKeyCode::applyEnteredKey);
     if (auto* clipboard = QApplication::clipboard())
     {
-        connect(clipboard, &QClipboard::dataChanged, this, &EnteringKeyCode::clipboardChanged);
-        connect(clipboard, &QClipboard::selectionChanged, this, &EnteringKeyCode::clipboardChanged);
+        connect(clipboard, &QClipboard::dataChanged, this, &EnteringKeyCode::handleClipboardChanged);
+        connect(clipboard, &QClipboard::selectionChanged, this, &EnteringKeyCode::handleClipboardChanged);
     }
     if (auto* mw = qobject_cast<MainWindow*>(parent))
     {
-        connect(this, &EnteringKeyCode::registered, mw, [mw]() {
-            QMetaObject::invokeMethod(mw, "registered");
+        connect(this, &EnteringKeyCode::activationStateChanged, mw, [mw]() {
+            QMetaObject::invokeMethod(mw, "applyRegisteredUiState");
         });
     }
 
     ui->hwidEdit->setText(QString(activate_.GetHWID().toHex()));
-    QTimer::singleShot(0, this, &EnteringKeyCode::clipboardChanged);
+    QTimer::singleShot(0, this, &EnteringKeyCode::handleClipboardChanged);
 }
 
 EnteringKeyCode::~EnteringKeyCode()
@@ -58,12 +58,12 @@ EnteringKeyCode::~EnteringKeyCode()
     delete ui;
 }
 
-void EnteringKeyCode::registerButton()
+void EnteringKeyCode::applyEnteredKey()
 {
     tryApplyKey(ui->keyEdit->toPlainText(), true);
 }
 
-void EnteringKeyCode::clipboardChanged()
+void EnteringKeyCode::handleClipboardChanged()
 {
     tryApplyClipboardKey();
 }
@@ -83,7 +83,7 @@ bool EnteringKeyCode::tryApplyKey(const QString& keyText, bool showErrors)
         return false;
     }
 
-    emit registered();
+    emit activationStateChanged();
     close();
     return true;
 }
@@ -120,3 +120,4 @@ void EnteringKeyCode::tryApplyClipboardKey()
     tryCandidate(clipboard->text(QClipboard::Selection));
 }
 } // namespace app::ui
+

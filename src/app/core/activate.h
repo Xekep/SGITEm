@@ -1,4 +1,4 @@
-#ifndef LICENSE_H
+﻿#ifndef LICENSE_H
 #define LICENSE_H
 
 #include <QString>
@@ -41,10 +41,10 @@ public:
     bool IsExpired();
 
 private:
-    const QString keyFile = "keyfile";
-    bool registered = false;
-    bool expired = false;
-    QVariantMap keyInfo;
+    const QString keyFileName_ = "keyfile";
+    bool isRegistered_ = false;
+    bool isExpired_ = false;
+    QVariantMap keyInfo_;
 
     Activate(const Activate&) = delete;
     Activate& operator=(const Activate&) = delete;
@@ -58,3 +58,4 @@ private:
 } // namespace app::core
 
 #endif // LICENSE_H
+

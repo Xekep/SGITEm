@@ -1,4 +1,4 @@
-#ifndef ENTERINGKEYCODE_H
+﻿#ifndef ENTERINGKEYCODE_H
 #define ENTERINGKEYCODE_H
 
 #include <QDialog>
@@ -31,13 +31,14 @@ private:
     void tryApplyClipboardKey();
 
 signals:
-    void registered();
+    void activationStateChanged();
 
 public slots:
-    void registerButton();
-    void clipboardChanged();
+    void applyEnteredKey();
+    void handleClipboardChanged();
 };
 } // namespace app::ui
 
 #endif // ENTERINGKEYCODE_H
+
 
