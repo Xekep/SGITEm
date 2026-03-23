@@ -2,6 +2,7 @@
 #include "app/core/accesskeys.h"
 #include "app/core/activate.h"
 #include "app/core/settings.h"
+#include "app/orchestration/pollingtableorchestrator.h"
 #include "app/ui/theme.h"
 #include "app/ui/systeminfo/systeminfowindow.h"
 #include "app/ui/windowchrome.h"
@@ -249,6 +250,7 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     primarySettingsTab_ = std::make_unique<app::ui::tabs::PrimarySettingsTab>(ui);
     calibrationTab_ = std::make_unique<app::ui::tabs::CalibrationTab>(ui);
     workModeTab_ = std::make_unique<app::ui::tabs::WorkModeTab>(ui);
+    pollingTableOrchestrator_ = std::make_unique<app::orchestration::PollingTableOrchestrator>();
     lastTabIndex = ui->tabWidget->currentIndex();
     windowchrome::applyNoMaximizeButtons(this, true);
 
@@ -668,127 +670,55 @@ int MainWindow::activePollDeviceCount() const
 
 void MainWindow::cachePollingRowState(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol)
 {
-    if (absoluteAddr < 0 || absoluteAddr >= static_cast<int>(pollingRowCache_.size()) ||
-        row < 0 || row >= activePollDeviceCount())
-    {
-        return;
-    }
-
-    const auto captureTableRow = [row](QTableWidget* table) {
-        CachedTableRowState state;
-        if (table == nullptr || row >= table->rowCount())
-            return state;
-
-        state.valid = true;
-        state.texts.reserve(table->columnCount());
-        state.backgrounds.reserve(table->columnCount());
-        for (int column = 0; column < table->columnCount(); ++column)
-        {
-            const auto* item = table->item(row, column);
-            state.texts.push_back(item != nullptr ? item->text() : QString());
-            state.backgrounds.push_back(
-                item != nullptr ? item->background().color() : QColor());
-        }
-
-        const auto* headerItem = table->verticalHeaderItem(row);
-        if (headerItem != nullptr)
-            state.headerText = headerItem->text();
-        return state;
-    };
-
-    auto& cache = pollingRowCache_[absoluteAddr];
-    cache.valid = true;
-    cache.noReply = noReply;
-    cache.deprecatedProtocol = deprecatedProtocol;
-    cache.work = captureTableRow(ui->workModeTableWidget);
-    cache.calibration = captureTableRow(ui->calibrationTableWidget);
+    pollingTableOrchestrator_->CacheRowState({
+        absoluteAddr,
+        row,
+        activePollDeviceCount(),
+        noReply,
+        deprecatedProtocol,
+        ui->workModeTableWidget,
+        ui->calibrationTableWidget
+    });
 }
 
 void MainWindow::restorePollingRowsForCurrentRange()
 {
-    const int activeCount = activePollDeviceCount();
+    pollingTableOrchestrator_->RestoreRowsForCurrentRange({
+        activePollDeviceCount(),
+        pollBaseAddressCurrent,
+        &excluded,
+        ui->workModeTableWidget,
+        ui->calibrationTableWidget,
+        &pollingOrchestrator_.Visuals(),
+        [this]() { redrawAllPollingTables(); }
+    });
+}
 
-    const auto applyCachedTableRow = [this](QTableWidget* table,
-                                            int row,
-                                            const CachedTableRowState* state,
-                                            const QString& defaultHeader,
-                                            bool rowExcluded) {
-        if (table == nullptr || row < 0 || row >= table->rowCount())
-            return;
+void MainWindow::applyPollingRowVisibility()
+{
+    pollingTableOrchestrator_->ApplyRowVisibility({
+        activePollDeviceCount(),
+        &excluded,
+        ui->workModeTableWidget,
+        ui->calibrationTableWidget,
+        &pollingOrchestrator_.Visuals()
+    });
+}
 
-        const int columnCount = table->columnCount();
-        for (int column = 0; column < columnCount; ++column)
-        {
-            auto* item = table->item(row, column);
-            if (item == nullptr)
-            {
-                item = new QTableWidgetItem();
-                table->setItem(row, column, item);
-            }
+void MainWindow::toggleHideExcludedRowsInTables()
+{
+    const bool hidden = pollingTableOrchestrator_->ToggleHideExcludedRows({
+        activePollDeviceCount(),
+        &excluded,
+        ui->workModeTableWidget,
+        ui->calibrationTableWidget,
+        &pollingOrchestrator_.Visuals()
+    });
 
-            if (state != nullptr && state->valid && column < static_cast<int>(state->texts.size()))
-            {
-                item->setText(state->texts[column]);
-                item->setBackground(
-                    rowExcluded
-                        ? QBrush(::ui::theme::kDisabled)
-                        : QBrush(state->backgrounds[column]));
-            }
-            else
-            {
-                item->setText(QString());
-                item->setBackground(rowExcluded ? QBrush(::ui::theme::kDisabled) : QBrush(::ui::theme::kNormal));
-            }
-        }
-
-        auto* headerItem = table->verticalHeaderItem(row);
-        if (headerItem != nullptr)
-            headerItem->setText((state != nullptr && state->valid) ? state->headerText : defaultHeader);
-    };
-
-    pollingOrchestrator_.Visuals().ClearAllNoReply();
-    pollingOrchestrator_.Visuals().ClearAllPreserved();
-
-    for (int row = 0; row < activeCount; ++row)
-    {
-        const int absoluteAddr = pollBaseAddressCurrent + row;
-        const bool hasCache =
-            absoluteAddr >= 0 &&
-            absoluteAddr < static_cast<int>(pollingRowCache_.size()) &&
-            pollingRowCache_[absoluteAddr].valid;
-        const auto* cache = hasCache ? &pollingRowCache_[absoluteAddr] : nullptr;
-        const bool rowExcluded = excluded.contains(row);
-
-        applyCachedTableRow(
-            ui->workModeTableWidget,
-            row,
-            cache != nullptr ? &cache->work : nullptr,
-            QString::number(absoluteAddr),
-            rowExcluded);
-        applyCachedTableRow(
-            ui->calibrationTableWidget,
-            row,
-            cache != nullptr ? &cache->calibration : nullptr,
-            QString::number(absoluteAddr),
-            rowExcluded);
-
-        const bool noReply = cache != nullptr && cache->noReply;
-        pollingOrchestrator_.Visuals().SetNoReply(row, noReply);
-
-        app::presentation::models::DeviceUiState state;
-        state.excluded = rowExcluded;
-        state.noReply = noReply;
-        state.deprecatedProtocol = cache != nullptr && cache->deprecatedProtocol;
-        pollingOrchestrator_.Visuals().PreserveRowVisualState(row, state);
-    }
-
-    for (int row = activeCount; row < kWorkDeviceCount; ++row)
-    {
-        pollingOrchestrator_.Visuals().SetNoReply(row, false);
-        pollingOrchestrator_.Visuals().ClearPreservedRow(row);
-    }
-
-    redrawAllPollingTables();
+    statusBarCoordinator.SetQuery(
+        hidden
+            ? trMain("Неопросные строки скрыты")
+            : trMain("Неопросные строки показаны"));
 }
 
 void MainWindow::applyPolledDeviceCountToTables()
@@ -810,26 +740,6 @@ void MainWindow::applyPolledDeviceCountToTables()
     restorePollingRowsForCurrentRange();
     refreshSignalCellsForCurrentRange();
     syncExcludedRowInteractivity();
-}
-
-void MainWindow::applyPollingRowVisibility()
-{
-    pollingOrchestrator_.Visuals().ApplyRowVisibility(
-        ui->workModeTableWidget,
-        ui->calibrationTableWidget,
-        activePollDeviceCount(),
-        excluded);
-}
-
-void MainWindow::toggleHideExcludedRowsInTables()
-{
-    const bool hidden = pollingOrchestrator_.Visuals().ToggleHideExcludedRows();
-    applyPollingRowVisibility();
-
-    statusBarCoordinator.SetQuery(
-        hidden
-            ? trMain("Неопросные строки скрыты")
-            : trMain("Неопросные строки показаны"));
 }
 
 void MainWindow::refreshAddressControlPanel()
@@ -1020,38 +930,12 @@ void MainWindow::applyTableTypography()
 
 void MainWindow::syncExcludedRowInteractivity()
 {
-    const int activeCount = activePollDeviceCount();
-    auto* sel = ui->calibrationTableWidget->selectionModel();
-    if (sel != nullptr)
-    {
-        for (int row = 0; row < ui->calibrationTableWidget->rowCount(); ++row)
-        {
-            if (row >= activeCount || excluded.contains(row))
-                sel->select(ui->calibrationTableWidget->model()->index(row, 0),
-                            QItemSelectionModel::Deselect | QItemSelectionModel::Rows);
-        }
-    }
-
-    for (int row = 0; row < ui->calibrationTableWidget->rowCount(); ++row)
-    {
-        const bool selectable = row < activeCount && !excluded.contains(row);
-
-        for (int col = 0; col < ui->calibrationTableWidget->columnCount(); ++col)
-        {
-            auto* item = ui->calibrationTableWidget->item(row, col);
-            if (item == nullptr)
-                continue;
-            Qt::ItemFlags flags = item->flags();
-            if (selectable)
-                flags |= Qt::ItemIsSelectable;
-            else
-                flags &= ~Qt::ItemIsSelectable;
-            item->setFlags(flags);
-        }
-
-    }
-
-    updateCalibrateSelectedActionState();
+    pollingTableOrchestrator_->SyncExcludedRowInteractivity({
+        ui->calibrationTableWidget,
+        activePollDeviceCount(),
+        &excluded,
+        [this]() { updateCalibrateSelectedActionState(); }
+    });
 }
 
 void MainWindow::setRowExcluded(int row, bool exclude)
@@ -1551,51 +1435,113 @@ void MainWindow::handlePollingAfterResponse(int tabIndex, int index)
 
 void MainWindow::redrawPollingTableForTab(int tabIndex)
 {
-    if (tabIndex == Tabs::workModeTab)
-        redrawPollingRows(ui->workModeTableWidget);
-    else if (tabIndex == Tabs::calibrationTab)
-        redrawPollingRows(ui->calibrationTableWidget);
+    pollingTableOrchestrator_->RedrawTableForTab({
+        tabIndex,
+        Tabs::workModeTab,
+        Tabs::calibrationTab,
+        {
+            ui->workModeTableWidget,
+            workflow.pollIndex,
+            &excluded,
+            &pollingOrchestrator_.Visuals(),
+            &pollingOrchestrator_.RowStylePresenter(),
+            [this](int row) {
+                return row >= 0 &&
+                       row < deviceSessionManager_.SessionCount() &&
+                       deviceSessionManager_.SessionAt(row).GetState().Connected;
+            },
+            [this](int row) {
+                return row >= 0 &&
+                       row < deviceSessionManager_.SessionCount() &&
+                       deviceSessionManager_.SessionAt(row).IsDeprecatedProtocol();
+            },
+            {}
+        },
+        {
+            ui->calibrationTableWidget,
+            workflow.pollIndex,
+            &excluded,
+            &pollingOrchestrator_.Visuals(),
+            &pollingOrchestrator_.RowStylePresenter(),
+            [this](int row) {
+                return row >= 0 &&
+                       row < deviceSessionManager_.SessionCount() &&
+                       deviceSessionManager_.SessionAt(row).GetState().Connected;
+            },
+            [this](int row) {
+                return row >= 0 &&
+                       row < deviceSessionManager_.SessionCount() &&
+                       deviceSessionManager_.SessionAt(row).IsDeprecatedProtocol();
+            },
+            [this]() { applyCalibrationSelectionHeaderHighlight(); }
+        }
+    });
 }
 
 void MainWindow::redrawPollingRows(QTableWidget* table)
 {
-    if (table == nullptr)
-        return;
-
-    app::presentation::polling::PollRowStylePresenter::RedrawContext context{
+    pollingTableOrchestrator_->RedrawRows({
         table,
         workflow.pollIndex,
-        [this](int index) {
-            if (pollingOrchestrator_.Visuals().HasPreservedState(index))
-            {
-                auto state = pollingOrchestrator_.Visuals().PreservedState(index);
-                state.excluded = excluded.contains(index);
-                return state;
-            }
-            return pollingOrchestrator_.Visuals().CurrentState(
-                index,
-                excluded,
-                [this](int row) {
-                    return row >= 0 &&
-                           row < deviceSessionManager_.SessionCount() &&
-                           deviceSessionManager_.SessionAt(row).GetState().Connected;
-                },
-                [this](int row) {
-                    return row >= 0 &&
-                           row < deviceSessionManager_.SessionCount() &&
-                           deviceSessionManager_.SessionAt(row).IsDeprecatedProtocol();
-                });
-        }
-    };
-    pollingOrchestrator_.RowStylePresenter().RedrawRows(context);
-    if (table == ui->calibrationTableWidget)
-        applyCalibrationSelectionHeaderHighlight();
+        &excluded,
+        &pollingOrchestrator_.Visuals(),
+        &pollingOrchestrator_.RowStylePresenter(),
+        [this](int row) {
+            return row >= 0 &&
+                   row < deviceSessionManager_.SessionCount() &&
+                   deviceSessionManager_.SessionAt(row).GetState().Connected;
+        },
+        [this](int row) {
+            return row >= 0 &&
+                   row < deviceSessionManager_.SessionCount() &&
+                   deviceSessionManager_.SessionAt(row).IsDeprecatedProtocol();
+        },
+        table == ui->calibrationTableWidget
+            ? std::function<void()>([this]() { applyCalibrationSelectionHeaderHighlight(); })
+            : std::function<void()>()
+    });
 }
 
 void MainWindow::redrawAllPollingTables()
 {
-    redrawPollingRows(ui->workModeTableWidget);
-    redrawPollingRows(ui->calibrationTableWidget);
+    pollingTableOrchestrator_->RedrawAllTables({
+        {
+            ui->workModeTableWidget,
+            workflow.pollIndex,
+            &excluded,
+            &pollingOrchestrator_.Visuals(),
+            &pollingOrchestrator_.RowStylePresenter(),
+            [this](int row) {
+                return row >= 0 &&
+                       row < deviceSessionManager_.SessionCount() &&
+                       deviceSessionManager_.SessionAt(row).GetState().Connected;
+            },
+            [this](int row) {
+                return row >= 0 &&
+                       row < deviceSessionManager_.SessionCount() &&
+                       deviceSessionManager_.SessionAt(row).IsDeprecatedProtocol();
+            },
+            {}
+        },
+        {
+            ui->calibrationTableWidget,
+            workflow.pollIndex,
+            &excluded,
+            &pollingOrchestrator_.Visuals(),
+            &pollingOrchestrator_.RowStylePresenter(),
+            [this](int row) {
+                return row >= 0 &&
+                       row < deviceSessionManager_.SessionCount() &&
+                       deviceSessionManager_.SessionAt(row).GetState().Connected;
+            },
+            [this](int row) {
+                return row >= 0 &&
+                       row < deviceSessionManager_.SessionCount() &&
+                       deviceSessionManager_.SessionAt(row).IsDeprecatedProtocol();
+            },
+            [this]() { applyCalibrationSelectionHeaderHighlight(); }
+        }
+    });
 }
 
 app::features::RangeWriteFeature::Context MainWindow::makeRangeWriteContext(int addr)

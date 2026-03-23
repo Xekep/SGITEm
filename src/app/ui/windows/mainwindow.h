@@ -1,12 +1,10 @@
 ﻿#ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
-#include <array>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
-#include <QColor>
 #include <QMainWindow>
 #include <QString>
 #include <QVector>
@@ -42,7 +40,6 @@ namespace Ui {
 class MainWindow;
 }
 class QCloseEvent;
-class QColor;
 class QComboBox;
 class QEvent;
 class QLabel;
@@ -57,6 +54,11 @@ namespace app::core
 {
 class Settings;
 class Activate;
+}
+
+namespace app::orchestration
+{
+class PollingTableOrchestrator;
 }
 
 namespace app::ui::tabs
@@ -77,23 +79,6 @@ public:
     ~MainWindow();
 
 private:
-    struct CachedTableRowState
-    {
-        bool valid = false;
-        std::vector<QString> texts;
-        std::vector<QColor> backgrounds;
-        QString headerText;
-    };
-
-    struct CachedPollingRowState
-    {
-        bool valid = false;
-        bool noReply = false;
-        bool deprecatedProtocol = false;
-        CachedTableRowState work;
-        CachedTableRowState calibration;
-    };
-
     Ui::MainWindow *ui;
     app::core::Activate& activate;
     std::unique_ptr<app::core::Settings> mySettings;
@@ -129,7 +114,7 @@ private:
     std::unique_ptr<app::ui::tabs::PrimarySettingsTab> primarySettingsTab_;
     std::unique_ptr<app::ui::tabs::CalibrationTab> calibrationTab_;
     std::unique_ptr<app::ui::tabs::WorkModeTab> workModeTab_;
-    std::array<CachedPollingRowState, 248> pollingRowCache_;
+    std::unique_ptr<app::orchestration::PollingTableOrchestrator> pollingTableOrchestrator_;
     void readSettingsFile();
     template<typename T>
     std::unique_ptr<std::vector<TableItem<T>>> getTableItems(QTableWidget* table, int row = 0);
