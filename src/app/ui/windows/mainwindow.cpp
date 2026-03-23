@@ -321,7 +321,7 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     auto bindPollingTableSignals = [this, &pollHeaderHint](QTableWidget* table, const char* contextMenuSlot) {
         table->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(table, SIGNAL(customContextMenuRequested(QPoint)), this, contextMenuSlot);
-        connect(table->verticalHeader(), SIGNAL(sectionClicked(int)), SLOT(togglePollRow(int)));
+        connect(table->verticalHeader(), SIGNAL(sectionClicked(int)), SLOT(togglePollingRowInclusion(int)));
         table->verticalHeader()->viewport()->installEventFilter(this);
         table->verticalHeader()->setToolTip(pollHeaderHint);
         connect(table, SIGNAL(cellDoubleClicked(int,int)), SLOT(workOrCalibTableDoubleClicked(int,int)));
@@ -330,20 +330,20 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
                 this,
                 [this](int) { toggleHideExcludedRowsInTables(); });
     };
-    bindPollingTableSignals(ui->workModeTableWidget, SLOT(workTableMenu(QPoint)));
-    bindPollingTableSignals(ui->calibrationTableWidget, SLOT(calibrationTableMenu(QPoint)));
+    bindPollingTableSignals(ui->workModeTableWidget, SLOT(showWorkTableContextMenu(QPoint)));
+    bindPollingTableSignals(ui->calibrationTableWidget, SLOT(showCalibrationTableContextMenu(QPoint)));
 
     const QString hideExcludedHint =
         trMain("Двойной клик по заголовку: скрыть/показать неопросные строки.");
     ui->workModeTableWidget->horizontalHeader()->setToolTip(hideExcludedHint);
     ui->calibrationTableWidget->horizontalHeader()->setToolTip(hideExcludedHint);
 
-    settTab = ui->tabWidget->widget(0);
-    workTab = ui->tabWidget->widget(1);
-    calibTab = ui->tabWidget->widget(2);
+    settingsTabPage = ui->tabWidget->widget(0);
+    workModeTabPage = ui->tabWidget->widget(1);
+    calibrationTabPage = ui->tabWidget->widget(2);
 
     activate.ActivateKeyFile();
-    registered();
+    applyRegisteredUiState();
 
     initUI();
 
@@ -388,12 +388,12 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
 
     if (primarySettingsTab_ != nullptr)
         primarySettingsTab_->EnsureDefaultSensorSelection();
-    typeGasDetector();
+    applySensorTypeDefaults();
     verifyTempCompTab();
 }
 
 
-void MainWindow::registered()
+void MainWindow::applyRegisteredUiState()
 {
     activationUiFeature.ApplyRegisteredUi({
         activate,
@@ -401,9 +401,9 @@ void MainWindow::registered()
         Tabs::workModeTab,
         Tabs::settingsTab,
         Tabs::calibrationTab,
-        workTab,
-        settTab,
-        calibTab,
+        workModeTabPage,
+        settingsTabPage,
+        calibrationTabPage,
         ui->lifeCounterSpinBox,
         ui->lifeCounterLabel,
         ui->defaultLifeButton,
@@ -418,7 +418,7 @@ void MainWindow::registered()
     });
 }
 
-void MainWindow::workTableMenu(QPoint pos)
+void MainWindow::showWorkTableContextMenu(QPoint pos)
 {
     if (workModeTab_ == nullptr)
         return;
@@ -482,7 +482,7 @@ void MainWindow::workTableMenu(QPoint pos)
     });
 }
 
-void MainWindow::calibrationTableMenu(QPoint pos)
+void MainWindow::showCalibrationTableContextMenu(QPoint pos)
 {
     if (calibrationTab_ == nullptr)
         return;
@@ -630,7 +630,7 @@ void MainWindow::setupAddressControlPanel()
                               {
                                   [this](int value) {
                                       settingsAddressCurrent = value;
-                                      addrSpinChanged2(value);
+                                      onSettingsAddressChanged(value);
                                   },
                                   [this](int value) {
                                       const int maxCount = std::min(kWorkDeviceCount, kCalibrationDeviceCount);
@@ -796,7 +796,7 @@ void MainWindow::buildPrimarySettingsUnifiedTable()
         this,
         {
             [this]() { settingsTabChanged(); },
-            [this]() { typeGasDetector(); },
+            [this]() { applySensorTypeDefaults(); },
             [this]() {
                 verifyTempCompTab();
                 settingsTabChanged();
@@ -1526,7 +1526,7 @@ void MainWindow::handleRangeOperationMode(int addr)
     operationOrchestrator_.TickRangeWrite(context, calibrationOrchestrator_);
 }
 
-void MainWindow::togglePollRow(int row)
+void MainWindow::togglePollingRowInclusion(int row)
 {
     if (pollingOrchestrator_.HeaderDragSelection().ConsumeSuppressNextClick())
         return;
@@ -1669,7 +1669,7 @@ void MainWindow::resetTableVHeader(QTableWidget* table, bool clear)
             headerItem->setText(str);
     }
 }
-void MainWindow::addrSpinChanged2(int value)
+void MainWindow::onSettingsAddressChanged(int value)
 {
     settingsAddressCurrent = value;
     if (kDedicatedDeviceSessionIndex < 0 || kDedicatedDeviceSessionIndex >= deviceSessionManager_.SessionCount())
@@ -2076,7 +2076,7 @@ void MainWindow::releaseExclusiveWriteWindow()
     workflow.resetWaitConnectState();
 }
 
-void MainWindow::typeGasDetector()
+void MainWindow::applySensorTypeDefaults()
 {
     auto* primaryTable = primarySettingsTab_ == nullptr ? nullptr : primarySettingsTab_->Table();
     auto* sensorCombo = primarySettingsTab_ == nullptr ? nullptr : primarySettingsTab_->SensorTypeCombo();

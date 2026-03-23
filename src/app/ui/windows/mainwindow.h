@@ -105,9 +105,9 @@ private:
     bool settingsTableOk = false;
     bool tempCompTableOk = true;
     bool writeTempCompAfterPrimary = false;
-    QWidget* settTab;
-    QWidget* workTab;
-    QWidget* calibTab;
+    QWidget* settingsTabPage;
+    QWidget* workModeTabPage;
+    QWidget* calibrationTabPage;
     app::orchestration::DeviceSessionManager deviceSessionManager_;
     app::workflow::WorkflowController workflow;
     domain::PrimarySettings newSettings;
@@ -206,23 +206,23 @@ private slots:
     void startButton();
     void licenseButton();
     void defaultButton();
-    void typeGasDetector();
+    void applySensorTypeDefaults();
     void nextTab();
     void settingsTabChanged();
     void readSettingsButton();
     void timerOverflow();
     void addrSpinChanged(int value);
-    void addrSpinChanged2(int value);
+    void onSettingsAddressChanged(int value);
     void writeButton();
     void tabChanged(int index);
     void tempCorrButton();
-    void workTableMenu(QPoint pos);
-    void calibrationTableMenu(QPoint pos);
+    void showWorkTableContextMenu(QPoint pos);
+    void showCalibrationTableContextMenu(QPoint pos);
     void resetDeviceMenu(uint addr);
     void resetCalibrationMenu(uint addr);
-    void registered();
+    void applyRegisteredUiState();
     void resetAllDevicesButton();
-    void togglePollRow(int row);
+    void togglePollingRowInclusion(int row);
     void workOrCalibTableDoubleClicked(int row, int column);
 
 protected:
