@@ -25,14 +25,9 @@
 #include "app/features/portlifecyclefeature.h"
 #include "app/ui/windows/addresscontrolpanel.h"
 #include "workflow/workflowcontroller.h"
-#include "app/ui/systeminfo/systeminfowindow.h"
-#include "app/ui/services/tempcompchartservice.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
 #include "app/presentation/controllers/statusbarcoordinator.h"
 #include "app/presentation/controllers/tabflowcoordinator.h"
-#include "app/presentation/controllers/contextmenu/workmenucontroller.h"
-#include "app/presentation/controllers/contextmenu/calibrationmenucontroller.h"
-#include "app/presentation/controllers/headerdragselectioncontroller.h"
 #include "app/presentation/presenters/operationqueuepresenter.h"
 
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
@@ -111,10 +106,6 @@ private:
     QShortcut* keyCtrlTab;
     QTimer* pollTimer = nullptr;
     app::presentation::controllers::OperationQueueController operationQueue;
-    app::presentation::controllers::WorkMenuController workMenuController;
-    app::presentation::controllers::CalibrationMenuController calibrationMenuController;
-    app::presentation::controllers::HeaderDragSelectionController headerDragSelectionController;
-    app::ui::services::TempCompChartService tempCompChartService;
     app::presentation::controllers::TabFlowCoordinator tabFlowCoordinator;
     app::orchestration::CalibrationOrchestrator calibrationOrchestrator_;
     app::orchestration::OperationOrchestrator operationOrchestrator_;
@@ -220,9 +211,6 @@ private:
     void releaseExclusiveWriteWindow();
     std::optional<int> activePollingRowForAbsoluteAddr(int absoluteAddr) const;
     bool isAbsoluteAddrInActivePollRange(int absoluteAddr) const;
-    void handleSystemInfoContextAction(int requestedAbsoluteAddr,
-                                       app::ui::systeminfo::SystemInfoWindow::ContextAction action,
-                                       QWidget* dialogParent);
     app::features::PortLifecycleFeature::Context makePortLifecycleContext(bool startRequested);
     app::features::AppShutdownFeature::Context makeAppShutdownContext();
     void tryAutoReconnectPort();

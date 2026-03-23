@@ -9,9 +9,6 @@ namespace app::features
 {
 void PollingTabsFeature::ShowWorkContextMenu(const ShowWorkMenuContext& context) const
 {
-    if (context.controller == nullptr)
-        return;
-
     app::presentation::controllers::WorkMenuController::Context controllerContext;
     controllerContext.row = context.row;
     controllerContext.pollBaseAddress = context.pollBaseAddress;
@@ -44,14 +41,11 @@ void PollingTabsFeature::ShowWorkContextMenu(const ShowWorkMenuContext& context)
         context.deviceWindowsFeature->ShowSystemInfoForRow(showContext);
     };
     controllerContext.onResetDevice = context.onResetDevice;
-    context.controller->Handle(controllerContext);
+    workMenuController_.Handle(controllerContext);
 }
 
 void PollingTabsFeature::ShowCalibrationContextMenu(const ShowCalibrationMenuContext& context) const
 {
-    if (context.controller == nullptr)
-        return;
-
     app::presentation::controllers::CalibrationMenuController::Context controllerContext;
     controllerContext.row = context.row;
     controllerContext.pollBaseAddress = context.pollBaseAddress;
@@ -98,7 +92,7 @@ void PollingTabsFeature::ShowCalibrationContextMenu(const ShowCalibrationMenuCon
         context.deviceWindowsFeature->ShowSystemInfoForRow(showContext);
     };
     controllerContext.onResetDevice = context.onResetDevice;
-    context.controller->Handle(controllerContext);
+    calibrationMenuController_.Handle(controllerContext);
 }
 
 void PollingTabsFeature::OpenTrendWindowForRow(const OpenTrendWindowContext& context) const
@@ -123,6 +117,11 @@ void PollingTabsFeature::OpenTrendWindowForRow(const OpenTrendWindowContext& con
     window->activateWindow();
 }
 
+void PollingTabsFeature::ShowTempCompChart(const app::ui::services::TempCompChartService::Context& context)
+{
+    tempCompChartService_.ShowFromContext(context);
+}
+
 void PollingTabsFeature::AppendTrendSample(const AppendTrendSampleContext& context) const
 {
     if (context.deviceWindowsFeature == nullptr || context.data == nullptr)
@@ -143,17 +142,14 @@ void PollingTabsFeature::AppendTrendSample(const AppendTrendSampleContext& conte
         context.capabilities,
         context.protocolName);
 
-    if (context.tempCompChartService != nullptr)
-    {
-        app::ui::services::TempCompChartService::Context chartContext;
-        chartContext.parent = context.parent;
-        chartContext.absoluteAddr = context.absoluteAddr;
-        chartContext.portOpen = context.portOpen;
-        chartContext.connected = true;
-        chartContext.data = context.data;
-        chartContext.capabilities = context.capabilities;
-        chartContext.createIfMissing = false;
-        context.tempCompChartService->ShowFromContext(chartContext);
-    }
+    app::ui::services::TempCompChartService::Context chartContext;
+    chartContext.parent = context.parent;
+    chartContext.absoluteAddr = context.absoluteAddr;
+    chartContext.portOpen = context.portOpen;
+    chartContext.connected = true;
+    chartContext.data = context.data;
+    chartContext.capabilities = context.capabilities;
+    chartContext.createIfMissing = false;
+    tempCompChartService_.ShowFromContext(chartContext);
 }
 } // namespace app::features

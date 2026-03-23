@@ -22,7 +22,6 @@ class PollingTabsFeature
 public:
     struct ShowWorkMenuContext
     {
-        app::presentation::controllers::WorkMenuController* controller = nullptr;
         app::features::devicewindows::DeviceWindowsFeature* deviceWindowsFeature = nullptr;
         int row = -1;
         int pollBaseAddress = 1;
@@ -48,7 +47,6 @@ public:
 
     struct ShowCalibrationMenuContext
     {
-        app::presentation::controllers::CalibrationMenuController* controller = nullptr;
         app::features::devicewindows::DeviceWindowsFeature* deviceWindowsFeature = nullptr;
         int row = -1;
         int pollBaseAddress = 1;
@@ -89,7 +87,6 @@ public:
     struct AppendTrendSampleContext
     {
         app::features::devicewindows::DeviceWindowsFeature* deviceWindowsFeature = nullptr;
-        app::ui::services::TempCompChartService* tempCompChartService = nullptr;
         QWidget* parent = nullptr;
         bool portOpen = false;
         int absoluteAddr = -1;
@@ -101,7 +98,13 @@ public:
     void ShowWorkContextMenu(const ShowWorkMenuContext& context) const;
     void ShowCalibrationContextMenu(const ShowCalibrationMenuContext& context) const;
     void OpenTrendWindowForRow(const OpenTrendWindowContext& context) const;
+    void ShowTempCompChart(const app::ui::services::TempCompChartService::Context& context);
     void AppendTrendSample(const AppendTrendSampleContext& context) const;
+
+private:
+    app::presentation::controllers::WorkMenuController workMenuController_;
+    app::presentation::controllers::CalibrationMenuController calibrationMenuController_;
+    mutable app::ui::services::TempCompChartService tempCompChartService_;
 };
 } // namespace app::features
 

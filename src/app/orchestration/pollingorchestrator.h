@@ -5,6 +5,7 @@
 #include "app/features/pollingstatusfeature.h"
 #include "app/features/pollingtabsfeature.h"
 #include "app/features/pollingvisualsfeature.h"
+#include "app/presentation/controllers/headerdragselectioncontroller.h"
 #include "app/presentation/controllers/polling/pollcadencecontroller.h"
 #include "app/presentation/controllers/polling/pollenginecontroller.h"
 #include "app/presentation/presenters/polling/pollheaderpresenter.h"
@@ -30,6 +31,7 @@ public:
     app::features::PollingStatusFeature& Status() { return pollingStatusFeature_; }
     app::features::PollingTabsFeature& Tabs() { return pollingTabsFeature_; }
     app::features::PollingVisualsFeature& Visuals() { return pollingVisualsFeature_; }
+    app::presentation::controllers::HeaderDragSelectionController& HeaderDragSelection() { return headerDragSelectionController_; }
     app::presentation::polling::PollPresenter& Presenter() { return pollPresenter_; }
     app::presentation::polling::PollViewPresenter& ViewPresenter() { return pollViewPresenter_; }
     app::presentation::polling::PollRowStylePresenter& RowStylePresenter() { return pollRowStylePresenter_; }
@@ -42,6 +44,7 @@ private:
     app::features::PollingStatusFeature pollingStatusFeature_;
     app::features::PollingTabsFeature pollingTabsFeature_;
     app::features::PollingVisualsFeature pollingVisualsFeature_;
+    app::presentation::controllers::HeaderDragSelectionController headerDragSelectionController_;
     app::presentation::polling::PollPresenter pollPresenter_;
     app::presentation::polling::PollViewPresenter pollViewPresenter_;
     app::presentation::polling::PollRowStylePresenter pollRowStylePresenter_;
