@@ -142,9 +142,49 @@ bool DeviceSessionManager::IsDeprecatedProtocolAt(int index)
     return SessionAt(index).IsDeprecatedProtocol();
 }
 
+int DeviceSessionManager::GasTypeAt(int index)
+{
+    return SessionAt(index).GetGasType();
+}
+
 void DeviceSessionManager::DisconnectAt(int index)
 {
     SessionAt(index).Disconnect();
+}
+
+void DeviceSessionManager::SetTempCorrAt(int index, int8_t temp)
+{
+    SessionAt(index).SetTempCorr(temp);
+}
+
+void DeviceSessionManager::SetGasMix1At(int index, numeric::fixed value, uint orgId)
+{
+    SessionAt(index).SetGasMixSettings1(value, orgId);
+}
+
+void DeviceSessionManager::SetGasMix2At(int index, numeric::fixed value, uint orgId)
+{
+    SessionAt(index).SetGasMixSettings2(value, orgId);
+}
+
+void DeviceSessionManager::SetGasMix3At(int index, numeric::fixed value, uint orgId)
+{
+    SessionAt(index).SetGasMixSettings3(value, orgId);
+}
+
+void DeviceSessionManager::ResetCountersAt(int index)
+{
+    SessionAt(index).ResetCounters();
+}
+
+void DeviceSessionManager::SetPrimarySettingsAt(int index, const domain::PrimarySettings& settings)
+{
+    SessionAt(index).SetPrimarySettings(settings);
+}
+
+void DeviceSessionManager::ResetCalibrationAt(int index)
+{
+    SessionAt(index).ResetCalibration();
 }
 
 void DeviceSessionManager::DisconnectPollingSessions(int dedicatedSessionIndex)

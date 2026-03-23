@@ -12,9 +12,16 @@
 #include "app/presentation/presenters/resetpresenter.h"
 #include "app/presentation/presenters/writeoperationspresenter.h"
 
+namespace app::core
+{
+class Activate;
+class Settings;
+}
+
 namespace app::orchestration
 {
 class CalibrationOrchestrator;
+class DeviceSessionManager;
 }
 
 namespace app::presentation::controllers
@@ -27,6 +34,31 @@ namespace app::orchestration
 class OperationOrchestrator
 {
 public:
+    struct RangeWriteArgs
+    {
+        int addr = 0;
+        app::workflow::WorkflowController* workflow = nullptr;
+        const QVector<int>* excluded = nullptr;
+        app::orchestration::DeviceSessionManager* deviceSessionManager = nullptr;
+        app::orchestration::CalibrationOrchestrator* calibrationOrchestrator = nullptr;
+        app::core::Activate* activate = nullptr;
+        app::core::Settings* settings = nullptr;
+        int activePollDeviceCount = 0;
+        int tempValue = 0;
+        int defaultLife = 0;
+        int resetCalibrationDrainTicks = 0;
+        std::function<void()> refreshActionButtonsState;
+        std::function<bool(int)> ensureExclusiveWriteWindow;
+        std::function<bool()> isBusIdle;
+        std::function<void(bool)> verifyData;
+        std::function<void()> releaseExclusiveWriteWindow;
+        std::function<void(const QString&, bool)> onDataSent;
+        std::function<void()> onEndSending;
+        std::function<void(const QString&)> setPendingStatus;
+        std::function<void(int)> onResetDevice;
+        std::function<void()> onResetAllDevices;
+    };
+
     app::presentation::presenters::ResetPresenter& ResetPresenter() { return resetPresenter_; }
 
     int AllocateOperationId();
@@ -53,10 +85,12 @@ public:
     void ResetRangeWriteBatchState(app::workflow::WorkflowController& workflow);
     QVector<int>& CalibrationTargetRows();
 
-    void TickRangeWrite(app::features::RangeWriteFeature::Context& context,
+    void TickRangeWrite(const RangeWriteArgs& args,
                         app::orchestration::CalibrationOrchestrator& calibrationOrchestrator);
 
 private:
+    app::features::RangeWriteFeature::Context BuildRangeWriteContext(const RangeWriteArgs& args) const;
+
     app::features::OperationLaunchFeature operationLaunchFeature_;
     app::features::RangeWriteFeature rangeWriteFeature_;
     app::presentation::presenters::WriteOperationsPresenter writeOperationsPresenter_;

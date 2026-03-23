@@ -1,6 +1,9 @@
 #include "app/orchestration/operationorchestrator.h"
 
+#include "app/core/activate.h"
+#include "app/core/settings.h"
 #include "app/orchestration/calibrationorchestrator.h"
+#include "app/orchestration/devicesessionmanager.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
 
 namespace app::orchestration
@@ -51,9 +54,77 @@ QVector<int>& OperationOrchestrator::CalibrationTargetRows()
     return rangeWriteFeature_.CalibrationTargetRows();
 }
 
-void OperationOrchestrator::TickRangeWrite(app::features::RangeWriteFeature::Context& context,
+app::features::RangeWriteFeature::Context
+OperationOrchestrator::BuildRangeWriteContext(const RangeWriteArgs& args) const
+{
+    app::features::RangeWriteFeature::Context context{};
+    context.mode = args.workflow != nullptr ? args.workflow->currentMode : app::workflow::Mode::NOP;
+    context.addr = args.addr;
+    context.workflow = args.workflow;
+    context.excluded = args.excluded;
+    context.deviceCount = args.deviceSessionManager != nullptr ? args.deviceSessionManager->SessionCount() : 0;
+    context.activePollDeviceCount = args.activePollDeviceCount;
+    context.currentGasMix = args.calibrationOrchestrator != nullptr ? args.calibrationOrchestrator->CurrentGasMix() : 0;
+    context.orgId = args.activate != nullptr ? static_cast<uint>(args.activate->GetOrgID()) : 0U;
+    context.tempValue = args.tempValue;
+    context.defaultLife = args.defaultLife;
+    context.resetCalibrationDrainTicks = args.resetCalibrationDrainTicks;
+    context.refreshActionButtonsState = args.refreshActionButtonsState;
+    context.ensureExclusiveWriteWindow = args.ensureExclusiveWriteWindow;
+    context.isBusIdle = args.isBusIdle;
+    context.verifyData = args.verifyData;
+    context.releaseExclusiveWriteWindow = args.releaseExclusiveWriteWindow;
+    context.onDataSent = args.onDataSent;
+    context.onEndSending = args.onEndSending;
+    context.setPendingStatus = args.setPendingStatus;
+    context.onResetDevice = args.onResetDevice;
+    context.onResetAllDevices = args.onResetAllDevices;
+
+    context.getState = [manager = args.deviceSessionManager](int index) { return manager->StateAt(index); };
+    context.getGasType = [manager = args.deviceSessionManager](int index) { return manager->GasTypeAt(index); };
+    context.connectDevice = [manager = args.deviceSessionManager](int index, int absoluteAddr) {
+        if (absoluteAddr < 0 || absoluteAddr > 255)
+            return;
+        manager->ConnectAt(index, absoluteAddr);
+    };
+    context.requestData = [manager = args.deviceSessionManager](int index) { manager->RequestDataAt(index); };
+    context.getResult = [manager = args.deviceSessionManager](int index) { return manager->ResultAt(index); };
+    context.setTempCorr = [manager = args.deviceSessionManager](int index, int8_t temp) {
+        manager->SetTempCorrAt(index, temp);
+    };
+    context.gasMixValuesForSensor =
+        [settings = args.settings, calibration = args.calibrationOrchestrator](int sensorType) {
+            return calibration->GasMixValuesForSensor(*settings, sensorType);
+        };
+    context.setGasMix1 = [manager = args.deviceSessionManager](int index, numeric::fixed value, uint orgId) {
+        manager->SetGasMix1At(index, value, orgId);
+    };
+    context.setGasMix2 = [manager = args.deviceSessionManager](int index, numeric::fixed value, uint orgId) {
+        manager->SetGasMix2At(index, value, orgId);
+    };
+    context.setGasMix3 = [manager = args.deviceSessionManager](int index, numeric::fixed value, uint orgId) {
+        manager->SetGasMix3At(index, value, orgId);
+    };
+    context.resetCounters = [manager = args.deviceSessionManager](int index) {
+        manager->ResetCountersAt(index);
+    };
+    context.setPrimarySettings =
+        [manager = args.deviceSessionManager](int index, const domain::PrimarySettings& settings) {
+            manager->SetPrimarySettingsAt(index, settings);
+        };
+    context.disconnectSession = [manager = args.deviceSessionManager](int index) {
+        manager->DisconnectAt(index);
+    };
+    context.resetCalibration = [manager = args.deviceSessionManager](int index) {
+        manager->ResetCalibrationAt(index);
+    };
+    return context;
+}
+
+void OperationOrchestrator::TickRangeWrite(const RangeWriteArgs& args,
                                            app::orchestration::CalibrationOrchestrator& calibrationOrchestrator)
 {
+    auto context = BuildRangeWriteContext(args);
     rangeWriteFeature_.Tick(
         context,
         writeOperationsPresenter_,

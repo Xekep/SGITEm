@@ -131,7 +131,6 @@ private:
     void cachePollingRowState(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol);
     void restorePollingRowsForCurrentRange();
     void tickRangeWriteOperation(int addr);
-    app::features::RangeWriteFeature::Context buildRangeWriteContext(int addr);
     void redrawPollingTableForTab(int tabIndex);
     void redrawPollingRows(QTableWidget* table);
     void redrawAllPollingTables();

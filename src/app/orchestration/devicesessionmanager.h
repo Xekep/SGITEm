@@ -7,6 +7,7 @@
 #include <QString>
 
 #include "device/protocolinfo.h"
+#include "domain/fixed.h"
 #include "domain/sgitem.h"
 
 namespace protocol::model
@@ -56,8 +57,16 @@ public:
     std::unique_ptr<protocol::model::SgitemData> ResultAt(int index);
     device::DeviceCapabilities CapabilitiesAt(int index);
     bool IsDeprecatedProtocolAt(int index);
+    int GasTypeAt(int index);
 
     void DisconnectAt(int index);
+    void SetTempCorrAt(int index, int8_t temp);
+    void SetGasMix1At(int index, numeric::fixed value, uint orgId);
+    void SetGasMix2At(int index, numeric::fixed value, uint orgId);
+    void SetGasMix3At(int index, numeric::fixed value, uint orgId);
+    void ResetCountersAt(int index);
+    void SetPrimarySettingsAt(int index, const domain::PrimarySettings& settings);
+    void ResetCalibrationAt(int index);
     void DisconnectPollingSessions(int dedicatedSessionIndex);
     void DisconnectAll();
 

@@ -1327,68 +1327,35 @@ void MainWindow::redrawAllPollingTables()
     });
 }
 
-app::features::RangeWriteFeature::Context MainWindow::buildRangeWriteContext(int addr)
-{
-    app::features::RangeWriteFeature::Context context{};
-    context.mode = workflow_.currentMode;
-    context.addr = addr;
-    context.workflow = &workflow_;
-    context.excluded = &excludedRows_;
-    context.deviceCount = deviceSessionManager_.SessionCount();
-    context.activePollDeviceCount = activePollDeviceCount();
-    context.currentGasMix = calibrationOrchestrator_.CurrentGasMix();
-    context.orgId = static_cast<uint>(activate_.GetOrgID());
-    context.tempValue = ui_->TempSpinBox->value();
-    context.defaultLife = ::ui::theme::kDefaultLife;
-    context.resetCalibrationDrainTicks = kResetCalibrationDrainTicks;
-    context.refreshActionButtonsState = [this]() { refreshActionButtonsState(); };
-    context.ensureExclusiveWriteWindow = [this](int index) { return ensureExclusiveWriteWindow(index); };
-    context.getState = [this](int index) { return deviceSessionManager_.SessionAt(index).GetState(); };
-    context.getGasType = [this](int index) { return deviceSessionManager_.SessionAt(index).GetGasType(); };
-    context.connectDevice = [this](int index, int absoluteAddr) {
-        if (absoluteAddr < 0 || absoluteAddr > 255)
-            return;
-        deviceSessionManager_.SessionAt(index).Connect(static_cast<uint8_t>(absoluteAddr));
-    };
-    context.requestData = [this](int index) { deviceSessionManager_.SessionAt(index).GetData(); };
-    context.getResult = [this](int index) { return deviceSessionManager_.SessionAt(index).Result(); };
-    context.setTempCorr = [this](int index, int8_t temp) { deviceSessionManager_.SessionAt(index).SetTempCorr(temp); };
-    context.gasMixValuesForSensor = [this](int sensorType) { return calibrationOrchestrator_.GasMixValuesForSensor(*appSettings_, sensorType); };
-    context.setGasMix1 = [this](int index, numeric::fixed value, uint orgId) {
-        deviceSessionManager_.SessionAt(index).SetGasMixSettings1(value, orgId);
-    };
-    context.setGasMix2 = [this](int index, numeric::fixed value, uint orgId) {
-        deviceSessionManager_.SessionAt(index).SetGasMixSettings2(value, orgId);
-    };
-    context.setGasMix3 = [this](int index, numeric::fixed value, uint orgId) {
-        deviceSessionManager_.SessionAt(index).SetGasMixSettings3(value, orgId);
-    };
-    context.resetCounters = [this](int index) { deviceSessionManager_.SessionAt(index).ResetCounters(); };
-    context.setPrimarySettings = [this](int index, const domain::PrimarySettings& settings) {
-        deviceSessionManager_.SessionAt(index).SetPrimarySettings(settings);
-    };
-    context.disconnectSession = [this](int index) { deviceSessionManager_.SessionAt(index).Disconnect(); };
-    context.resetCalibration = [this](int index) { deviceSessionManager_.SessionAt(index).ResetCalibration(); };
-    context.isBusIdle = [this]() { return isBusIdle(); };
-    context.verifyData = [this](bool success) { emitVerifyDataForCurrentOperation(success); };
-    context.releaseExclusiveWriteWindow = [this]() { releaseExclusiveWriteWindow(); };
-    context.refreshActionButtons = [this]() { refreshActionButtonsState(); };
-    context.onDataSent = [this](const QString& text, bool success) {
-        emitDataSentForCurrentOperation(text, success);
-    };
-    context.onEndSending = [this]() { emitEndDataSendingForCurrentOperation(); };
-    context.setPendingStatus = [this](const QString& text) {
-        pollingOrchestrator_.Status().SetOperationPending(statusBarCoordinator_, text);
-    };
-    context.onResetDevice = [this](int baseAddr) { startResetDeviceOperation(baseAddr); };
-    context.onResetAllDevices = [this]() { startResetAllDevicesOperation(); };
-    return context;
-}
-
 void MainWindow::tickRangeWriteOperation(int addr)
 {
-    auto context = buildRangeWriteContext(addr);
-    operationOrchestrator_.TickRangeWrite(context, calibrationOrchestrator_);
+    operationOrchestrator_.TickRangeWrite(
+        {
+            addr,
+            &workflow_,
+            &excludedRows_,
+            &deviceSessionManager_,
+            &calibrationOrchestrator_,
+            &activate_,
+            appSettings_.get(),
+            activePollDeviceCount(),
+            ui_->TempSpinBox->value(),
+            ::ui::theme::kDefaultLife,
+            kResetCalibrationDrainTicks,
+            [this]() { refreshActionButtonsState(); },
+            [this](int index) { return ensureExclusiveWriteWindow(index); },
+            [this]() { return isBusIdle(); },
+            [this](bool success) { emitVerifyDataForCurrentOperation(success); },
+            [this]() { releaseExclusiveWriteWindow(); },
+            [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
+            [this]() { emitEndDataSendingForCurrentOperation(); },
+            [this](const QString& text) {
+                pollingOrchestrator_.Status().SetOperationPending(statusBarCoordinator_, text);
+            },
+            [this](int baseAddr) { startResetDeviceOperation(baseAddr); },
+            [this]() { startResetAllDevicesOperation(); }
+        },
+        calibrationOrchestrator_);
 }
 
 void MainWindow::togglePollingRowInclusion(int row)
