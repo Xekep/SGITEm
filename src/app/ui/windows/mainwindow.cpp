@@ -1149,8 +1149,6 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 
 void MainWindow::tabChanged(int index)
 {
-    const int previousTabIndex = lastTabIndex_;
-
     if (index != Tabs::settingsTab)
         cancelPrimaryReadRequest();
 
@@ -1159,72 +1157,37 @@ void MainWindow::tabChanged(int index)
     if (index == Tabs::calibrationTab && calibrationTab_ != nullptr)
         calibrationTab_->ClearActionFeedback();
 
-    app::presentation::controllers::TabFlowCoordinator::Context context{
-        index,
-        lastTabIndex_,
-        Tabs::workModeTab,
-        Tabs::calibrationTab,
-        kDedicatedDeviceSessionIndex,
-        kPollDriverTickMs,
-        workflow_.pollIndex,
-        [this](int sessionIndex) {
-            if (sessionIndex >= 0 && sessionIndex < deviceSessionManager_.SessionCount())
-                deviceSessionManager_.DisconnectAt(sessionIndex);
+    pollingOrchestrator_.HandleTabChanged(
+        {
+            index,
+            lastTabIndex_,
+            Tabs::settingsTab,
+            Tabs::workModeTab,
+            Tabs::calibrationTab,
+            kDedicatedDeviceSessionIndex,
+            kPollDriverTickMs,
+            kSettingsToPollingIdleWaitMs,
+            kPollingTabEntryIdleWaitMs,
+            pollBaseAddressCurrent_,
+            activePollDeviceCount(),
+            pollTimer_,
+            ui_->workModeTableWidget,
+            ui_->calibrationTableWidget,
+            &excludedRows_,
+            &workflow_,
+            &deviceSessionManager_,
+            &pollDriverFeature_,
+            [this](QTableWidget* table, bool clear) { resetTableVHeader(table, clear); },
+            [this]() { redrawAllPollingTables(); },
+            [this](QTableWidget* table) { redrawPollingRows(table); },
+            [this]() { refreshSignalCellsForCurrentRange(); },
+            [this]() { syncExcludedRowInteractivity(); },
+            [this]() { applyPolledDeviceCountToTables(); },
+            [this]() { refreshCalibrationSelection(); },
+            [this]() { updateAddressControlPanel(); },
+            [this]() { refreshActionButtonsState(); }
         },
-        [this](int tabIndex) -> QTableWidget* {
-            if (tabIndex == Tabs::workModeTab)
-                return ui_->workModeTableWidget;
-            if (tabIndex == Tabs::calibrationTab)
-                return ui_->calibrationTableWidget;
-            return nullptr;
-        },
-        [this](QTableWidget* table, bool clear) { resetTableVHeader(table, clear); },
-        [this]() { pollingOrchestrator_.Cadence().Reset(); },
-        [this]() { workflow_.currentMode = app::workflow::Mode::SendRequestData; },
-        [this](int intervalMs) { pollTimer_->start(intervalMs); },
-        [this, index, previousTabIndex]() {
-            if (previousTabIndex == Tabs::settingsTab)
-            {
-                workflow_.resetWaitConnectState();
-                deviceSessionManager_.DisconnectPollingSessions(kDedicatedDeviceSessionIndex);
-            }
-            pollingOrchestrator_.Visuals().MarkRowsStaleForActiveRange(
-                activePollDeviceCount(),
-                excludedRows_,
-                [this](int row) {
-                    return pollingOrchestrator_.Visuals().HasVisibleData(
-                        row,
-                        ui_->workModeTableWidget,
-                        ui_->calibrationTableWidget);
-                });
-            redrawAllPollingTables();
-            refreshSignalCellsForCurrentRange();
-            const qint64 idleWaitMs =
-                (previousTabIndex == Tabs::settingsTab) ? kSettingsToPollingIdleWaitMs : kPollingTabEntryIdleWaitMs;
-            pollDriverFeature_.MarkPollingTabEntered(
-                index,
-                pollBaseAddressCurrent_,
-                activePollDeviceCount(),
-                QDateTime::currentMSecsSinceEpoch(),
-                idleWaitMs);
-        },
-        [this](int tabIndex, QTableWidget* table) {
-            workflow_.state.connectProbeBudget = 0;
-            workflow_.state.transientNoReplyBudget = 0;
-            pollingOrchestrator_.Signals().ResetScheduling();
-            redrawPollingRows(table);
-            syncExcludedRowInteractivity();
-            applyPolledDeviceCountToTables();
-            if (tabIndex == Tabs::calibrationTab)
-                refreshCalibrationSelection();
-            updateAddressControlPanel();
-            refreshActionButtonsState();
-        },
-        [this](int) {
-            updateAddressControlPanel();
-            refreshActionButtonsState();
-        }};
-    pollingOrchestrator_.TabFlow().HandleTabChanged(context);
+        lastTabIndex_);
 }
 
 void MainWindow::resetTableVHeader(QTableWidget* table, bool clear)

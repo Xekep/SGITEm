@@ -2,7 +2,9 @@
 
 #include "app/core/accesskeys.h"
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QTableWidget>
+#include <QTimer>
 
 #include "app/orchestration/devicesessionmanager.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
@@ -20,6 +22,105 @@ QString trMain(const char* sourceText)
 
 namespace app::orchestration
 {
+void PollingOrchestrator::HandleTabChanged(const TabChangeArgs& args, int& lastTabIndex)
+{
+    if (args.workflow == nullptr ||
+        args.deviceSessionManager == nullptr ||
+        args.pollDriverFeature == nullptr ||
+        args.excludedRows == nullptr)
+    {
+        return;
+    }
+
+    const int previousTabIndex = lastTabIndex;
+
+    app::presentation::controllers::TabFlowCoordinator::Context context{
+        args.newTabIndex,
+        lastTabIndex,
+        args.workTabIndex,
+        args.calibrationTabIndex,
+        args.dedicatedSessionIndex,
+        args.pollDriverTickMs,
+        args.workflow->pollIndex,
+        [manager = args.deviceSessionManager](int sessionIndex) {
+            if (sessionIndex >= 0 && sessionIndex < manager->SessionCount())
+                manager->DisconnectAt(sessionIndex);
+        },
+        [workTable = args.workTable, calibrationTable = args.calibrationTable, workTabIndex = args.workTabIndex,
+         calibrationTabIndex = args.calibrationTabIndex](int tabIndex) -> QTableWidget* {
+            if (tabIndex == workTabIndex)
+                return workTable;
+            if (tabIndex == calibrationTabIndex)
+                return calibrationTable;
+            return nullptr;
+        },
+        args.resetTableHeader,
+        [this]() { pollCadenceController_.Reset(); },
+        [workflow = args.workflow]() { workflow->currentMode = app::workflow::Mode::SendRequestData; },
+        [pollTimer = args.pollTimer](int intervalMs) {
+            if (pollTimer != nullptr)
+                pollTimer->start(intervalMs);
+        },
+        [this,
+         previousTabIndex,
+         args]() {
+            if (previousTabIndex == args.settingsTabIndex)
+            {
+                args.workflow->resetWaitConnectState();
+                args.deviceSessionManager->DisconnectPollingSessions(args.dedicatedSessionIndex);
+            }
+
+            pollingVisualsFeature_.MarkRowsStaleForActiveRange(
+                args.activeDeviceCount,
+                *args.excludedRows,
+                [this, workTable = args.workTable, calibrationTable = args.calibrationTable](int row) {
+                    return pollingVisualsFeature_.HasVisibleData(row, workTable, calibrationTable);
+                });
+
+            if (args.redrawAllPollingTables)
+                args.redrawAllPollingTables();
+
+            if (args.refreshSignalCellsForCurrentRange)
+                args.refreshSignalCellsForCurrentRange();
+
+            const qint64 idleWaitMs =
+                (previousTabIndex == args.settingsTabIndex) ? args.settingsToPollingIdleWaitMs
+                                                            : args.pollingTabEntryIdleWaitMs;
+            args.pollDriverFeature->MarkPollingTabEntered(
+                args.newTabIndex,
+                args.pollBaseAddress,
+                args.activeDeviceCount,
+                QDateTime::currentMSecsSinceEpoch(),
+                idleWaitMs);
+        },
+        [this, args](int tabIndex, QTableWidget* table) {
+            args.workflow->state.connectProbeBudget = 0;
+            args.workflow->state.transientNoReplyBudget = 0;
+            pollingSignalFeature_.ResetScheduling();
+            if (args.redrawPollingRows)
+                args.redrawPollingRows(table);
+            if (args.syncExcludedRowInteractivity)
+                args.syncExcludedRowInteractivity();
+            if (args.applyPolledDeviceCountToTables)
+                args.applyPolledDeviceCountToTables();
+            if (tabIndex == args.calibrationTabIndex && args.refreshCalibrationSelection)
+                args.refreshCalibrationSelection();
+            if (args.updateAddressControlPanel)
+                args.updateAddressControlPanel();
+            if (args.refreshActionButtonsState)
+                args.refreshActionButtonsState();
+        },
+        [args](int) {
+            if (args.updateAddressControlPanel)
+                args.updateAddressControlPanel();
+            if (args.refreshActionButtonsState)
+                args.refreshActionButtonsState();
+        }
+    };
+
+    tabFlowCoordinator_.HandleTabChanged(context);
+}
+
 void PollingOrchestrator::TickActiveRange(const ActiveRangeArgs& args)
 {
     if (args.workflow == nullptr ||

@@ -8,6 +8,7 @@
 #include <QString>
 #include <QVector>
 
+#include "app/features/polldriverfeature.h"
 #include "app/features/pollingsignalfeature.h"
 #include "app/features/pollingstatusfeature.h"
 #include "app/features/pollingtabsfeature.h"
@@ -25,6 +26,7 @@
 
 class QTableWidget;
 class QWidget;
+class QTimer;
 
 namespace app::orchestration
 {
@@ -130,6 +132,37 @@ public:
         std::function<void(uint)> onResetDevice;
     };
 
+    struct TabChangeArgs
+    {
+        int newTabIndex = 0;
+        int lastTabIndex = 0;
+        int settingsTabIndex = 0;
+        int workTabIndex = 0;
+        int calibrationTabIndex = 0;
+        int dedicatedSessionIndex = 0;
+        int pollDriverTickMs = 0;
+        qint64 settingsToPollingIdleWaitMs = 0;
+        qint64 pollingTabEntryIdleWaitMs = 0;
+        int pollBaseAddress = 0;
+        int activeDeviceCount = 0;
+        QTimer* pollTimer = nullptr;
+        QTableWidget* workTable = nullptr;
+        QTableWidget* calibrationTable = nullptr;
+        QVector<int>* excludedRows = nullptr;
+        app::workflow::WorkflowController* workflow = nullptr;
+        DeviceSessionManager* deviceSessionManager = nullptr;
+        app::features::PollDriverFeature* pollDriverFeature = nullptr;
+        std::function<void(QTableWidget*, bool)> resetTableHeader;
+        std::function<void()> redrawAllPollingTables;
+        std::function<void(QTableWidget*)> redrawPollingRows;
+        std::function<void()> refreshSignalCellsForCurrentRange;
+        std::function<void()> syncExcludedRowInteractivity;
+        std::function<void()> applyPolledDeviceCountToTables;
+        std::function<void()> refreshCalibrationSelection;
+        std::function<void()> updateAddressControlPanel;
+        std::function<void()> refreshActionButtonsState;
+    };
+
     PollingOrchestrator()
         : pollingResponseOrchestrator_(pollViewPresenter_,
                                        pollingTabsFeature_,
@@ -177,6 +210,7 @@ public:
     {
         pollingTableOrchestrator_.RedrawTableForTab(args);
     }
+    void HandleTabChanged(const TabChangeArgs& args, int& lastTabIndex);
     void TickActiveRange(const ActiveRangeArgs& args);
     void ShowWorkContextMenu(const WorkContextMenuArgs& args);
     void ShowCalibrationContextMenu(const CalibrationContextMenuArgs& args);
