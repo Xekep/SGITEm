@@ -9,38 +9,12 @@
 #include <QVector>
 
 #include <cstdint>
-#include <optional>
+
+#include "app/ui/trend/trendeventdetector.h"
+#include "app/ui/trend/trendtypes.h"
 
 namespace app::ui::trend
 {
-
-struct TrendSample
-{
-    QDateTime time;
-    double concentration = 0.0;
-    double voltage = 0.0;
-};
-
-enum class TrendEventCategory
-{
-    General = 0,
-    GasThreshold,
-    TemperatureThreshold,
-    ValveState,
-    Communication,
-    Service,
-    Sensor
-};
-
-struct TrendEventPoint
-{
-    QDateTime time;
-    double concentration = 0.0;
-    QString text;
-    int thresholdLevel = 0;
-    TrendEventCategory category = TrendEventCategory::General;
-};
-
 class TrendPlotWidget;
 
 class TrendWindow : public QDialog
@@ -59,7 +33,6 @@ private:
     void UpdateLegend(bool showVoltage);
     void ExportToCsv();
     QString SensorUnits() const;
-    QVector<TrendEventPoint> DetectEvents(uint16_t currentFlags, const QDateTime& now, double concentration);
     void SchedulePlotRefresh();
     void FlushPlotRefresh();
 
@@ -73,7 +46,7 @@ private:
     QLabel* statsLabel = nullptr;
     QVector<TrendSample> samples;
     QVector<TrendEventPoint> eventPoints;
-    std::optional<uint16_t> previousFlags;
+    TrendEventDetector eventDetector_;
     bool refreshScheduled = false;
 
     static constexpr int kPlotRefreshIntervalMs = 40;

@@ -2343,7 +2343,7 @@ void TrendWindow::AppendSample(double concentration, double voltage, int newSens
     const auto now = QDateTime::currentDateTime();
     samples.push_back({now, concentration, voltage});
 
-    const auto events = DetectEvents(iFlags, now, concentration);
+    const auto events = eventDetector_.Detect(iFlags, now, concentration);
     for (const auto& eventPoint : events)
         eventPoints.push_back(eventPoint);
 
@@ -2432,75 +2432,6 @@ void TrendWindow::ExportToCsv()
         return;
 
     app::ui::services::TrendCsvExporter::Export(samples, selectedPath);
-}
-
-QVector<TrendEventPoint> TrendWindow::DetectEvents(uint16_t currentFlags, const QDateTime& now, double concentration)
-{
-    QVector<TrendEventPoint> events;
-    if (!previousFlags.has_value())
-    {
-        previousFlags = currentFlags;
-        return events;
-    }
-    auto addEvent = [&](const QString& text,
-                        int thresholdLevel = 0,
-                        TrendEventCategory category = TrendEventCategory::General) {
-        events.push_back({now, concentration, text, thresholdLevel, category});
-    };
-    const auto prev = protocol::model::SgitemData::_iFlags::fromUINT16(previousFlags.value());
-    const auto curr = protocol::model::SgitemData::_iFlags::fromUINT16(currentFlags);
-
-    const auto hasThreshold1 = [](const protocol::model::SgitemData::_iFlags& f) {
-        return f.Threshold1 || f.Threshold2 || f.Overload;
-    };
-    const auto hasThreshold2 = [](const protocol::model::SgitemData::_iFlags& f) {
-        return f.Threshold2 || f.Overload;
-    };
-
-    if (prev.Overload && !curr.Overload)
-        addEvent(trTrend("Перегрузка снята"), 2, TrendEventCategory::GasThreshold);
-    if (hasThreshold2(prev) && !hasThreshold2(curr))
-        addEvent(trTrend("Порог 2 снят"), 2, TrendEventCategory::GasThreshold);
-    if (hasThreshold1(prev) && !hasThreshold1(curr))
-        addEvent(trTrend("Порог 1 снят"), 1, TrendEventCategory::GasThreshold);
-
-    if (curr.Threshold1 && !hasThreshold1(prev))
-        addEvent(trTrend("Порог 1"), 1, TrendEventCategory::GasThreshold);
-    else if (curr.Threshold2 && !hasThreshold2(prev))
-        addEvent(trTrend("Порог 2"), 2, TrendEventCategory::GasThreshold);
-    else if (curr.Overload && !prev.Overload)
-        addEvent(trTrend("Перегрузка"), 2, TrendEventCategory::GasThreshold);
-
-    const auto hasTempThreshold1 = [](const protocol::model::SgitemData::_iFlags& f) {
-        return f.TempThreshold1 || f.TempThreshold2;
-    };
-    const auto hasTempThreshold2 = [](const protocol::model::SgitemData::_iFlags& f) {
-        return f.TempThreshold2;
-    };
-
-    if (hasTempThreshold2(prev) && !hasTempThreshold2(curr))
-        addEvent(trTrend("Темп. порог 2 снят"), 0, TrendEventCategory::TemperatureThreshold);
-    if (hasTempThreshold1(prev) && !hasTempThreshold1(curr))
-        addEvent(trTrend("Темп. порог 1 снят"), 0, TrendEventCategory::TemperatureThreshold);
-
-    if (curr.TempThreshold1 && !hasTempThreshold1(prev))
-        addEvent(trTrend("Темп. порог 1"), 0, TrendEventCategory::TemperatureThreshold);
-    else if (curr.TempThreshold2 && !hasTempThreshold2(prev))
-        addEvent(trTrend("Темп. порог 2"), 0, TrendEventCategory::TemperatureThreshold);
-
-    if (prev.ValveOpen != curr.ValveOpen)
-        addEvent(curr.ValveOpen ? trTrend("Клапан открыт") : trTrend("Открытие клапана снято"), 0, TrendEventCategory::ValveState);
-    if (prev.ValveClosed != curr.ValveClosed)
-        addEvent(curr.ValveClosed ? trTrend("Клапан закрыт") : trTrend("Закрытие клапана снято"), 0, TrendEventCategory::ValveState);
-    if (!prev.ValveBroken && curr.ValveBroken)
-        addEvent(trTrend("Неисправность клапана"), 0, TrendEventCategory::ValveState);
-    if (!prev.SensorBroken && curr.SensorBroken)
-        addEvent(trTrend("Обрыв датчика"), 0, TrendEventCategory::Sensor);
-    if (!prev.EndOfLife && curr.EndOfLife)
-        addEvent(trTrend("Конец срока службы"), 0, TrendEventCategory::Sensor);
-
-    previousFlags = currentFlags;
-    return events;
 }
 
 } // namespace app::ui::trend
