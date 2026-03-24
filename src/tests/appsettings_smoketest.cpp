@@ -1,0 +1,54 @@
+#include <QApplication>
+#include <QPoint>
+#include <QWidget>
+#include <cstdio>
+
+#include "app/core/settings.h"
+
+namespace
+{
+int fail(const char* message)
+{
+    std::fprintf(stderr, "%s\n", message);
+    return 1;
+}
+}
+
+int main(int argc, char* argv[])
+{
+    QApplication app(argc, argv);
+    QApplication::setOrganizationName(QStringLiteral("SGITEmTests"));
+    QApplication::setApplicationName(QStringLiteral("AppSettingsSmoke"));
+
+    app::core::Settings settings;
+    if (!settings.settingsFilePath().endsWith(QStringLiteral("settings.ini")))
+        return fail("settings file path must end with settings.ini");
+
+    settings.PortName = QStringLiteral("COM77");
+    settings.LegacyProtocolEnabled = false;
+    settings.SignalStatsEnabled = false;
+    settings.saveSettings();
+
+    app::core::Settings restoredSettings;
+    if (restoredSettings.PortName != QStringLiteral("COM77"))
+        return fail("port name was not persisted");
+    if (restoredSettings.LegacyProtocolEnabled)
+        return fail("legacy protocol flag was not persisted");
+    if (restoredSettings.SignalStatsEnabled)
+        return fail("signal stats flag was not persisted");
+
+    QWidget savedWindow;
+    savedWindow.resize(640, 420);
+    savedWindow.move(120, 140);
+    settings.saveMainWindowState(savedWindow);
+
+    QWidget restoredWindow;
+    restoredWindow.resize(320, 240);
+    restoredSettings.restoreMainWindowState(restoredWindow);
+    if (restoredWindow.height() != 420)
+        return fail("main window height was not restored");
+    if (restoredWindow.pos() != QPoint(120, 140))
+        return fail("main window position was not restored");
+
+    return 0;
+}

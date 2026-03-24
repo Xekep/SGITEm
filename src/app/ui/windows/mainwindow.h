@@ -8,7 +8,6 @@
 #include <QMainWindow>
 #include <QString>
 #include <QVector>
-#include "app/core/mainwindowsettings.h"
 #include "app/orchestration/calibrationorchestrator.h"
 #include "app/orchestration/devicesessionmanager.h"
 #include "app/orchestration/operationorchestrator.h"
@@ -78,7 +77,6 @@ private:
     Ui::MainWindow *ui_;
     app::core::Activate& activate_;
     std::unique_ptr<app::core::Settings> appSettings_;
-    app::core::MainWindowSettings mainWindowSettings_;
     app::ui::AddressControlPanel addressControlPanel_;
     int settingsAddressCurrent_ = 0;
     int pollBaseAddressCurrent_ = 1;

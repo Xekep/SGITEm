@@ -163,9 +163,11 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     activate_.ActivateKeyFile();
     applyRegisteredUiState();
 
-    initializeWindowUi();
+    appSettings_ = std::make_unique<app::core::Settings>();
 
-    mainWindowSettings_.Restore(*this);
+    initializeWindowUi();
+    if (appSettings_ != nullptr)
+        appSettings_->restoreMainWindowState(*this);
 
     loadAppSettings();
     applySignalStatsSettings();
@@ -1441,7 +1443,8 @@ void MainWindow::switchToNextTab()
 
 void MainWindow::loadAppSettings()
 {
-    appSettings_ = std::make_unique<app::core::Settings>();
+    if (appSettings_ == nullptr)
+        appSettings_ = std::make_unique<app::core::Settings>();
 
     calibrationOrchestrator_.SetGasMixTableValues(*appSettings_, ui_->methaneTableWidget, ui_->carbonMonoxideTableWidget);
 }
@@ -1755,7 +1758,8 @@ MainWindow::~MainWindow()
 
 void MainWindow::closeEvent(QCloseEvent* event)
 {
-    mainWindowSettings_.Save(*this);
+    if (appSettings_ != nullptr)
+        appSettings_->saveMainWindowState(*this);
 
     appShutdownFeature_.Shutdown(makeAppShutdownContext());
 

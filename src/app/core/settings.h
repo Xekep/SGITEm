@@ -1,10 +1,10 @@
 ﻿#ifndef SETTINGS_H
 #define SETTINGS_H
 
-#include <QSettings>
 #include <QString>
 #include <QLocale>
-#include <QDir>
+
+class QWidget;
 
 #define MethaneGasMix1Min 0.20
 #define MethaneGasMix1Max 0.28
@@ -22,8 +22,6 @@ namespace app::core
 class Settings
 {
 private:
-    const QString settingsFile = "settings.ini";
-
     float toFloat(QString string);
     QString toString(float value);
 
@@ -46,6 +44,9 @@ public:
     Settings();
     bool loadSettings();
     void saveSettings();
+    QString settingsFilePath() const;
+    void restoreMainWindowState(QWidget& window) const;
+    void saveMainWindowState(const QWidget& window) const;
 };
 } // namespace app::core
 

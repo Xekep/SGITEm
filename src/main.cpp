@@ -12,6 +12,8 @@ int main(int argc, char *argv[])
     QCoreApplication::setAttribute(Qt::AA_UseSoftwareOpenGL);
 
     QApplication a(argc, argv);
+    QApplication::setOrganizationName(QStringLiteral("SGITEm"));
+    QApplication::setApplicationName(QStringLiteral("SGITEM"));
     QApplication::setStyle("fusion");
 
     const int uiFontId = QFontDatabase::addApplicationFont(":/fonts/segoeui.ttf");

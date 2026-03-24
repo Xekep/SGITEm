@@ -151,7 +151,6 @@ set(SGITEM_APP_SOURCES
     app/ui/windows/mainwindow.cpp
     app/ui/windows/settingswindow.cpp
     app/core/settings.cpp
-    app/core/mainwindowsettings.cpp
     app/core/pollsignalstats.cpp
     app/core/calibrationstatuschecker.cpp
     app/core/pollingprobescheduler.cpp
@@ -234,7 +233,6 @@ set(SGITEM_APP_HEADERS
     app/ui/windows/mainwindow.h
     app/ui/windows/settingswindow.h
     app/core/settings.h
-    app/core/mainwindowsettings.h
     app/core/pollsignalstats.h
     app/core/calibrationstatuschecker.h
     app/core/pollingprobescheduler.h
@@ -450,6 +448,29 @@ target_link_libraries(com_bus_smoketest PRIVATE
 add_subdirectory(keygen)
 
 if(BUILD_TESTING)
+    add_executable(appsettings_smoketest
+        tests/appsettings_smoketest.cpp
+        app/core/settings.cpp
+    )
+
+    set_target_properties(appsettings_smoketest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+        LIBRARY_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+        ARCHIVE_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+    )
+
+    target_include_directories(appsettings_smoketest PRIVATE
+        ${CMAKE_SOURCE_DIR}
+    )
+
+    target_link_libraries(appsettings_smoketest PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+    )
+
+    add_test(NAME appsettings_smoketest COMMAND appsettings_smoketest)
+
     add_executable(keygenconfig_smoketest
         tests/keygenconfig_smoketest.cpp
         keygen/keygenconfig.cpp
