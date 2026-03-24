@@ -175,7 +175,6 @@ private slots:
     void togglePortConnection();
     void openActivationWindow();
     void applyDefaultLifeCounter();
-    void applySensorTypeDefaults();
     void switchToNextTab();
     void refreshSettingsTabState();
     void startPrimarySettingsRead();

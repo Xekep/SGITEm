@@ -938,6 +938,20 @@ QString PrimarySettingsTab::ValueAt(int row) const
     return item == nullptr ? QString() : item->text().trimmed();
 }
 
+void PrimarySettingsTab::SetValueAt(int row, const QString& value)
+{
+    if (table_ == nullptr || row < 0 || row >= table_->rowCount())
+        return;
+
+    auto* item = table_->item(row, 1);
+    if (item == nullptr)
+    {
+        item = new QTableWidgetItem();
+        table_->setItem(row, 1, item);
+    }
+    item->setText(value);
+}
+
 QTableWidget* PrimarySettingsTab::Table() const
 {
     return table_;

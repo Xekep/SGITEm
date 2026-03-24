@@ -10,6 +10,7 @@
 
 #include "app/core/accesskeys.h"
 #include "app/core/activate.h"
+#include "app/core/settings.h"
 #include "app/features/pollingstatusfeature.h"
 #include "app/presentation/controllers/statusbarcoordinator.h"
 #include "app/ui/theme.h"
@@ -265,6 +266,48 @@ void PrimarySettingsOrchestrator::FinalizeRead(app::core::Activate& activate,
     context.verifyTempComp = [this, tab]() { ValidateTempCompTab(tab); };
     context.refreshWriteAvailability = refreshWriteAvailability;
     coordinator_.FinalizeRead(context);
+}
+
+void PrimarySettingsOrchestrator::ApplySensorTypeDefaults(
+    app::core::Activate& activate,
+    const app::core::Settings& settings,
+    app::ui::tabs::PrimarySettingsTab* tab,
+    bool* tempCompTableValid,
+    const std::function<void()>& refreshSettingsState) const
+{
+    if (tab == nullptr)
+        return;
+
+    const bool methaneSelected =
+        sensorTypeFromCombo(tab->SensorTypeCombo()) == UiSensorType::CH4;
+    if (!methaneSelected)
+    {
+        tab->SetValueAt(kPrimaryRowThreshold1, QString::number(settings.CarbonMonoxideThreshold1));
+        tab->SetValueAt(kPrimaryRowThreshold2, QString::number(settings.CarbonMonoxideThreshold2));
+        tab->SetValueAt(kPrimaryRowOverload, QString::number(settings.CarbonMonoxideOverload));
+    }
+    else
+    {
+        tab->SetValueAt(kPrimaryRowThreshold1, QString::number(settings.MethaneThreshold1));
+        tab->SetValueAt(kPrimaryRowThreshold2, QString::number(settings.MethaneThreshold2));
+        tab->SetValueAt(kPrimaryRowOverload, QString::number(settings.MethaneOverload));
+        tab->SetValueAt(kPrimaryRowTempThreshold1, QString::number(40));
+        tab->SetValueAt(kPrimaryRowTempThreshold2, QString::number(70));
+        tab->SetValueAt(kPrimaryRowTCompTemp1, QString::number(kDefaultTCompTemp1));
+        tab->SetValueAt(kPrimaryRowTCompTemp2, QString::number(kDefaultTCompTemp2));
+        tab->SetValueAt(kPrimaryRowTCompTemp3, QString::number(kDefaultTCompTemp3));
+        tab->SetValueAt(kPrimaryRowTCompCoeff1, QString::number(kDefaultTCompCoeff1, 'f', 3));
+        tab->SetValueAt(kPrimaryRowTCompCoeff2, QString::number(kDefaultTCompCoeff2, 'f', 3));
+        tab->SetValueAt(kPrimaryRowTCompCoeff3, QString::number(kDefaultTCompCoeff3, 'f', 3));
+        tab->SetValueAt(kPrimaryRowTCompCoeff4, QString::number(kDefaultTCompCoeff4, 'f', 3));
+    }
+
+    SyncUnifiedFromLegacy(activate, tab);
+    const bool tempCompOk = ValidateTempCompTab(tab);
+    if (tempCompTableValid != nullptr)
+        *tempCompTableValid = tempCompOk;
+    if (refreshSettingsState)
+        refreshSettingsState();
 }
 
 void PrimarySettingsOrchestrator::StartRead(const StartReadArgs& args)

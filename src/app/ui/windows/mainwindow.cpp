@@ -12,7 +12,6 @@
 #include "ui_mainwindow.h"
 #include "build_version.h"
 #include <QCloseEvent>
-#include <QComboBox>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QFontMetrics>
@@ -27,8 +26,6 @@
 #include <QScopedValueRollback>
 #include <QScreen>
 #include <QShortcut>
-#include <QSignalBlocker>
-#include <QSpinBox>
 #include <QStackedWidget>
 #include <QStyle>
 #include <QTableWidget>
@@ -43,78 +40,6 @@ QString trMain(const char* sourceText)
     return QCoreApplication::translate("MainWindow", sourceText);
 }
 
-enum class UiDeviceClass : int
-{
-    Domestic = 0,
-    Industrial = 1
-};
-
-enum class UiSensorType : int
-{
-    CH4 = 0,
-    CO = 1
-};
-
-enum class UiValveMode : int
-{
-    WithValve = 0,
-    WithoutValve = 1
-};
-
-UiDeviceClass deviceClassFromCombo(const QComboBox* combo)
-{
-    if (combo == nullptr)
-        return UiDeviceClass::Domestic;
-
-    return static_cast<UiDeviceClass>(combo->currentData().toInt());
-}
-
-UiSensorType sensorTypeFromCombo(const QComboBox* combo)
-{
-    if (combo == nullptr)
-        return UiSensorType::CH4;
-
-    return static_cast<UiSensorType>(combo->currentData().toInt());
-}
-
-UiValveMode valveModeFromCombo(const QComboBox* combo)
-{
-    if (combo == nullptr)
-        return UiValveMode::WithValve;
-
-    return static_cast<UiValveMode>(combo->currentData().toInt());
-}
-
-QString toLabel(UiDeviceClass value)
-{
-    return value == UiDeviceClass::Industrial ? trMain("Промышленный") : trMain("Бытовой");
-}
-
-QString toLabel(UiSensorType value)
-{
-    return value == UiSensorType::CO ? "CO" : "CH4";
-}
-
-QString toLabel(UiValveMode value)
-{
-    return value == UiValveMode::WithoutValve ? trMain("Без клапана") : trMain("С клапаном");
-}
-
-uint8_t toProtocolSensorType(UiSensorType value)
-{
-    return value == UiSensorType::CO ? FLAG_CO_TYPE : FLAG_CH4_TYPE;
-}
-
-uint8_t toProtocolDeviceClass(UiDeviceClass value)
-{
-    return value == UiDeviceClass::Industrial ? FLAG_INDUSTRIAL : FLAG_DOMESTIC;
-}
-
-uint8_t toProtocolValve(UiValveMode value)
-{
-    return value == UiValveMode::WithValve ? 1 : 0;
-}
-
 constexpr int kWorkDeviceCount = 32;
 constexpr int kCalibrationDeviceCount = 32;
 constexpr int kDedicatedDeviceSessionIndex = kWorkDeviceCount;
@@ -126,32 +51,6 @@ constexpr const char* kMainWindowSettingsFile = "settings.ini";
 constexpr const char* kMainWindowSettingsGroup = "MAIN";
 constexpr const char* kMainWindowHeightKey = "MainWindowHeight";
 constexpr const char* kMainWindowPosKey = "MainWindowPos";
-constexpr int kPrimaryRowVersion = 0;
-constexpr int kPrimaryRowAddress = 1;
-constexpr int kPrimaryRowSerial = 2;
-constexpr int kPrimaryRowThreshold1 = 3;
-constexpr int kPrimaryRowThreshold2 = 4;
-constexpr int kPrimaryRowOverload = 5;
-constexpr int kPrimaryRowDeviceClass = 6;
-constexpr int kPrimaryRowSensorType = 7;
-constexpr int kPrimaryRowValveMode = 8;
-constexpr int kPrimaryRowTempThreshold1 = 9;
-constexpr int kPrimaryRowTempThreshold2 = 10;
-constexpr int kPrimaryRowTCompTemp1 = 11;
-constexpr int kPrimaryRowTCompTemp2 = 12;
-constexpr int kPrimaryRowTCompTemp3 = 13;
-constexpr int kPrimaryRowTCompCoeff1 = 14;
-constexpr int kPrimaryRowTCompCoeff2 = 15;
-constexpr int kPrimaryRowTCompCoeff3 = 16;
-constexpr int kPrimaryRowTCompCoeff4 = 17;
-constexpr int kPrimaryRowCount = 18;
-constexpr int kDefaultTCompTemp1 = 13;
-constexpr int kDefaultTCompTemp2 = 27;
-constexpr int kDefaultTCompTemp3 = 40;
-constexpr double kDefaultTCompCoeff1 = 1.0;
-constexpr double kDefaultTCompCoeff2 = 0.915;
-constexpr double kDefaultTCompCoeff3 = 0.9;
-constexpr double kDefaultTCompCoeff4 = 1.075;
 constexpr int kResetDeviceTimeoutTicks = 200;
 constexpr int kResetCalibrationDrainTicks = 80;
 constexpr int kBroadcastResetPollHoldMs = 1000;
@@ -318,7 +217,15 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
 
     if (primarySettingsTab_ != nullptr)
         primarySettingsTab_->EnsureDefaultSensorSelection();
-    applySensorTypeDefaults();
+    if (appSettings_ != nullptr)
+    {
+        primarySettingsOrchestrator_.ApplySensorTypeDefaults(
+            activate_,
+            *appSettings_,
+            primarySettingsTab_.get(),
+            &isTempCompTableValid_,
+            [this]() { refreshSettingsTabState(); });
+    }
     isTempCompTableValid_ = primarySettingsOrchestrator_.ValidateTempCompTab(primarySettingsTab_.get());
 }
 
@@ -705,7 +612,16 @@ void MainWindow::setupPrimarySettingsTabLayout()
         this,
         {
             [this]() { refreshSettingsTabState(); },
-            [this]() { applySensorTypeDefaults(); },
+            [this]() {
+                if (appSettings_ == nullptr)
+                    return;
+                primarySettingsOrchestrator_.ApplySensorTypeDefaults(
+                    activate_,
+                    *appSettings_,
+                    primarySettingsTab_.get(),
+                    &isTempCompTableValid_,
+                    [this]() { refreshSettingsTabState(); });
+            },
             [this]() {
                 isTempCompTableValid_ = primarySettingsOrchestrator_.ValidateTempCompTab(primarySettingsTab_.get());
                 refreshSettingsTabState();
@@ -1690,47 +1606,6 @@ void MainWindow::releaseExclusiveWriteWindow()
     exclusiveWriteWindowActive_ = false;
     exclusiveWriteWindowTarget_ = -1;
     workflow_.resetWaitConnectState();
-}
-
-void MainWindow::applySensorTypeDefaults()
-{
-    auto* primaryTable = primarySettingsTab_ == nullptr ? nullptr : primarySettingsTab_->Table();
-    auto* sensorCombo = primarySettingsTab_ == nullptr ? nullptr : primarySettingsTab_->SensorTypeCombo();
-    if (primaryTable == nullptr)
-        return;
-
-    const auto setPrimary = [this](int row, const QString& value) {
-        auto* item = primarySettingsTab_ == nullptr ? nullptr : primarySettingsTab_->Table()->item(row, 1);
-        if (item != nullptr)
-            item->setText(value);
-    };
-
-    const bool methaneSelected = sensorTypeFromCombo(sensorCombo) == UiSensorType::CH4;
-    if (!methaneSelected)
-    {
-        setPrimary(kPrimaryRowThreshold1, QString::number(appSettings_->CarbonMonoxideThreshold1));
-        setPrimary(kPrimaryRowThreshold2, QString::number(appSettings_->CarbonMonoxideThreshold2));
-        setPrimary(kPrimaryRowOverload, QString::number(appSettings_->CarbonMonoxideOverload));
-    }
-    else
-    {
-        setPrimary(kPrimaryRowThreshold1, QString::number(appSettings_->MethaneThreshold1));
-        setPrimary(kPrimaryRowThreshold2, QString::number(appSettings_->MethaneThreshold2));
-        setPrimary(kPrimaryRowOverload, QString::number(appSettings_->MethaneOverload));
-        setPrimary(kPrimaryRowTempThreshold1, QString::number(40));
-        setPrimary(kPrimaryRowTempThreshold2, QString::number(70));
-        setPrimary(kPrimaryRowTCompTemp1, QString::number(kDefaultTCompTemp1));
-        setPrimary(kPrimaryRowTCompTemp2, QString::number(kDefaultTCompTemp2));
-        setPrimary(kPrimaryRowTCompTemp3, QString::number(kDefaultTCompTemp3));
-        setPrimary(kPrimaryRowTCompCoeff1, QString::number(kDefaultTCompCoeff1, 'f', 3));
-        setPrimary(kPrimaryRowTCompCoeff2, QString::number(kDefaultTCompCoeff2, 'f', 3));
-        setPrimary(kPrimaryRowTCompCoeff3, QString::number(kDefaultTCompCoeff3, 'f', 3));
-        setPrimary(kPrimaryRowTCompCoeff4, QString::number(kDefaultTCompCoeff4, 'f', 3));
-    }
-
-    primarySettingsOrchestrator_.SyncUnifiedFromLegacy(activate_, primarySettingsTab_.get());
-    isTempCompTableValid_ = primarySettingsOrchestrator_.ValidateTempCompTab(primarySettingsTab_.get());
-    refreshSettingsTabState();
 }
 
 void MainWindow::applyDefaultLifeCounter()

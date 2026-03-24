@@ -15,6 +15,7 @@
 namespace app::core
 {
 class Activate;
+class Settings;
 }
 
 class QObject;
@@ -117,6 +118,11 @@ public:
     void FinalizeRead(app::core::Activate& activate,
                       app::ui::tabs::PrimarySettingsTab* tab,
                       const std::function<void()>& refreshWriteAvailability) const;
+    void ApplySensorTypeDefaults(app::core::Activate& activate,
+                                 const app::core::Settings& settings,
+                                 app::ui::tabs::PrimarySettingsTab* tab,
+                                 bool* tempCompTableValid,
+                                 const std::function<void()>& refreshSettingsState) const;
     void StartRead(const StartReadArgs& args);
     void CancelRead(app::ui::tabs::PrimarySettingsTab* tab,
                     const std::function<void()>& releaseExclusiveWriteWindow);

@@ -73,6 +73,7 @@ public:
     void ClearActionFeedback();
 
     QString ValueAt(int row) const;
+    void SetValueAt(int row, const QString& value);
 
     QTableWidget* Table() const;
     QSpinBox* AddressSpin() const;
