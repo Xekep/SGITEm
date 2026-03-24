@@ -150,6 +150,7 @@ set(SGITEM_APP_SOURCES
     app/ui/windows/mainwindow.cpp
     app/ui/windows/settingswindow.cpp
     app/core/settings.cpp
+    app/core/mainwindowsettings.cpp
     app/core/pollsignalstats.cpp
     app/core/calibrationstatuschecker.cpp
     app/core/pollingprobescheduler.cpp
@@ -232,6 +233,7 @@ set(SGITEM_APP_HEADERS
     app/ui/windows/mainwindow.h
     app/ui/windows/settingswindow.h
     app/core/settings.h
+    app/core/mainwindowsettings.h
     app/core/pollsignalstats.h
     app/core/calibrationstatuschecker.h
     app/core/pollingprobescheduler.h

@@ -15,16 +15,13 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QFontMetrics>
-#include <QGuiApplication>
 #include <QGroupBox>
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPushButton>
-#include <QSettings>
 #include <QScopedValueRollback>
-#include <QScreen>
 #include <QShortcut>
 #include <QStackedWidget>
 #include <QStyle>
@@ -47,10 +44,6 @@ constexpr int kDeviceSessionCount = kDedicatedDeviceSessionIndex + 1;
 constexpr int kSettingsTimerIntervalMs = 15;
 constexpr int kPollDriverTickMs = 15;
 constexpr int kAutoReconnectIntervalTicks = 67;
-constexpr const char* kMainWindowSettingsFile = "settings.ini";
-constexpr const char* kMainWindowSettingsGroup = "MAIN";
-constexpr const char* kMainWindowHeightKey = "MainWindowHeight";
-constexpr const char* kMainWindowPosKey = "MainWindowPos";
 constexpr int kResetDeviceTimeoutTicks = 200;
 constexpr int kResetCalibrationDrainTicks = 80;
 constexpr int kBroadcastResetPollHoldMs = 1000;
@@ -172,24 +165,7 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
 
     initializeWindowUi();
 
-    {
-        QSettings settings(QString::fromLatin1(kMainWindowSettingsFile), QSettings::IniFormat);
-        settings.beginGroup(QString::fromLatin1(kMainWindowSettingsGroup));
-        const int savedHeight = settings.value(QString::fromLatin1(kMainWindowHeightKey), height()).toInt();
-        const QPoint savedPos = settings.value(QString::fromLatin1(kMainWindowPosKey), pos()).toPoint();
-        settings.endGroup();
-        resize(width(), std::max(minimumHeight(), savedHeight));
-
-        const auto screens = QGuiApplication::screens();
-        const bool posVisibleOnAnyScreen = std::any_of(
-            screens.cbegin(),
-            screens.cend(),
-            [&savedPos](const QScreen* screen) {
-                return screen != nullptr && screen->availableGeometry().contains(savedPos);
-            });
-        if (posVisibleOnAnyScreen)
-            move(savedPos);
-    }
+    mainWindowSettings_.Restore(*this);
 
     loadAppSettings();
     applySignalStatsSettings();
@@ -1744,14 +1720,7 @@ MainWindow::~MainWindow()
 
 void MainWindow::closeEvent(QCloseEvent* event)
 {
-    {
-        QSettings settings(QString::fromLatin1(kMainWindowSettingsFile), QSettings::IniFormat);
-        settings.beginGroup(QString::fromLatin1(kMainWindowSettingsGroup));
-        settings.setValue(QString::fromLatin1(kMainWindowHeightKey), height());
-        settings.setValue(QString::fromLatin1(kMainWindowPosKey), pos());
-        settings.endGroup();
-        settings.sync();
-    }
+    mainWindowSettings_.Save(*this);
 
     appShutdownFeature_.Shutdown(makeAppShutdownContext());
 
