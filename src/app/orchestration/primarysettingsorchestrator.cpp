@@ -282,15 +282,15 @@ void PrimarySettingsOrchestrator::ApplySensorTypeDefaults(
         sensorTypeFromCombo(tab->SensorTypeCombo()) == UiSensorType::CH4;
     if (!methaneSelected)
     {
-        tab->SetValueAt(kPrimaryRowThreshold1, QString::number(settings.CarbonMonoxideThreshold1));
-        tab->SetValueAt(kPrimaryRowThreshold2, QString::number(settings.CarbonMonoxideThreshold2));
-        tab->SetValueAt(kPrimaryRowOverload, QString::number(settings.CarbonMonoxideOverload));
+        tab->SetValueAt(kPrimaryRowThreshold1, QString::number(settings.Gas().carbonMonoxide.threshold1));
+        tab->SetValueAt(kPrimaryRowThreshold2, QString::number(settings.Gas().carbonMonoxide.threshold2));
+        tab->SetValueAt(kPrimaryRowOverload, QString::number(settings.Gas().carbonMonoxide.overload));
     }
     else
     {
-        tab->SetValueAt(kPrimaryRowThreshold1, QString::number(settings.MethaneThreshold1));
-        tab->SetValueAt(kPrimaryRowThreshold2, QString::number(settings.MethaneThreshold2));
-        tab->SetValueAt(kPrimaryRowOverload, QString::number(settings.MethaneOverload));
+        tab->SetValueAt(kPrimaryRowThreshold1, QString::number(settings.Gas().methane.threshold1));
+        tab->SetValueAt(kPrimaryRowThreshold2, QString::number(settings.Gas().methane.threshold2));
+        tab->SetValueAt(kPrimaryRowOverload, QString::number(settings.Gas().methane.overload));
         tab->SetValueAt(kPrimaryRowTempThreshold1, QString::number(40));
         tab->SetValueAt(kPrimaryRowTempThreshold2, QString::number(70));
         tab->SetValueAt(kPrimaryRowTCompTemp1, QString::number(kDefaultTCompTemp1));

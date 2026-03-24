@@ -21,32 +21,58 @@ namespace app::core
 {
 class Settings
 {
+public:
+    struct MethaneGasSettings
+    {
+        float threshold1 = 0.44f;
+        float threshold2 = 0.88f;
+        float overload = 1.4f;
+        float gasMix1 = 0.25f;
+        float gasMix2 = 0.51f;
+        float gasMix3 = 0.94f;
+    };
+
+    struct CarbonMonoxideGasSettings
+    {
+        float threshold1 = 17.24f;
+        float threshold2 = 86.21f;
+        float overload = 200.0f;
+        float gasMix1 = 12.0f;
+        float gasMix2 = 93.0f;
+    };
+
+    struct GasSettings
+    {
+        MethaneGasSettings methane;
+        CarbonMonoxideGasSettings carbonMonoxide;
+    };
+
+    struct AppSettings
+    {
+        QString portName;
+        bool legacyProtocolEnabled = true;
+        bool signalStatsEnabled = true;
+    };
+
 private:
     float toFloat(QString string);
     QString toString(float value);
+    GasSettings gas_;
+    AppSettings app_;
 
 public:
-    float MethaneThreshold1;
-    float MethaneThreshold2;
-    float MethaneOverload;
-    float CarbonMonoxideThreshold1;
-    float CarbonMonoxideThreshold2;
-    float CarbonMonoxideOverload;
-    float MethaneGasMix1;
-    float MethaneGasMix2;
-    float MethaneGasMix3;
-    float CarbonMonoxideGasMix1;
-    float CarbonMonoxideGasMix2;
-    QString PortName;
-    bool LegacyProtocolEnabled = true;
-    bool SignalStatsEnabled = true;
-
     Settings();
     bool loadSettings();
     void saveSettings();
     QString settingsFilePath() const;
     void restoreMainWindowState(QWidget& window) const;
     void saveMainWindowState(const QWidget& window) const;
+
+    const GasSettings& Gas() const { return gas_; }
+    GasSettings& Gas() { return gas_; }
+
+    const AppSettings& App() const { return app_; }
+    AppSettings& App() { return app_; }
 };
 } // namespace app::core
 

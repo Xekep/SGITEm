@@ -33,8 +33,8 @@ SettingsWindow::SettingsWindow(app::core::Settings* settings, QWidget *parent) :
 
     if (this->settings != nullptr)
     {
-        ui->PortsComboBox->setCurrentText(this->settings->PortName);
-        ui->legacyProtocolCheckBox->setChecked(this->settings->LegacyProtocolEnabled);
+        ui->PortsComboBox->setCurrentText(this->settings->App().portName);
+        ui->legacyProtocolCheckBox->setChecked(this->settings->App().legacyProtocolEnabled);
     }
 }
 
@@ -53,9 +53,9 @@ void SettingsWindow::okayButton()
 
     QString portName = ui->PortsComboBox->currentText();
 
-    settings->PortName = portName;
-    settings->LegacyProtocolEnabled = ui->legacyProtocolCheckBox->isChecked();
-    settings->SignalStatsEnabled = true;
+    settings->App().portName = portName;
+    settings->App().legacyProtocolEnabled = ui->legacyProtocolCheckBox->isChecked();
+    settings->App().signalStatsEnabled = true;
     settings->saveSettings();
 
     close();

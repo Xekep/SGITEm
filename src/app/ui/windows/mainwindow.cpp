@@ -763,7 +763,7 @@ void MainWindow::refreshSignalCellsForCurrentRange(bool preserveExcluded)
 
 void MainWindow::applySignalStatsSettings()
 {
-    const bool enabled = (appSettings_ != nullptr) ? appSettings_->SignalStatsEnabled : true;
+    const bool enabled = (appSettings_ != nullptr) ? appSettings_->App().signalStatsEnabled : true;
     pollingOrchestrator_.Signals().ApplyEnabled(
         enabled,
         pollBaseAddressCurrent_,
@@ -1554,8 +1554,8 @@ app::features::PortLifecycleFeature::Context MainWindow::makePortLifecycleContex
 {
     app::features::PortLifecycleFeature::Context context{};
     context.startRequested = startRequested;
-    context.portName = appSettings_->PortName;
-    context.legacyProtocolEnabled = appSettings_->LegacyProtocolEnabled;
+    context.portName = appSettings_->App().portName;
+    context.legacyProtocolEnabled = appSettings_->App().legacyProtocolEnabled;
     context.settingsTabIndex = Tabs::settingsTab;
     context.defaultSettingsAddress = settingsAddressCurrent_;
     context.defaultPollDeviceCount = pollDeviceCountCurrent_;
@@ -1681,7 +1681,7 @@ void MainWindow::timerOverflow()
                 Tabs::calibrationTab,
                 pollBaseAddressCurrent_,
                 activePollDeviceCount(),
-                appSettings_ != nullptr ? appSettings_->LegacyProtocolEnabled : true,
+                appSettings_ != nullptr ? appSettings_->App().legacyProtocolEnabled : true,
                 activate_.HasAccess(app::core::access_keys::kTempComp),
                 isTempCompTableValid_,
                 this,

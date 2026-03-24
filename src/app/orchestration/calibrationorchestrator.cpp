@@ -105,17 +105,17 @@ void CalibrationOrchestrator::SetGasMixTableValues(const app::core::Settings& se
                                                    QTableWidget* methaneTable,
                                                    QTableWidget* carbonMonoxideTable) const
 {
-    setGasMixTableItem(methaneTable, GasMixTable::GasMix1, QString::number(settings.MethaneGasMix1));
-    setGasMixTableItem(methaneTable, GasMixTable::GasMix2, QString::number(settings.MethaneGasMix2));
-    setGasMixTableItem(methaneTable, GasMixTable::GasMix3, QString::number(settings.MethaneGasMix3));
+    setGasMixTableItem(methaneTable, GasMixTable::GasMix1, QString::number(settings.Gas().methane.gasMix1));
+    setGasMixTableItem(methaneTable, GasMixTable::GasMix2, QString::number(settings.Gas().methane.gasMix2));
+    setGasMixTableItem(methaneTable, GasMixTable::GasMix3, QString::number(settings.Gas().methane.gasMix3));
     setGasMixTableItem(
         carbonMonoxideTable,
         GasMixTable::GasMix1,
-        QString::number(settings.CarbonMonoxideGasMix1));
+        QString::number(settings.Gas().carbonMonoxide.gasMix1));
     setGasMixTableItem(
         carbonMonoxideTable,
         GasMixTable::GasMix2,
-        QString::number(settings.CarbonMonoxideGasMix2));
+        QString::number(settings.Gas().carbonMonoxide.gasMix2));
 }
 
 void CalibrationOrchestrator::RefreshGasMixSelection(bool gasMix1Checked,
@@ -304,15 +304,15 @@ std::vector<numeric::fixed> CalibrationOrchestrator::GasMixValuesForSensor(const
     if (sensorType == FLAG_CO_TYPE)
     {
         return {
-            static_cast<numeric::fixed>(settings.CarbonMonoxideGasMix1),
-            static_cast<numeric::fixed>(settings.CarbonMonoxideGasMix2)
+            static_cast<numeric::fixed>(settings.Gas().carbonMonoxide.gasMix1),
+            static_cast<numeric::fixed>(settings.Gas().carbonMonoxide.gasMix2)
         };
     }
 
     return {
-        static_cast<numeric::fixed>(settings.MethaneGasMix1),
-        static_cast<numeric::fixed>(settings.MethaneGasMix2),
-        static_cast<numeric::fixed>(settings.MethaneGasMix3)
+        static_cast<numeric::fixed>(settings.Gas().methane.gasMix1),
+        static_cast<numeric::fixed>(settings.Gas().methane.gasMix2),
+        static_cast<numeric::fixed>(settings.Gas().methane.gasMix3)
     };
 }
 
@@ -350,8 +350,8 @@ bool CalibrationOrchestrator::VerifyCarbonMonoxideTable(app::core::Settings& set
 
     if (ok && items.size() >= 2)
     {
-        settings.CarbonMonoxideGasMix1 = items.at(0).value;
-        settings.CarbonMonoxideGasMix2 = items.at(1).value;
+        settings.Gas().carbonMonoxide.gasMix1 = items.at(0).value;
+        settings.Gas().carbonMonoxide.gasMix2 = items.at(1).value;
     }
     table->blockSignals(false);
     return ok;
@@ -391,9 +391,9 @@ bool CalibrationOrchestrator::VerifyMethaneTable(app::core::Settings& settings, 
 
     if (ok && items.size() >= 3)
     {
-        settings.MethaneGasMix1 = items.at(0).value;
-        settings.MethaneGasMix2 = items.at(1).value;
-        settings.MethaneGasMix3 = items.at(2).value;
+        settings.Gas().methane.gasMix1 = items.at(0).value;
+        settings.Gas().methane.gasMix2 = items.at(1).value;
+        settings.Gas().methane.gasMix3 = items.at(2).value;
     }
     table->blockSignals(false);
     return ok;

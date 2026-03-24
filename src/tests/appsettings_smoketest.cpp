@@ -24,17 +24,17 @@ int main(int argc, char* argv[])
     if (!settings.settingsFilePath().endsWith(QStringLiteral("settings.ini")))
         return fail("settings file path must end with settings.ini");
 
-    settings.PortName = QStringLiteral("COM77");
-    settings.LegacyProtocolEnabled = false;
-    settings.SignalStatsEnabled = false;
+    settings.App().portName = QStringLiteral("COM77");
+    settings.App().legacyProtocolEnabled = false;
+    settings.App().signalStatsEnabled = false;
     settings.saveSettings();
 
     app::core::Settings restoredSettings;
-    if (restoredSettings.PortName != QStringLiteral("COM77"))
+    if (restoredSettings.App().portName != QStringLiteral("COM77"))
         return fail("port name was not persisted");
-    if (restoredSettings.LegacyProtocolEnabled)
+    if (restoredSettings.App().legacyProtocolEnabled)
         return fail("legacy protocol flag was not persisted");
-    if (restoredSettings.SignalStatsEnabled)
+    if (restoredSettings.App().signalStatsEnabled)
         return fail("signal stats flag was not persisted");
 
     QWidget savedWindow;

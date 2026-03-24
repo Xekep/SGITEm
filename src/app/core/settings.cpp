@@ -69,23 +69,28 @@ bool Settings::loadSettings()
         return QString::number(defaultValue, 'f', 3);
     };
 
-    MethaneThreshold1 = toFloat(readGasValue("MethaneThreshold1", 0.44));
-    MethaneThreshold2 = toFloat(readGasValue("MethaneThreshold2", 0.88));
-    MethaneOverload = toFloat(settings.value("MethaneOverload", 1.4).toString());
-    CarbonMonoxideThreshold1 = toFloat(readGasValue("CarbonMonoxideThreshold1", 17.24));
-    CarbonMonoxideThreshold2 = toFloat(readGasValue("CarbonMonoxideThreshold2", 86.21));
-    CarbonMonoxideOverload = toFloat(settings.value("CarbonMonoxideOverload", 200).toString());
-    MethaneGasMix1 = toFloat(settings.value("MethaneGasMix1", 0.25).toString());
-    MethaneGasMix2 = toFloat(settings.value("MethaneGasMix2", 0.51).toString());
-    MethaneGasMix3 = toFloat(settings.value("MethaneGasMix3", 0.94).toString());
-    CarbonMonoxideGasMix1 = toFloat(settings.value("CarbonMonoxideGasMix1", 12.0).toString());
-    CarbonMonoxideGasMix2 = toFloat(settings.value("CarbonMonoxideGasMix2", 93.0).toString());
+    gas_.methane.threshold1 = toFloat(readGasValue("MethaneThreshold1", gas_.methane.threshold1));
+    gas_.methane.threshold2 = toFloat(readGasValue("MethaneThreshold2", gas_.methane.threshold2));
+    gas_.methane.overload = toFloat(settings.value("MethaneOverload", gas_.methane.overload).toString());
+    gas_.carbonMonoxide.threshold1 =
+        toFloat(readGasValue("CarbonMonoxideThreshold1", gas_.carbonMonoxide.threshold1));
+    gas_.carbonMonoxide.threshold2 =
+        toFloat(readGasValue("CarbonMonoxideThreshold2", gas_.carbonMonoxide.threshold2));
+    gas_.carbonMonoxide.overload =
+        toFloat(settings.value("CarbonMonoxideOverload", gas_.carbonMonoxide.overload).toString());
+    gas_.methane.gasMix1 = toFloat(settings.value("MethaneGasMix1", gas_.methane.gasMix1).toString());
+    gas_.methane.gasMix2 = toFloat(settings.value("MethaneGasMix2", gas_.methane.gasMix2).toString());
+    gas_.methane.gasMix3 = toFloat(settings.value("MethaneGasMix3", gas_.methane.gasMix3).toString());
+    gas_.carbonMonoxide.gasMix1 =
+        toFloat(settings.value("CarbonMonoxideGasMix1", gas_.carbonMonoxide.gasMix1).toString());
+    gas_.carbonMonoxide.gasMix2 =
+        toFloat(settings.value("CarbonMonoxideGasMix2", gas_.carbonMonoxide.gasMix2).toString());
     settings.endGroup();
 
     settings.beginGroup(QString::fromLatin1(kAppGroup));
-    PortName = settings.value("PortName").toString();
-    LegacyProtocolEnabled = settings.value("LegacyProtocolEnabled", true).toBool();
-    SignalStatsEnabled = settings.value("SignalStatsEnabled", true).toBool();
+    app_.portName = settings.value("PortName").toString();
+    app_.legacyProtocolEnabled = settings.value("LegacyProtocolEnabled", app_.legacyProtocolEnabled).toBool();
+    app_.signalStatsEnabled = settings.value("SignalStatsEnabled", app_.signalStatsEnabled).toBool();
     settings.endGroup();
 
     return true;
@@ -96,23 +101,23 @@ void Settings::saveSettings()
     QSettings settings = openSettings();
 
     settings.beginGroup(QString::fromLatin1(kGasGroup));
-    settings.setValue("MethaneThreshold1", toString(MethaneThreshold1));
-    settings.setValue("MethaneThreshold2", toString(MethaneThreshold2));
-    settings.setValue("MethaneOverload", toString(MethaneOverload));
-    settings.setValue("CarbonMonoxideThreshold1", toString(CarbonMonoxideThreshold1));
-    settings.setValue("CarbonMonoxideThreshold2", toString(CarbonMonoxideThreshold2));
-    settings.setValue("CarbonMonoxideOverload", toString(CarbonMonoxideOverload));
-    settings.setValue("MethaneGasMix1", toString(MethaneGasMix1));
-    settings.setValue("MethaneGasMix2", toString(MethaneGasMix2));
-    settings.setValue("MethaneGasMix3", toString(MethaneGasMix3));
-    settings.setValue("CarbonMonoxideGasMix1", toString(CarbonMonoxideGasMix1));
-    settings.setValue("CarbonMonoxideGasMix2", toString(CarbonMonoxideGasMix2));
+    settings.setValue("MethaneThreshold1", toString(gas_.methane.threshold1));
+    settings.setValue("MethaneThreshold2", toString(gas_.methane.threshold2));
+    settings.setValue("MethaneOverload", toString(gas_.methane.overload));
+    settings.setValue("CarbonMonoxideThreshold1", toString(gas_.carbonMonoxide.threshold1));
+    settings.setValue("CarbonMonoxideThreshold2", toString(gas_.carbonMonoxide.threshold2));
+    settings.setValue("CarbonMonoxideOverload", toString(gas_.carbonMonoxide.overload));
+    settings.setValue("MethaneGasMix1", toString(gas_.methane.gasMix1));
+    settings.setValue("MethaneGasMix2", toString(gas_.methane.gasMix2));
+    settings.setValue("MethaneGasMix3", toString(gas_.methane.gasMix3));
+    settings.setValue("CarbonMonoxideGasMix1", toString(gas_.carbonMonoxide.gasMix1));
+    settings.setValue("CarbonMonoxideGasMix2", toString(gas_.carbonMonoxide.gasMix2));
     settings.endGroup();
 
     settings.beginGroup(QString::fromLatin1(kAppGroup));
-    settings.setValue("PortName", PortName);
-    settings.setValue("LegacyProtocolEnabled", LegacyProtocolEnabled);
-    settings.setValue("SignalStatsEnabled", SignalStatsEnabled);
+    settings.setValue("PortName", app_.portName);
+    settings.setValue("LegacyProtocolEnabled", app_.legacyProtocolEnabled);
+    settings.setValue("SignalStatsEnabled", app_.signalStatsEnabled);
     settings.endGroup();
 
     settings.sync();
