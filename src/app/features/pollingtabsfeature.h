@@ -11,6 +11,7 @@
 #include "app/presentation/controllers/contextmenu/calibrationmenucontroller.h"
 #include "app/presentation/controllers/contextmenu/workmenucontroller.h"
 #include "app/ui/services/tempcompchartservice.h"
+#include "workflow/workflowtypes.h"
 
 class QTableWidget;
 class QWidget;
@@ -92,6 +93,16 @@ public:
         device::DeviceCapabilities capabilities;
     };
 
+    struct SystemInfoActionHandlerContext
+    {
+        std::function<std::optional<int>(int)> activePollingRowForAbsoluteAddr;
+        std::function<void(int, const QString&, bool)> emitDataSent;
+        std::function<bool(const QString&)> hasAccess;
+        app::features::devicewindows::DeviceWindowsFeature::SystemInfoDataReader dataAt;
+        std::function<void(app::workflow::Mode, uint32_t)> enqueueLoading;
+        QWidget* fallbackParent = nullptr;
+    };
+
     void ShowWorkContextMenu(const ShowWorkMenuContext& context);
     void ShowCalibrationContextMenu(const ShowCalibrationMenuContext& context);
     void OpenTrendWindowForRow(const OpenTrendWindowContext& context);
@@ -100,6 +111,8 @@ public:
     void SyncSystemInfoPermissions(const app::features::devicewindows::DeviceWindowsFeature::SyncSystemInfoPermissionsContext& context);
     void ClearSystemInfoWindow(int absoluteAddr);
     void CloseAllWindows();
+    app::features::devicewindows::DeviceWindowsFeature::SystemInfoActionHandler MakeSystemInfoActionHandler(
+        const SystemInfoActionHandlerContext& context) const;
 
 private:
     app::features::devicewindows::DeviceWindowsFeature deviceWindowsFeature_;

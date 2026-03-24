@@ -1,12 +1,23 @@
 #include "app/features/pollingtabsfeature.h"
 
+#include "app/core/accesskeys.h"
+#include <QCoreApplication>
 #include "app/ui/trend/trendwindow.h"
 
 #include <QItemSelectionModel>
+#include <QMessageBox>
 #include <QTableWidget>
 
 namespace app::features
 {
+namespace
+{
+QString trMain(const char* sourceText)
+{
+    return QCoreApplication::translate("MainWindow", sourceText);
+}
+} // namespace
+
 void PollingTabsFeature::ShowWorkContextMenu(const ShowWorkMenuContext& context)
 {
     app::presentation::controllers::WorkMenuController::Context controllerContext;
@@ -159,5 +170,69 @@ void PollingTabsFeature::ClearSystemInfoWindow(int absoluteAddr)
 void PollingTabsFeature::CloseAllWindows()
 {
     deviceWindowsFeature_.CloseAll();
+}
+
+app::features::devicewindows::DeviceWindowsFeature::SystemInfoActionHandler
+PollingTabsFeature::MakeSystemInfoActionHandler(const SystemInfoActionHandlerContext& context) const
+{
+    return [context](int requestedAbsoluteAddr,
+                     app::ui::systeminfo::SystemInfoWindow::ContextAction action,
+                     QWidget* dialogParent) {
+        const auto row = context.activePollingRowForAbsoluteAddr == nullptr
+            ? std::optional<int>()
+            : context.activePollingRowForAbsoluteAddr(requestedAbsoluteAddr);
+        if (!row.has_value())
+        {
+            if (context.emitDataSent)
+            {
+                context.emitDataSent(
+                    0,
+                    trMain("Окно системной информации открыто для датчика вне текущего диапазона опроса"),
+                    false);
+            }
+            return;
+        }
+
+        const int index = *row;
+        QWidget* parentWindow = dialogParent != nullptr ? dialogParent : context.fallbackParent;
+        const auto askConfirm = [parentWindow](const QString& text) {
+            return QMessageBox::question(parentWindow, nullptr, text, QMessageBox::Ok, QMessageBox::Cancel) ==
+                   QMessageBox::Ok;
+        };
+
+        auto currentData = context.dataAt == nullptr ? nullptr : context.dataAt(index);
+        const uint serial = currentData != nullptr ? currentData->Snum : 0;
+        const QString deviceLabel = serial != 0
+            ? QString(trMain("прибора № %1 (SN %2)")).arg(requestedAbsoluteAddr).arg(serial)
+            : QString(trMain("прибора № %1")).arg(requestedAbsoluteAddr);
+
+        if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetCalibration)
+        {
+            if (context.hasAccess != nullptr && !context.hasAccess(app::core::access_keys::kCalibration))
+                return;
+            if (!askConfirm(trMain("Сбросить градуировку ") + deviceLabel + "?"))
+                return;
+            if (context.enqueueLoading)
+                context.enqueueLoading(app::workflow::Mode::ResetCalibration, static_cast<uint32_t>(index));
+        }
+        else if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetCounters)
+        {
+            if (context.hasAccess != nullptr && !context.hasAccess(app::core::access_keys::kLifeCounter))
+                return;
+            if (!askConfirm(trMain("Сбросить счетчики ") + deviceLabel + "?"))
+                return;
+            if (context.enqueueLoading)
+                context.enqueueLoading(app::workflow::Mode::ResetCounters, static_cast<uint32_t>(index));
+        }
+        else if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetLifetime)
+        {
+            if (context.hasAccess != nullptr && !context.hasAccess(app::core::access_keys::kLifeCounter))
+                return;
+            if (!askConfirm(trMain("Сбросить время жизни ") + deviceLabel + "?"))
+                return;
+            if (context.enqueueLoading)
+                context.enqueueLoading(app::workflow::Mode::ResetTempData, static_cast<uint32_t>(index));
+        }
+    };
 }
 } // namespace app::features

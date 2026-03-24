@@ -43,77 +43,6 @@ QString trMain(const char* sourceText)
     return QCoreApplication::translate("MainWindow", sourceText);
 }
 
-struct SystemInfoActionContext
-{
-    std::function<std::optional<int>(int)> activePollingRowForAbsoluteAddr;
-    std::function<void(int, const QString&, bool)> emitDataSent;
-    std::function<bool(const QString&)> hasAccess;
-    std::function<std::unique_ptr<protocol::model::SgitemData>(int)> resultAt;
-    std::function<void(app::workflow::Mode, uint32_t)> enqueueLoading;
-    QWidget* fallbackParent = nullptr;
-};
-
-void handleSystemInfoContextAction(const SystemInfoActionContext& context,
-                                   int requestedAbsoluteAddr,
-                                   app::ui::systeminfo::SystemInfoWindow::ContextAction action,
-                                   QWidget* dialogParent)
-{
-    const auto row = context.activePollingRowForAbsoluteAddr == nullptr
-        ? std::optional<int>()
-        : context.activePollingRowForAbsoluteAddr(requestedAbsoluteAddr);
-    if (!row.has_value())
-    {
-        if (context.emitDataSent)
-        {
-            context.emitDataSent(
-                0,
-                trMain("Окно системной информации открыто для датчика вне текущего диапазона опроса"),
-                false);
-        }
-        return;
-    }
-
-    const int index = *row;
-    QWidget* parentWindow = dialogParent != nullptr ? dialogParent : context.fallbackParent;
-    const auto askConfirm = [parentWindow](const QString& text) {
-        return QMessageBox::question(parentWindow, nullptr, text, QMessageBox::Ok, QMessageBox::Cancel) == QMessageBox::Ok;
-    };
-
-    auto currentData = context.resultAt == nullptr ? nullptr : context.resultAt(index);
-    const uint serial = currentData != nullptr ? currentData->Snum : 0;
-    const QString deviceLabel = serial != 0
-        ? QString(trMain("прибора № %1 (SN %2)")).arg(requestedAbsoluteAddr).arg(serial)
-        : QString(trMain("прибора № %1")).arg(requestedAbsoluteAddr);
-
-    if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetCalibration)
-    {
-        if (context.hasAccess != nullptr && !context.hasAccess(app::core::access_keys::kCalibration))
-            return;
-        if (!askConfirm(trMain("Сбросить градуировку ") + deviceLabel + "?"))
-            return;
-        if (context.enqueueLoading)
-            context.enqueueLoading(app::workflow::Mode::ResetCalibration, static_cast<uint32_t>(index));
-    }
-    else if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetCounters)
-    {
-        if (context.hasAccess != nullptr && !context.hasAccess(app::core::access_keys::kLifeCounter))
-            return;
-        if (!askConfirm(trMain("Сбросить счетчики ") + deviceLabel + "?"))
-            return;
-        if (context.enqueueLoading)
-            context.enqueueLoading(app::workflow::Mode::ResetCounters, static_cast<uint32_t>(index));
-    }
-    else if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetLifetime)
-    {
-        if (context.hasAccess != nullptr && !context.hasAccess(app::core::access_keys::kLifeCounter))
-            return;
-        if (!askConfirm(trMain("Сбросить время жизни ") + deviceLabel + "?"))
-            return;
-        if (context.enqueueLoading)
-            context.enqueueLoading(app::workflow::Mode::ResetTempData, static_cast<uint32_t>(index));
-    }
-}
-
 enum class UiDeviceClass : int
 {
     Domestic = 0,
@@ -431,6 +360,17 @@ void MainWindow::showWorkTableContextMenu(QPoint pos)
     if (!row.has_value())
         return;
 
+    const auto systemInfoActionHandler = pollingOrchestrator_.Tabs().MakeSystemInfoActionHandler({
+        [this](int absoluteAddr) { return activePollingRowForAbsoluteAddr(absoluteAddr); },
+        [this](int operationId, const QString& text, bool success) { emit dataSent(operationId, text, success); },
+        [this](const QString& accessKey) { return activate_.HasAccess(accessKey); },
+        [this](int index) { return deviceSessionManager_.ResultAt(index); },
+        [this](app::workflow::Mode mode, uint32_t index) {
+            operationOrchestrator_.EnqueueLoading(operationQueue_, mode, index, this);
+        },
+        this
+    });
+
     pollingOrchestrator_.Tabs().ShowWorkContextMenu({
         *row,
         pollBaseAddressCurrent_,
@@ -462,25 +402,7 @@ void MainWindow::showWorkTableContextMenu(QPoint pos)
                 [this](int index) { return deviceSessionManager_.ResultAt(index); }
             });
         },
-        [this](int requestedAbsoluteAddr,
-               app::ui::systeminfo::SystemInfoWindow::ContextAction action,
-               QWidget* dialogParent) {
-            const SystemInfoActionContext actionContext{
-                [this](int absoluteAddr) { return activePollingRowForAbsoluteAddr(absoluteAddr); },
-                [this](int operationId, const QString& text, bool success) { emit dataSent(operationId, text, success); },
-                [this](const QString& accessKey) { return activate_.HasAccess(accessKey); },
-                [this](int index) { return deviceSessionManager_.ResultAt(index); },
-                [this](app::workflow::Mode mode, uint32_t index) {
-                    operationOrchestrator_.EnqueueLoading(operationQueue_, mode, index, this);
-                },
-                this
-            };
-            handleSystemInfoContextAction(
-                actionContext,
-                requestedAbsoluteAddr,
-                action,
-                dialogParent);
-        },
+        systemInfoActionHandler,
         [this](uint addr) { showResetDeviceMenu(addr); }
     });
 }
@@ -494,6 +416,17 @@ void MainWindow::showCalibrationTableContextMenu(QPoint pos)
     const auto row = calibrationTab_->ResolveContextMenuRow(pos, deviceSessionManager_.SessionCount());
     if (!row.has_value())
         return;
+
+    const auto systemInfoActionHandler = pollingOrchestrator_.Tabs().MakeSystemInfoActionHandler({
+        [this](int absoluteAddr) { return activePollingRowForAbsoluteAddr(absoluteAddr); },
+        [this](int operationId, const QString& text, bool success) { emit dataSent(operationId, text, success); },
+        [this](const QString& accessKey) { return activate_.HasAccess(accessKey); },
+        [this](int index) { return deviceSessionManager_.ResultAt(index); },
+        [this](app::workflow::Mode mode, uint32_t index) {
+            operationOrchestrator_.EnqueueLoading(operationQueue_, mode, index, this);
+        },
+        this
+    });
 
     pollingOrchestrator_.Tabs().ShowCalibrationContextMenu({
         *row,
@@ -539,25 +472,7 @@ void MainWindow::showCalibrationTableContextMenu(QPoint pos)
                 static_cast<uint32_t>(targetRow),
                 this);
         },
-        [this](int requestedAbsoluteAddr,
-               app::ui::systeminfo::SystemInfoWindow::ContextAction action,
-               QWidget* dialogParent) {
-            const SystemInfoActionContext actionContext{
-                [this](int absoluteAddr) { return activePollingRowForAbsoluteAddr(absoluteAddr); },
-                [this](int operationId, const QString& text, bool success) { emit dataSent(operationId, text, success); },
-                [this](const QString& accessKey) { return activate_.HasAccess(accessKey); },
-                [this](int index) { return deviceSessionManager_.ResultAt(index); },
-                [this](app::workflow::Mode mode, uint32_t index) {
-                    operationOrchestrator_.EnqueueLoading(operationQueue_, mode, index, this);
-                },
-                this
-            };
-            handleSystemInfoContextAction(
-                actionContext,
-                requestedAbsoluteAddr,
-                action,
-                dialogParent);
-        },
+        systemInfoActionHandler,
         [this](uint absoluteAddr) { showResetCalibrationMenu(absoluteAddr); },
         [this](uint addr) { showResetDeviceMenu(addr); }
     });
