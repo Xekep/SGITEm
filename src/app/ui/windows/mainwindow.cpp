@@ -444,22 +444,22 @@ void MainWindow::showWorkTableContextMenu(QPoint pos)
         activate_.HasAccess(app::core::access_keys::kLifeCounter),
         activate_.HasAccess(app::core::access_keys::kLifeCounter),
         [this](int index) { return excludedRows_.contains(index); },
-        [this](int index) { return deviceSessionManager_.SessionAt(index).GetState().Connected; },
+        [this](int index) { return deviceSessionManager_.StateAt(index).Connected; },
         [this](int index) -> std::optional<uint> {
-            auto data = deviceSessionManager_.SessionAt(index).Result();
+            auto data = deviceSessionManager_.ResultAt(index);
             if (data == nullptr)
                 return std::nullopt;
             return data->Snum;
         },
-        [this](int index) { return deviceSessionManager_.SessionAt(index).Result(); },
-        [this](int index) { return deviceSessionManager_.SessionAt(index).Capabilities(); },
-        [this](int index) { return deviceSessionManager_.SessionAt(index).ProtocolName(); },
+        [this](int index) { return deviceSessionManager_.ResultAt(index); },
+        [this](int index) { return deviceSessionManager_.CapabilitiesAt(index); },
+        [this](int index) { return deviceSessionManager_.ProtocolNameAt(index); },
         [this](int targetRow) {
             pollingOrchestrator_.Tabs().OpenTrendWindowForRow({
                 targetRow,
                 kWorkDeviceCount,
                 pollBaseAddressCurrent_,
-                [this](int index) { return deviceSessionManager_.SessionAt(index).Result(); }
+                [this](int index) { return deviceSessionManager_.ResultAt(index); }
             });
         },
         [this](int requestedAbsoluteAddr,
@@ -469,7 +469,7 @@ void MainWindow::showWorkTableContextMenu(QPoint pos)
                 [this](int absoluteAddr) { return activePollingRowForAbsoluteAddr(absoluteAddr); },
                 [this](int operationId, const QString& text, bool success) { emit dataSent(operationId, text, success); },
                 [this](const QString& accessKey) { return activate_.HasAccess(accessKey); },
-                [this](int index) { return deviceSessionManager_.SessionAt(index).Result(); },
+                [this](int index) { return deviceSessionManager_.ResultAt(index); },
                 [this](app::workflow::Mode mode, uint32_t index) {
                     operationOrchestrator_.EnqueueLoading(operationQueue_, mode, index, this);
                 },
@@ -511,18 +511,18 @@ void MainWindow::showCalibrationTableContextMenu(QPoint pos)
         activate_.HasAccess(app::core::access_keys::kLifeCounter),
         activate_.HasAccess(app::core::access_keys::kLifeCounter),
         [this](int index) { return excludedRows_.contains(index); },
-        [this](int index) { return deviceSessionManager_.SessionAt(index).GetState().Connected; },
+        [this](int index) { return deviceSessionManager_.StateAt(index).Connected; },
         [this](int index) -> std::optional<uint> {
-            auto data = deviceSessionManager_.SessionAt(index).Result();
+            auto data = deviceSessionManager_.ResultAt(index);
             if (data == nullptr)
                 return std::nullopt;
             return data->Snum;
         },
-        [this](int index) { return deviceSessionManager_.SessionAt(index).Result(); },
-        [this](int index) { return deviceSessionManager_.SessionAt(index).Capabilities(); },
-        [this](int index) { return deviceSessionManager_.SessionAt(index).ProtocolName(); },
+        [this](int index) { return deviceSessionManager_.ResultAt(index); },
+        [this](int index) { return deviceSessionManager_.CapabilitiesAt(index); },
+        [this](int index) { return deviceSessionManager_.ProtocolNameAt(index); },
         [this](int index) -> std::optional<int> {
-            auto data = deviceSessionManager_.SessionAt(index).Result();
+            auto data = deviceSessionManager_.ResultAt(index);
             if (data == nullptr)
                 return std::nullopt;
             return static_cast<int>(data->Type.SensorType);
@@ -546,7 +546,7 @@ void MainWindow::showCalibrationTableContextMenu(QPoint pos)
                 [this](int absoluteAddr) { return activePollingRowForAbsoluteAddr(absoluteAddr); },
                 [this](int operationId, const QString& text, bool success) { emit dataSent(operationId, text, success); },
                 [this](const QString& accessKey) { return activate_.HasAccess(accessKey); },
-                [this](int index) { return deviceSessionManager_.SessionAt(index).Result(); },
+                [this](int index) { return deviceSessionManager_.ResultAt(index); },
                 [this](app::workflow::Mode mode, uint32_t index) {
                     operationOrchestrator_.EnqueueLoading(operationQueue_, mode, index, this);
                 },
@@ -641,8 +641,7 @@ void MainWindow::initializeAddressControlPanel()
                                       const int maxBase = std::max(1, 247 - (pollDeviceCountCurrent_ - 1));
                                       if (pollBaseAddressCurrent_ > maxBase)
                                           pollBaseAddressCurrent_ = maxBase;
-                                      for (auto& sgitem : *deviceSessionManager_.Sessions())
-                                          sgitem->Disconnect();
+                                      deviceSessionManager_.DisconnectAll();
                                       applyPolledDeviceCountToTables();
                                       pollingOrchestrator_.Tabs().SyncSystemInfoPermissions({
                                           activate_.HasAccess(app::core::access_keys::kCalibration),
@@ -951,7 +950,7 @@ bool MainWindow::hasAnyConnectedPolledDevice()
     {
         if (excludedRows_.contains(row))
             continue;
-        if (deviceSessionManager_.SessionAt(row).GetState().Connected)
+        if (deviceSessionManager_.StateAt(row).Connected)
             return true;
     }
     return false;
@@ -964,9 +963,10 @@ bool MainWindow::canCalibratePollingRow(int row)
         return false;
     if (excludedRows_.contains(row))
         return false;
-    if (!deviceSessionManager_.SessionAt(row).GetState().Connected)
+    if (!deviceSessionManager_.StateAt(row).Connected)
         return false;
-    if (calibrationOrchestrator_.CurrentGasMix() == GasMixTable::GasMix3 && deviceSessionManager_.SessionAt(row).GetGasType() == FLAG_CO_TYPE)
+    if (calibrationOrchestrator_.CurrentGasMix() == GasMixTable::GasMix3 &&
+        deviceSessionManager_.GasTypeAt(row) == FLAG_CO_TYPE)
         return false;
     return true;
 }
@@ -1051,20 +1051,17 @@ void MainWindow::disconnectSessionForReset(int index)
     if (index < 0 || index >= deviceSessionManager_.SessionCount())
         return;
 
-    deviceSessionManager_.SessionAt(index).Disconnect();
+    deviceSessionManager_.DisconnectAt(index);
 }
 
 void MainWindow::disconnectPollingSessions()
 {
-    const int sessionCount = std::min(kDedicatedDeviceSessionIndex, deviceSessionManager_.SessionCount());
-    for (int i = 0; i < sessionCount; ++i)
-        deviceSessionManager_.SessionAt(i).Disconnect();
+    deviceSessionManager_.DisconnectPollingSessions(kDedicatedDeviceSessionIndex);
 }
 
 void MainWindow::disconnectAllSessionsForReset()
 {
-    for (auto& sgitem : *deviceSessionManager_.Sessions())
-        sgitem->Disconnect();
+    deviceSessionManager_.DisconnectAll();
 }
 
 void MainWindow::openTrendWindowForPollingRow(int row, int column)
@@ -1078,7 +1075,7 @@ void MainWindow::openTrendWindowForPollingRow(int row, int column)
         row,
         kWorkDeviceCount,
         pollBaseAddressCurrent_,
-        [this](int index) { return deviceSessionManager_.SessionAt(index).Result(); }
+        [this](int index) { return deviceSessionManager_.ResultAt(index); }
     });
 }
 
@@ -1119,7 +1116,7 @@ void MainWindow::showResetCalibrationMenu(uint absoluteAddr)
     if (index < 0 || index >= activePollDeviceCount() || index >= deviceSessionManager_.SessionCount())
         return;
 
-    auto buff = deviceSessionManager_.SessionAt(index).Result();
+    auto buff = deviceSessionManager_.ResultAt(index);
 
     if(buff == nullptr) return;
 
@@ -1166,7 +1163,7 @@ void MainWindow::startResetDeviceOperation(int baseAddr)
         baseAddr,
         deviceSessionManager_.SessionCount(),
         kResetDeviceTimeoutTicks,
-        [this](int index) { return deviceSessionManager_.SessionAt(index).GetState(); },
+        [this](int index) { return deviceSessionManager_.StateAt(index); },
         [this](int index) { disconnectSessionForReset(index); },
         [this](int index) { deviceSessionManager_.SessionAt(index).ResetDevice(); },
         [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
@@ -1231,12 +1228,12 @@ void MainWindow::redrawPollingTableForTab(int tabIndex)
             [this](int row) {
                 return row >= 0 &&
                        row < deviceSessionManager_.SessionCount() &&
-                       deviceSessionManager_.SessionAt(row).GetState().Connected;
+                       deviceSessionManager_.StateAt(row).Connected;
             },
             [this](int row) {
                 return row >= 0 &&
                        row < deviceSessionManager_.SessionCount() &&
-                       deviceSessionManager_.SessionAt(row).IsDeprecatedProtocol();
+                       deviceSessionManager_.IsDeprecatedProtocolAt(row);
             },
             {}
         },
@@ -1249,12 +1246,12 @@ void MainWindow::redrawPollingTableForTab(int tabIndex)
             [this](int row) {
                 return row >= 0 &&
                        row < deviceSessionManager_.SessionCount() &&
-                       deviceSessionManager_.SessionAt(row).GetState().Connected;
+                       deviceSessionManager_.StateAt(row).Connected;
             },
             [this](int row) {
                 return row >= 0 &&
                        row < deviceSessionManager_.SessionCount() &&
-                       deviceSessionManager_.SessionAt(row).IsDeprecatedProtocol();
+                       deviceSessionManager_.IsDeprecatedProtocolAt(row);
             },
             [this]() { applyCalibrationSelectionHeaderHighlight(); }
         }
@@ -1272,12 +1269,12 @@ void MainWindow::redrawPollingRows(QTableWidget* table)
         [this](int row) {
             return row >= 0 &&
                    row < deviceSessionManager_.SessionCount() &&
-                   deviceSessionManager_.SessionAt(row).GetState().Connected;
+                   deviceSessionManager_.StateAt(row).Connected;
         },
         [this](int row) {
             return row >= 0 &&
                    row < deviceSessionManager_.SessionCount() &&
-                   deviceSessionManager_.SessionAt(row).IsDeprecatedProtocol();
+                   deviceSessionManager_.IsDeprecatedProtocolAt(row);
         },
         table == ui_->calibrationTableWidget
             ? std::function<void()>([this]() { applyCalibrationSelectionHeaderHighlight(); })
@@ -1297,12 +1294,12 @@ void MainWindow::redrawAllPollingTables()
             [this](int row) {
                 return row >= 0 &&
                        row < deviceSessionManager_.SessionCount() &&
-                       deviceSessionManager_.SessionAt(row).GetState().Connected;
+                       deviceSessionManager_.StateAt(row).Connected;
             },
             [this](int row) {
                 return row >= 0 &&
                        row < deviceSessionManager_.SessionCount() &&
-                       deviceSessionManager_.SessionAt(row).IsDeprecatedProtocol();
+                       deviceSessionManager_.IsDeprecatedProtocolAt(row);
             },
             {}
         },
@@ -1315,12 +1312,12 @@ void MainWindow::redrawAllPollingTables()
             [this](int row) {
                 return row >= 0 &&
                        row < deviceSessionManager_.SessionCount() &&
-                       deviceSessionManager_.SessionAt(row).GetState().Connected;
+                       deviceSessionManager_.StateAt(row).Connected;
             },
             [this](int row) {
                 return row >= 0 &&
                        row < deviceSessionManager_.SessionCount() &&
-                       deviceSessionManager_.SessionAt(row).IsDeprecatedProtocol();
+                       deviceSessionManager_.IsDeprecatedProtocolAt(row);
             },
             [this]() { applyCalibrationSelectionHeaderHighlight(); }
         }
@@ -1429,7 +1426,7 @@ void MainWindow::tabChanged(int index)
         workflow_.pollIndex,
         [this](int sessionIndex) {
             if (sessionIndex >= 0 && sessionIndex < deviceSessionManager_.SessionCount())
-                deviceSessionManager_.SessionAt(sessionIndex).Disconnect();
+                deviceSessionManager_.DisconnectAt(sessionIndex);
         },
         [this](int tabIndex) -> QTableWidget* {
             if (tabIndex == Tabs::workModeTab)
@@ -1506,7 +1503,7 @@ void MainWindow::onSettingsAddressChanged(int value)
     settingsAddressCurrent_ = value;
     if (kDedicatedDeviceSessionIndex < 0 || kDedicatedDeviceSessionIndex >= deviceSessionManager_.SessionCount())
         return;
-    deviceSessionManager_.SessionAt(kDedicatedDeviceSessionIndex).Disconnect();
+    deviceSessionManager_.DisconnectAt(kDedicatedDeviceSessionIndex);
     updateAddressControlPanel();
 }
 
@@ -1516,8 +1513,7 @@ void MainWindow::onPollBaseAddressChanged(int value)
     pollingOrchestrator_.Visuals().ClearAllStale();
     pollingOrchestrator_.Visuals().ClearAllPreserved();
 
-    for (auto& sgitem : *deviceSessionManager_.Sessions())
-        sgitem->Disconnect();
+    deviceSessionManager_.DisconnectAll();
 
     pollingOrchestrator_.Tabs().SyncSystemInfoPermissions({
         activate_.HasAccess(app::core::access_keys::kCalibration),
@@ -1666,15 +1662,15 @@ void MainWindow::showTempCompChartForRow(int row)
         return;
 
     const int absoluteAddr = pollBaseAddressCurrent_ + row;
-    const auto state = deviceSessionManager_.SessionAt(row).GetState();
-    auto data = deviceSessionManager_.SessionAt(row).Result();
+    const auto state = deviceSessionManager_.StateAt(row);
+    auto data = deviceSessionManager_.ResultAt(row);
     app::ui::services::TempCompChartService::Context context;
     context.parent = this;
     context.absoluteAddr = absoluteAddr;
     context.portOpen = deviceSessionManager_.IsPortOpen();
     context.connected = state.Connected;
     context.data = data.get();
-    context.capabilities = deviceSessionManager_.SessionAt(row).Capabilities();
+    context.capabilities = deviceSessionManager_.CapabilitiesAt(row);
     context.createIfMissing = true;
     pollingOrchestrator_.Tabs().ShowTempCompChart(context);
 }
@@ -1858,7 +1854,7 @@ bool MainWindow::ensureExclusiveWriteWindow(int targetIndex)
         {
             if (i == targetIndex)
                 continue;
-            deviceSessionManager_.SessionAt(i).Disconnect();
+            deviceSessionManager_.DisconnectAt(i);
         }
         exclusiveWriteWindowActive_ = true;
         exclusiveWriteWindowTarget_ = targetIndex;
@@ -2145,17 +2141,17 @@ void MainWindow::timerOverflow()
                         activeMaxIndex,
                         addr,
                         appSettings_ != nullptr ? appSettings_->LegacyProtocolEnabled : true,
-                        [this](int index) { return deviceSessionManager_.SessionAt(index).GetState(); },
+                        [this](int index) { return deviceSessionManager_.StateAt(index); },
                         [this, addr](int index) {
                             const int absoluteAddr = addr + index;
                             if (absoluteAddr < 0 || absoluteAddr > 255)
                                 return;
-                            deviceSessionManager_.SessionAt(index).Connect(static_cast<uint8_t>(absoluteAddr));
+                            deviceSessionManager_.ConnectAt(index, absoluteAddr);
                         },
-                        [this](int index) { deviceSessionManager_.SessionAt(index).GetData(); },
-                        [this](int index) { return deviceSessionManager_.SessionAt(index).Result(); },
-                        [this](int index) { return deviceSessionManager_.SessionAt(index).Capabilities(); },
-                        [this](int index) { return deviceSessionManager_.SessionAt(index).IsDeprecatedProtocol(); },
+                        [this](int index) { deviceSessionManager_.RequestDataAt(index); },
+                        [this](int index) { return deviceSessionManager_.ResultAt(index); },
+                        [this](int index) { return deviceSessionManager_.CapabilitiesAt(index); },
+                        [this](int index) { return deviceSessionManager_.IsDeprecatedProtocolAt(index); },
                         [this]() { refreshActionButtonsState(); },
                         [this]() {
                             pollingOrchestrator_.Status().SetPollingIdle(
@@ -2170,12 +2166,12 @@ void MainWindow::timerOverflow()
                                        [this](int row) {
                                            return row >= 0 &&
                                                   row < deviceSessionManager_.SessionCount() &&
-                                                  deviceSessionManager_.SessionAt(row).GetState().Connected;
+                                                  deviceSessionManager_.StateAt(row).Connected;
                                        },
                                        [this](int row) {
                                            return row >= 0 &&
                                                   row < deviceSessionManager_.SessionCount() &&
-                                                  deviceSessionManager_.SessionAt(row).IsDeprecatedProtocol();
+                                                  deviceSessionManager_.IsDeprecatedProtocolAt(row);
                                        })
                                 .stale;
                         },
@@ -2210,7 +2206,7 @@ void MainWindow::timerOverflow()
                                                       bool deprecated) {
                             const QString protocolName =
                                 (index >= 0 && index < deviceSessionManager_.SessionCount())
-                                    ? deviceSessionManager_.SessionAt(index).ProtocolName()
+                                    ? deviceSessionManager_.ProtocolNameAt(index)
                                     : QStringLiteral("UNKNOWN");
                             pollingOrchestrator_.HandleSuccess({
                                 tabIndex,

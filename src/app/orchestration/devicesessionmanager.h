@@ -58,6 +58,7 @@ public:
     device::DeviceCapabilities CapabilitiesAt(int index);
     bool IsDeprecatedProtocolAt(int index);
     int GasTypeAt(int index);
+    QString ProtocolNameAt(int index) const;
 
     void DisconnectAt(int index);
     void SetTempCorrAt(int index, int8_t temp);

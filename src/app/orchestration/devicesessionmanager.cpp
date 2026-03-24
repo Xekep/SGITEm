@@ -147,6 +147,11 @@ int DeviceSessionManager::GasTypeAt(int index)
     return SessionAt(index).GetGasType();
 }
 
+QString DeviceSessionManager::ProtocolNameAt(int index) const
+{
+    return SessionAt(index).ProtocolName();
+}
+
 void DeviceSessionManager::DisconnectAt(int index)
 {
     SessionAt(index).Disconnect();
