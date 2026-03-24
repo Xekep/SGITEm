@@ -4,6 +4,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QStandardPaths>
@@ -11,6 +12,11 @@
 
 namespace utils
 {
+namespace
+{
+constexpr qint64 kMaxTraceFileBytes = 4 * 1024 * 1024;
+}
+
 bool TraceLogger::IsEnabled()
 {
     static const bool enabled = []() {
@@ -53,12 +59,26 @@ void TraceLogger::Write(const QString& channel, const QString& line)
     static QMutex mutex;
     QMutexLocker lock(&mutex);
 
-    QFile file(LogPath());
+    const QString logPath = LogPath();
+    RotateIfNeeded(logPath);
+
+    QFile file(logPath);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text))
         return;
 
     QTextStream out(&file);
     out << QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss.zzz")
         << " [" << channel << "] " << line << '\n';
+}
+
+void TraceLogger::RotateIfNeeded(const QString& logPath)
+{
+    const QFileInfo logInfo(logPath);
+    if (!logInfo.exists() || logInfo.size() < kMaxTraceFileBytes)
+        return;
+
+    const QString backupPath = logPath + QStringLiteral(".1");
+    QFile::remove(backupPath);
+    QFile::rename(logPath, backupPath);
 }
 } // namespace utils

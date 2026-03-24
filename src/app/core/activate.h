@@ -1,33 +1,22 @@
 ﻿#ifndef LICENSE_H
 #define LICENSE_H
 
+#include <memory>
+
 #include <QString>
-#include <QFile>
-#include <QDateTime>
-#include <QSettings>
-#include <QTextStream>
-#include <QDesktopServices>
-#include <QProcess>
-#include <QCryptographicHash>
-#include <QRegularExpression>
-#include <QRegularExpressionMatch>
-#include <QNetworkInterface>
-#include <QSysInfo>
-#include <algorithm>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QDir>
-#include <QCoreApplication>
-#include <qrsaencryption.h>
-#include <QMessageBox>
+#include <QVariantMap>
 
 namespace app::core
 {
+class ActivationKeyStore;
+class ActivationKeyValidator;
+class HardwareFingerprintService;
+
 class Activate
 {
 public:
-    Activate() = default;
+    Activate();
+    ~Activate();
     bool IsRegistered();
     bool CanActivateKey(const QString &_key);
     bool ActivateKey(const QString &_key);
@@ -41,19 +30,16 @@ public:
     bool IsExpired();
 
 private:
-    const QString keyFileName_ = "keyfile";
     bool isRegistered_ = false;
     bool isExpired_ = false;
     QVariantMap keyInfo_;
+    std::unique_ptr<ActivationKeyStore> keyStore_;
+    std::unique_ptr<ActivationKeyValidator> keyValidator_;
+    std::unique_ptr<HardwareFingerprintService> hardwareFingerprintService_;
 
     Activate(const Activate&) = delete;
     Activate& operator=(const Activate&) = delete;
-    bool TryParseKeyInfo(const QString &activateKey, QVariantMap* parsedKeyInfo, bool* parsedExpired);
-    QString ReadKeyFile();
-    void SaveKeyFile(const QString &key);
     bool ParseKey(const QString &activateKey);
-    QString Decrypt(const QString &data);
-    QString KeyFilePath() const;
 };
 } // namespace app::core
 

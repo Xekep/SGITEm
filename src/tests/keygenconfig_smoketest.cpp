@@ -1,4 +1,8 @@
 #include <QCoreApplication>
+#include <QFile>
+#include <QJsonObject>
+#include <QStandardPaths>
+#include <QTemporaryDir>
 #include <cstdio>
 
 #include "keygen/keygenconfig.h"
@@ -15,6 +19,9 @@ int fail(const char* message)
 int main(int argc, char* argv[])
 {
     QCoreApplication app(argc, argv);
+    QStandardPaths::setTestModeEnabled(true);
+    QCoreApplication::setOrganizationName(QStringLiteral("SGITEmTests"));
+    QCoreApplication::setApplicationName(QStringLiteral("KeyGenConfigSmoke"));
 
     using app::keygen::KeyGenConfig;
 
@@ -38,6 +45,51 @@ int main(int argc, char* argv[])
         QStringLiteral("-----BEGIN KEY-----\nabc123\n-----END KEY-----\n"));
     if (normalized != QStringLiteral("abc123"))
         return fail("key material normalization failed");
+
+    KeyGenConfig savedConfig;
+    savedConfig.apiHost = QStringLiteral("localhost");
+    savedConfig.apiPort = 9443;
+    savedConfig.apiUseHttps = true;
+    savedConfig.apiToken = QStringLiteral("saved-token");
+    savedConfig.publicKey = QStringLiteral("public-key");
+    savedConfig.privateKey = QStringLiteral("private-key");
+    savedConfig.Save();
+
+    const KeyGenConfig loadedConfig = KeyGenConfig::Load();
+    if (loadedConfig.apiHost != QStringLiteral("localhost"))
+        return fail("Load must restore apiHost from QSettings");
+    if (loadedConfig.apiPort != 9443)
+        return fail("Load must restore apiPort from QSettings");
+    if (loadedConfig.apiToken != QStringLiteral("saved-token"))
+        return fail("Load must restore apiToken from QSettings");
+    if (loadedConfig.privateKey != QStringLiteral("private-key"))
+        return fail("Load must restore privateKey from QSettings");
+
+    QTemporaryDir tempDir;
+    if (!tempDir.isValid())
+        return fail("temporary directory was not created");
+
+    const QString jsonPath = tempDir.filePath(QStringLiteral("keygen-config.json"));
+    if (!savedConfig.SaveToFile(jsonPath))
+        return fail("SaveToFile failed");
+    if (!QFile::exists(jsonPath))
+        return fail("SaveToFile did not create the file");
+
+    KeyGenConfig fileConfig;
+    QString fileError;
+    if (!KeyGenConfig::LoadFromFile(jsonPath, &fileConfig, &fileError))
+        return fail("LoadFromFile failed for a file created by SaveToFile");
+    if (fileConfig.apiHost != QStringLiteral("localhost"))
+        return fail("LoadFromFile must restore apiHost");
+    if (fileConfig.privateKey != QStringLiteral("private-key"))
+        return fail("LoadFromFile must restore privateKey");
+
+    KeyGenConfig invalidJsonConfig;
+    QString invalidJsonError;
+    if (KeyGenConfig::FromJson(QJsonObject{}, &invalidJsonConfig, &invalidJsonError))
+        return fail("FromJson must reject objects without apiHost");
+    if (invalidJsonError.isEmpty())
+        return fail("FromJson must report a validation error");
 
     return 0;
 }

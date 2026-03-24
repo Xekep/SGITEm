@@ -1,5 +1,6 @@
 #include <QApplication>
 #include <QPoint>
+#include <QStandardPaths>
 #include <QWidget>
 #include <cstdio>
 
@@ -17,6 +18,7 @@ int fail(const char* message)
 int main(int argc, char* argv[])
 {
     QApplication app(argc, argv);
+    QStandardPaths::setTestModeEnabled(true);
     QApplication::setOrganizationName(QStringLiteral("SGITEmTests"));
     QApplication::setApplicationName(QStringLiteral("AppSettingsSmoke"));
 

@@ -154,6 +154,9 @@ set(SGITEM_APP_SOURCES
     app/core/pollsignalstats.cpp
     app/core/calibrationstatuschecker.cpp
     app/core/pollingprobescheduler.cpp
+    app/core/activationkeystore.cpp
+    app/core/activationkeyvalidator.cpp
+    app/core/hardwarefingerprintservice.cpp
     app/ui/windows/loadingwindow.cpp
     app/ui/windows/addresscontrolpanel.cpp
     app/ui/widgets/linkqualitybarwidget.cpp
@@ -190,6 +193,7 @@ set(SGITEM_APP_SOURCES
     workflow/workflowcontroller.cpp
     app/ui/windows/aboutwindow.cpp
     app/ui/trend/trendwindow.cpp
+    app/ui/trend/trendeventdetector.cpp
     app/ui/systeminfo/systeminfowindow.cpp
     app/ui/services/tempcompchartservice.cpp
     app/ui/services/trendcsvexporter.cpp
@@ -237,6 +241,8 @@ set(SGITEM_APP_HEADERS
     app/core/calibrationstatuschecker.h
     app/core/pollingprobescheduler.h
     app/core/accesskeys.h
+    app/core/activationkeystore.h
+    app/core/activationkeyvalidator.h
     app/ui/windows/loadingwindow.h
     app/ui/windows/addresscontrolpanel.h
     app/ui/widgets/linkqualitybarwidget.h
@@ -246,6 +252,7 @@ set(SGITEM_APP_HEADERS
     app/ui/windows/calibrationtab.h
     app/core/activate.h
     app/core/chart.h
+    app/core/hardwarefingerprintservice.h
     app/orchestration/calibrationorchestrator.h
     app/orchestration/devicesessionmanager.h
     app/orchestration/operationorchestrator.h
@@ -275,6 +282,8 @@ set(SGITEM_APP_HEADERS
     workflow/workflowtypes.h
     app/ui/windows/aboutwindow.h
     app/ui/trend/trendwindow.h
+    app/ui/trend/trendeventdetector.h
+    app/ui/trend/trendtypes.h
     app/ui/systeminfo/systeminfowindow.h
     app/ui/services/tempcompchartservice.h
     app/ui/services/trendcsvexporter.h

@@ -14,6 +14,9 @@ public:
     static QString ToHex(const QByteArray& data);
     static QString ToHexPreview(const QByteArray& data, int maxBytes = 64);
     static void Write(const QString& channel, const QString& line);
+
+private:
+    static void RotateIfNeeded(const QString& logPath);
 };
 } // namespace utils
 
