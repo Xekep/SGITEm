@@ -6,8 +6,8 @@
 
 
 #include "database.h"
-#include "keygen.h"
 #include "keygenconfig.h"
+#include "keygenerationformcontroller.h"
 #include "organisationlistcontroller.h"
 #include "keylistcontroller.h"
 
@@ -48,14 +48,13 @@ private:
     bool validateApiReady(const QString& actionName) const;
     bool validateGenerationReady() const;
     int selectedOrganisationRow() const;
-    QMap<KeyGenerator::Option, bool> collectOptions() const;
 
     Ui::MainWindow* ui = nullptr;
     QLineEdit* organisationFilterEdit = nullptr;
     QLineEdit* keyFilterEdit = nullptr;
+    KeyGenerationFormController keyGenerationFormController_;
     OrganisationListController organisationListController_;
     KeyListController keyListController_;
-    KeyGenerator key;
     KeyGenConfig config;
     Database db;
 };

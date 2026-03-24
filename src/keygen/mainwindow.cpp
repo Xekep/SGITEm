@@ -20,14 +20,6 @@ namespace app::keygen
 {
 namespace
 {
-QString wrapKeyForClipboard(const QString& key)
-{
-    QString wrappedText;
-    for (int i = 0; i < key.size(); i += 64)
-        wrappedText.append(QStringLiteral("\n%1").arg(key.mid(i, 64)));
-    return QStringLiteral("----- BEGIN KEY -----%1\n----- END KEY -----").arg(wrappedText);
-}
-
 QString safeFileStem(QString value)
 {
     value.replace(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|]+")), QStringLiteral("_"));
@@ -47,6 +39,21 @@ MainWindow::MainWindow(QWidget* parent)
     TableKeysIni();
     TableOptionsIni();
     setupMenu();
+    keyGenerationFormController_.Bind({
+        .lineOrg = ui->lineOrg,
+        .orgId = ui->orgID,
+        .lineHwid = ui->lineHWID,
+        .lineComment = ui->lineComment,
+        .generatedKey = ui->plainTextEdit,
+        .optionsTable = ui->tableWidget,
+        .profileCombo = ui->comboBox,
+        .expireCheckBox = ui->checkBox,
+        .expireDateEdit = ui->dateEdit,
+        .generateButton = ui->pushButton,
+        .checkKeyButton = ui->checkKeyButton,
+        .copyKeyButton = ui->copyKeyButton,
+        .addKeyToDbButton = ui->addKeyToDbButton,
+    });
 
     db.onReadOrgsFinish = [this]() { DBReadOrganisations(); };
     db.onReadKeysFinish = [this]() { DBReadKeys(); };
@@ -314,31 +321,16 @@ void MainWindow::DBReadOrganisations()
 
 void MainWindow::DBAddKey()
 {
-    if (!validateApiReady(QStringLiteral("добавления ключа в базу")))
+    if (!validateApiReady(QStringLiteral("\u0434\u043e\u0431\u0430\u0432\u043b\u0435\u043d\u0438\u044f \u043a\u043b\u044e\u0447\u0430 \u0432 \u0431\u0430\u0437\u0443")))
         return;
     if (!validateGenerationReady())
         return;
     if (selectedOrganisationRow() < 0)
         return;
 
-    KeyInfo keyInfo;
-    keyInfo.SN = ui->tableWidget->item(0, 1)->checkState() == Qt::Checked;
-    keyInfo.Thresholds = ui->tableWidget->item(1, 1)->checkState() == Qt::Checked;
-    keyInfo.LifeCounter = ui->tableWidget->item(2, 1)->checkState() == Qt::Checked;
-    keyInfo.SensorType = ui->tableWidget->item(3, 1)->checkState() == Qt::Checked;
-    keyInfo.DeviceClass = ui->tableWidget->item(4, 1)->checkState() == Qt::Checked;
-    keyInfo.SysInfo = ui->tableWidget->item(5, 1)->checkState() == Qt::Checked;
-    keyInfo.TempThresholds = ui->tableWidget->item(6, 1)->checkState() == Qt::Checked;
-    keyInfo.TempCompensation = ui->tableWidget->item(7, 1)->checkState() == Qt::Checked;
-    keyInfo.Calibration = ui->tableWidget->item(8, 1)->checkState() == Qt::Checked;
-    keyInfo.OrgID = ui->orgID->text().toInt();
-    keyInfo.HWID = ui->lineHWID->text().trimmed();
-    keyInfo.Expire = ui->checkBox->isChecked();
-    keyInfo.Comment = ui->lineComment->text().trimmed();
-    keyInfo.ExpireDate = ui->checkBox->isChecked() ? ui->dateEdit->date().toString(QStringLiteral("dd-MM-yyyy")) : QString();
-
-    db.AddKey(keyInfo);
+    db.AddKey(keyGenerationFormController_.BuildKeyInfo());
 }
+
 
 void MainWindow::changeTable()
 {
@@ -350,107 +342,90 @@ void MainWindow::changeTable()
 
 void MainWindow::GenerateKey()
 {
-    const QString generationConfigError = config.generationValidationError();
-    if (!generationConfigError.isEmpty()) {
-        ui->statusBar->showMessage(QStringLiteral("Ошибка: %1").arg(generationConfigError), 10000);
-        ui->copyKeyButton->setEnabled(false);
-        ui->addKeyToDbButton->setEnabled(false);
-        ui->plainTextEdit->clear();
-        ui->checkKeyButton->setEnabled(config.canCheckKeys());
-        ui->pushButton->setEnabled(false);
+    const auto result = keyGenerationFormController_.Generate(config);
+    if (!result.configValid) {
+        ui->statusBar->showMessage(QStringLiteral("\u041e\u0448\u0438\u0431\u043a\u0430: %1").arg(result.error), 10000);
+        keyGenerationFormController_.SetCopyEnabled(false);
+        keyGenerationFormController_.SetAddToDbEnabled(false);
+        keyGenerationFormController_.ClearGeneratedKey();
+        keyGenerationFormController_.SetCheckEnabled(config.canCheckKeys());
+        keyGenerationFormController_.SetGenerateEnabled(false);
         return;
     }
 
-    ui->pushButton->setEnabled(true);
+    keyGenerationFormController_.SetGenerateEnabled(true);
 
-    if (ui->lineOrg->text().isEmpty() || ui->orgID->text().isEmpty() || !KeyGenerator::IsValidHwid(ui->lineHWID->text())) {
-        ui->copyKeyButton->setEnabled(false);
-        ui->addKeyToDbButton->setEnabled(false);
-        ui->plainTextEdit->clear();
-        ui->checkKeyButton->setEnabled(config.canCheckKeys());
+    if (!result.inputValid) {
+        keyGenerationFormController_.SetCopyEnabled(false);
+        keyGenerationFormController_.SetAddToDbEnabled(false);
+        keyGenerationFormController_.ClearGeneratedKey();
+        keyGenerationFormController_.SetCheckEnabled(config.canCheckKeys());
         updateActionAvailability();
         return;
     }
 
-    key.SetOptions(collectOptions());
-    key.SetOrganisationName(ui->lineOrg->text());
-    key.SetHWID(ui->lineHWID->text());
-    key.SetOrganisationID(ui->orgID->text().toInt());
-    key.SetExpireDate(ui->checkBox->isChecked() ? ui->dateEdit->date().toString(QStringLiteral("dd-MM-yyyy")) : QString());
-
-    QString error;
-    const QString generatedKey = key.BuildKey(config, &error);
-    if (generatedKey.isEmpty()) {
-        ui->statusBar->showMessage(QStringLiteral("Ошибка: %1").arg(error), 10000);
-        ui->copyKeyButton->setEnabled(false);
-        ui->addKeyToDbButton->setEnabled(false);
-        ui->plainTextEdit->clear();
-        ui->checkKeyButton->setEnabled(config.canCheckKeys());
+    if (result.generatedKey.isEmpty()) {
+        ui->statusBar->showMessage(QStringLiteral("\u041e\u0448\u0438\u0431\u043a\u0430: %1").arg(result.error), 10000);
+        keyGenerationFormController_.SetCopyEnabled(false);
+        keyGenerationFormController_.SetAddToDbEnabled(false);
+        keyGenerationFormController_.ClearGeneratedKey();
+        keyGenerationFormController_.SetCheckEnabled(config.canCheckKeys());
         return;
     }
 
-    ui->plainTextEdit->setPlainText(generatedKey);
-    ui->checkKeyButton->setEnabled(config.canCheckKeys());
-    ui->copyKeyButton->setEnabled(true);
-    ui->statusBar->showMessage(QStringLiteral("Ключ готов"), 3000);
+    keyGenerationFormController_.SetGeneratedKey(result.generatedKey);
+    keyGenerationFormController_.SetCheckEnabled(config.canCheckKeys());
+    keyGenerationFormController_.SetCopyEnabled(true);
+    ui->statusBar->showMessage(QStringLiteral("\u041a\u043b\u044e\u0447 \u0433\u043e\u0442\u043e\u0432"), 3000);
     updateActionAvailability();
 }
+
 
 void MainWindow::on_comboBox_currentIndexChanged(int index)
 {
     if (index == 0)
         return;
 
-    ui->tableWidget->blockSignals(true);
-    for (int i = 0; i < ui->tableWidget->rowCount(); ++i) {
-        const bool checked = index == 2 || (index == 1 && (i == 2 || i == 8)) || (index == 3 && i == 8);
-        ui->tableWidget->item(i, 1)->setCheckState(checked ? Qt::Checked : Qt::Unchecked);
-    }
-    ui->tableWidget->blockSignals(false);
+    keyGenerationFormController_.ApplyProfileSelection(index);
     GenerateKey();
 }
+
 
 void MainWindow::on_checkKeyButton_clicked()
 {
     const QString checkError = config.checkValidationError();
     if (!checkError.isEmpty()) {
-        ui->statusBar->showMessage(QStringLiteral("Ошибка: %1").arg(checkError), 10000);
+        ui->statusBar->showMessage(QStringLiteral("\u041e\u0448\u0438\u0431\u043a\u0430: %1").arg(checkError), 10000);
         return;
     }
 
-    QString keyString = QApplication::clipboard()->text();
-    keyString.replace(QRegularExpression(QStringLiteral("[-]+ (.*) [-]+")), QString());
-    keyString.remove(QLatin1Char('\n'));
-
-    const QRegularExpression re(
-        QStringLiteral("((?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{4}))"));
-    const QRegularExpressionMatch match = re.match(keyString);
-    if (!match.hasMatch()) {
-        ui->statusBar->showMessage(QStringLiteral("Ключ в буфере обмена не найден"), 10000);
+    const auto result = keyGenerationFormController_.CheckClipboardKey(QApplication::clipboard()->text(), config);
+    if (!result.success || !result.details.has_value()) {
+        ui->statusBar->showMessage(QStringLiteral("\u041e\u0448\u0438\u0431\u043a\u0430: %1").arg(result.error), 10000);
         return;
     }
 
-    QString error;
-    if (!key.ParseKey(match.captured(0), config, &error)) {
-        ui->statusBar->showMessage(QStringLiteral("Ошибка: %1").arg(error), 10000);
-        return;
-    }
+    const auto& details = result.details.value();
+    QString message = QStringLiteral(
+                          "\u041e\u0440\u0433\u0430\u043d\u0438\u0437\u0430\u0446\u0438\u044f: %1\r\n"
+                          "ID \u043e\u0440\u0433\u0430\u043d\u0438\u0437\u0430\u0446\u0438\u0438: %2\r\n"
+                          "ID \u043c\u0430\u0448\u0438\u043d\u044b: %3")
+                          .arg(details.organisationName)
+                          .arg(details.organisationId)
+                          .arg(details.hwid);
+    if (!details.expireDate.isEmpty())
+        message.append(QStringLiteral("\r\n\u0414\u0430\u0442\u0430 \u0438\u0441\u0442\u0435\u0447\u0435\u043d\u0438\u044f: %1").arg(details.expireDate));
 
-    QString message = QStringLiteral("Организация: %1\r\nID организации: %2\r\nID машины: %3")
-                          .arg(key.GetOrganisationName())
-                          .arg(key.GetOrganisationID())
-                          .arg(key.GetHWID());
-    if (!key.GetExpireDate().isEmpty())
-        message.append(QStringLiteral("\r\nДата истечения: %1").arg(key.GetExpireDate()));
-
-    QMessageBox::information(this, tr("Генератор"), message, QMessageBox::Ok);
+    QMessageBox::information(this, tr("\u0413\u0435\u043d\u0435\u0440\u0430\u0442\u043e\u0440"), message, QMessageBox::Ok);
 }
+
 
 void MainWindow::on_copyKeyButton_clicked()
 {
-    QApplication::clipboard()->setText(wrapKeyForClipboard(ui->plainTextEdit->toPlainText()));
-    ui->statusBar->showMessage(QStringLiteral("Ключ скопирован в буфер обмена"), 6000);
+    keyGenerationFormController_.CopyGeneratedKeyToClipboard();
+    ui->statusBar->showMessage(QStringLiteral("\u041a\u043b\u044e\u0447 \u0441\u043a\u043e\u043f\u0438\u0440\u043e\u0432\u0430\u043d \u0432 \u0431\u0443\u0444\u0435\u0440 \u043e\u0431\u043c\u0435\u043d\u0430"), 6000);
 }
+
 
 void MainWindow::setupMenu()
 {
@@ -566,53 +541,22 @@ void MainWindow::fillFormFromKeyRow(int sourceRow)
     if (sourceRow < 0 || sourceRow >= static_cast<int>(db.GetKeys().size()))
         return;
 
-    ui->tableWidget->blockSignals(true);
-    ui->checkBox->blockSignals(true);
-    ui->dateEdit->blockSignals(true);
-    ui->lineHWID->blockSignals(true);
-    ui->lineComment->blockSignals(true);
-
-    const auto& selectedKey = db.GetKeys().at(sourceRow);
-    ui->lineHWID->setText(selectedKey.HWID);
-    ui->lineComment->setText(selectedKey.Comment);
-
-    if (selectedKey.Expire) {
-        ui->dateEdit->setDate(QDate::fromString(selectedKey.ExpireDate, QStringLiteral("yyyy-MM-dd")));
-        ui->checkBox->setCheckState(Qt::Checked);
-    } else {
-        ui->checkBox->setCheckState(Qt::Unchecked);
-    }
-
-    ui->comboBox->setCurrentIndex(0);
-    ui->tableWidget->item(0, 1)->setCheckState(selectedKey.SN ? Qt::Checked : Qt::Unchecked);
-    ui->tableWidget->item(1, 1)->setCheckState(selectedKey.Thresholds ? Qt::Checked : Qt::Unchecked);
-    ui->tableWidget->item(2, 1)->setCheckState(selectedKey.LifeCounter ? Qt::Checked : Qt::Unchecked);
-    ui->tableWidget->item(3, 1)->setCheckState(selectedKey.SensorType ? Qt::Checked : Qt::Unchecked);
-    ui->tableWidget->item(4, 1)->setCheckState(selectedKey.DeviceClass ? Qt::Checked : Qt::Unchecked);
-    ui->tableWidget->item(5, 1)->setCheckState(selectedKey.SysInfo ? Qt::Checked : Qt::Unchecked);
-    ui->tableWidget->item(6, 1)->setCheckState(selectedKey.TempThresholds ? Qt::Checked : Qt::Unchecked);
-    ui->tableWidget->item(7, 1)->setCheckState(selectedKey.TempCompensation ? Qt::Checked : Qt::Unchecked);
-    ui->tableWidget->item(8, 1)->setCheckState(selectedKey.Calibration ? Qt::Checked : Qt::Unchecked);
-
-    ui->tableWidget->blockSignals(false);
-    ui->checkBox->blockSignals(false);
-    ui->dateEdit->blockSignals(false);
-    ui->lineHWID->blockSignals(false);
-    ui->lineComment->blockSignals(false);
+    keyGenerationFormController_.FillFromKey(db.GetKeys().at(sourceRow));
     GenerateKey();
 }
 
+
 void MainWindow::updateActionAvailability()
 {
-    const bool canCopy = !ui->plainTextEdit->toPlainText().isEmpty();
-    ui->copyKeyButton->setEnabled(canCopy);
-    ui->checkKeyButton->setEnabled(config.canCheckKeys());
-    ui->pushButton->setEnabled(config.canGenerateKeys());
-    ui->addKeyToDbButton->setEnabled(
+    keyGenerationFormController_.SetCopyEnabled(keyGenerationFormController_.HasGeneratedKey());
+    keyGenerationFormController_.SetCheckEnabled(config.canCheckKeys());
+    keyGenerationFormController_.SetGenerateEnabled(config.canGenerateKeys());
+    keyGenerationFormController_.SetAddToDbEnabled(
         db.isConfigured() &&
         selectedOrganisationRow() >= 0 &&
-        !ui->plainTextEdit->toPlainText().isEmpty());
+        keyGenerationFormController_.HasGeneratedKey());
 }
+
 
 bool MainWindow::validateApiReady(const QString& actionName) const
 {
@@ -639,18 +583,4 @@ int MainWindow::selectedOrganisationRow() const
     return organisationListController_.CurrentSourceRow();
 }
 
-QMap<KeyGenerator::Option, bool> MainWindow::collectOptions() const
-{
-    return {
-        {KeyGenerator::SN, ui->tableWidget->item(0, 1)->checkState() == Qt::Checked},
-        {KeyGenerator::Thresholds, ui->tableWidget->item(1, 1)->checkState() == Qt::Checked},
-        {KeyGenerator::LifeCounter, ui->tableWidget->item(2, 1)->checkState() == Qt::Checked},
-        {KeyGenerator::SensorType, ui->tableWidget->item(3, 1)->checkState() == Qt::Checked},
-        {KeyGenerator::DeviceClass, ui->tableWidget->item(4, 1)->checkState() == Qt::Checked},
-        {KeyGenerator::SysInfo, ui->tableWidget->item(5, 1)->checkState() == Qt::Checked},
-        {KeyGenerator::TempThresholds, ui->tableWidget->item(6, 1)->checkState() == Qt::Checked},
-        {KeyGenerator::TempCompensation, ui->tableWidget->item(7, 1)->checkState() == Qt::Checked},
-        {KeyGenerator::Calibration, ui->tableWidget->item(8, 1)->checkState() == Qt::Checked}
-    };
-}
 } // namespace app::keygen
