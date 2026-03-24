@@ -1,5 +1,6 @@
 #include "app/orchestration/primarysettingsorchestrator.h"
 
+#include <QCoreApplication>
 #include <QBrush>
 #include <QComboBox>
 #include <QScopedValueRollback>
@@ -9,6 +10,8 @@
 
 #include "app/core/accesskeys.h"
 #include "app/core/activate.h"
+#include "app/features/pollingstatusfeature.h"
+#include "app/presentation/controllers/statusbarcoordinator.h"
 #include "app/ui/theme.h"
 #include "app/ui/windows/primarysettingstab.h"
 
@@ -99,6 +102,11 @@ constexpr double kDefaultTCompCoeff1 = 1.0;
 constexpr double kDefaultTCompCoeff2 = 0.915;
 constexpr double kDefaultTCompCoeff3 = 0.9;
 constexpr double kDefaultTCompCoeff4 = 1.075;
+
+QString trMain(const char* sourceText)
+{
+    return QCoreApplication::translate("MainWindow", sourceText);
+}
 }
 
 void PrimarySettingsOrchestrator::InitializeTabLayout(app::ui::tabs::PrimarySettingsTab* tab,
@@ -256,6 +264,126 @@ void PrimarySettingsOrchestrator::FinalizeRead(app::core::Activate& activate,
     context.verifyTempComp = [this, tab]() { ValidateTempCompTab(tab); };
     context.refreshWriteAvailability = refreshWriteAvailability;
     coordinator_.FinalizeRead(context);
+}
+
+void PrimarySettingsOrchestrator::StartRead(const StartReadArgs& args)
+{
+    auto* activate = args.activate;
+    auto* tab = args.tab;
+    auto* pollingStatusFeature = args.pollingStatusFeature;
+    auto* statusBarCoordinator = args.statusBarCoordinator;
+    const auto refreshWriteAvailability = args.refreshWriteAvailability;
+    const auto releaseExclusiveWriteWindow = args.releaseExclusiveWriteWindow;
+    const auto emitVerifyData = args.emitVerifyData;
+
+    if (tab != nullptr)
+    {
+        tab->SetActionFeedback(
+            args.targetAddress == 0
+                ? trMain("Чтение широковещательных настроек...")
+                : trMain("Чтение настроек датчика..."),
+            app::ui::tabs::PrimarySettingsTab::FeedbackTone::Info);
+    }
+
+    const auto makeControlContext = [this, tab, releaseExclusiveWriteWindow]() {
+        app::features::primarysettings::PrimarySettingsReadFlowFeature::ControlContext context;
+        context.setReadInProgress = [this, tab](bool active) { SetReadInProgress(tab, active); };
+        context.releaseExclusiveWriteWindow = releaseExclusiveWriteWindow;
+        return context;
+    };
+
+    readFlow_.Start({
+        args.owner,
+        args.settingsTabIndex,
+        args.sessionIndex,
+        args.sessionCount,
+        args.targetAddress,
+        args.maxAttempts,
+        args.retryDelayMs,
+        args.currentTabIndex,
+        args.ensureExclusiveWriteWindow,
+        args.sessionAt,
+        [pollingStatusFeature]() {
+            if (pollingStatusFeature != nullptr)
+                pollingStatusFeature->PulseTx();
+        },
+        [emitVerifyData]() {
+            if (emitVerifyData)
+                emitVerifyData(false);
+        },
+        [tab, statusBarCoordinator](int) {
+            if (tab != nullptr)
+            {
+                tab->SetActionFeedback(
+                    trMain("Выберите сетевой адрес датчика."),
+                    app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
+            }
+            if (statusBarCoordinator != nullptr)
+            {
+                statusBarCoordinator->SetQuery(
+                    QString(trMain("<span style=\"color:#b26a00; font-weight:600;\">Выберите сетевой адрес датчика</span>")));
+            }
+        },
+        [tab, statusBarCoordinator](int addr) {
+            if (tab != nullptr)
+            {
+                tab->SetActionFeedback(
+                    trMain("Нет ответа на чтение настроек."),
+                    app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
+            }
+            if (statusBarCoordinator != nullptr)
+            {
+                statusBarCoordinator->SetQuery(
+                    QString(trMain("<span style=\"color:#b42318; font-weight:600;\">Запрос к датчику %1: обрыв</span>"))
+                        .arg(addr));
+            }
+        },
+        [this,
+         activate,
+         tab,
+         pollingStatusFeature,
+         refreshWriteAvailability,
+         releaseExclusiveWriteWindow](const device::DeviceSnapshot& snapshot) {
+            app::presentation::settings::PrimarySettingsCoordinator::ReadContext context;
+            context.feature = &feature_;
+            context.snapshot = snapshot;
+            context.makeReadContext = [this, tab](bool isDeprecated) {
+                return MakeReadContext(tab, isDeprecated);
+            };
+            context.onReadResult = [tab, pollingStatusFeature](
+                                       const app::features::primarysettings::PrimarySettingsFeature::ReadResult& result) {
+                if (pollingStatusFeature != nullptr)
+                    pollingStatusFeature->SetResponseOk();
+                if (tab != nullptr)
+                {
+                    tab->ApplyReadResult(result);
+                    tab->SetActionFeedback(
+                        trMain("Настройки успешно считаны."),
+                        app::ui::tabs::PrimarySettingsTab::FeedbackTone::Success);
+                }
+            };
+            context.onFinalizeRead = [this, activate, tab, refreshWriteAvailability, releaseExclusiveWriteWindow]() {
+                if (activate != nullptr)
+                    FinalizeRead(*activate, tab, refreshWriteAvailability);
+                readFlow_.Finish({
+                    [this, tab](bool active) { SetReadInProgress(tab, active); },
+                    releaseExclusiveWriteWindow
+                });
+            };
+            return coordinator_.HandleRead(context);
+        },
+        makeControlContext()
+    });
+}
+
+void PrimarySettingsOrchestrator::CancelRead(
+    app::ui::tabs::PrimarySettingsTab* tab,
+    const std::function<void()>& releaseExclusiveWriteWindow)
+{
+    readFlow_.Cancel({
+        [this, tab](bool active) { SetReadInProgress(tab, active); },
+        releaseExclusiveWriteWindow
+    });
 }
 
 app::presentation::settings::SettingsReadPresenter::Context

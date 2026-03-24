@@ -17,6 +17,17 @@ class Activate;
 }
 
 class QObject;
+class QWidget;
+
+namespace app::features
+{
+class PollingStatusFeature;
+}
+
+namespace app::presentation::controllers
+{
+class StatusBarCoordinator;
+}
 
 namespace app::orchestration
 {
@@ -27,6 +38,27 @@ public:
     {
         bool settingsTableOk = false;
         bool tempCompTableOk = true;
+    };
+
+    struct StartReadArgs
+    {
+        QObject* owner = nullptr;
+        int settingsTabIndex = 0;
+        int sessionIndex = 0;
+        int sessionCount = 0;
+        int targetAddress = 0;
+        int maxAttempts = 0;
+        int retryDelayMs = 0;
+        app::core::Activate* activate = nullptr;
+        app::ui::tabs::PrimarySettingsTab* tab = nullptr;
+        app::features::PollingStatusFeature* pollingStatusFeature = nullptr;
+        app::presentation::controllers::StatusBarCoordinator* statusBarCoordinator = nullptr;
+        std::function<int()> currentTabIndex;
+        std::function<bool(int)> ensureExclusiveWriteWindow;
+        std::function<device::IDeviceSession*(int)> sessionAt;
+        std::function<void()> releaseExclusiveWriteWindow;
+        std::function<void()> refreshWriteAvailability;
+        std::function<void(bool)> emitVerifyData;
     };
 
     app::features::primarysettings::PrimarySettingsFeature& Feature() { return feature_; }
@@ -50,6 +82,9 @@ public:
     void FinalizeRead(app::core::Activate& activate,
                       app::ui::tabs::PrimarySettingsTab* tab,
                       const std::function<void()>& refreshWriteAvailability) const;
+    void StartRead(const StartReadArgs& args);
+    void CancelRead(app::ui::tabs::PrimarySettingsTab* tab,
+                    const std::function<void()>& releaseExclusiveWriteWindow);
 
     app::presentation::settings::SettingsReadPresenter::Context MakeReadContext(
         const app::ui::tabs::PrimarySettingsTab* tab,

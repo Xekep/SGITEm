@@ -1,6 +1,10 @@
 #ifndef APP_ORCHESTRATION_POLLINGORCHESTRATOR_H
 #define APP_ORCHESTRATION_POLLINGORCHESTRATOR_H
 
+#include <functional>
+
+#include <QVector>
+
 #include "app/features/pollingsignalfeature.h"
 #include "app/features/pollingstatusfeature.h"
 #include "app/features/pollingtabsfeature.h"
@@ -15,6 +19,30 @@
 #include "app/presentation/presenters/polling/pollpresenter.h"
 #include "app/presentation/presenters/polling/pollrowstylepresenter.h"
 #include "app/presentation/presenters/polling/pollviewpresenter.h"
+
+class QTableWidget;
+class QWidget;
+
+namespace app::orchestration
+{
+class DeviceSessionManager;
+}
+
+namespace app::presentation::controllers
+{
+class OperationQueueController;
+class StatusBarCoordinator;
+}
+
+namespace app::presentation::presenters
+{
+class OperationQueuePresenter;
+}
+
+namespace app::workflow
+{
+class WorkflowController;
+}
 
 namespace app::orchestration
 {
@@ -31,6 +59,33 @@ public:
     using RedrawRowsArgs = PollingTableOrchestrator::RedrawRowsArgs;
     using RedrawAllTablesArgs = PollingTableOrchestrator::RedrawAllTablesArgs;
     using RedrawTableForTabArgs = PollingTableOrchestrator::RedrawTableForTabArgs;
+
+    struct ActiveRangeArgs
+    {
+        bool portOpen = false;
+        int tabIndex = 0;
+        int workModeTabIndex = 0;
+        int calibrationTabIndex = 0;
+        int pollBaseAddress = 0;
+        int activeDeviceCount = 0;
+        bool legacyFallbackEnabled = true;
+        bool hasTempCompAccess = false;
+        bool tempCompTableValid = true;
+        QWidget* parent = nullptr;
+        QTableWidget* workTable = nullptr;
+        QTableWidget* calibrationTable = nullptr;
+        QVector<int>* excludedRows = nullptr;
+        app::workflow::WorkflowController* workflow = nullptr;
+        DeviceSessionManager* deviceSessionManager = nullptr;
+        app::presentation::controllers::OperationQueueController* operationQueue = nullptr;
+        app::presentation::presenters::OperationQueuePresenter* operationQueuePresenter = nullptr;
+        app::presentation::controllers::StatusBarCoordinator* statusBarCoordinator = nullptr;
+        std::function<void()> refreshActionButtons;
+        std::function<void()> refreshCalibrationSelection;
+        std::function<void(QTableWidget*)> redrawPollingRows;
+        std::function<void(int)> tickRangeWriteOperation;
+        std::function<void(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol)> cachePollingRowState;
+    };
 
     PollingOrchestrator()
         : pollingResponseOrchestrator_(pollViewPresenter_,
@@ -79,6 +134,7 @@ public:
     {
         pollingTableOrchestrator_.RedrawTableForTab(args);
     }
+    void TickActiveRange(const ActiveRangeArgs& args);
 
 private:
     app::presentation::polling::PollCadenceController pollCadenceController_;

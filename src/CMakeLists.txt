@@ -167,6 +167,7 @@ set(SGITEM_APP_SOURCES
     app/orchestration/operationorchestrator.cpp
     app/orchestration/primarysettingsorchestrator.cpp
     app/orchestration/singleinstanceservice.cpp
+    app/orchestration/pollingorchestrator.cpp
     app/orchestration/pollingresponseorchestrator.cpp
     app/orchestration/pollingtableorchestrator.cpp
     app/ui/windows/primarysettingstab.cpp

@@ -1677,12 +1677,9 @@ void MainWindow::showTempCompChartForRow(int row)
 
 void MainWindow::cancelPrimaryReadRequest()
 {
-    primarySettingsOrchestrator_.ReadFlow().Cancel({
-        [this](bool active) {
-            primarySettingsOrchestrator_.SetReadInProgress(primarySettingsTab_.get(), active);
-        },
-        [this]() { releaseExclusiveWriteWindow(); }
-    });
+    primarySettingsOrchestrator_.CancelRead(
+        primarySettingsTab_.get(),
+        [this]() { releaseExclusiveWriteWindow(); });
 }
 
 void MainWindow::startPrimarySettingsRead()
@@ -1691,93 +1688,32 @@ void MainWindow::startPrimarySettingsRead()
     if (index < 0 || index >= deviceSessionManager_.SessionCount())
         return;
 
-    const int targetAddr = settingsAddressCurrent_;
-    if (primarySettingsTab_ != nullptr)
-    {
-        primarySettingsTab_->SetActionFeedback(
-            targetAddr == 0
-                ? trMain("Чтение широковещательных настроек...")
-                : trMain("Чтение настроек датчика..."),
-            app::ui::tabs::PrimarySettingsTab::FeedbackTone::Info);
-    }
-    primarySettingsOrchestrator_.ReadFlow().Start({
+    primarySettingsOrchestrator_.StartRead({
         this,
         Tabs::settingsTab,
         index,
         deviceSessionManager_.SessionCount(),
-        targetAddr,
+        settingsAddressCurrent_,
         25,
         80,
-        [this]() { return ui_->tabWidget->currentIndex(); },
-        [this](int targetIndex) { return ensureExclusiveWriteWindow(targetIndex); },
+        &activate_,
+        primarySettingsTab_.get(),
+        &pollingOrchestrator_.Status(),
+        &statusBarCoordinator_,
+        [this]() {
+            return ui_->tabWidget->currentIndex();
+        },
+        [this](int targetIndex) {
+            return ensureExclusiveWriteWindow(targetIndex);
+        },
         [this](int sessionIndex) -> device::IDeviceSession* {
             if (sessionIndex < 0 || sessionIndex >= deviceSessionManager_.SessionCount())
                 return nullptr;
             return &deviceSessionManager_.SessionAt(sessionIndex);
         },
-        [this]() { pollingOrchestrator_.Status().PulseTx(); },
-        [this]() {
-            emit verifyData(0, false);
-        },
-        [this](int) {
-            if (primarySettingsTab_ != nullptr)
-            {
-                primarySettingsTab_->SetActionFeedback(
-                    trMain("Выберите сетевой адрес датчика."),
-                    app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
-            }
-            statusBarCoordinator_.SetQuery(
-                QString(trMain("<span style=\"color:#b26a00; font-weight:600;\">Выберите сетевой адрес датчика</span>")));
-        },
-        [this](int addr) {
-            if (primarySettingsTab_ != nullptr)
-            {
-                primarySettingsTab_->SetActionFeedback(
-                    trMain("Нет ответа на чтение настроек."),
-                    app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
-            }
-            statusBarCoordinator_.SetQuery(
-                QString(trMain("<span style=\"color:#b42318; font-weight:600;\">Запрос к датчику %1: обрыв</span>"))
-                    .arg(addr));
-        },
-        [this](const device::DeviceSnapshot& snapshot) {
-            app::presentation::settings::PrimarySettingsCoordinator::ReadContext context;
-            context.feature = &primarySettingsOrchestrator_.Feature();
-            context.snapshot = snapshot;
-            context.makeReadContext = [this](bool isDeprecated) {
-                return primarySettingsOrchestrator_.MakeReadContext(primarySettingsTab_.get(), isDeprecated);
-            };
-            context.onReadResult = [this](const app::features::primarysettings::PrimarySettingsFeature::ReadResult& result) {
-                pollingOrchestrator_.Status().SetResponseOk();
-                if (primarySettingsTab_ != nullptr)
-                    primarySettingsTab_->ApplyReadResult(result);
-                if (primarySettingsTab_ != nullptr)
-                {
-                    primarySettingsTab_->SetActionFeedback(
-                        trMain("Настройки успешно считаны."),
-                        app::ui::tabs::PrimarySettingsTab::FeedbackTone::Success);
-                }
-            };
-            context.onFinalizeRead = [this]() {
-                primarySettingsOrchestrator_.FinalizeRead(
-                    activate_,
-                    primarySettingsTab_.get(),
-                    [this]() { refreshSettingsWriteAvailability(); });
-                primarySettingsOrchestrator_.ReadFlow().Finish({
-                    [this](bool active) {
-                        primarySettingsOrchestrator_.SetReadInProgress(primarySettingsTab_.get(), active);
-                    },
-                    [this]() { releaseExclusiveWriteWindow(); }
-                });
-            };
-            return primarySettingsOrchestrator_.Coordinator().HandleRead(context);
-        },
-        {
-            [this](bool active) {
-                primarySettingsOrchestrator_.SetReadInProgress(primarySettingsTab_.get(), active);
-            },
-            [this]() { releaseExclusiveWriteWindow(); }
-        }
+        [this]() { releaseExclusiveWriteWindow(); },
+        [this]() { refreshSettingsWriteAvailability(); },
+        [this](bool success) { emitVerifyDataForCurrentOperation(success); }
     });
 }
 
@@ -2118,164 +2054,33 @@ void MainWindow::timerOverflow()
             pollingOrchestrator_.Engine().TickRange(rangeContext);
         },
         [this, portOpen, tabIndex]() {
-            const int activeDeviceCount = activePollDeviceCount();
-            const int activeMaxIndex = activeDeviceCount - 1;
-            workflow_.normalizePollIndex(activeMaxIndex);
-            const int addr = pollBaseAddressCurrent_;
-            auto* table = tabIndex == Tabs::workModeTab ? ui_->workModeTableWidget : ui_->calibrationTableWidget;
-
-            app::presentation::polling::PollEngineController::RangeContext rangeContext{
+            pollingOrchestrator_.TickActiveRange({
                 portOpen,
-                true,
-                workflow_,
-                operationQueue_,
-                operationQueuePresenter_,
-                pollingOrchestrator_.Cadence(),
-                [this, tabIndex, addr, table, activeDeviceCount, activeMaxIndex]() {
-                    pollingOrchestrator_.Signals().ResetForNonPolledAddrs(addr, activeDeviceCount, excludedRows_);
-                    app::presentation::polling::PollPresenter::Context context{
-                        workflow_,
-                        pollingOrchestrator_.Cadence(),
-                        excludedRows_,
-                        activeDeviceCount,
-                        activeMaxIndex,
-                        addr,
-                        appSettings_ != nullptr ? appSettings_->LegacyProtocolEnabled : true,
-                        [this](int index) { return deviceSessionManager_.StateAt(index); },
-                        [this, addr](int index) {
-                            const int absoluteAddr = addr + index;
-                            if (absoluteAddr < 0 || absoluteAddr > 255)
-                                return;
-                            deviceSessionManager_.ConnectAt(index, absoluteAddr);
-                        },
-                        [this](int index) { deviceSessionManager_.RequestDataAt(index); },
-                        [this](int index) { return deviceSessionManager_.ResultAt(index); },
-                        [this](int index) { return deviceSessionManager_.CapabilitiesAt(index); },
-                        [this](int index) { return deviceSessionManager_.IsDeprecatedProtocolAt(index); },
-                        [this]() { refreshActionButtonsState(); },
-                        [this]() {
-                            pollingOrchestrator_.Status().SetPollingIdle(
-                                statusBarCoordinator_,
-                                trMain("Опрос: ожидание"));
-                            pollingOrchestrator_.Status().SetResponseNA();
-                        },
-                        [this](int index) {
-                            return pollingOrchestrator_.Visuals().CurrentState(
-                                       index,
-                                       excludedRows_,
-                                       [this](int row) {
-                                           return row >= 0 &&
-                                                  row < deviceSessionManager_.SessionCount() &&
-                                                  deviceSessionManager_.StateAt(row).Connected;
-                                       },
-                                       [this](int row) {
-                                           return row >= 0 &&
-                                                  row < deviceSessionManager_.SessionCount() &&
-                                                  deviceSessionManager_.IsDeprecatedProtocolAt(row);
-                                       })
-                                .stale;
-                        },
-                        [this, addr, activeDeviceCount](int index) {
-                            return pollingOrchestrator_.Signals().ShouldDeferInRange(
-                                addr + index,
-                                addr,
-                                activeDeviceCount,
-                                excludedRows_);
-                        },
-                        [this, addr](int index) { pollingOrchestrator_.Signals().ConsumeDeferred(addr + index); },
-                        [this, table, addr](int index) {
-                            pollingOrchestrator_.Signals().OnScheduled(addr + index);
-                            redrawPollingRows(table);
-                        },
-                        [this](int absoluteAddr) {
-                            pollingOrchestrator_.Status().SetPollingExchangePending(
-                                statusBarCoordinator_,
-                                absoluteAddr,
-                                "connect");
-                        },
-                        [this](int absoluteAddr) {
-                            pollingOrchestrator_.Signals().RecordRequestIssued(absoluteAddr);
-                            pollingOrchestrator_.Status().SetPollingExchangePending(
-                                statusBarCoordinator_,
-                                absoluteAddr,
-                                "request");
-                        },
-                        [this, tabIndex, addr, table](int index,
-                                                      const protocol::model::SgitemData& data,
-                                                      const device::DeviceCapabilities& caps,
-                                                      bool deprecated) {
-                            const QString protocolName =
-                                (index >= 0 && index < deviceSessionManager_.SessionCount())
-                                    ? deviceSessionManager_.ProtocolNameAt(index)
-                                    : QStringLiteral("UNKNOWN");
-                            pollingOrchestrator_.HandleSuccess({
-                                tabIndex,
-                                Tabs::workModeTab,
-                                Tabs::calibrationTab,
-                                addr,
-                                index,
-                                activePollDeviceCount(),
-                                activate_.HasAccess(app::core::access_keys::kTempComp),
-                                isTempCompTableValid_,
-                                deprecated,
-                                deviceSessionManager_.IsPortOpen(),
-                                this,
-                                table,
-                                ui_->workModeTableWidget,
-                                ui_->calibrationTableWidget,
-                                protocolName,
-                                data,
-                                caps,
-                                &excludedRows_,
-                                &statusBarCoordinator_,
-                                [this](int targetAbsoluteAddr, int row, bool noReply, bool deprecatedProtocol) {
-                                    cachePollingRowState(targetAbsoluteAddr, row, noReply, deprecatedProtocol);
-                                }
-                            });
-                        },
-                        [this, addr, table](int index) {
-                            pollingOrchestrator_.HandleNoReply({
-                                addr,
-                                index,
-                                activePollDeviceCount(),
-                                table,
-                                ui_->workModeTableWidget,
-                                ui_->calibrationTableWidget,
-                                &excludedRows_,
-                                &statusBarCoordinator_,
-                                [this](int targetAbsoluteAddr, int row, bool noReply, bool deprecatedProtocol) {
-                                    cachePollingRowState(targetAbsoluteAddr, row, noReply, deprecatedProtocol);
-                                }
-                            });
-                        },
-                        [this, addr, table](int index) {
-                            pollingOrchestrator_.HandleNoReply({
-                                addr,
-                                index,
-                                activePollDeviceCount(),
-                                table,
-                                ui_->workModeTableWidget,
-                                ui_->calibrationTableWidget,
-                                &excludedRows_,
-                                &statusBarCoordinator_,
-                                [this](int targetAbsoluteAddr, int row, bool noReply, bool deprecatedProtocol) {
-                                    cachePollingRowState(targetAbsoluteAddr, row, noReply, deprecatedProtocol);
-                                }
-                            });
-                        },
-                        [this, tabIndex](int) {
-                            pollingOrchestrator_.HandleAfterResponse({
-                                tabIndex == Tabs::calibrationTab,
-                                [this]() { refreshCalibrationSelection(); }
-                            });
-                        }
-                    };
-                    pollingOrchestrator_.Presenter().Tick(context);
-                },
-                [this, addr]() { tickRangeWriteOperation(addr); },
-                [this]() { refreshActionButtonsState(); }
-            };
-            pollingOrchestrator_.Engine().TickRange(rangeContext);
+                tabIndex,
+                Tabs::workModeTab,
+                Tabs::calibrationTab,
+                pollBaseAddressCurrent_,
+                activePollDeviceCount(),
+                appSettings_ != nullptr ? appSettings_->LegacyProtocolEnabled : true,
+                activate_.HasAccess(app::core::access_keys::kTempComp),
+                isTempCompTableValid_,
+                this,
+                ui_->workModeTableWidget,
+                ui_->calibrationTableWidget,
+                &excludedRows_,
+                &workflow_,
+                &deviceSessionManager_,
+                &operationQueue_,
+                &operationQueuePresenter_,
+                &statusBarCoordinator_,
+                [this]() { refreshActionButtonsState(); },
+                [this]() { refreshCalibrationSelection(); },
+                [this](QTableWidget* table) { redrawPollingRows(table); },
+                [this](int addr) { tickRangeWriteOperation(addr); },
+                [this](int absoluteAddr, int row, bool noReply, bool deprecatedProtocol) {
+                    cachePollingRowState(absoluteAddr, row, noReply, deprecatedProtocol);
+                }
+            });
         },
         [this]() { refreshActionButtonsState(); },
         [this]() {
