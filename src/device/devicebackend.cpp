@@ -23,8 +23,7 @@ constexpr int kWriteBarrierFinalDrainMaxReads = 8;
 constexpr int kBroadcastResetRepeats = 3;
 constexpr int kBroadcastResetGapMs = 40;
 constexpr int kBroadcastWriteFlushMs = 120;
-constexpr int kWorkerShutdownWaitMs = 1000;
-constexpr int kWorkerTerminateWaitMs = 500;
+constexpr int kWorkerShutdownWaitMs = 2000;
 constexpr int kSnapshotRefreshRetryMs = 10;
 
 using ProtocolSession = protocol::SgitemProtocol;
@@ -715,10 +714,10 @@ void DeviceBackend::Shutdown()
     workerThread.quit();
     if (!workerThread.wait(kWorkerShutdownWaitMs))
     {
-        qWarning() << "DeviceBackend worker did not stop in time; terminating thread";
+        qWarning() << "DeviceBackend worker did not stop in time; waiting for orderly shutdown";
         workerThread.requestInterruption();
-        workerThread.terminate();
-        workerThread.wait(kWorkerTerminateWaitMs);
+        workerThread.quit();
+        workerThread.wait();
     }
 }
 

@@ -1247,10 +1247,10 @@ void MainWindow::startCalibration()
 
 void MainWindow::startWriteOperation()
 {
-    const int operationId = operationOrchestrator_.AllocateOperationId();
-    operationOrchestrator_.ShowLoading(operationId, this);
-    if(ui_->tabWidget->currentIndex() == Tabs::settingsTab)
+    if (ui_->tabWidget->currentIndex() == Tabs::settingsTab)
     {
+        const int operationId = operationOrchestrator_.AllocateOperationId();
+        operationOrchestrator_.ShowLoading(operationId, this);
         if (primarySettingsTab_ != nullptr)
         {
             primarySettingsTab_->SetActionFeedback(
@@ -1261,13 +1261,48 @@ void MainWindow::startWriteOperation()
     }
     else
     {
+        int targetRow = -1;
+        if (ui_->calibrationTableWidget != nullptr && ui_->calibrationTableWidget->selectionModel() != nullptr)
+        {
+            const auto selectedRows = ui_->calibrationTableWidget->selectionModel()->selectedRows();
+            if (selectedRows.size() > 1)
+            {
+                if (calibrationTab_ != nullptr)
+                {
+                    calibrationTab_->SetActionFeedback(
+                        trMain("Для записи выберите один датчик."),
+                        app::ui::tabs::CalibrationTab::FeedbackTone::Error);
+                }
+                return;
+            }
+            if (selectedRows.size() == 1)
+                targetRow = selectedRows.front().row();
+        }
+
+        if (targetRow < 0 && ui_->calibrationTableWidget != nullptr)
+            targetRow = ui_->calibrationTableWidget->currentRow();
+
+        if (targetRow < 0 || targetRow >= activePollDeviceCount() || excludedRows_.contains(targetRow) ||
+            !canCalibratePollingRow(targetRow))
+        {
+            if (calibrationTab_ != nullptr)
+            {
+                calibrationTab_->SetActionFeedback(
+                    trMain("Выберите доступный датчик для записи."),
+                    app::ui::tabs::CalibrationTab::FeedbackTone::Error);
+            }
+            return;
+        }
+
+        const int operationId = operationOrchestrator_.AllocateOperationId();
+        operationOrchestrator_.ShowLoading(operationId, this);
         if (calibrationTab_ != nullptr)
         {
             calibrationTab_->SetActionFeedback(
                 trMain("Подготовка записи..."),
                 app::ui::tabs::CalibrationTab::FeedbackTone::Info);
         }
-        handleCalibrationTabWrite(operationId);
+        handleCalibrationTabWrite(operationId, targetRow);
     }
 }
 
@@ -1294,12 +1329,12 @@ void MainWindow::handleSettingsTabWrite(int uiOperationId)
     });
 }
 
-void MainWindow::handleCalibrationTabWrite(int uiOperationId)
+void MainWindow::handleCalibrationTabWrite(int uiOperationId, int row)
 {
     operationOrchestrator_.Enqueue(
         operationQueue_,
         app::workflow::Mode::WriteCalib,
-        sender()->property("row").toUInt(),
+        static_cast<uint32_t>(row),
         uiOperationId);
 }
 

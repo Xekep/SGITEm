@@ -6,6 +6,17 @@
 
 namespace app::keygen
 {
+namespace
+{
+bool isLocalHost(const QString& host)
+{
+    const QString normalized = host.trimmed().toLower();
+    return normalized == QStringLiteral("localhost") ||
+           normalized == QStringLiteral("127.0.0.1") ||
+           normalized == QStringLiteral("::1");
+}
+}
+
 const QString Requester::KeyNetworkReplyError = QStringLiteral("QNetworkReplyError");
 const QString Requester::KeyContentNotFound = QStringLiteral("ContentNotFoundError");
 
@@ -33,6 +44,17 @@ void Requester::sendRequest(const QString& apiPath,
                             Type type,
                             const QVariantMap& data)
 {
+    if (!settings.useHttps && !isLocalHost(settings.host))
+    {
+        if (onError != nullptr)
+        {
+            QJsonObject obj;
+            obj["reason"] = QStringLiteral("Для удаленного API требуется HTTPS");
+            onError(obj);
+        }
+        return;
+    }
+
     QNetworkRequest request = createRequest(apiPath);
     QNetworkReply* reply = nullptr;
 

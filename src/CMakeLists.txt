@@ -1,6 +1,7 @@
 ﻿cmake_minimum_required(VERSION 3.21)
 
 project(calibrate-sgitem LANGUAGES C CXX)
+include(CTest)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -447,6 +448,30 @@ target_link_libraries(com_bus_smoketest PRIVATE
 )
 
 add_subdirectory(keygen)
+
+if(BUILD_TESTING)
+    add_executable(keygenconfig_smoketest
+        tests/keygenconfig_smoketest.cpp
+        keygen/keygenconfig.cpp
+    )
+
+    set_target_properties(keygenconfig_smoketest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+        LIBRARY_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+        ARCHIVE_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+    )
+
+    target_include_directories(keygenconfig_smoketest PRIVATE
+        ${CMAKE_SOURCE_DIR}
+    )
+
+    target_link_libraries(keygenconfig_smoketest PRIVATE
+        Qt6::Core
+        Qt6::Network
+    )
+
+    add_test(NAME keygenconfig_smoketest COMMAND keygenconfig_smoketest)
+endif()
 
 
 

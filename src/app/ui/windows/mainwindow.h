@@ -124,7 +124,7 @@ private:
     void toggleHideExcludedRowsInTables();
     void resetTableVHeader(QTableWidget* table, bool clear = false);
     void handleSettingsTabWrite(int uiOperationId);
-    void handleCalibrationTabWrite(int uiOperationId);
+    void handleCalibrationTabWrite(int uiOperationId, int row);
     QString primarySettingsValueAt(int row) const;
     void refreshSettingsWriteAvailability();
     void refreshCalibrationSelection();
