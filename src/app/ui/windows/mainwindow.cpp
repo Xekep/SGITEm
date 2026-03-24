@@ -913,33 +913,35 @@ void MainWindow::openTrendWindowForPollingRow(int row, int column)
 
 void MainWindow::showResetDeviceMenu(uint addr)
 {
-    operationQueue_.Clear();
-    workflow_.currentMode = app::workflow::Mode::SendRequestData;
-    workflow_.resetWaitConnectState();
-    pollingOrchestrator_.Cadence().Reset();
-    const int row = static_cast<int>(addr) - pollBaseAddressCurrent_;
-    pollingOrchestrator_.Visuals().ClearPreservedRow(row);
-    pollingOrchestrator_.Visuals().MarkRowStale(
-        row,
-        excludedRows_,
-        [this](int targetRow) {
-            return pollingOrchestrator_.Visuals().HasVisibleData(
-                targetRow,
-                ui_->workModeTableWidget,
-                ui_->calibrationTableWidget);
-        });
-    redrawAllPollingTables();
-    if (row >= 0)
-    {
-        pollingOrchestrator_.Signals().UpdateCellsForRow(row, static_cast<int>(addr), activePollDeviceCount(), excludedRows_);
-    }
-    operationOrchestrator_.EnqueueProgress(
-        operationQueue_,
-        app::workflow::Mode::ResetDevice,
+    operationOrchestrator_.QueueResetDevice({
         addr,
-        trMain("Сброс датчиков"),
-        1,
-        this);
+        &workflow_,
+        &operationQueue_,
+        &pollingOrchestrator_.Cadence(),
+        [this, addr]() {
+            const int row = static_cast<int>(addr) - pollBaseAddressCurrent_;
+            pollingOrchestrator_.Visuals().ClearPreservedRow(row);
+            pollingOrchestrator_.Visuals().MarkRowStale(
+                row,
+                excludedRows_,
+                [this](int targetRow) {
+                    return pollingOrchestrator_.Visuals().HasVisibleData(
+                        targetRow,
+                        ui_->workModeTableWidget,
+                        ui_->calibrationTableWidget);
+                });
+            redrawAllPollingTables();
+            if (row >= 0)
+            {
+                pollingOrchestrator_.Signals().UpdateCellsForRow(
+                    row,
+                    static_cast<int>(addr),
+                    activePollDeviceCount(),
+                    excludedRows_);
+            }
+        },
+        this
+    });
 }
 
 void MainWindow::showResetCalibrationMenu(uint absoluteAddr)

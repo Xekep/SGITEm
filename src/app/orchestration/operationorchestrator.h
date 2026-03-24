@@ -99,6 +99,16 @@ public:
         std::function<void()> prepareUiForReset;
     };
 
+    struct QueueResetDeviceArgs
+    {
+        uint32_t deviceAddr = 0;
+        app::workflow::WorkflowController* workflow = nullptr;
+        app::presentation::controllers::OperationQueueController* operationQueue = nullptr;
+        app::presentation::polling::PollCadenceController* pollCadenceController = nullptr;
+        std::function<void()> prepareUiForReset;
+        QWidget* parent = nullptr;
+    };
+
     int AllocateOperationId();
 
     void Enqueue(app::presentation::controllers::OperationQueueController& queue,
@@ -125,6 +135,7 @@ public:
 
     void TickRangeWrite(const RangeWriteArgs& args,
                         app::orchestration::CalibrationOrchestrator& calibrationOrchestrator);
+    void QueueResetDevice(const QueueResetDeviceArgs& args);
     void TickResetDevice(const ResetDeviceArgs& args);
     void BeginBroadcastResetAll(const BroadcastResetArgs& args);
 

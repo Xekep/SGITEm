@@ -139,6 +139,28 @@ void OperationOrchestrator::TickRangeWrite(const RangeWriteArgs& args,
         resetPresenter_);
 }
 
+void OperationOrchestrator::QueueResetDevice(const QueueResetDeviceArgs& args)
+{
+    if (args.workflow == nullptr || args.operationQueue == nullptr || args.pollCadenceController == nullptr)
+        return;
+
+    args.operationQueue->Clear();
+    args.workflow->currentMode = app::workflow::Mode::SendRequestData;
+    args.workflow->resetWaitConnectState();
+    args.pollCadenceController->Reset();
+
+    if (args.prepareUiForReset)
+        args.prepareUiForReset();
+
+    EnqueueProgress(
+        *args.operationQueue,
+        app::workflow::Mode::ResetDevice,
+        args.deviceAddr,
+        QCoreApplication::translate("OperationOrchestrator", "Сброс датчиков"),
+        1,
+        args.parent);
+}
+
 void OperationOrchestrator::TickResetDevice(const ResetDeviceArgs& args)
 {
     if (args.workflow == nullptr || args.deviceSessionManager == nullptr)
