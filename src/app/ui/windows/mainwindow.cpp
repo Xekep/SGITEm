@@ -1501,40 +1501,25 @@ void MainWindow::startWriteOperation()
 
 void MainWindow::handleSettingsTabWrite(int uiOperationId)
 {
-    app::presentation::settings::PrimarySettingsCoordinator::WriteContext context;
-    context.feature = &primarySettingsOrchestrator_.Feature();
-    context.verifySettings = [this]() {
-        const auto state =
-            primarySettingsOrchestrator_.ValidateSettingsTab(activate_, primarySettingsTab_.get());
-        isTempCompTableValid_ = state.tempCompTableOk;
-        isPrimarySettingsTableValid_ = state.settingsTableOk;
-        return isPrimarySettingsTableValid_;
-    };
-    context.textAtRow = [this](int row) { return primarySettingsValueAt(row); };
-    context.makeWriteContext = [this](const std::function<QString(int)>& textAtRow) {
-        return primarySettingsOrchestrator_.MakeWriteContext(
-            activate_,
-            primarySettingsTab_.get(),
-            isTempCompTableValid_,
-            ui_->resetCheckBox->isChecked(),
-            ui_->lifeCounterSpinBox->value(),
-            textAtRow);
-    };
-    context.onWriteResult = [this](const app::features::primarysettings::PrimarySettingsFeature::WriteResult& result) {
-        pendingPrimarySettings_ = result.primarySettings;
-        pendingTempCompSettings_ = result.tempComp;
-        shouldWriteTempCompAfterPrimary_ = result.writeTempCompAfterPrimary;
-    };
-    context.onVerifyData = [this](bool success) { emitVerifyDataForCurrentOperation(success); };
-    context.enqueueWriteSettings = [this, uiOperationId]() {
-        operationOrchestrator_.Enqueue(operationQueue_, app::workflow::Mode::WriteSettings, std::nullopt, uiOperationId);
-    };
-    if (!primarySettingsOrchestrator_.Coordinator().HandleWrite(context) && primarySettingsTab_ != nullptr)
-    {
-        primarySettingsTab_->SetActionFeedback(
-            trMain("Проверьте заполнение полей перед записью."),
-            app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
-    }
+    primarySettingsOrchestrator_.StartWrite({
+        &activate_,
+        primarySettingsTab_.get(),
+        ui_->resetCheckBox->isChecked(),
+        ui_->lifeCounterSpinBox->value(),
+        &isPrimarySettingsTableValid_,
+        &isTempCompTableValid_,
+        &pendingPrimarySettings_,
+        &pendingTempCompSettings_,
+        &shouldWriteTempCompAfterPrimary_,
+        [this](bool success) { emitVerifyDataForCurrentOperation(success); },
+        [this, uiOperationId]() {
+            operationOrchestrator_.Enqueue(
+                operationQueue_,
+                app::workflow::Mode::WriteSettings,
+                std::nullopt,
+                uiOperationId);
+        }
+    });
 }
 
 void MainWindow::handleCalibrationTabWrite(int uiOperationId)
@@ -1544,11 +1529,6 @@ void MainWindow::handleCalibrationTabWrite(int uiOperationId)
         app::workflow::Mode::WriteCalib,
         sender()->property("row").toUInt(),
         uiOperationId);
-}
-
-QString MainWindow::primarySettingsValueAt(int row) const
-{
-    return primarySettingsTab_ == nullptr ? QString() : primarySettingsTab_->ValueAt(row);
 }
 
 void MainWindow::emitVerifyDataForCurrentOperation(bool success)
@@ -1930,24 +1910,18 @@ void MainWindow::timerOverflow()
                     if (targetSessionIndex < 0 || targetSessionIndex >= deviceSessionManager_.SessionCount())
                         return;
 
-                    app::presentation::settings::SettingsPresenter::Context context{
-                        deviceSessionManager_.SessionAt(targetSessionIndex),
-                        workflow_,
-                        pendingPrimarySettings_,
-                        pendingTempCompSettings_,
-                        shouldWriteTempCompAfterPrimary_,
+                    primarySettingsOrchestrator_.TickPresenter({
+                        &deviceSessionManager_.SessionAt(targetSessionIndex),
+                        &workflow_,
+                        &pendingPrimarySettings_,
+                        &pendingTempCompSettings_,
+                        &shouldWriteTempCompAfterPrimary_,
                         targetSessionIndex,
                         targetAddr,
                         [this](bool success) { emitVerifyDataForCurrentOperation(success); },
-                        [this]() { pollingOrchestrator_.Status().SetResponseOk(); },
-                        [this]() { pollingOrchestrator_.Status().SetResponseNoReply(); },
-                        [this]() { pollingOrchestrator_.Status().SetResponseNA(); },
-                        [this]() { pollingOrchestrator_.Status().PulseTx(); },
-                        {},
-                        [](int) {},
-                        [this](const QString& text) { statusBarCoordinator_.SetQuery(text); }
-                    };
-                    primarySettingsOrchestrator_.Presenter().Tick(context);
+                        &pollingOrchestrator_.Status(),
+                        &statusBarCoordinator_
+                    });
                 },
                 [this]() { refreshActionButtonsState(); }
             };

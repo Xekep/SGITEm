@@ -14,6 +14,7 @@
 #include "app/presentation/controllers/statusbarcoordinator.h"
 #include "app/ui/theme.h"
 #include "app/ui/windows/primarysettingstab.h"
+#include "workflow/workflowcontroller.h"
 
 namespace app::orchestration
 {
@@ -384,6 +385,97 @@ void PrimarySettingsOrchestrator::CancelRead(
         [this, tab](bool active) { SetReadInProgress(tab, active); },
         releaseExclusiveWriteWindow
     });
+}
+
+bool PrimarySettingsOrchestrator::StartWrite(const StartWriteArgs& args)
+{
+    if (args.activate == nullptr || args.tab == nullptr)
+        return false;
+
+    app::presentation::settings::PrimarySettingsCoordinator::WriteContext context;
+    context.feature = &feature_;
+    context.verifySettings = [this, &args]() {
+        const auto state = ValidateSettingsTab(*args.activate, args.tab);
+        if (args.tempCompTableValid != nullptr)
+            *args.tempCompTableValid = state.tempCompTableOk;
+        if (args.settingsTableValid != nullptr)
+            *args.settingsTableValid = state.settingsTableOk;
+        return args.settingsTableValid != nullptr && *args.settingsTableValid;
+    };
+    context.textAtRow = [tab = args.tab](int row) { return tab->ValueAt(row); };
+    context.makeWriteContext = [this, &args](const std::function<QString(int)>& textAtRow) {
+        return MakeWriteContext(
+            *args.activate,
+            args.tab,
+            args.tempCompTableValid != nullptr ? *args.tempCompTableValid : true,
+            args.resetRequested,
+            args.lifeCounterValue,
+            textAtRow);
+    };
+    context.onWriteResult = [&args](const app::features::primarysettings::PrimarySettingsFeature::WriteResult& result) {
+        if (args.pendingPrimarySettings != nullptr)
+            *args.pendingPrimarySettings = result.primarySettings;
+        if (args.pendingTempCompSettings != nullptr)
+            *args.pendingTempCompSettings = result.tempComp;
+        if (args.shouldWriteTempCompAfterPrimary != nullptr)
+            *args.shouldWriteTempCompAfterPrimary = result.writeTempCompAfterPrimary;
+    };
+    context.onVerifyData = args.emitVerifyData;
+    context.enqueueWriteSettings = args.enqueueWriteSettings;
+
+    if (coordinator_.HandleWrite(context))
+        return true;
+
+    args.tab->SetActionFeedback(
+        trMain("Проверьте заполнение полей перед записью."),
+        app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
+    return false;
+}
+
+void PrimarySettingsOrchestrator::TickPresenter(const TickPresenterArgs& args)
+{
+    if (args.session == nullptr ||
+        args.workflow == nullptr ||
+        args.pendingPrimarySettings == nullptr ||
+        args.pendingTempCompSettings == nullptr ||
+        args.shouldWriteTempCompAfterPrimary == nullptr)
+    {
+        return;
+    }
+
+    app::presentation::settings::SettingsPresenter::Context context{
+        *args.session,
+        *args.workflow,
+        *args.pendingPrimarySettings,
+        *args.pendingTempCompSettings,
+        *args.shouldWriteTempCompAfterPrimary,
+        args.targetSessionIndex,
+        args.targetAddress,
+        args.emitVerifyData,
+        [pollingStatusFeature = args.pollingStatusFeature]() {
+            if (pollingStatusFeature != nullptr)
+                pollingStatusFeature->SetResponseOk();
+        },
+        [pollingStatusFeature = args.pollingStatusFeature]() {
+            if (pollingStatusFeature != nullptr)
+                pollingStatusFeature->SetResponseNoReply();
+        },
+        [pollingStatusFeature = args.pollingStatusFeature]() {
+            if (pollingStatusFeature != nullptr)
+                pollingStatusFeature->SetResponseNA();
+        },
+        [pollingStatusFeature = args.pollingStatusFeature]() {
+            if (pollingStatusFeature != nullptr)
+                pollingStatusFeature->PulseTx();
+        },
+        {},
+        [](int) {},
+        [statusBarCoordinator = args.statusBarCoordinator](const QString& text) {
+            if (statusBarCoordinator != nullptr)
+                statusBarCoordinator->SetQuery(text);
+        }
+    };
+    settingsPresenter_.Tick(context);
 }
 
 app::presentation::settings::SettingsReadPresenter::Context

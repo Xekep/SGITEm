@@ -10,6 +10,7 @@
 #include "app/presentation/controllers/primarysettingscoordinator.h"
 #include "app/presentation/presenters/settings/settingspresenter.h"
 #include "app/ui/windows/primarysettingstab.h"
+#include "domain/sgitem.h"
 
 namespace app::core
 {
@@ -27,6 +28,11 @@ class PollingStatusFeature;
 namespace app::presentation::controllers
 {
 class StatusBarCoordinator;
+}
+
+namespace app::workflow
+{
+class WorkflowController;
 }
 
 namespace app::orchestration
@@ -61,6 +67,35 @@ public:
         std::function<void(bool)> emitVerifyData;
     };
 
+    struct StartWriteArgs
+    {
+        app::core::Activate* activate = nullptr;
+        app::ui::tabs::PrimarySettingsTab* tab = nullptr;
+        bool resetRequested = false;
+        int lifeCounterValue = 0;
+        bool* settingsTableValid = nullptr;
+        bool* tempCompTableValid = nullptr;
+        domain::PrimarySettings* pendingPrimarySettings = nullptr;
+        domain::TempComp* pendingTempCompSettings = nullptr;
+        bool* shouldWriteTempCompAfterPrimary = nullptr;
+        std::function<void(bool)> emitVerifyData;
+        std::function<void()> enqueueWriteSettings;
+    };
+
+    struct TickPresenterArgs
+    {
+        device::IDeviceSession* session = nullptr;
+        app::workflow::WorkflowController* workflow = nullptr;
+        domain::PrimarySettings* pendingPrimarySettings = nullptr;
+        domain::TempComp* pendingTempCompSettings = nullptr;
+        bool* shouldWriteTempCompAfterPrimary = nullptr;
+        int targetSessionIndex = -1;
+        int targetAddress = 0;
+        std::function<void(bool)> emitVerifyData;
+        app::features::PollingStatusFeature* pollingStatusFeature = nullptr;
+        app::presentation::controllers::StatusBarCoordinator* statusBarCoordinator = nullptr;
+    };
+
     app::features::primarysettings::PrimarySettingsFeature& Feature() { return feature_; }
     app::features::primarysettings::PrimarySettingsReadFlowFeature& ReadFlow() { return readFlow_; }
     app::presentation::settings::PrimarySettingsCoordinator& Coordinator() { return coordinator_; }
@@ -85,6 +120,8 @@ public:
     void StartRead(const StartReadArgs& args);
     void CancelRead(app::ui::tabs::PrimarySettingsTab* tab,
                     const std::function<void()>& releaseExclusiveWriteWindow);
+    bool StartWrite(const StartWriteArgs& args);
+    void TickPresenter(const TickPresenterArgs& args);
 
     app::presentation::settings::SettingsReadPresenter::Context MakeReadContext(
         const app::ui::tabs::PrimarySettingsTab* tab,
