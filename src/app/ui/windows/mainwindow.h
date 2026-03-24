@@ -113,7 +113,6 @@ private:
     template<typename T>
     std::unique_ptr<std::vector<TableItem<T>>> getTableItems(QTableWidget* table, int row = 0);
     void initializeHotkeys();
-    bool validatePrimarySettingsTab();
     void initializeWindowUi();
     void initializeAddressControlPanel();
     void updateAddressControlPanel();
@@ -169,7 +168,6 @@ signals:
 
 private slots:
     void openAboutWindow();
-    void validateTempCompTab();
     void startCalibration();
     void openSettingsWindow();
     void togglePortConnection();

@@ -1620,20 +1620,10 @@ void MainWindow::refreshSettingsTabState()
 
 void MainWindow::refreshSettingsWriteAvailability()
 {
-    ui_->writeSettingsButton->setEnabled(validatePrimarySettingsTab());
-}
-
-bool MainWindow::validatePrimarySettingsTab()
-{
     const auto state = primarySettingsOrchestrator_.ValidateSettingsTab(activate_, primarySettingsTab_.get());
     isTempCompTableValid_ = state.tempCompTableOk;
     isPrimarySettingsTableValid_ = state.settingsTableOk;
-    return isPrimarySettingsTableValid_;
-}
-
-void MainWindow::validateTempCompTab()
-{
-    isTempCompTableValid_ = primarySettingsOrchestrator_.ValidateTempCompTab(primarySettingsTab_.get());
+    ui_->writeSettingsButton->setEnabled(isPrimarySettingsTableValid_);
 }
 
 template <typename T>
