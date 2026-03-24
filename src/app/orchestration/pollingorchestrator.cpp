@@ -369,16 +369,21 @@ void PollingOrchestrator::ShowWorkContextMenu(const WorkContextMenuArgs& args)
         [manager = args.deviceSessionManager](int index) { return manager->ResultAt(index); },
         [manager = args.deviceSessionManager](int index) { return manager->CapabilitiesAt(index); },
         [manager = args.deviceSessionManager](int index) { return manager->ProtocolNameAt(index); },
-        [this,
-         manager = args.deviceSessionManager,
-         baseAddr = args.pollBaseAddress,
-         workDeviceCount = args.workDeviceCount](int targetRow) {
-            pollingTabsFeature_.OpenTrendWindowForRow({
-                targetRow,
-                workDeviceCount,
-                baseAddr,
-                [manager](int index) { return manager->ResultAt(index); }
-            });
+        [this, manager = args.deviceSessionManager, baseAddr = args.pollBaseAddress, parent = args.parent](int targetRow) {
+            if (targetRow < 0 || targetRow >= manager->SessionCount())
+                return;
+
+            app::ui::services::TempCompChartService::Context chartContext;
+            chartContext.parent = parent;
+            chartContext.absoluteAddr = baseAddr + targetRow;
+            chartContext.portOpen = manager->IsPortOpen();
+            chartContext.connected = manager->StateAt(targetRow).Connected;
+
+            auto data = manager->ResultAt(targetRow);
+            chartContext.data = data.get();
+            chartContext.capabilities = manager->CapabilitiesAt(targetRow);
+            chartContext.createIfMissing = true;
+            pollingTabsFeature_.ShowTempCompChart(chartContext);
         },
         systemInfoActionHandler,
         args.onResetDevice
