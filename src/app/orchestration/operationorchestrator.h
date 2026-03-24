@@ -1,6 +1,7 @@
 #ifndef APP_ORCHESTRATION_OPERATIONORCHESTRATOR_H
 #define APP_ORCHESTRATION_OPERATIONORCHESTRATOR_H
 
+#include <functional>
 #include <optional>
 
 #include <QString>
@@ -11,6 +12,8 @@
 #include "app/features/rangewritefeature.h"
 #include "app/presentation/presenters/resetpresenter.h"
 #include "app/presentation/presenters/writeoperationspresenter.h"
+
+class QTimer;
 
 namespace app::core
 {
@@ -24,9 +27,20 @@ class CalibrationOrchestrator;
 class DeviceSessionManager;
 }
 
+namespace app::features
+{
+class PollDriverFeature;
+}
+
 namespace app::presentation::controllers
 {
 class OperationQueueController;
+class StatusBarCoordinator;
+}
+
+namespace app::presentation::polling
+{
+class PollCadenceController;
 }
 
 namespace app::orchestration
@@ -59,6 +73,32 @@ public:
         std::function<void()> onResetAllDevices;
     };
 
+    struct ResetDeviceArgs
+    {
+        int baseAddr = 0;
+        int timeoutTicks = 0;
+        app::workflow::WorkflowController* workflow = nullptr;
+        app::orchestration::DeviceSessionManager* deviceSessionManager = nullptr;
+        std::function<void(const QString&, bool)> onDataSent;
+        std::function<void()> onEndSending;
+        std::function<void(const QString&)> setPendingStatus;
+        std::function<void()> delayPollingResume;
+    };
+
+    struct BroadcastResetArgs
+    {
+        int pollDriverTickMs = 0;
+        int pollHoldMs = 0;
+        QTimer* pollTimer = nullptr;
+        app::workflow::WorkflowController* workflow = nullptr;
+        app::presentation::controllers::OperationQueueController* operationQueue = nullptr;
+        app::presentation::polling::PollCadenceController* pollCadenceController = nullptr;
+        app::orchestration::DeviceSessionManager* deviceSessionManager = nullptr;
+        app::features::PollDriverFeature* pollDriverFeature = nullptr;
+        app::presentation::controllers::StatusBarCoordinator* statusBarCoordinator = nullptr;
+        std::function<void()> prepareUiForReset;
+    };
+
     int AllocateOperationId();
 
     void Enqueue(app::presentation::controllers::OperationQueueController& queue,
@@ -85,7 +125,8 @@ public:
 
     void TickRangeWrite(const RangeWriteArgs& args,
                         app::orchestration::CalibrationOrchestrator& calibrationOrchestrator);
-    void TickResetDevice(app::presentation::presenters::ResetPresenter::ResetDeviceContext context);
+    void TickResetDevice(const ResetDeviceArgs& args);
+    void BeginBroadcastResetAll(const BroadcastResetArgs& args);
 
 private:
     app::features::RangeWriteFeature::Context BuildRangeWriteContext(const RangeWriteArgs& args) const;

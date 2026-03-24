@@ -854,12 +854,31 @@ void MainWindow::resetAllDevices()
         return;
     }
 
-    // Broadcast reset must be immediate even while polling is in WaitConnect/WaitResponse.
-    operationQueue_.Clear();
-    workflow_.currentMode = app::workflow::Mode::SendRequestData;
-    workflow_.resetWaitConnectState();
-    pollingOrchestrator_.Cadence().Reset();
-    startResetAllDevicesOperation();
+    operationOrchestrator_.BeginBroadcastResetAll({
+        kPollDriverTickMs,
+        kBroadcastResetPollHoldMs,
+        pollTimer_,
+        &workflow_,
+        &operationQueue_,
+        &pollingOrchestrator_.Cadence(),
+        &deviceSessionManager_,
+        &pollDriverFeature_,
+        &statusBarCoordinator_,
+        [this]() {
+            pollingOrchestrator_.Visuals().ClearAllPreserved();
+            pollingOrchestrator_.Visuals().MarkRowsStaleForActiveRange(
+                activePollDeviceCount(),
+                excludedRows_,
+                [this](int row) {
+                    return pollingOrchestrator_.Visuals().HasVisibleData(
+                        row,
+                        ui_->workModeTableWidget,
+                        ui_->calibrationTableWidget);
+                });
+            redrawAllPollingTables();
+            refreshSignalCellsForCurrentRange(true);
+        }
+    });
 }
 
 std::optional<int> MainWindow::activePollingRowForAbsoluteAddr(int absoluteAddr) const
@@ -967,63 +986,6 @@ void MainWindow::startTemperatureCorrection()
         trMain("Корректировка температуры"),
         plan.progressTotal,
         this);
-}
-
-void MainWindow::startResetDeviceOperation(int baseAddr)
-{
-    app::presentation::presenters::ResetPresenter::ResetDeviceContext context{
-        workflow_,
-        baseAddr,
-        deviceSessionManager_.SessionCount(),
-        kResetDeviceTimeoutTicks,
-        [this](int index) { return deviceSessionManager_.StateAt(index); },
-        [this](int index) { deviceSessionManager_.DisconnectAt(index); },
-        [this](int index) { deviceSessionManager_.SessionAt(index).ResetDevice(); },
-        [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
-        [this]() { emitEndDataSendingForCurrentOperation(); },
-        [this](const QString& text) { pollingOrchestrator_.Status().SetOperationPending(statusBarCoordinator_, text); },
-        [this]() {
-            pollDriverFeature_.SchedulePollingResumeDelay(
-                QDateTime::currentMSecsSinceEpoch(),
-                kBroadcastResetPollHoldMs);
-        }
-    };
-    operationOrchestrator_.TickResetDevice(context);
-}
-
-void MainWindow::startResetAllDevicesOperation()
-{
-    const int operationId = operationOrchestrator_.AllocateOperationId();
-    workflow_.state.uiOperationId = operationId;
-
-    operationQueue_.Clear();
-    pollingOrchestrator_.Cadence().Reset();
-    workflow_.currentMode = app::workflow::Mode::SendRequestData;
-    workflow_.resetWaitConnectState();
-    statusBarCoordinator_.SetQuery(trMain("Широковещательный сброс датчиков"));
-    pollingOrchestrator_.Visuals().ClearAllPreserved();
-    pollingOrchestrator_.Visuals().MarkRowsStaleForActiveRange(
-        activePollDeviceCount(),
-        excludedRows_,
-        [this](int row) {
-            return pollingOrchestrator_.Visuals().HasVisibleData(
-                row,
-                ui_->workModeTableWidget,
-                ui_->calibrationTableWidget);
-        });
-    redrawAllPollingTables();
-    refreshSignalCellsForCurrentRange(true);
-
-    deviceSessionManager_.DisconnectAll();
-    deviceSessionManager_.ResetDeviceBroadcast();
-    deviceSessionManager_.DisconnectAll();
-
-    const bool pollTimerWasActive = (pollTimer_ != nullptr && pollTimer_->isActive());
-    if (pollTimer_ != nullptr && !pollTimer_->isActive())
-        pollTimer_->start(kPollDriverTickMs);
-    pollDriverFeature_.BeginBroadcastReset(
-        pollTimerWasActive,
-        QDateTime::currentMSecsSinceEpoch() + 1500);
 }
 
 void MainWindow::redrawPollingTableForTab(int tabIndex)
@@ -1162,8 +1124,27 @@ void MainWindow::tickRangeWriteOperation(int addr)
             [this](const QString& text) {
                 pollingOrchestrator_.Status().SetOperationPending(statusBarCoordinator_, text);
             },
-            [this](int baseAddr) { startResetDeviceOperation(baseAddr); },
-            [this]() { startResetAllDevicesOperation(); }
+            [this](int baseAddr) {
+                operationOrchestrator_.TickResetDevice({
+                    baseAddr,
+                    kResetDeviceTimeoutTicks,
+                    &workflow_,
+                    &deviceSessionManager_,
+                    [this](const QString& text, bool success) {
+                        emitDataSentForCurrentOperation(text, success);
+                    },
+                    [this]() { emitEndDataSendingForCurrentOperation(); },
+                    [this](const QString& text) {
+                        pollingOrchestrator_.Status().SetOperationPending(statusBarCoordinator_, text);
+                    },
+                    [this]() {
+                        pollDriverFeature_.SchedulePollingResumeDelay(
+                            QDateTime::currentMSecsSinceEpoch(),
+                            kBroadcastResetPollHoldMs);
+                    }
+                });
+            },
+            [this]() { resetAllDevices(); }
         },
         calibrationOrchestrator_);
 }

@@ -1,10 +1,17 @@
 #include "app/orchestration/operationorchestrator.h"
 
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QTimer>
+
 #include "app/core/activate.h"
 #include "app/core/settings.h"
+#include "app/features/polldriverfeature.h"
 #include "app/orchestration/calibrationorchestrator.h"
 #include "app/orchestration/devicesessionmanager.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
+#include "app/presentation/controllers/polling/pollcadencecontroller.h"
+#include "app/presentation/controllers/statusbarcoordinator.h"
 
 namespace app::orchestration
 {
@@ -132,9 +139,60 @@ void OperationOrchestrator::TickRangeWrite(const RangeWriteArgs& args,
         resetPresenter_);
 }
 
-void OperationOrchestrator::TickResetDevice(
-    app::presentation::presenters::ResetPresenter::ResetDeviceContext context)
+void OperationOrchestrator::TickResetDevice(const ResetDeviceArgs& args)
 {
+    if (args.workflow == nullptr || args.deviceSessionManager == nullptr)
+        return;
+
+    app::presentation::presenters::ResetPresenter::ResetDeviceContext context{
+        *args.workflow,
+        args.baseAddr,
+        args.deviceSessionManager->SessionCount(),
+        args.timeoutTicks,
+        [manager = args.deviceSessionManager](int index) { return manager->StateAt(index); },
+        [manager = args.deviceSessionManager](int index) { manager->DisconnectAt(index); },
+        [manager = args.deviceSessionManager](int index) { manager->ResetDeviceAt(index); },
+        args.onDataSent,
+        args.onEndSending,
+        args.setPendingStatus,
+        args.delayPollingResume
+    };
     resetPresenter_.TickResetDevice(context);
+}
+
+void OperationOrchestrator::BeginBroadcastResetAll(const BroadcastResetArgs& args)
+{
+    if (args.workflow == nullptr ||
+        args.operationQueue == nullptr ||
+        args.pollCadenceController == nullptr ||
+        args.deviceSessionManager == nullptr ||
+        args.pollDriverFeature == nullptr ||
+        args.statusBarCoordinator == nullptr)
+    {
+        return;
+    }
+
+    args.workflow->state.uiOperationId = AllocateOperationId();
+    args.operationQueue->Clear();
+    args.pollCadenceController->Reset();
+    args.workflow->currentMode = app::workflow::Mode::SendRequestData;
+    args.workflow->resetWaitConnectState();
+    args.statusBarCoordinator->SetQuery(
+        QCoreApplication::translate("OperationOrchestrator", "Широковещательный сброс датчиков"));
+
+    if (args.prepareUiForReset)
+        args.prepareUiForReset();
+
+    args.deviceSessionManager->DisconnectAll();
+    args.deviceSessionManager->ResetDeviceBroadcast();
+    args.deviceSessionManager->DisconnectAll();
+
+    const bool pollTimerWasActive = (args.pollTimer != nullptr && args.pollTimer->isActive());
+    if (args.pollTimer != nullptr && !args.pollTimer->isActive())
+        args.pollTimer->start(args.pollDriverTickMs);
+
+    args.pollDriverFeature->BeginBroadcastReset(
+        pollTimerWasActive,
+        QDateTime::currentMSecsSinceEpoch() + args.pollHoldMs);
 }
 } // namespace app::orchestration

@@ -157,6 +157,11 @@ void DeviceSessionManager::DisconnectAt(int index)
     SessionAt(index).Disconnect();
 }
 
+void DeviceSessionManager::ResetDeviceAt(int index)
+{
+    SessionAt(index).ResetDevice();
+}
+
 void DeviceSessionManager::SetTempCorrAt(int index, int8_t temp)
 {
     SessionAt(index).SetTempCorr(temp);

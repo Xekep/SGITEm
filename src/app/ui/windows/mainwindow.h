@@ -125,7 +125,6 @@ private:
     void handleCalibrationTabWrite(int uiOperationId);
     QString primarySettingsValueAt(int row) const;
     void refreshSettingsWriteAvailability();
-    void startResetDeviceOperation(int baseAddr);
     void refreshCalibrationSelection();
     void cachePollingRowState(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol);
     void restorePollingRowsForCurrentRange();
@@ -133,7 +132,6 @@ private:
     void redrawPollingTableForTab(int tabIndex);
     void redrawPollingRows(QTableWidget* table);
     void redrawAllPollingTables();
-    void startResetAllDevicesOperation();
     void setupPrimarySettingsTabLayout();
     void setupWorkModeTabLayout();
     void setupCalibrationTabLayout();

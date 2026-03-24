@@ -61,6 +61,7 @@ public:
     QString ProtocolNameAt(int index) const;
 
     void DisconnectAt(int index);
+    void ResetDeviceAt(int index);
     void SetTempCorrAt(int index, int8_t temp);
     void SetGasMix1At(int index, numeric::fixed value, uint orgId);
     void SetGasMix2At(int index, numeric::fixed value, uint orgId);
