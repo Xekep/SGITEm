@@ -197,16 +197,3 @@ private:
 } // namespace app::ui
 
 #endif // MAINWINDOW_H
-
-
-
-
-
-
-
-
-
-
-
-
-

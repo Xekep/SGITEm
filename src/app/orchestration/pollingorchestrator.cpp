@@ -7,9 +7,12 @@
 #include <QTimer>
 
 #include "app/orchestration/devicesessionmanager.h"
+#include "app/orchestration/operationorchestrator.h"
+#include "app/orchestration/primarysettingsorchestrator.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
 #include "app/presentation/controllers/statusbarcoordinator.h"
 #include "app/presentation/presenters/operationqueuepresenter.h"
+#include "app/ui/windows/primarysettingstab.h"
 #include "workflow/workflowcontroller.h"
 
 namespace
@@ -22,6 +25,252 @@ QString trMain(const char* sourceText)
 
 namespace app::orchestration
 {
+int PollingOrchestrator::ActivePollDeviceCount(int currentCount)
+{
+    const int maxCount = std::min(kWorkDeviceCount, kCalibrationDeviceCount);
+    return std::clamp(currentCount, 1, maxCount);
+}
+
+void PollingOrchestrator::HandleUiTabChanged(const UiTabChangeArgs& args, int& lastTabIndex)
+{
+    HandleTabChanged(
+        {
+            args.newTabIndex,
+            lastTabIndex,
+            0,
+            1,
+            2,
+            kDedicatedDeviceSessionIndex,
+            kPollDriverTickMs,
+            kSettingsToPollingIdleWaitMs,
+            kPollingTabEntryIdleWaitMs,
+            args.pollBaseAddress,
+            args.activeDeviceCount,
+            args.pollTimer,
+            args.workTable,
+            args.calibrationTable,
+            args.excludedRows,
+            args.workflow,
+            args.deviceSessionManager,
+            args.pollDriverFeature,
+            args.resetTableHeader,
+            args.redrawAllPollingTables,
+            args.redrawPollingRows,
+            args.refreshSignalCellsForCurrentRange,
+            args.syncExcludedRowInteractivity,
+            args.applyPolledDeviceCountToTables,
+            args.refreshCalibrationSelection,
+            args.updateAddressControlPanel,
+            args.refreshActionButtonsState
+        },
+        lastTabIndex);
+}
+
+void PollingOrchestrator::TickUi(const UiTickArgs& args)
+{
+    if (args.deviceSessionManager == nullptr ||
+        args.pollDriverFeature == nullptr ||
+        args.workflow == nullptr ||
+        args.operationQueue == nullptr ||
+        args.operationQueuePresenter == nullptr ||
+        args.statusBarCoordinator == nullptr ||
+        args.operationOrchestrator == nullptr ||
+        args.primarySettingsOrchestrator == nullptr)
+    {
+        return;
+    }
+
+    const int sessionIndex = kDedicatedDeviceSessionIndex;
+    if (sessionIndex < 0 || sessionIndex >= args.deviceSessionManager->SessionCount())
+        return;
+
+    args.pollDriverFeature->Tick({
+        args.deviceSessionManager->Backend(),
+        args.pollTimer,
+        kDeviceSessionCount,
+        args.tabIndex,
+        0,
+        1,
+        2,
+        kBroadcastResetPollHoldMs,
+        args.tryAutoReconnectPort,
+        [this, &args, sessionIndex]() {
+            app::presentation::polling::PollEngineController::SettingsContext settingsContext{
+                args.portOpen,
+                args.tabIndex == 0,
+                sessionIndex,
+                args.settingsAddress,
+                *args.workflow,
+                *args.operationQueue,
+                *args.operationQueuePresenter,
+                [&args](int targetIndex) {
+                    return args.operationOrchestrator->EnsureExclusiveWriteWindow(
+                        *args.workflow,
+                        *args.deviceSessionManager,
+                        targetIndex);
+                },
+                [&args]() { args.operationOrchestrator->ReleaseExclusiveWriteWindow(*args.workflow); },
+                [&args, this](int targetSessionIndex, int targetAddr) {
+                    if (targetSessionIndex < 0 ||
+                        targetSessionIndex >= args.deviceSessionManager->SessionCount())
+                    {
+                        return;
+                    }
+
+                    PrimarySettingsOrchestrator::TickPresenterArgs tickPresenterArgs;
+                    tickPresenterArgs.session = &args.deviceSessionManager->SessionAt(targetSessionIndex);
+                    tickPresenterArgs.workflow = args.workflow;
+                    tickPresenterArgs.pendingPrimarySettings = args.pendingPrimarySettings;
+                    tickPresenterArgs.pendingTempCompSettings = args.pendingTempCompSettings;
+                    tickPresenterArgs.shouldWriteTempCompAfterPrimary = args.shouldWriteTempCompAfterPrimary;
+                    tickPresenterArgs.targetSessionIndex = targetSessionIndex;
+                    tickPresenterArgs.targetAddress = targetAddr;
+                    tickPresenterArgs.emitVerifyData = args.emitVerifyDataForCurrentOperation;
+                    tickPresenterArgs.pollingStatusFeature = &pollingStatusFeature_;
+                    tickPresenterArgs.statusBarCoordinator = args.statusBarCoordinator;
+                    args.primarySettingsOrchestrator->TickPresenter(tickPresenterArgs);
+                },
+                args.refreshActionButtonsState
+            };
+
+            if (args.primarySettingsTab == nullptr || !args.primarySettingsTab->ReadInProgress())
+                pollEngineController_.TickSettings(settingsContext);
+        },
+        [&args, this]() {
+            app::presentation::polling::PollEngineController::RangeContext rangeContext{
+                args.portOpen,
+                false,
+                *args.workflow,
+                *args.operationQueue,
+                *args.operationQueuePresenter,
+                pollCadenceController_,
+                []() {},
+                []() {},
+                args.refreshActionButtonsState
+            };
+            pollEngineController_.TickRange(rangeContext);
+        },
+        [&args, this]() {
+            TickActiveRange({
+                args.portOpen,
+                args.tabIndex,
+                1,
+                2,
+                args.pollBaseAddress,
+                args.activeDeviceCount,
+                args.legacyFallbackEnabled,
+                args.hasTempCompAccess,
+                args.tempCompTableValid,
+                args.parent,
+                args.workTable,
+                args.calibrationTable,
+                args.excludedRows,
+                args.workflow,
+                args.deviceSessionManager,
+                args.operationQueue,
+                args.operationQueuePresenter,
+                args.statusBarCoordinator,
+                args.refreshActionButtonsState,
+                args.refreshCalibrationSelection,
+                args.redrawPollingRows,
+                args.tickRangeWriteOperation,
+                args.cachePollingRowState
+            });
+        },
+        args.refreshActionButtonsState,
+        [&args, this]() {
+            const qint64 tooltipNowMs = QDateTime::currentMSecsSinceEpoch();
+            if (!pollingSignalFeature_.ConsumeTooltipRefreshDue(tooltipNowMs, kSignalTooltipRefreshIntervalMs))
+                return;
+
+            pollingSignalFeature_.RefreshTooltipsForCurrentRange(
+                args.pollBaseAddress,
+                args.activeDeviceCount,
+                *args.excludedRows);
+            pollingSignalFeature_.RefreshVisibleTooltipAtCursor(
+                args.pollBaseAddress,
+                args.activeDeviceCount,
+                *args.excludedRows);
+        },
+        [&args, this]() {
+            pollingSignalFeature_.ResetScheduling();
+            args.workflow->state.connectProbeBudget = 0;
+            args.workflow->state.transientNoReplyBudget = 0;
+            pollingSignalFeature_.ResetStats();
+            if (args.emitDataSentForCurrentOperation)
+                args.emitDataSentForCurrentOperation(trMain("Широковещательный сброс всех датчиков"), true);
+            if (args.emitEndDataSendingForCurrentOperation)
+                args.emitEndDataSendingForCurrentOperation();
+        }
+    });
+}
+
+void PollingOrchestrator::HandleUiPollCountChanged(const UiPollCountChangeArgs& args) const
+{
+    if (args.pollDeviceCountCurrent == nullptr || args.pollBaseAddressCurrent == nullptr)
+        return;
+
+    const int maxCount = std::min(kWorkDeviceCount, kCalibrationDeviceCount);
+    *args.pollDeviceCountCurrent = std::clamp(args.requestedPollCount, 1, maxCount);
+
+    const int maxBase = std::max(1, 247 - (*args.pollDeviceCountCurrent - 1));
+    if (*args.pollBaseAddressCurrent > maxBase)
+        *args.pollBaseAddressCurrent = maxBase;
+
+    if (args.deviceSessionManager != nullptr)
+        args.deviceSessionManager->DisconnectAll();
+    if (args.applyPolledDeviceCountToTables)
+        args.applyPolledDeviceCountToTables();
+    if (args.syncSystemInfoPermissions)
+        args.syncSystemInfoPermissions();
+    if (args.refreshAddressControlPanel)
+        args.refreshAddressControlPanel();
+}
+
+void PollingOrchestrator::RefreshUiAddressPanel(const UiAddressPanelArgs& args) const
+{
+    if (!args.applyPanelState)
+        return;
+
+    const int activeCount = ActivePollDeviceCount(args.pollDeviceCount);
+    const int maxCount = std::min(kWorkDeviceCount, kCalibrationDeviceCount);
+    const int maxBase = std::max(1, 247 - (activeCount - 1));
+    const int pollBase = std::clamp(args.pollBaseAddress, 1, maxBase);
+    const int pollEnd = pollBase + activeCount - 1;
+    args.applyPanelState(
+        args.currentTabIndex,
+        args.settingsAddress,
+        activeCount,
+        maxCount,
+        pollBase,
+        pollEnd,
+        pollBase > 1,
+        pollBase < maxBase);
+}
+
+void PollingOrchestrator::HandleUiPollBaseAddressChanged(const UiPollBaseAddressChangeArgs& args)
+{
+    if (args.pollBaseAddressCurrent == nullptr)
+        return;
+
+    *args.pollBaseAddressCurrent = args.newBaseAddress;
+    pollingVisualsFeature_.ClearAllStale();
+    pollingVisualsFeature_.ClearAllPreserved();
+
+    if (args.deviceSessionManager != nullptr)
+        args.deviceSessionManager->DisconnectAll();
+    if (args.syncSystemInfoPermissions)
+        args.syncSystemInfoPermissions();
+    if (args.onTabChangedCurrentIndex)
+        args.onTabChangedCurrentIndex();
+    if (args.restorePollingRowsForCurrentRange)
+        args.restorePollingRowsForCurrentRange();
+    if (args.refreshSignalCellsForCurrentRange)
+        args.refreshSignalCellsForCurrentRange();
+    if (args.refreshAddressControlPanel)
+        args.refreshAddressControlPanel();
+}
+
 void PollingOrchestrator::HandleTabChanged(const TabChangeArgs& args, int& lastTabIndex)
 {
     if (args.workflow == nullptr ||
@@ -441,5 +690,59 @@ void PollingOrchestrator::ShowCalibrationContextMenu(const CalibrationContextMen
         args.onResetCalibration,
         args.onResetDevice
     });
+}
+
+void PollingOrchestrator::SyncSystemInfoPermissions(
+    const app::features::devicewindows::DeviceWindowsFeature::SyncSystemInfoPermissionsContext& context)
+{
+    pollingTabsFeature_.SyncSystemInfoPermissions(context);
+}
+
+void PollingOrchestrator::OpenTrendWindowForRow(
+    const app::features::PollingTabsFeature::OpenTrendWindowContext& context)
+{
+    pollingTabsFeature_.OpenTrendWindowForRow(context);
+}
+
+void PollingOrchestrator::ShowTempCompChart(const app::ui::services::TempCompChartService::Context& context)
+{
+    pollingTabsFeature_.ShowTempCompChart(context);
+}
+
+void PollingOrchestrator::CloseAllWindows()
+{
+    pollingTabsFeature_.CloseAllWindows();
+}
+
+bool PollingOrchestrator::ConsumeSuppressNextHeaderClick()
+{
+    return headerDragSelectionController_.ConsumeSuppressNextClick();
+}
+
+bool PollingOrchestrator::HandleHeaderDragEvent(
+    QObject* watched,
+    QEvent* event,
+    const app::presentation::controllers::HeaderDragSelectionController::Context& context)
+{
+    return headerDragSelectionController_.HandleEvent(watched, event, context);
+}
+
+void PollingOrchestrator::ApplyHeaderHighlight(QTableWidget* table,
+                                               QItemSelectionModel* selectionModel,
+                                               int activePollRow,
+                                               const QVector<int>& excludedRows,
+                                               const QColor& invertedBackground,
+                                               const QColor& invertedForeground,
+                                               const QColor& activePollBackground,
+                                               const QColor& activePollForeground) const
+{
+    pollHeaderPresenter_.Apply(table,
+                               selectionModel,
+                               activePollRow,
+                               excludedRows,
+                               invertedBackground,
+                               invertedForeground,
+                               activePollBackground,
+                               activePollForeground);
 }
 } // namespace app::orchestration

@@ -31,6 +31,8 @@ class QTimer;
 namespace app::orchestration
 {
 class DeviceSessionManager;
+class OperationOrchestrator;
+class PrimarySettingsOrchestrator;
 }
 
 namespace app::presentation::controllers
@@ -49,11 +51,35 @@ namespace app::workflow
 class WorkflowController;
 }
 
+namespace app::ui::tabs
+{
+class PrimarySettingsTab;
+}
+
+namespace domain
+{
+class PrimarySettings;
+class TempComp;
+}
+
 namespace app::orchestration
 {
 class PollingOrchestrator
 {
 public:
+    static constexpr int kWorkDeviceCount = 32;
+    static constexpr int kCalibrationDeviceCount = 32;
+    static constexpr int kDedicatedDeviceSessionIndex = kWorkDeviceCount;
+    static constexpr int kDeviceSessionCount = kDedicatedDeviceSessionIndex + 1;
+    static constexpr int kPollDriverTickMs = 15;
+    static constexpr int kAutoReconnectIntervalTicks = 67;
+    static constexpr int kResetCalibrationDrainTicks = 80;
+    static constexpr int kResetDeviceTimeoutTicks = 200;
+    static constexpr int kBroadcastResetPollHoldMs = 1000;
+    static constexpr qint64 kSignalTooltipRefreshIntervalMs = 350;
+    static constexpr qint64 kPollingTabEntryIdleWaitMs = 0;
+    static constexpr qint64 kSettingsToPollingIdleWaitMs = 200;
+
     using ResponseSuccessArgs = PollingResponseOrchestrator::SuccessArgs;
     using ResponseNoReplyArgs = PollingResponseOrchestrator::NoReplyArgs;
     using ResponseAfterArgs = PollingResponseOrchestrator::AfterResponseArgs;
@@ -64,6 +90,106 @@ public:
     using RedrawRowsArgs = PollingTableOrchestrator::RedrawRowsArgs;
     using RedrawAllTablesArgs = PollingTableOrchestrator::RedrawAllTablesArgs;
     using RedrawTableForTabArgs = PollingTableOrchestrator::RedrawTableForTabArgs;
+
+    struct UiTabChangeArgs
+    {
+        int newTabIndex = 0;
+        int pollBaseAddress = 0;
+        int activeDeviceCount = 0;
+        QTimer* pollTimer = nullptr;
+        QTableWidget* workTable = nullptr;
+        QTableWidget* calibrationTable = nullptr;
+        QVector<int>* excludedRows = nullptr;
+        app::workflow::WorkflowController* workflow = nullptr;
+        DeviceSessionManager* deviceSessionManager = nullptr;
+        app::features::PollDriverFeature* pollDriverFeature = nullptr;
+        std::function<void(QTableWidget*, bool)> resetTableHeader;
+        std::function<void()> redrawAllPollingTables;
+        std::function<void(QTableWidget*)> redrawPollingRows;
+        std::function<void()> refreshSignalCellsForCurrentRange;
+        std::function<void()> syncExcludedRowInteractivity;
+        std::function<void()> applyPolledDeviceCountToTables;
+        std::function<void()> refreshCalibrationSelection;
+        std::function<void()> updateAddressControlPanel;
+        std::function<void()> refreshActionButtonsState;
+    };
+
+    struct UiTickArgs
+    {
+        bool portOpen = false;
+        int tabIndex = 0;
+        int settingsAddress = 0;
+        int pollBaseAddress = 0;
+        int activeDeviceCount = 0;
+        bool legacyFallbackEnabled = true;
+        bool hasTempCompAccess = false;
+        bool tempCompTableValid = true;
+        QWidget* parent = nullptr;
+        QTimer* pollTimer = nullptr;
+        QTableWidget* workTable = nullptr;
+        QTableWidget* calibrationTable = nullptr;
+        QVector<int>* excludedRows = nullptr;
+        app::workflow::WorkflowController* workflow = nullptr;
+        DeviceSessionManager* deviceSessionManager = nullptr;
+        app::presentation::controllers::OperationQueueController* operationQueue = nullptr;
+        app::presentation::presenters::OperationQueuePresenter* operationQueuePresenter = nullptr;
+        app::presentation::controllers::StatusBarCoordinator* statusBarCoordinator = nullptr;
+        app::features::PollDriverFeature* pollDriverFeature = nullptr;
+        PrimarySettingsOrchestrator* primarySettingsOrchestrator = nullptr;
+        OperationOrchestrator* operationOrchestrator = nullptr;
+        app::ui::tabs::PrimarySettingsTab* primarySettingsTab = nullptr;
+        domain::PrimarySettings* pendingPrimarySettings = nullptr;
+        domain::TempComp* pendingTempCompSettings = nullptr;
+        bool* shouldWriteTempCompAfterPrimary = nullptr;
+        std::function<void()> tryAutoReconnectPort;
+        std::function<void()> refreshActionButtonsState;
+        std::function<void()> refreshCalibrationSelection;
+        std::function<void(QTableWidget*)> redrawPollingRows;
+        std::function<void(int)> tickRangeWriteOperation;
+        std::function<void(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol)> cachePollingRowState;
+        std::function<void(bool)> emitVerifyDataForCurrentOperation;
+        std::function<void(const QString&, bool)> emitDataSentForCurrentOperation;
+        std::function<void()> emitEndDataSendingForCurrentOperation;
+    };
+
+    struct UiPollCountChangeArgs
+    {
+        int requestedPollCount = 1;
+        int* pollDeviceCountCurrent = nullptr;
+        int* pollBaseAddressCurrent = nullptr;
+        DeviceSessionManager* deviceSessionManager = nullptr;
+        std::function<void()> applyPolledDeviceCountToTables;
+        std::function<void()> syncSystemInfoPermissions;
+        std::function<void()> refreshAddressControlPanel;
+    };
+
+    struct UiAddressPanelArgs
+    {
+        int currentTabIndex = 0;
+        int settingsAddress = 0;
+        int pollDeviceCount = 1;
+        int pollBaseAddress = 1;
+        std::function<void(int currentTabIndex,
+                           int settingsAddress,
+                           int activeCount,
+                           int maxCount,
+                           int pollBase,
+                           int pollEnd,
+                           bool canShiftLeft,
+                           bool canShiftRight)> applyPanelState;
+    };
+
+    struct UiPollBaseAddressChangeArgs
+    {
+        int newBaseAddress = 1;
+        int* pollBaseAddressCurrent = nullptr;
+        DeviceSessionManager* deviceSessionManager = nullptr;
+        std::function<void()> syncSystemInfoPermissions;
+        std::function<void()> onTabChangedCurrentIndex;
+        std::function<void()> restorePollingRowsForCurrentRange;
+        std::function<void()> refreshSignalCellsForCurrentRange;
+        std::function<void()> refreshAddressControlPanel;
+    };
 
     struct ActiveRangeArgs
     {
@@ -180,17 +306,10 @@ public:
     }
 
     app::presentation::polling::PollCadenceController& Cadence() { return pollCadenceController_; }
-    app::presentation::polling::PollEngineController& Engine() { return pollEngineController_; }
     app::features::PollingSignalFeature& Signals() { return pollingSignalFeature_; }
     app::features::PollingStatusFeature& Status() { return pollingStatusFeature_; }
-    app::features::PollingTabsFeature& Tabs() { return pollingTabsFeature_; }
     app::features::PollingVisualsFeature& Visuals() { return pollingVisualsFeature_; }
-    app::presentation::controllers::HeaderDragSelectionController& HeaderDragSelection() { return headerDragSelectionController_; }
-    app::presentation::controllers::TabFlowCoordinator& TabFlow() { return tabFlowCoordinator_; }
-    app::presentation::polling::PollPresenter& Presenter() { return pollPresenter_; }
-    app::presentation::polling::PollViewPresenter& ViewPresenter() { return pollViewPresenter_; }
     app::presentation::polling::PollRowStylePresenter& RowStylePresenter() { return pollRowStylePresenter_; }
-    app::presentation::polling::PollHeaderPresenter& HeaderPresenter() { return pollHeaderPresenter_; }
 
     void HandleSuccess(const ResponseSuccessArgs& args) { pollingResponseOrchestrator_.HandleSuccess(args); }
     void HandleNoReply(const ResponseNoReplyArgs& args) { pollingResponseOrchestrator_.HandleNoReply(args); }
@@ -210,10 +329,34 @@ public:
     {
         pollingTableOrchestrator_.RedrawTableForTab(args);
     }
+    static int ActivePollDeviceCount(int currentCount);
+    void HandleUiTabChanged(const UiTabChangeArgs& args, int& lastTabIndex);
+    void TickUi(const UiTickArgs& args);
+    void HandleUiPollCountChanged(const UiPollCountChangeArgs& args) const;
+    void RefreshUiAddressPanel(const UiAddressPanelArgs& args) const;
+    void HandleUiPollBaseAddressChanged(const UiPollBaseAddressChangeArgs& args);
     void HandleTabChanged(const TabChangeArgs& args, int& lastTabIndex);
     void TickActiveRange(const ActiveRangeArgs& args);
     void ShowWorkContextMenu(const WorkContextMenuArgs& args);
     void ShowCalibrationContextMenu(const CalibrationContextMenuArgs& args);
+    void SyncSystemInfoPermissions(
+        const app::features::devicewindows::DeviceWindowsFeature::SyncSystemInfoPermissionsContext& context);
+    void OpenTrendWindowForRow(const app::features::PollingTabsFeature::OpenTrendWindowContext& context);
+    void ShowTempCompChart(const app::ui::services::TempCompChartService::Context& context);
+    void CloseAllWindows();
+    bool ConsumeSuppressNextHeaderClick();
+    bool HandleHeaderDragEvent(
+        QObject* watched,
+        QEvent* event,
+        const app::presentation::controllers::HeaderDragSelectionController::Context& context);
+    void ApplyHeaderHighlight(QTableWidget* table,
+                              QItemSelectionModel* selectionModel,
+                              int activePollRow,
+                              const QVector<int>& excludedRows,
+                              const QColor& invertedBackground,
+                              const QColor& invertedForeground,
+                              const QColor& activePollBackground,
+                              const QColor& activePollForeground) const;
 
 private:
     app::presentation::polling::PollCadenceController pollCadenceController_;
