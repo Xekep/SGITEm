@@ -2,7 +2,10 @@
 #define APP_ORCHESTRATION_POLLINGORCHESTRATOR_H
 
 #include <functional>
+#include <optional>
 
+#include <QPoint>
+#include <QString>
 #include <QVector>
 
 #include "app/features/pollingsignalfeature.h"
@@ -87,6 +90,46 @@ public:
         std::function<void(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol)> cachePollingRowState;
     };
 
+    struct WorkContextMenuArgs
+    {
+        int row = -1;
+        int pollBaseAddress = 0;
+        int workDeviceCount = 0;
+        QTableWidget* table = nullptr;
+        QPoint pos;
+        QWidget* parent = nullptr;
+        QVector<int>* excludedRows = nullptr;
+        DeviceSessionManager* deviceSessionManager = nullptr;
+        std::function<std::optional<int>(int)> activePollingRowForAbsoluteAddr;
+        std::function<void(int, const QString&, bool)> emitDataSent;
+        std::function<bool(const QString&)> hasAccess;
+        std::function<void(app::workflow::Mode, uint32_t)> enqueueLoading;
+        std::function<void(uint)> onResetDevice;
+    };
+
+    struct CalibrationContextMenuArgs
+    {
+        int row = -1;
+        int pollBaseAddress = 0;
+        int workDeviceCount = 0;
+        int currentGasMix = 0;
+        int gasMix2Value = 0;
+        int gasMix3Value = 0;
+        int coSensorTypeFlag = 0;
+        QTableWidget* table = nullptr;
+        QPoint pos;
+        QWidget* parent = nullptr;
+        QVector<int>* excludedRows = nullptr;
+        DeviceSessionManager* deviceSessionManager = nullptr;
+        std::function<std::optional<int>(int)> activePollingRowForAbsoluteAddr;
+        std::function<void(int, const QString&, bool)> emitDataSent;
+        std::function<bool(const QString&)> hasAccess;
+        std::function<void(app::workflow::Mode, uint32_t)> enqueueLoading;
+        std::function<void()> onCalibrateCurrentPgs;
+        std::function<void(uint)> onResetCalibration;
+        std::function<void(uint)> onResetDevice;
+    };
+
     PollingOrchestrator()
         : pollingResponseOrchestrator_(pollViewPresenter_,
                                        pollingTabsFeature_,
@@ -135,6 +178,8 @@ public:
         pollingTableOrchestrator_.RedrawTableForTab(args);
     }
     void TickActiveRange(const ActiveRangeArgs& args);
+    void ShowWorkContextMenu(const WorkContextMenuArgs& args);
+    void ShowCalibrationContextMenu(const CalibrationContextMenuArgs& args);
 
 private:
     app::presentation::polling::PollCadenceController pollCadenceController_;

@@ -267,49 +267,21 @@ void MainWindow::showWorkTableContextMenu(QPoint pos)
     if (!row.has_value())
         return;
 
-    const auto systemInfoActionHandler = pollingOrchestrator_.Tabs().MakeSystemInfoActionHandler({
-        [this](int absoluteAddr) { return activePollingRowForAbsoluteAddr(absoluteAddr); },
-        [this](int operationId, const QString& text, bool success) { emit dataSent(operationId, text, success); },
-        [this](const QString& accessKey) { return activate_.HasAccess(accessKey); },
-        [this](int index) { return deviceSessionManager_.ResultAt(index); },
-        [this](app::workflow::Mode mode, uint32_t index) {
-            operationOrchestrator_.EnqueueLoading(operationQueue_, mode, index, this);
-        },
-        this
-    });
-
-    pollingOrchestrator_.Tabs().ShowWorkContextMenu({
+    pollingOrchestrator_.ShowWorkContextMenu({
         *row,
         pollBaseAddressCurrent_,
         kWorkDeviceCount,
         table,
         pos,
         this,
-        activate_.HasAccess(app::core::access_keys::kTempComp),
-        activate_.HasAccess(app::core::access_keys::kSystemInfo),
-        activate_.HasAccess(app::core::access_keys::kCalibration),
-        activate_.HasAccess(app::core::access_keys::kLifeCounter),
-        activate_.HasAccess(app::core::access_keys::kLifeCounter),
-        [this](int index) { return excludedRows_.contains(index); },
-        [this](int index) { return deviceSessionManager_.StateAt(index).Connected; },
-        [this](int index) -> std::optional<uint> {
-            auto data = deviceSessionManager_.ResultAt(index);
-            if (data == nullptr)
-                return std::nullopt;
-            return data->Snum;
+        &excludedRows_,
+        &deviceSessionManager_,
+        [this](int absoluteAddr) { return activePollingRowForAbsoluteAddr(absoluteAddr); },
+        [this](int operationId, const QString& text, bool success) { emit dataSent(operationId, text, success); },
+        [this](const QString& accessKey) { return activate_.HasAccess(accessKey); },
+        [this](app::workflow::Mode mode, uint32_t index) {
+            operationOrchestrator_.EnqueueLoading(operationQueue_, mode, index, this);
         },
-        [this](int index) { return deviceSessionManager_.ResultAt(index); },
-        [this](int index) { return deviceSessionManager_.CapabilitiesAt(index); },
-        [this](int index) { return deviceSessionManager_.ProtocolNameAt(index); },
-        [this](int targetRow) {
-            pollingOrchestrator_.Tabs().OpenTrendWindowForRow({
-                targetRow,
-                kWorkDeviceCount,
-                pollBaseAddressCurrent_,
-                [this](int index) { return deviceSessionManager_.ResultAt(index); }
-            });
-        },
-        systemInfoActionHandler,
         [this](uint addr) { showResetDeviceMenu(addr); }
     });
 }
@@ -324,18 +296,7 @@ void MainWindow::showCalibrationTableContextMenu(QPoint pos)
     if (!row.has_value())
         return;
 
-    const auto systemInfoActionHandler = pollingOrchestrator_.Tabs().MakeSystemInfoActionHandler({
-        [this](int absoluteAddr) { return activePollingRowForAbsoluteAddr(absoluteAddr); },
-        [this](int operationId, const QString& text, bool success) { emit dataSent(operationId, text, success); },
-        [this](const QString& accessKey) { return activate_.HasAccess(accessKey); },
-        [this](int index) { return deviceSessionManager_.ResultAt(index); },
-        [this](app::workflow::Mode mode, uint32_t index) {
-            operationOrchestrator_.EnqueueLoading(operationQueue_, mode, index, this);
-        },
-        this
-    });
-
-    pollingOrchestrator_.Tabs().ShowCalibrationContextMenu({
+    pollingOrchestrator_.ShowCalibrationContextMenu({
         *row,
         pollBaseAddressCurrent_,
         kWorkDeviceCount,
@@ -346,26 +307,13 @@ void MainWindow::showCalibrationTableContextMenu(QPoint pos)
         table,
         pos,
         this,
-        activate_.HasAccess(app::core::access_keys::kSystemInfo),
-        activate_.HasAccess(app::core::access_keys::kCalibration),
-        activate_.HasAccess(app::core::access_keys::kLifeCounter),
-        activate_.HasAccess(app::core::access_keys::kLifeCounter),
-        [this](int index) { return excludedRows_.contains(index); },
-        [this](int index) { return deviceSessionManager_.StateAt(index).Connected; },
-        [this](int index) -> std::optional<uint> {
-            auto data = deviceSessionManager_.ResultAt(index);
-            if (data == nullptr)
-                return std::nullopt;
-            return data->Snum;
-        },
-        [this](int index) { return deviceSessionManager_.ResultAt(index); },
-        [this](int index) { return deviceSessionManager_.CapabilitiesAt(index); },
-        [this](int index) { return deviceSessionManager_.ProtocolNameAt(index); },
-        [this](int index) -> std::optional<int> {
-            auto data = deviceSessionManager_.ResultAt(index);
-            if (data == nullptr)
-                return std::nullopt;
-            return static_cast<int>(data->Type.SensorType);
+        &excludedRows_,
+        &deviceSessionManager_,
+        [this](int absoluteAddr) { return activePollingRowForAbsoluteAddr(absoluteAddr); },
+        [this](int operationId, const QString& text, bool success) { emit dataSent(operationId, text, success); },
+        [this](const QString& accessKey) { return activate_.HasAccess(accessKey); },
+        [this](app::workflow::Mode mode, uint32_t index) {
+            operationOrchestrator_.EnqueueLoading(operationQueue_, mode, index, this);
         },
         [this, targetRow = *row]() {
             if (targetRow < 0 || targetRow >= activePollDeviceCount() || targetRow >= deviceSessionManager_.SessionCount())
@@ -379,7 +327,6 @@ void MainWindow::showCalibrationTableContextMenu(QPoint pos)
                 static_cast<uint32_t>(targetRow),
                 this);
         },
-        systemInfoActionHandler,
         [this](uint absoluteAddr) { showResetCalibrationMenu(absoluteAddr); },
         [this](uint addr) { showResetDeviceMenu(addr); }
     });

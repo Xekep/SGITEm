@@ -1,5 +1,6 @@
 #include "app/orchestration/pollingorchestrator.h"
 
+#include "app/core/accesskeys.h"
 #include <QCoreApplication>
 #include <QTableWidget>
 
@@ -228,5 +229,111 @@ void PollingOrchestrator::TickActiveRange(const ActiveRangeArgs& args)
     };
 
     pollEngineController_.TickRange(rangeContext);
+}
+
+void PollingOrchestrator::ShowWorkContextMenu(const WorkContextMenuArgs& args)
+{
+    if (args.excludedRows == nullptr || args.deviceSessionManager == nullptr)
+        return;
+
+    const auto systemInfoActionHandler = pollingTabsFeature_.MakeSystemInfoActionHandler({
+        args.activePollingRowForAbsoluteAddr,
+        args.emitDataSent,
+        args.hasAccess,
+        [manager = args.deviceSessionManager](int index) { return manager->ResultAt(index); },
+        args.enqueueLoading,
+        args.parent
+    });
+
+    pollingTabsFeature_.ShowWorkContextMenu({
+        args.row,
+        args.pollBaseAddress,
+        args.workDeviceCount,
+        args.table,
+        args.pos,
+        args.parent,
+        args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kTempComp),
+        args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kSystemInfo),
+        args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kCalibration),
+        args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kLifeCounter),
+        args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kLifeCounter),
+        [excluded = args.excludedRows](int index) { return excluded->contains(index); },
+        [manager = args.deviceSessionManager](int index) { return manager->StateAt(index).Connected; },
+        [manager = args.deviceSessionManager](int index) -> std::optional<uint> {
+            auto data = manager->ResultAt(index);
+            if (data == nullptr)
+                return std::nullopt;
+            return data->Snum;
+        },
+        [manager = args.deviceSessionManager](int index) { return manager->ResultAt(index); },
+        [manager = args.deviceSessionManager](int index) { return manager->CapabilitiesAt(index); },
+        [manager = args.deviceSessionManager](int index) { return manager->ProtocolNameAt(index); },
+        [this,
+         manager = args.deviceSessionManager,
+         baseAddr = args.pollBaseAddress,
+         workDeviceCount = args.workDeviceCount](int targetRow) {
+            pollingTabsFeature_.OpenTrendWindowForRow({
+                targetRow,
+                workDeviceCount,
+                baseAddr,
+                [manager](int index) { return manager->ResultAt(index); }
+            });
+        },
+        systemInfoActionHandler,
+        args.onResetDevice
+    });
+}
+
+void PollingOrchestrator::ShowCalibrationContextMenu(const CalibrationContextMenuArgs& args)
+{
+    if (args.excludedRows == nullptr || args.deviceSessionManager == nullptr)
+        return;
+
+    const auto systemInfoActionHandler = pollingTabsFeature_.MakeSystemInfoActionHandler({
+        args.activePollingRowForAbsoluteAddr,
+        args.emitDataSent,
+        args.hasAccess,
+        [manager = args.deviceSessionManager](int index) { return manager->ResultAt(index); },
+        args.enqueueLoading,
+        args.parent
+    });
+
+    pollingTabsFeature_.ShowCalibrationContextMenu({
+        args.row,
+        args.pollBaseAddress,
+        args.workDeviceCount,
+        args.currentGasMix,
+        args.gasMix2Value,
+        args.gasMix3Value,
+        args.coSensorTypeFlag,
+        args.table,
+        args.pos,
+        args.parent,
+        args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kSystemInfo),
+        args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kCalibration),
+        args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kLifeCounter),
+        args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kLifeCounter),
+        [excluded = args.excludedRows](int index) { return excluded->contains(index); },
+        [manager = args.deviceSessionManager](int index) { return manager->StateAt(index).Connected; },
+        [manager = args.deviceSessionManager](int index) -> std::optional<uint> {
+            auto data = manager->ResultAt(index);
+            if (data == nullptr)
+                return std::nullopt;
+            return data->Snum;
+        },
+        [manager = args.deviceSessionManager](int index) { return manager->ResultAt(index); },
+        [manager = args.deviceSessionManager](int index) { return manager->CapabilitiesAt(index); },
+        [manager = args.deviceSessionManager](int index) { return manager->ProtocolNameAt(index); },
+        [manager = args.deviceSessionManager](int index) -> std::optional<int> {
+            auto data = manager->ResultAt(index);
+            if (data == nullptr)
+                return std::nullopt;
+            return static_cast<int>(data->Type.SensorType);
+        },
+        args.onCalibrateCurrentPgs,
+        systemInfoActionHandler,
+        args.onResetCalibration,
+        args.onResetDevice
+    });
 }
 } // namespace app::orchestration
