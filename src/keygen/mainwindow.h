@@ -3,12 +3,13 @@
 
 #include <QMainWindow>
 #include <QLineEdit>
-#include <QSortFilterProxyModel>
-#include <QStandardItemModel>
+
 
 #include "database.h"
 #include "keygen.h"
 #include "keygenconfig.h"
+#include "organisationlistcontroller.h"
+#include "keylistcontroller.h"
 
 namespace Ui {
 class MainWindow;
@@ -46,18 +47,14 @@ private:
     void updateActionAvailability();
     bool validateApiReady(const QString& actionName) const;
     bool validateGenerationReady() const;
-    int mapOrganisationIndexToSourceRow(const QModelIndex& index) const;
-    int mapKeyIndexToSourceRow(const QModelIndex& index) const;
     int selectedOrganisationRow() const;
     QMap<KeyGenerator::Option, bool> collectOptions() const;
 
     Ui::MainWindow* ui = nullptr;
-    QStandardItemModel* organisationsModel = nullptr;
-    QStandardItemModel* keysModel = nullptr;
-    QSortFilterProxyModel* organisationsProxyModel = nullptr;
-    QSortFilterProxyModel* keysProxyModel = nullptr;
     QLineEdit* organisationFilterEdit = nullptr;
     QLineEdit* keyFilterEdit = nullptr;
+    OrganisationListController organisationListController_;
+    KeyListController keyListController_;
     KeyGenerator key;
     KeyGenConfig config;
     Database db;

@@ -5,6 +5,9 @@ set(KEYGEN_SOURCES
     main.cpp
     database.cpp
     mainwindow.cpp
+    organisationlistcontroller.cpp
+    keylistcontroller.cpp
+    keycsvexporter.cpp
     encrypt.cpp
     keygen.cpp
     keygenconfig.cpp
@@ -19,6 +22,9 @@ set(KEYGEN_HEADERS
     ../crypto/qrsaencryption.h
     mainwindow.h
     database.h
+    organisationlistcontroller.h
+    keylistcontroller.h
+    keycsvexporter.h
     encrypt.h
     keygen.h
     keygenconfig.h
