@@ -130,6 +130,11 @@ public:
 
     void ShowLoading(int uiOperationId, QWidget* parent);
 
+    bool EnsureExclusiveWriteWindow(app::workflow::WorkflowController& workflow,
+                                    app::orchestration::DeviceSessionManager& deviceSessionManager,
+                                    int targetIndex);
+    void ReleaseExclusiveWriteWindow(app::workflow::WorkflowController& workflow);
+
     void ResetRangeWriteBatchState(app::workflow::WorkflowController& workflow);
     QVector<int>& CalibrationTargetRows();
 
@@ -146,6 +151,8 @@ private:
     app::features::RangeWriteFeature rangeWriteFeature_;
     app::presentation::presenters::WriteOperationsPresenter writeOperationsPresenter_;
     app::presentation::presenters::ResetPresenter resetPresenter_;
+    bool exclusiveWriteWindowActive_ = false;
+    int exclusiveWriteWindowTarget_ = -1;
 };
 } // namespace app::orchestration
 

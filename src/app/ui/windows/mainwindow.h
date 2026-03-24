@@ -147,8 +147,6 @@ private:
     void showActionResultToast(const QString& text, bool success);
     void showTempCompChartForRow(int row);
     bool isBusIdle();
-    bool ensureExclusiveWriteWindow(int targetIndex);
-    void releaseExclusiveWriteWindow();
     std::optional<int> activePollingRowForAbsoluteAddr(int absoluteAddr) const;
     bool isAbsoluteAddrInActivePollRange(int absoluteAddr) const;
     app::features::PortLifecycleFeature::Context makePortLifecycleContext(bool startRequested);
@@ -195,8 +193,6 @@ protected:
 
 private:
     int lastTabIndex_ = Tabs::settingsTab;
-    bool exclusiveWriteWindowActive_ = false;
-    int exclusiveWriteWindowTarget_ = -1;
 };
 } // namespace app::ui
 

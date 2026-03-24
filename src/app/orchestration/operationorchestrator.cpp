@@ -51,6 +51,44 @@ void OperationOrchestrator::ShowLoading(int uiOperationId, QWidget* parent)
     operationLaunchFeature_.ShowLoading(uiOperationId, parent);
 }
 
+bool OperationOrchestrator::EnsureExclusiveWriteWindow(app::workflow::WorkflowController& workflow,
+                                                       app::orchestration::DeviceSessionManager& deviceSessionManager,
+                                                       int targetIndex)
+{
+    if (targetIndex < 0 || targetIndex >= deviceSessionManager.SessionCount())
+        return false;
+
+    if (!exclusiveWriteWindowActive_ || exclusiveWriteWindowTarget_ != targetIndex)
+    {
+        for (int i = 0; i < deviceSessionManager.SessionCount(); ++i)
+        {
+            if (i == targetIndex)
+                continue;
+            deviceSessionManager.DisconnectAt(i);
+        }
+        exclusiveWriteWindowActive_ = true;
+        exclusiveWriteWindowTarget_ = targetIndex;
+        workflow.resetWaitConnectState();
+        return false;
+    }
+
+    if (!deviceSessionManager.IsTransportIdle())
+    {
+        ++workflow.state.waitConnectTicks;
+        return false;
+    }
+
+    workflow.resetWaitConnectState();
+    return true;
+}
+
+void OperationOrchestrator::ReleaseExclusiveWriteWindow(app::workflow::WorkflowController& workflow)
+{
+    exclusiveWriteWindowActive_ = false;
+    exclusiveWriteWindowTarget_ = -1;
+    workflow.resetWaitConnectState();
+}
+
 void OperationOrchestrator::ResetRangeWriteBatchState(app::workflow::WorkflowController& workflow)
 {
     rangeWriteFeature_.ResetBatchState(workflow);

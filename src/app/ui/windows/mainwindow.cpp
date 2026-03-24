@@ -1064,10 +1064,15 @@ void MainWindow::tickRangeWriteOperation(int addr)
             ::ui::theme::kDefaultLife,
             kResetCalibrationDrainTicks,
             [this]() { refreshActionButtonsState(); },
-            [this](int index) { return ensureExclusiveWriteWindow(index); },
+            [this](int index) {
+                return operationOrchestrator_.EnsureExclusiveWriteWindow(
+                    workflow_,
+                    deviceSessionManager_,
+                    index);
+            },
             [this]() { return isBusIdle(); },
             [this](bool success) { emitVerifyDataForCurrentOperation(success); },
-            [this]() { releaseExclusiveWriteWindow(); },
+            [this]() { operationOrchestrator_.ReleaseExclusiveWriteWindow(workflow_); },
             [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
             [this]() { emitEndDataSendingForCurrentOperation(); },
             [this](const QString& text) {
@@ -1365,7 +1370,7 @@ void MainWindow::cancelPrimaryReadRequest()
 {
     primarySettingsOrchestrator_.CancelRead(
         primarySettingsTab_.get(),
-        [this]() { releaseExclusiveWriteWindow(); });
+        [this]() { operationOrchestrator_.ReleaseExclusiveWriteWindow(workflow_); });
 }
 
 void MainWindow::startPrimarySettingsRead()
@@ -1390,14 +1395,17 @@ void MainWindow::startPrimarySettingsRead()
             return ui_->tabWidget->currentIndex();
         },
         [this](int targetIndex) {
-            return ensureExclusiveWriteWindow(targetIndex);
+            return operationOrchestrator_.EnsureExclusiveWriteWindow(
+                workflow_,
+                deviceSessionManager_,
+                targetIndex);
         },
         [this](int sessionIndex) -> device::IDeviceSession* {
             if (sessionIndex < 0 || sessionIndex >= deviceSessionManager_.SessionCount())
                 return nullptr;
             return &deviceSessionManager_.SessionAt(sessionIndex);
         },
-        [this]() { releaseExclusiveWriteWindow(); },
+        [this]() { operationOrchestrator_.ReleaseExclusiveWriteWindow(workflow_); },
         [this]() { refreshSettingsWriteAvailability(); },
         [this](bool success) { emitVerifyDataForCurrentOperation(success); }
     });
@@ -1463,42 +1471,6 @@ void MainWindow::showActionResultToast(const QString& text, bool success)
 bool MainWindow::isBusIdle()
 {
     return deviceSessionManager_.IsTransportIdle();
-}
-
-bool MainWindow::ensureExclusiveWriteWindow(int targetIndex)
-{
-    if (targetIndex < 0 || targetIndex >= deviceSessionManager_.SessionCount())
-        return false;
-
-    if (!exclusiveWriteWindowActive_ || exclusiveWriteWindowTarget_ != targetIndex)
-    {
-        for (int i = 0; i < deviceSessionManager_.SessionCount(); ++i)
-        {
-            if (i == targetIndex)
-                continue;
-            deviceSessionManager_.DisconnectAt(i);
-        }
-        exclusiveWriteWindowActive_ = true;
-        exclusiveWriteWindowTarget_ = targetIndex;
-        workflow_.resetWaitConnectState();
-        return false;
-    }
-
-    if (!isBusIdle())
-    {
-        ++workflow_.state.waitConnectTicks;
-        return false;
-    }
-
-    workflow_.resetWaitConnectState();
-    return true;
-}
-
-void MainWindow::releaseExclusiveWriteWindow()
-{
-    exclusiveWriteWindowActive_ = false;
-    exclusiveWriteWindowTarget_ = -1;
-    workflow_.resetWaitConnectState();
 }
 
 void MainWindow::applyDefaultLifeCounter()
@@ -1599,7 +1571,7 @@ app::features::PortLifecycleFeature::Context MainWindow::makePortLifecycleContex
     context.refreshSignalCellsForCurrentRange = [this]() { refreshSignalCellsForCurrentRange(); };
     context.refreshAddressControlPanel = [this]() { updateAddressControlPanel(); };
     context.refreshActionButtonsState = [this]() { refreshActionButtonsState(); };
-    context.releaseExclusiveWriteWindow = [this]() { releaseExclusiveWriteWindow(); };
+    context.releaseExclusiveWriteWindow = [this]() { operationOrchestrator_.ReleaseExclusiveWriteWindow(workflow_); };
     context.showOpenPortError = [this](const QString& text) {
         QMessageBox::critical(this, nullptr, text, QMessageBox::Ok);
     };
@@ -1644,8 +1616,13 @@ void MainWindow::timerOverflow()
                 workflow_,
                 operationQueue_,
                 operationQueuePresenter_,
-                [this](int targetIndex) { return ensureExclusiveWriteWindow(targetIndex); },
-                [this]() { releaseExclusiveWriteWindow(); },
+                [this](int targetIndex) {
+                    return operationOrchestrator_.EnsureExclusiveWriteWindow(
+                        workflow_,
+                        deviceSessionManager_,
+                        targetIndex);
+                },
+                [this]() { operationOrchestrator_.ReleaseExclusiveWriteWindow(workflow_); },
                 [this](int targetSessionIndex, int targetAddr) {
                     if (targetSessionIndex < 0 || targetSessionIndex >= deviceSessionManager_.SessionCount())
                         return;
