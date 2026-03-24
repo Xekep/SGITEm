@@ -59,8 +59,6 @@ public:
         std::function<void()> onResetAllDevices;
     };
 
-    app::presentation::presenters::ResetPresenter& ResetPresenter() { return resetPresenter_; }
-
     int AllocateOperationId();
 
     void Enqueue(app::presentation::controllers::OperationQueueController& queue,
@@ -87,6 +85,7 @@ public:
 
     void TickRangeWrite(const RangeWriteArgs& args,
                         app::orchestration::CalibrationOrchestrator& calibrationOrchestrator);
+    void TickResetDevice(app::presentation::presenters::ResetPresenter::ResetDeviceContext context);
 
 private:
     app::features::RangeWriteFeature::Context BuildRangeWriteContext(const RangeWriteArgs& args) const;

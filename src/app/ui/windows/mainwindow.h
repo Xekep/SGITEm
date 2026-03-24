@@ -135,9 +135,6 @@ private:
     void redrawPollingRows(QTableWidget* table);
     void redrawAllPollingTables();
     void startResetAllDevicesOperation();
-    void disconnectSessionForReset(int index);
-    void disconnectPollingSessions();
-    void disconnectAllSessionsForReset();
     void setupPrimarySettingsTabLayout();
     void setupWorkModeTabLayout();
     void setupCalibrationTabLayout();

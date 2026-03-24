@@ -131,4 +131,10 @@ void OperationOrchestrator::TickRangeWrite(const RangeWriteArgs& args,
         calibrationOrchestrator.WritePresenter(),
         resetPresenter_);
 }
+
+void OperationOrchestrator::TickResetDevice(
+    app::presentation::presenters::ResetPresenter::ResetDeviceContext context)
+{
+    resetPresenter_.TickResetDevice(context);
+}
 } // namespace app::orchestration

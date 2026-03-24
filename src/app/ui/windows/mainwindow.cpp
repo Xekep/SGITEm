@@ -961,24 +961,6 @@ bool MainWindow::isAbsoluteAddrInActivePollRange(int absoluteAddr) const
     return activePollingRowForAbsoluteAddr(absoluteAddr).has_value();
 }
 
-void MainWindow::disconnectSessionForReset(int index)
-{
-    if (index < 0 || index >= deviceSessionManager_.SessionCount())
-        return;
-
-    deviceSessionManager_.DisconnectAt(index);
-}
-
-void MainWindow::disconnectPollingSessions()
-{
-    deviceSessionManager_.DisconnectPollingSessions(kDedicatedDeviceSessionIndex);
-}
-
-void MainWindow::disconnectAllSessionsForReset()
-{
-    deviceSessionManager_.DisconnectAll();
-}
-
 void MainWindow::openTrendWindowForPollingRow(int row, int column)
 {
     Q_UNUSED(column)
@@ -1079,7 +1061,7 @@ void MainWindow::startResetDeviceOperation(int baseAddr)
         deviceSessionManager_.SessionCount(),
         kResetDeviceTimeoutTicks,
         [this](int index) { return deviceSessionManager_.StateAt(index); },
-        [this](int index) { disconnectSessionForReset(index); },
+        [this](int index) { deviceSessionManager_.DisconnectAt(index); },
         [this](int index) { deviceSessionManager_.SessionAt(index).ResetDevice(); },
         [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
         [this]() { emitEndDataSendingForCurrentOperation(); },
@@ -1090,7 +1072,7 @@ void MainWindow::startResetDeviceOperation(int baseAddr)
                 kBroadcastResetPollHoldMs);
         }
     };
-    operationOrchestrator_.ResetPresenter().TickResetDevice(context);
+    operationOrchestrator_.TickResetDevice(context);
 }
 
 void MainWindow::startResetAllDevicesOperation()
@@ -1116,9 +1098,9 @@ void MainWindow::startResetAllDevicesOperation()
     redrawAllPollingTables();
     refreshSignalCellsForCurrentRange(true);
 
-    disconnectAllSessionsForReset();
+    deviceSessionManager_.DisconnectAll();
     deviceSessionManager_.ResetDeviceBroadcast();
-    disconnectAllSessionsForReset();
+    deviceSessionManager_.DisconnectAll();
 
     const bool pollTimerWasActive = (pollTimer_ != nullptr && pollTimer_->isActive());
     if (pollTimer_ != nullptr && !pollTimer_->isActive())
@@ -1358,7 +1340,7 @@ void MainWindow::tabChanged(int index)
             if (previousTabIndex == Tabs::settingsTab)
             {
                 workflow_.resetWaitConnectState();
-                disconnectPollingSessions();
+                deviceSessionManager_.DisconnectPollingSessions(kDedicatedDeviceSessionIndex);
             }
             pollingOrchestrator_.Visuals().MarkRowsStaleForActiveRange(
                 activePollDeviceCount(),
