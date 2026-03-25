@@ -1,8 +1,9 @@
 ﻿#ifndef SETTINGS_H
 #define SETTINGS_H
 
-#include <QString>
+#include <QDate>
 #include <QLocale>
+#include <QString>
 
 class QWidget;
 
@@ -67,6 +68,8 @@ public:
     QString settingsFilePath() const;
     void restoreMainWindowState(QWidget& window) const;
     void saveMainWindowState(const QWidget& window) const;
+    static QDate loadActivationLatestDate();
+    static void saveActivationLatestDate(const QDate& date);
 
     const GasSettings& Gas() const { return gas_; }
     GasSettings& Gas() { return gas_; }

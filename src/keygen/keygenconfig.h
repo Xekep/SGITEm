@@ -18,7 +18,7 @@ public:
     static QString DefaultPublicKey();
     static QString NormalizeKeyMaterial(QString value);
 
-    QJsonObject ToJson() const;
+    QJsonObject ToJson(bool includeSensitive = false) const;
     static bool FromJson(const QJsonObject& json, KeyGenConfig* config, QString* error = nullptr);
 
     RequesterSettings requesterSettings() const;

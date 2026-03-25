@@ -60,10 +60,12 @@ int main(int argc, char* argv[])
         return fail("Load must restore apiHost from QSettings");
     if (loadedConfig.apiPort != 9443)
         return fail("Load must restore apiPort from QSettings");
-    if (loadedConfig.apiToken != QStringLiteral("saved-token"))
-        return fail("Load must restore apiToken from QSettings");
-    if (loadedConfig.privateKey != QStringLiteral("private-key"))
-        return fail("Load must restore privateKey from QSettings");
+    if (loadedConfig.apiToken != QString())
+        return fail("Load must not restore apiToken from QSettings");
+    if (loadedConfig.privateKey != QString())
+        return fail("Load must not restore privateKey from QSettings");
+    if (loadedConfig.publicKey != QStringLiteral("public-key"))
+        return fail("Load must restore publicKey from QSettings");
 
     QTemporaryDir tempDir;
     if (!tempDir.isValid())
@@ -81,8 +83,27 @@ int main(int argc, char* argv[])
         return fail("LoadFromFile failed for a file created by SaveToFile");
     if (fileConfig.apiHost != QStringLiteral("localhost"))
         return fail("LoadFromFile must restore apiHost");
-    if (fileConfig.privateKey != QStringLiteral("private-key"))
-        return fail("LoadFromFile must restore privateKey");
+    if (fileConfig.apiToken != QString())
+        return fail("LoadFromFile must not restore apiToken from sanitized export");
+    if (fileConfig.privateKey != QString())
+        return fail("LoadFromFile must not restore privateKey from sanitized export");
+
+    KeyGenConfig importedWithSecrets;
+    const QJsonObject secretJson{
+        {"apiHost", QStringLiteral("localhost")},
+        {"apiPort", 9443},
+        {"apiUseHttps", true},
+        {"apiToken", QStringLiteral("imported-token")},
+        {"publicKey", QStringLiteral("public-key")},
+        {"privateKey", QStringLiteral("private-key")}
+    };
+    QString importError;
+    if (!KeyGenConfig::FromJson(secretJson, &importedWithSecrets, &importError))
+        return fail("FromJson must still accept explicit secrets during import");
+    if (importedWithSecrets.apiToken != QStringLiteral("imported-token"))
+        return fail("FromJson must restore apiToken when provided explicitly");
+    if (importedWithSecrets.privateKey != QStringLiteral("private-key"))
+        return fail("FromJson must restore privateKey when provided explicitly");
 
     KeyGenConfig invalidJsonConfig;
     QString invalidJsonError;

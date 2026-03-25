@@ -1,10 +1,10 @@
 #include "app/core/activationkeyvalidator.h"
+#include "app/core/settings.h"
 
 #include <QDate>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
-#include <QSettings>
 
 #include <qrsaencryption.h>
 
@@ -49,12 +49,8 @@ bool ActivationKeyValidator::TryParse(const QString& activationKey,
 
 void ActivationKeyValidator::UpdateClockGuard(bool* expired)
 {
-    QSettings settings(QSettings::IniFormat, QSettings::UserScope, "sgitem", "activation");
-    QVariant value = settings.value("latest");
-    if (!value.isValid())
-        value = settings.value("lastest", QVariant(QDate::currentDate()));
-
-    const bool keyExpired = value.toDate() > QDate::currentDate();
+    const QDate currentDate = QDate::currentDate();
+    const bool keyExpired = Settings::loadActivationLatestDate() > currentDate;
     if (keyExpired)
     {
         if (expired != nullptr)
@@ -62,8 +58,7 @@ void ActivationKeyValidator::UpdateClockGuard(bool* expired)
         return;
     }
 
-    settings.setValue("latest", QDate::currentDate());
-    settings.remove("lastest");
+    Settings::saveActivationLatestDate(currentDate);
     if (expired != nullptr)
         *expired = false;
 }

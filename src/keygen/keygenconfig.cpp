@@ -21,9 +21,10 @@ KeyGenConfig KeyGenConfig::Load()
     config.apiHost = settings.value("keygen/apiHost", config.apiHost).toString().trimmed();
     config.apiPort = settings.value("keygen/apiPort", config.apiPort).toInt();
     config.apiUseHttps = settings.value("keygen/apiUseHttps", config.apiUseHttps).toBool();
-    config.apiToken = settings.value("keygen/apiToken", QString()).toString().trimmed();
     config.publicKey = NormalizeKeyMaterial(settings.value("keygen/publicKey", config.publicKey).toString());
-    config.privateKey = NormalizeKeyMaterial(settings.value("keygen/privateKey", QString()).toString());
+    settings.remove("keygen/apiToken");
+    settings.remove("keygen/privateKey");
+    settings.sync();
     return config;
 }
 
@@ -62,9 +63,10 @@ void KeyGenConfig::Save() const
     settings.setValue("keygen/apiHost", apiHost.trimmed());
     settings.setValue("keygen/apiPort", apiPort);
     settings.setValue("keygen/apiUseHttps", apiUseHttps);
-    settings.setValue("keygen/apiToken", apiToken.trimmed());
     settings.setValue("keygen/publicKey", NormalizeKeyMaterial(publicKey));
-    settings.setValue("keygen/privateKey", NormalizeKeyMaterial(privateKey));
+    settings.remove("keygen/apiToken");
+    settings.remove("keygen/privateKey");
+    settings.sync();
 }
 
 bool KeyGenConfig::SaveToFile(const QString& filePath, QString* error) const
@@ -76,7 +78,7 @@ bool KeyGenConfig::SaveToFile(const QString& filePath, QString* error) const
         return false;
     }
 
-    const QJsonDocument document(ToJson());
+    const QJsonDocument document(ToJson(false));
     if (file.write(document.toJson(QJsonDocument::Indented)) < 0) {
         if (error != nullptr)
             *error = QStringLiteral("Ошибка записи файла настроек");
@@ -99,16 +101,19 @@ QString KeyGenConfig::NormalizeKeyMaterial(QString value)
     return value.trimmed();
 }
 
-QJsonObject KeyGenConfig::ToJson() const
+QJsonObject KeyGenConfig::ToJson(bool includeSensitive) const
 {
     QJsonObject json;
     json["version"] = 1;
     json["apiHost"] = apiHost.trimmed();
     json["apiPort"] = apiPort;
     json["apiUseHttps"] = apiUseHttps;
-    json["apiToken"] = apiToken.trimmed();
     json["publicKey"] = NormalizeKeyMaterial(publicKey);
-    json["privateKey"] = NormalizeKeyMaterial(privateKey);
+    if (includeSensitive)
+    {
+        json["apiToken"] = apiToken.trimmed();
+        json["privateKey"] = NormalizeKeyMaterial(privateKey);
+    }
     return json;
 }
 
@@ -139,9 +144,10 @@ bool KeyGenConfig::FromJson(const QJsonObject& json, KeyGenConfig* config, QStri
     config->apiHost = json.value("apiHost").toString().trimmed();
     config->apiPort = json.value("apiPort").toInt();
     config->apiUseHttps = json.value("apiUseHttps").toBool();
-    config->apiToken = json.value("apiToken").toString().trimmed();
+    config->apiToken = json.contains("apiToken") ? json.value("apiToken").toString().trimmed() : QString();
     config->publicKey = NormalizeKeyMaterial(json.value("publicKey").toString());
-    config->privateKey = NormalizeKeyMaterial(json.value("privateKey").toString());
+    config->privateKey =
+        json.contains("privateKey") ? NormalizeKeyMaterial(json.value("privateKey").toString()) : QString();
     return true;
 }
 

@@ -19,8 +19,11 @@ constexpr const char* kSettingsFileName = "settings.ini";
 constexpr const char* kGasGroup = "Gas";
 constexpr const char* kAppGroup = "App";
 constexpr const char* kMainWindowGroup = "MainWindow";
+constexpr const char* kActivationGroup = "Activation";
 constexpr const char* kMainWindowHeightKey = "Height";
 constexpr const char* kMainWindowPosKey = "Pos";
+constexpr const char* kActivationLatestKey = "Latest";
+constexpr const char* kActivationLegacyLatestKey = "lastest";
 
 QString resolveSettingsFilePath()
 {
@@ -155,6 +158,27 @@ void Settings::saveMainWindowState(const QWidget& window) const
     settings.beginGroup(QString::fromLatin1(kMainWindowGroup));
     settings.setValue(QString::fromLatin1(kMainWindowHeightKey), window.height());
     settings.setValue(QString::fromLatin1(kMainWindowPosKey), window.pos());
+    settings.endGroup();
+    settings.sync();
+}
+
+QDate Settings::loadActivationLatestDate()
+{
+    QSettings settings = openSettings();
+    settings.beginGroup(QString::fromLatin1(kActivationGroup));
+    QVariant value = settings.value(QString::fromLatin1(kActivationLatestKey));
+    if (!value.isValid())
+        value = settings.value(QString::fromLatin1(kActivationLegacyLatestKey), QVariant(QDate::currentDate()));
+    settings.endGroup();
+    return value.toDate();
+}
+
+void Settings::saveActivationLatestDate(const QDate& date)
+{
+    QSettings settings = openSettings();
+    settings.beginGroup(QString::fromLatin1(kActivationGroup));
+    settings.setValue(QString::fromLatin1(kActivationLatestKey), date);
+    settings.remove(QString::fromLatin1(kActivationLegacyLatestKey));
     settings.endGroup();
     settings.sync();
 }

@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QDate>
 #include <QPoint>
 #include <QStandardPaths>
 #include <QWidget>
@@ -51,6 +52,11 @@ int main(int argc, char* argv[])
         return fail("main window height was not restored");
     if (restoredWindow.pos() != QPoint(120, 140))
         return fail("main window position was not restored");
+
+    const QDate activationDate(2026, 3, 25);
+    app::core::Settings::saveActivationLatestDate(activationDate);
+    if (app::core::Settings::loadActivationLatestDate() != activationDate)
+        return fail("activation latest date was not persisted in shared settings store");
 
     return 0;
 }
