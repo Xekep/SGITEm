@@ -27,12 +27,14 @@ public:
         QTableWidget* table = nullptr;
         QPoint pos;
         QWidget* parent = nullptr;
+        bool canShowTempCompChart = false;
         bool canShowSystemInfo = false;
         std::function<bool(int)> isExcluded;
         std::function<bool(int)> isConnected;
         std::function<void(int)> ensureRowSelected;
         std::function<std::optional<uint>(int)> serialAt;
         std::function<std::optional<int>(int)> sensorTypeAt;
+        std::function<void(int)> onShowTempCompChart;
         std::function<void()> onCalibrateCurrentPgs;
         std::function<void(uint)> onResetCalibration;
         std::function<void(int)> onShowSystemInfo;

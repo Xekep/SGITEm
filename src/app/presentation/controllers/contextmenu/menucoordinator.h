@@ -37,8 +37,10 @@ public:
         int gasMix2Value = 1;
         int gasMix3Value = 2;
         int coSensorTypeFlag = 0;
+        bool canShowTempCompChart = false;
         bool canShowSystemInfo = false;
         std::function<void(int)> onEnsureRowSelected;
+        std::function<void(int)> onShowTempCompChart;
         std::function<void()> onCalibrateCurrentPgs;
         std::function<void(uint)> onResetCalibration;
         std::function<void(int)> onShowSystemInfo;

@@ -30,7 +30,9 @@ bool CalibrationMenuController::Handle(const Context& context) const
     menuContext.gasMix2Value = context.gasMix2Value;
     menuContext.gasMix3Value = context.gasMix3Value;
     menuContext.coSensorTypeFlag = context.coSensorTypeFlag;
+    menuContext.canShowTempCompChart = context.canShowTempCompChart;
     menuContext.canShowSystemInfo = context.canShowSystemInfo;
+    menuContext.onShowTempCompChart = context.onShowTempCompChart;
     menuContext.onCalibrateCurrentPgs = context.onCalibrateCurrentPgs;
     menuContext.onResetCalibration = context.onResetCalibration;
     menuContext.onShowSystemInfo = context.onShowSystemInfo;

@@ -28,6 +28,7 @@ public:
 
     enum class CalibrationAction
     {
+        ShowTempCompChart,
         CalibrateCurrentPgs,
         ResetCalibration,
         ShowSystemInfo,
@@ -39,6 +40,7 @@ public:
         unsigned int serial = 0;
         int pgsNumber = 1;
         bool showCalibrateByPgs = true;
+        bool canShowTempCompChart = false;
         bool canShowSystemInfo = false;
     };
 

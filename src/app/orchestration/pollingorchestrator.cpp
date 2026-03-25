@@ -664,6 +664,7 @@ void PollingOrchestrator::ShowCalibrationContextMenu(const CalibrationContextMen
         args.table,
         args.pos,
         args.parent,
+        args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kTempComp),
         args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kSystemInfo),
         args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kCalibration),
         args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kLifeCounter),
@@ -684,6 +685,22 @@ void PollingOrchestrator::ShowCalibrationContextMenu(const CalibrationContextMen
             if (data == nullptr)
                 return std::nullopt;
             return static_cast<int>(data->Type.SensorType);
+        },
+        [this, manager = args.deviceSessionManager, baseAddr = args.pollBaseAddress, parent = args.parent](int targetRow) {
+            if (targetRow < 0 || targetRow >= manager->SessionCount())
+                return;
+
+            app::ui::services::TempCompChartService::Context chartContext;
+            chartContext.parent = parent;
+            chartContext.absoluteAddr = baseAddr + targetRow;
+            chartContext.portOpen = manager->IsPortOpen();
+            chartContext.connected = manager->StateAt(targetRow).Connected;
+
+            auto data = manager->ResultAt(targetRow);
+            chartContext.data = data.get();
+            chartContext.capabilities = manager->CapabilitiesAt(targetRow);
+            chartContext.createIfMissing = true;
+            pollingTabsFeature_.ShowTempCompChart(chartContext);
         },
         args.onCalibrateCurrentPgs,
         systemInfoActionHandler,

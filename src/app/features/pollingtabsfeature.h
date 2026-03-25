@@ -57,6 +57,7 @@ public:
         QTableWidget* table = nullptr;
         QPoint pos;
         QWidget* parent = nullptr;
+        bool canShowTempCompChart = false;
         bool canShowSystemInfo = false;
         bool allowResetCalibration = false;
         bool allowResetCounters = false;
@@ -68,6 +69,7 @@ public:
         app::features::devicewindows::DeviceWindowsFeature::CapabilitiesReader capabilitiesAt;
         app::features::devicewindows::DeviceWindowsFeature::ProtocolNameReader protocolNameAt;
         std::function<std::optional<int>(int)> sensorTypeAt;
+        std::function<void(int)> onShowTempCompChart;
         std::function<void()> onCalibrateCurrentPgs;
         app::features::devicewindows::DeviceWindowsFeature::SystemInfoActionHandler onSystemInfoAction;
         std::function<void(uint)> onResetCalibration;

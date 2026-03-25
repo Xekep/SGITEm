@@ -48,6 +48,7 @@ void MenuCoordinator::HandleCalibration(const CalibrationContext& context, QWidg
     menuContext.serial = context.serial;
     menuContext.pgsNumber = resolvePgsNumber(context);
     menuContext.showCalibrateByPgs = shouldShowCalibrateByPgs(context);
+    menuContext.canShowTempCompChart = context.canShowTempCompChart;
     menuContext.canShowSystemInfo = context.canShowSystemInfo;
 
     const auto action = app::presentation::presenters::DeviceContextMenuPresenter::ShowCalibrationMenu(
@@ -58,6 +59,10 @@ void MenuCoordinator::HandleCalibration(const CalibrationContext& context, QWidg
     const uint addr = static_cast<uint>(context.row + context.pollBaseAddress);
     switch (*action)
     {
+    case app::presentation::presenters::DeviceContextMenuPresenter::CalibrationAction::ShowTempCompChart:
+        if (context.onShowTempCompChart)
+            context.onShowTempCompChart(context.row);
+        break;
     case app::presentation::presenters::DeviceContextMenuPresenter::CalibrationAction::CalibrateCurrentPgs:
         if (context.onCalibrateCurrentPgs)
             context.onCalibrateCurrentPgs();

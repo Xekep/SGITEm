@@ -64,6 +64,7 @@ void PollingTabsFeature::ShowCalibrationContextMenu(const ShowCalibrationMenuCon
     controllerContext.table = context.table;
     controllerContext.pos = context.pos;
     controllerContext.parent = context.parent;
+    controllerContext.canShowTempCompChart = context.canShowTempCompChart;
     controllerContext.canShowSystemInfo = context.canShowSystemInfo;
     controllerContext.isExcluded = context.isExcluded;
     controllerContext.isConnected = context.isConnected;
@@ -78,6 +79,7 @@ void PollingTabsFeature::ShowCalibrationContextMenu(const ShowCalibrationMenuCon
     };
     controllerContext.serialAt = context.serialAt;
     controllerContext.sensorTypeAt = context.sensorTypeAt;
+    controllerContext.onShowTempCompChart = context.onShowTempCompChart;
     controllerContext.onCalibrateCurrentPgs = context.onCalibrateCurrentPgs;
     controllerContext.onResetCalibration = context.onResetCalibration;
     controllerContext.onShowSystemInfo = [this, context](int targetRow) {

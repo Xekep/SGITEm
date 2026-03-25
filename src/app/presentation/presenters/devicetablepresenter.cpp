@@ -53,8 +53,14 @@ void DeviceTablePresenter::ApplyPollingSuccess(QTableWidget* table,
     setItemText(table, row, 1, QString::number(data.Snum));
     setItemText(table, row, 2, fixedToDisplay(data, data.U, protocol::model::SgitemData::ParseErrorU));
 
+    const bool calibrationInvalid =
+        !app::core::CalibrationStatusChecker::IsCalibrationValid(data, deprecatedProtocol);
+    const bool methaneSensorBroken =
+        data.Type.SensorType == FLAG_CH4_TYPE &&
+        data.iFlags.SensorBroken;
+
     QString concentrationText = fixedToDisplay(data, data.C, protocol::model::SgitemData::ParseErrorC);
-    if (!app::core::CalibrationStatusChecker::IsCalibrationValid(data, deprecatedProtocol))
+    if (calibrationInvalid || methaneSensorBroken)
         concentrationText += "*";
     setItemText(table, row, 3, concentrationText);
 
