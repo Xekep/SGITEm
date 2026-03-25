@@ -29,7 +29,6 @@ public:
 private:
     QString ExportCsvDefaultFileName() const;
     QString BuildWindowTitle() const;
-    QString BuildLegendHtml(bool showVoltage) const;
     void UpdateLegend(bool showVoltage);
     void ExportToCsv();
     QString SensorUnits() const;

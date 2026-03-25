@@ -8,6 +8,7 @@
 #include "database.h"
 #include "keygenconfig.h"
 #include "keygenerationformcontroller.h"
+#include "keygenshellcontroller.h"
 #include "organisationlistcontroller.h"
 #include "keylistcontroller.h"
 
@@ -53,6 +54,7 @@ private:
     QLineEdit* organisationFilterEdit = nullptr;
     QLineEdit* keyFilterEdit = nullptr;
     KeyGenerationFormController keyGenerationFormController_;
+    KeyGenShellController keyGenShellController_;
     OrganisationListController organisationListController_;
     KeyListController keyListController_;
     KeyGenConfig config;

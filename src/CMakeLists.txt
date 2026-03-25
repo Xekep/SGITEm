@@ -194,6 +194,7 @@ set(SGITEM_APP_SOURCES
     app/ui/windows/aboutwindow.cpp
     app/ui/trend/trendwindow.cpp
     app/ui/trend/trendeventdetector.cpp
+    app/ui/trend/trendinfoformatter.cpp
     app/ui/systeminfo/systeminfowindow.cpp
     app/ui/services/tempcompchartservice.cpp
     app/ui/services/trendcsvexporter.cpp
@@ -283,6 +284,7 @@ set(SGITEM_APP_HEADERS
     app/ui/windows/aboutwindow.h
     app/ui/trend/trendwindow.h
     app/ui/trend/trendeventdetector.h
+    app/ui/trend/trendinfoformatter.h
     app/ui/trend/trendtypes.h
     app/ui/systeminfo/systeminfowindow.h
     app/ui/services/tempcompchartservice.h

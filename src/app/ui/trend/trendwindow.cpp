@@ -30,6 +30,7 @@
 
 #include "protocol/model/sgitempayload.h"
 #include "app/ui/services/trendcsvexporter.h"
+#include "app/ui/trend/trendinfoformatter.h"
 
 namespace app::ui::trend
 {
@@ -85,186 +86,6 @@ bool ShouldSnapEventToThreshold(const TrendEventPoint& eventPoint)
     if(IsOverloadEvent(eventPoint))
         return false;
     return (eventPoint.thresholdLevel == 1 || eventPoint.thresholdLevel == 2);
-}
-
-QString BuildMetricsQuickHelpHtml(const QString& concentrationUnits)
-{
-    return trTrend(
-        "<div style='max-width:460px;'>"
-        "<b>Метрики окна тренда</b><br/>"
-        "Все метрики считаются только по видимой части графика.<br/>"
-        "<br/>"
-        "<table cellspacing='0' cellpadding='3' border='0'>"
-        "<tr><td><b>Cmin / Cmax / Cavg</b></td>"
-        "<td><code>min(C), max(C), (1/N)&Sigma;C</code></td>"
-        "<td>Минимум, максимум и среднее.</td></tr>"
-        "<tr><td><b>rC</b></td>"
-        "<td><code>Cmax - Cmin</code></td>"
-        "<td>Размах концентрации.</td></tr>"
-        "<tr><td><b>&Delta;C</b></td>"
-        "<td><code>Clast - Cfirst</code></td>"
-        "<td>Смещение от начала окна к концу.</td></tr>"
-        "<tr><td><b>&Delta;C/&Delta;t</b></td>"
-        "<td><code>(Clast - Cfirst) / (tlast - tfirst)</code></td>"
-        "<td>Средняя скорость изменения.</td></tr>"
-        "<tr><td><b>sC</b></td>"
-        "<td><code>&radic;((1/N)&Sigma;(Ci - Cavg)<sup>2</sup>)</code></td>"
-        "<td>Разброс и шум сигнала.</td></tr>"
-        "<tr><td><b>Umin / Umax / Uavg</b></td>"
-        "<td><code>min(U), max(U), (1/N)&Sigma;U</code></td>"
-        "<td>Минимум, максимум и среднее по U.</td></tr>"
-        "<tr><td><b>rU</b></td>"
-        "<td><code>Umax - Umin</code></td>"
-        "<td>Размах напряжения.</td></tr>"
-        "<tr><td><b>&Delta;U</b></td>"
-        "<td><code>Ulast - Ufirst</code></td>"
-        "<td>Смещение напряжения.</td></tr>"
-        "<tr><td><b>&Delta;U/&Delta;t</b></td>"
-        "<td><code>(Ulast - Ufirst) / (tlast - tfirst)</code></td>"
-        "<td>Средняя скорость изменения U.</td></tr>"
-        "<tr><td><b>sU</b></td>"
-        "<td><code>&radic;((1/N)&Sigma;(Ui - Uavg)<sup>2</sup>)</code></td>"
-        "<td>Разброс напряжения.</td></tr>"
-        "</table>"
-        "<br/>"
-        "Единицы концентрации: <b>%1</b>."
-        "</div>")
-        .arg(concentrationUnits.toHtmlEscaped());
-}
-
-QString BuildRulerQuickHelpHtml(const QString& concentrationUnits)
-{
-    return trTrend(
-        "<div style='max-width:420px;'>"
-        "<b>A/B-линейка</b><br/>"
-        "Щёлкните по графику два раза, чтобы поставить точки <b>A</b> и <b>B</b>.<br/>"
-        "Потом их можно перетаскивать мышью.<br/>"
-        "<br/>"
-        "<table cellspacing='0' cellpadding='3' border='0'>"
-        "<tr><td><b>&Delta;t</b></td>"
-        "<td><code>tB - tA</code></td>"
-        "<td>Время между точками.</td></tr>"
-        "<tr><td><b>&Delta;C</b></td>"
-        "<td><code>CB - CA</code></td>"
-        "<td>Изменение концентрации (%1).</td></tr>"
-        "<tr><td><b>&Delta;U</b></td>"
-        "<td><code>UB - UA</code></td>"
-        "<td>Изменение напряжения, если U отображается.</td></tr>"
-        "</table>"
-        "<br/>"
-        "Правая кнопка мыши по графику - точная установка или сброс A/B."
-        "</div>")
-        .arg(concentrationUnits.toHtmlEscaped());
-}
-
-QString BuildNavigationQuickHelpHtml()
-{
-    return trTrend(
-        "<div style='max-width:340px;'>"
-        "<b>Навигация</b><br/>"
-        "Левая кнопка - двигать график.<br/>"
-        "Колесо мыши - масштаб по времени.<br/>"
-        "<br/>"
-        "<b>Ctrl</b> или <b>Shift</b> с колесом меняют шаг масштаба.<br/>"
-        "Средняя кнопка возвращает график в режим реального времени.<br/>"
-        "Двойной щелчок по правой зоне <b>U</b> показывает или скрывает напряжение."
-        "</div>");
-}
-
-QString MetricBadgeStyle(bool highlighted)
-{
-    if(highlighted)
-        return "display:inline-block; min-width:112px; padding:3px 8px; border-radius:5px; "
-               "background:#ffe7a3; color:#7a4b00; border:1px solid #e1b12c; font-weight:600;";
-    return "display:inline-block; min-width:112px; padding:3px 8px; border-radius:5px; "
-           "background:#f7f7f7; color:#202020; border:1px solid #e5e7eb;";
-}
-
-QString MetricCellHtml(const QString& title, const QString& valueHtml)
-{
-    return QString(
-        "<td width='132' style='padding:2px 6px 4px 6px; vertical-align:top;'>"
-        "<div style='font-size:11px; color:#6b7280; margin-bottom:2px;'>%1</div>"
-        "%2"
-        "</td>")
-        .arg(title.toHtmlEscaped(), valueHtml);
-}
-
-QString MetricRowHeaderHtml(const QString& label, const QString& units)
-{
-    return QString(
-        "<td width='74' style='padding:2px 6px 4px 0; vertical-align:top;'>"
-        "<div style='font-weight:700; color:#1f2937;'>%1</div>"
-        "<div style='font-size:11px; color:#6b7280;'>%2</div>"
-        "</td>")
-        .arg(label.toHtmlEscaped(), units.toHtmlEscaped());
-}
-
-struct MetricRowTitles
-{
-    QString min;
-    QString max;
-    QString avg;
-    QString range;
-    QString drift;
-    QString driftRate;
-    QString stddev;
-};
-
-MetricRowTitles BuildMetricRowTitles(const QString& label)
-{
-    if (label == "U")
-    {
-        return MetricRowTitles{
-            "Umin",
-            "Umax",
-            "Uavg",
-            "rU",
-            "ΔU",
-            "ΔU/Δt",
-            "sU"
-        };
-    }
-
-    return MetricRowTitles{
-        "Cmin",
-        "Cmax",
-        "Cavg",
-        "rC",
-        "ΔC",
-        "ΔC/Δt",
-        "sC"
-    };
-}
-
-QString MetricRowHtml(const QString& label,
-                      const QString& units,
-                      const QString& minValueHtml,
-                      const QString& maxValueHtml,
-                      const QString& avgValueHtml,
-                      const QString& rangeValueHtml,
-                      const QString& deltaValueHtml,
-                      const QString& rateValueHtml,
-                      const QString& stdValueHtml)
-{
-    const MetricRowTitles titles = BuildMetricRowTitles(label);
-    return QString(
-        "<tr>"
-        "%1%2%3%4%5%6%7%8"
-        "</tr>")
-        .arg(MetricRowHeaderHtml(label, units))
-        .arg(MetricCellHtml(titles.min, minValueHtml))
-        .arg(MetricCellHtml(titles.max, maxValueHtml))
-        .arg(MetricCellHtml(titles.avg, avgValueHtml))
-        .arg(MetricCellHtml(titles.range, rangeValueHtml))
-        .arg(MetricCellHtml(titles.drift, deltaValueHtml))
-        .arg(MetricCellHtml(titles.driftRate, rateValueHtml))
-        .arg(MetricCellHtml(titles.stddev, stdValueHtml));
-}
-
-QString EmptyMetricBadgeHtml()
-{
-    return QString("<span style='%1'>-</span>").arg(MetricBadgeStyle(false));
 }
 
 double NiceLinearStep(double roughStep)
@@ -363,59 +184,6 @@ QString FormatTimeTick(qint64 timeMs, qint64 spanMs)
     if (spanMs < 60 * 1000)
         return ts.time().toString("HH:mm:ss");
     return ts.time().toString("HH:mm:ss");
-}
-
-QString FormatDurationMs(qint64 durationMs)
-{
-    const qint64 absMs = std::llabs(durationMs);
-    const qint64 totalSeconds = absMs / 1000;
-    const qint64 minutes = totalSeconds / 60;
-    const qint64 seconds = totalSeconds % 60;
-    const qint64 tenths = (absMs % 1000) / 100;
-
-    if (minutes > 0)
-        return QString("%1:%2.%3")
-            .arg(minutes)
-            .arg(seconds, 2, 10, QLatin1Char('0'))
-            .arg(tenths);
-
-    return QString("%1.%2 с").arg(seconds).arg(tenths);
-}
-
-QString BuildRulerHintHtml()
-{
-    return trTrend(
-        "<span style='color:#4b5563;'>"
-        "A/B-линейка: щёлкните по двум точкам графика, затем тяните A или B."
-        "</span>");
-}
-
-QString BuildRulerHtml(const QDateTime& timeA,
-                       double concentrationA,
-                       double voltageA,
-                       const QDateTime& timeB,
-                       double concentrationB,
-                       double voltageB,
-                       const QString& units,
-                       bool showVoltage)
-{
-    const qint64 deltaMs = timeA.msecsTo(timeB);
-    const double deltaC = concentrationB - concentrationA;
-    const double deltaU = voltageB - voltageA;
-
-    QString html = trTrend(
-        "<span style='color:#374151;'><b>A/B</b>: "
-        "&Delta;t = <b>%1</b> &nbsp;&nbsp; "
-        "&Delta;C = <b>%2 %3</b>")
-        .arg(FormatDurationMs(deltaMs).toHtmlEscaped())
-        .arg(deltaC, 0, 'f', 3)
-        .arg(units.toHtmlEscaped());
-
-    if (showVoltage)
-        html += trTrend(" &nbsp;&nbsp; &Delta;U = <b>%1 В</b>").arg(deltaU, 0, 'f', 3);
-
-    html += "</span>";
-    return html;
 }
 
 } // namespace
@@ -1645,7 +1413,7 @@ private:
 
         if (!rulerA.has_value() && !rulerB.has_value())
         {
-            rulerCallback(BuildRulerHintHtml());
+            rulerCallback(TrendInfoFormatter::BuildRulerHintHtml());
             return;
         }
 
@@ -1655,14 +1423,14 @@ private:
             return;
         }
 
-        rulerCallback(BuildRulerHtml(rulerA->time,
-                                     rulerA->concentration,
-                                     rulerA->voltage,
-                                     rulerB->time,
-                                     rulerB->concentration,
-                                     rulerB->voltage,
-                                     yUnits,
-                                     showVoltage));
+        rulerCallback(TrendInfoFormatter::BuildRulerHtml(rulerA->time,
+                                                         rulerA->concentration,
+                                                         rulerA->voltage,
+                                                         rulerB->time,
+                                                         rulerB->concentration,
+                                                         rulerB->voltage,
+                                                         yUnits,
+                                                         showVoltage));
     }
 
     DataRefs ResolveDataRefs() const
@@ -2018,8 +1786,7 @@ private:
         previousMetricTexts.insert(key, text);
 
         const bool highlighted = metricHighlightUntilMs.value(key, 0) > nowMs;
-        return QString("<span style='%1'>%2</span>")
-            .arg(MetricBadgeStyle(highlighted), text.toHtmlEscaped());
+        return TrendInfoFormatter::BuildMetricBadgeHtml(text, highlighted);
     }
 
     void UpdateStatsLabel(const QVector<TrendSample>& samples)
@@ -2078,32 +1845,7 @@ private:
         {
             previousMetricTexts.clear();
             metricHighlightUntilMs.clear();
-            const QString concentrationRow = MetricRowHtml("C",
-                                                           yUnits,
-                                                           EmptyMetricBadgeHtml(),
-                                                           EmptyMetricBadgeHtml(),
-                                                           EmptyMetricBadgeHtml(),
-                                                           EmptyMetricBadgeHtml(),
-                                                           EmptyMetricBadgeHtml(),
-                                                           EmptyMetricBadgeHtml(),
-                                                           EmptyMetricBadgeHtml());
-            const QString voltageRow = showVoltage
-                ? MetricRowHtml("U",
-                                "V",
-                                EmptyMetricBadgeHtml(),
-                                EmptyMetricBadgeHtml(),
-                                EmptyMetricBadgeHtml(),
-                                EmptyMetricBadgeHtml(),
-                                EmptyMetricBadgeHtml(),
-                                EmptyMetricBadgeHtml(),
-                                EmptyMetricBadgeHtml())
-                : QString();
-            statsCallback(
-                QString(
-                "<table style='border-collapse:separate; border-spacing:0 3px; color:#404040;'>"
-                "%1%2"
-                "</table>")
-                    .arg(concentrationRow, voltageRow));
+            statsCallback(TrendInfoFormatter::BuildEmptyStatsHtml(yUnits, showVoltage));
             return;
         }
 
@@ -2151,33 +1893,30 @@ private:
         const QString voltageAvgText = QString("%1 V").arg(avgVoltage, 0, 'f', 3);
         const QString voltageRangeText = QString("%1 V").arg(rangeVoltage, 0, 'f', 3);
         const QString voltageStdText = QString("%1 V").arg(stdVoltage, 0, 'f', 3);
-        const QString concentrationRow = MetricRowHtml("C",
-                                                       yUnits,
-                                                       FormatMetricValue("c_min", concentrationMinText, nowMs),
-                                                       FormatMetricValue("c_max", concentrationMaxText, nowMs),
-                                                       FormatMetricValue("c_avg", concentrationAvgText, nowMs),
-                                                       FormatMetricValue("c_range", concentrationRangeText, nowMs),
-                                                       FormatMetricValue("c_delta", concentrationDeltaText, nowMs),
-                                                       FormatMetricValue("c_rate", concentrationRateText, nowMs),
-                                                       FormatMetricValue("c_std", concentrationStdText, nowMs));
+        const QString concentrationRow = TrendInfoFormatter::BuildMetricRowHtml(
+            "C",
+            yUnits,
+            FormatMetricValue("c_min", concentrationMinText, nowMs),
+            FormatMetricValue("c_max", concentrationMaxText, nowMs),
+            FormatMetricValue("c_avg", concentrationAvgText, nowMs),
+            FormatMetricValue("c_range", concentrationRangeText, nowMs),
+            FormatMetricValue("c_delta", concentrationDeltaText, nowMs),
+            FormatMetricValue("c_rate", concentrationRateText, nowMs),
+            FormatMetricValue("c_std", concentrationStdText, nowMs));
         const QString voltageRow = showVoltage
-            ? MetricRowHtml("U",
-                            "V",
-                            FormatMetricValue("u_min", voltageMinText, nowMs),
-                            FormatMetricValue("u_max", voltageMaxText, nowMs),
-                            FormatMetricValue("u_avg", voltageAvgText, nowMs),
-                            FormatMetricValue("u_range", voltageRangeText, nowMs),
-                            FormatMetricValue("u_delta", voltageDeltaText, nowMs),
-                            FormatMetricValue("u_rate", voltageRateText, nowMs),
-                            FormatMetricValue("u_std", voltageStdText, nowMs))
+            ? TrendInfoFormatter::BuildMetricRowHtml(
+                "U",
+                "V",
+                FormatMetricValue("u_min", voltageMinText, nowMs),
+                FormatMetricValue("u_max", voltageMaxText, nowMs),
+                FormatMetricValue("u_avg", voltageAvgText, nowMs),
+                FormatMetricValue("u_range", voltageRangeText, nowMs),
+                FormatMetricValue("u_delta", voltageDeltaText, nowMs),
+                FormatMetricValue("u_rate", voltageRateText, nowMs),
+                FormatMetricValue("u_std", voltageStdText, nowMs))
             : QString();
 
-        statsCallback(
-            QString(
-                "<table style='border-collapse:separate; border-spacing:0 3px; color:#404040;'>"
-                "%1%2"
-                "</table>")
-                .arg(concentrationRow, voltageRow));
+        statsCallback(TrendInfoFormatter::BuildStatsTableHtml(concentrationRow, voltageRow));
     }
 
     const QVector<TrendSample>* samplesPtr = nullptr;
@@ -2253,19 +1992,7 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
     statsLabel->setWordWrap(true);
     statsLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
     statsLabel->setText(
-        QString(
-            "<table style='border-collapse:separate; border-spacing:0 3px; color:#404040;'>"
-            "%1"
-            "</table>")
-            .arg(MetricRowHtml("C",
-                               SensorUnits(),
-                               EmptyMetricBadgeHtml(),
-                               EmptyMetricBadgeHtml(),
-                               EmptyMetricBadgeHtml(),
-                               EmptyMetricBadgeHtml(),
-                               EmptyMetricBadgeHtml(),
-                               EmptyMetricBadgeHtml(),
-                               EmptyMetricBadgeHtml())));
+        TrendInfoFormatter::BuildEmptyStatsHtml(SensorUnits(), false));
     statsLayout->addWidget(statsLabel, 1);
 
     auto* metricsHelpButton = new QToolButton(this);
@@ -2288,13 +2015,13 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
         });
     };
     connect(metricsHelpAction, &QAction::triggered, this, [this, showHelpPopup]() {
-        showHelpPopup(BuildMetricsQuickHelpHtml(SensorUnits()));
+        showHelpPopup(TrendInfoFormatter::BuildMetricsQuickHelpHtml(SensorUnits()));
     });
     connect(rulerHelpAction, &QAction::triggered, this, [this, showHelpPopup]() {
-        showHelpPopup(BuildRulerQuickHelpHtml(SensorUnits()));
+        showHelpPopup(TrendInfoFormatter::BuildRulerQuickHelpHtml(SensorUnits()));
     });
     connect(navigationHelpAction, &QAction::triggered, this, [showHelpPopup]() {
-        showHelpPopup(BuildNavigationQuickHelpHtml());
+        showHelpPopup(TrendInfoFormatter::BuildNavigationQuickHelpHtml());
     });
     statsLayout->addWidget(metricsHelpButton, 0, Qt::AlignTop);
 
@@ -2317,7 +2044,7 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
     rulerLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
     rulerLabel->setWordWrap(true);
     rulerLabel->setStyleSheet("color: #374151;");
-    rulerLabel->setText(BuildRulerHintHtml());
+    rulerLabel->setText(TrendInfoFormatter::BuildRulerHintHtml());
 
     auto* footerLayout = new QHBoxLayout();
     footerLayout->setContentsMargins(0, 0, 0, 0);
@@ -2401,23 +2128,11 @@ QString TrendWindow::BuildWindowTitle() const
     return trTrend("Тренд датчика #%1").arg(deviceAddr);
 }
 
-QString TrendWindow::BuildLegendHtml(bool showVoltage) const
-{
-    QString legend =
-        trTrend("<span style='color:#2878dc;'>■ Концентрация C(t)</span>"
-                "   <span style='color:#b43c96;'>◆ События</span>");
-    if (showVoltage)
-    {
-        legend += trTrend("   <span style='color:#5a5a5a;'>■ Напряжение U(t)</span>");
-    }
-    return legend;
-}
-
 void TrendWindow::UpdateLegend(bool showVoltage)
 {
     if (legendLabel == nullptr)
         return;
-    legendLabel->setText(BuildLegendHtml(showVoltage));
+    legendLabel->setText(TrendInfoFormatter::BuildLegendHtml(showVoltage));
 }
 
 void TrendWindow::ExportToCsv()
@@ -2435,6 +2150,8 @@ void TrendWindow::ExportToCsv()
 }
 
 } // namespace app::ui::trend
+
+
 
 
 

@@ -5,6 +5,7 @@ set(KEYGEN_SOURCES
     main.cpp
     database.cpp
     mainwindow.cpp
+    keygenshellcontroller.cpp
     keygenerationformcontroller.cpp
     organisationlistcontroller.cpp
     keylistcontroller.cpp
@@ -22,6 +23,7 @@ set(KEYGEN_HEADERS
     ../crypto/minigmp_global.h
     ../crypto/qrsaencryption.h
     mainwindow.h
+    keygenshellcontroller.h
     keygenerationformcontroller.h
     database.h
     organisationlistcontroller.h

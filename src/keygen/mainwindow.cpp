@@ -1,31 +1,17 @@
-#include "mainwindow.h"
+﻿#include "mainwindow.h"
 #include "ui_mainwindow.h"
 
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
-#include <QDateTime>
-#include <QFileDialog>
 #include <QInputDialog>
-#include <QMenuBar>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QRegularExpressionValidator>
 
-#include "keycsvexporter.h"
-#include "keygensettingsdialog.h"
-
 namespace app::keygen
 {
-namespace
-{
-QString safeFileStem(QString value)
-{
-    value.replace(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|]+")), QStringLiteral("_"));
-    return value.trimmed();
-}
-}
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
@@ -58,13 +44,13 @@ MainWindow::MainWindow(QWidget* parent)
     db.onReadOrgsFinish = [this]() { DBReadOrganisations(); };
     db.onReadKeysFinish = [this]() { DBReadKeys(); };
     db.onOrgSuccess = [this]() {
-        ui->statusBar->showMessage(QStringLiteral("Операция с организациями выполнена"), 6000);
+        keyGenShellController_.ShowNotice(ui->statusBar, KeyGenShellController::Notice::OrganisationActionDone);
         if (db.isConfigured())
             db.ReadOrganisations();
     };
     db.onKeySuccess = [this]() {
         const int organisationRow = selectedOrganisationRow();
-        ui->statusBar->showMessage(QStringLiteral("Операция с ключом выполнена"), 6000);
+        keyGenShellController_.ShowNotice(ui->statusBar, KeyGenShellController::Notice::KeyActionDone);
         if (organisationRow >= 0 && organisationRow < static_cast<int>(db.GetOrganisations().size())) {
             db.ReadKeys(db.GetOrganisations().at(organisationRow).ID);
         } else {
@@ -72,11 +58,11 @@ MainWindow::MainWindow(QWidget* parent)
         }
     };
     db.onErrorConnect = [this]() {
-        ui->statusBar->showMessage(QStringLiteral("Ошибка сети: нет ответа от API"), 10000);
+        keyGenShellController_.ShowNotice(ui->statusBar, KeyGenShellController::Notice::NetworkNoResponse);
         updateActionAvailability();
     };
     db.onError = [this](const QString& reason) {
-        ui->statusBar->showMessage(QStringLiteral("Ошибка: %1").arg(reason), 10000);
+        keyGenShellController_.ShowError(ui->statusBar, reason);
         updateActionAvailability();
     };
 
@@ -344,7 +330,7 @@ void MainWindow::GenerateKey()
 {
     const auto result = keyGenerationFormController_.Generate(config);
     if (!result.configValid) {
-        ui->statusBar->showMessage(QStringLiteral("\u041e\u0448\u0438\u0431\u043a\u0430: %1").arg(result.error), 10000);
+        keyGenShellController_.ShowError(ui->statusBar, result.error);
         keyGenerationFormController_.SetCopyEnabled(false);
         keyGenerationFormController_.SetAddToDbEnabled(false);
         keyGenerationFormController_.ClearGeneratedKey();
@@ -365,7 +351,7 @@ void MainWindow::GenerateKey()
     }
 
     if (result.generatedKey.isEmpty()) {
-        ui->statusBar->showMessage(QStringLiteral("\u041e\u0448\u0438\u0431\u043a\u0430: %1").arg(result.error), 10000);
+        keyGenShellController_.ShowError(ui->statusBar, result.error);
         keyGenerationFormController_.SetCopyEnabled(false);
         keyGenerationFormController_.SetAddToDbEnabled(false);
         keyGenerationFormController_.ClearGeneratedKey();
@@ -376,7 +362,7 @@ void MainWindow::GenerateKey()
     keyGenerationFormController_.SetGeneratedKey(result.generatedKey);
     keyGenerationFormController_.SetCheckEnabled(config.canCheckKeys());
     keyGenerationFormController_.SetCopyEnabled(true);
-    ui->statusBar->showMessage(QStringLiteral("\u041a\u043b\u044e\u0447 \u0433\u043e\u0442\u043e\u0432"), 3000);
+    keyGenShellController_.ShowNotice(ui->statusBar, KeyGenShellController::Notice::KeyReady);
     updateActionAvailability();
 }
 
@@ -395,13 +381,13 @@ void MainWindow::on_checkKeyButton_clicked()
 {
     const QString checkError = config.checkValidationError();
     if (!checkError.isEmpty()) {
-        ui->statusBar->showMessage(QStringLiteral("\u041e\u0448\u0438\u0431\u043a\u0430: %1").arg(checkError), 10000);
+        keyGenShellController_.ShowError(ui->statusBar, checkError);
         return;
     }
 
     const auto result = keyGenerationFormController_.CheckClipboardKey(QApplication::clipboard()->text(), config);
     if (!result.success || !result.details.has_value()) {
-        ui->statusBar->showMessage(QStringLiteral("\u041e\u0448\u0438\u0431\u043a\u0430: %1").arg(result.error), 10000);
+        keyGenShellController_.ShowError(ui->statusBar, result.error);
         return;
     }
 
@@ -423,117 +409,80 @@ void MainWindow::on_checkKeyButton_clicked()
 void MainWindow::on_copyKeyButton_clicked()
 {
     keyGenerationFormController_.CopyGeneratedKeyToClipboard();
-    ui->statusBar->showMessage(QStringLiteral("\u041a\u043b\u044e\u0447 \u0441\u043a\u043e\u043f\u0438\u0440\u043e\u0432\u0430\u043d \u0432 \u0431\u0443\u0444\u0435\u0440 \u043e\u0431\u043c\u0435\u043d\u0430"), 6000);
+    keyGenShellController_.ShowNotice(ui->statusBar, KeyGenShellController::Notice::KeyCopied);
 }
 
 
 void MainWindow::setupMenu()
 {
-    QMenu* settingsMenu = menuBar()->addMenu(QStringLiteral("Настройки"));
-    QAction* settingsAction = settingsMenu->addAction(QStringLiteral("Параметры генератора..."));
-    connect(settingsAction, &QAction::triggered, this, &MainWindow::openSettings);
-
-    QMenu* actionsMenu = menuBar()->addMenu(QStringLiteral("Действия"));
-    QAction* refreshAction = actionsMenu->addAction(QStringLiteral("Обновить организации"));
-    connect(refreshAction, &QAction::triggered, this, [this]() {
-        if (!validateApiReady(QStringLiteral("обновления списка организаций")))
-            return;
-        db.ReadOrganisations();
-    });
-    QAction* exportAction = actionsMenu->addAction(QStringLiteral("Экспорт текущего списка ключей в CSV"));
-    connect(exportAction, &QAction::triggered, this, &MainWindow::exportVisibleKeysToCsv);
-
-    QMenu* helpMenu = menuBar()->addMenu(QStringLiteral("Справка"));
-    QAction* deployGuideAction = helpMenu->addAction(QStringLiteral("Развёртывание API"));
-    connect(deployGuideAction, &QAction::triggered, this, [this]() {
-        QMessageBox::information(
-            this,
-            QStringLiteral("Развёртывание API"),
-            QStringLiteral(
-                "1. Скопируй web/config.local.example.php в web/config.local.php.\n"
-                "2. Выполни web/sgitemkeys.sql или migration_20260311.sql.\n"
-                "3. Создай первый admin-токен через web/create_admin_token.php.\n"
-                "4. Разверни API только по HTTPS.\n"
-                "5. Настрой отдельные токены на чтение, выпуск и удаление."));
+    keyGenShellController_.SetupMenu({
+        this,
+        menuBar(),
+        [this]() { openSettings(); },
+        [this]() {
+            if (!validateApiReady(QStringLiteral("обновления списка организаций")))
+                return;
+            db.ReadOrganisations();
+        },
+        [this]() { exportVisibleKeysToCsv(); }
     });
 }
 
 void MainWindow::openSettings()
 {
-    KeyGenSettingsDialog dialog(config, this);
-    if (dialog.exec() != QDialog::Accepted)
-        return;
-
-    config = dialog.config();
-    config.Save();
-    applyConfig(true);
-    ui->statusBar->showMessage(QStringLiteral("Настройки генератора сохранены"), 10000);
+    keyGenShellController_.OpenSettingsDialog({
+        this,
+        &config,
+        ui->statusBar,
+        [this](bool reloadData) { applyConfig(reloadData); }
+    });
 }
 
 void MainWindow::applyConfig(bool reloadData)
 {
-    db.setConnectionSettings(config.requesterSettings());
+    Q_UNUSED(reloadData)
 
-    if (!config.canUseApi()) {
-        clearOrganisationState();
-        ui->statusBar->showMessage(QStringLiteral("API недоступен: %1").arg(config.apiValidationError()), 10000);
-    } else if (reloadData) {
-        db.ReadOrganisations();
-    }
-
-    GenerateKey();
-    updateActionAvailability();
+    keyGenShellController_.ApplyConfig({
+        &config,
+        &db,
+        ui->statusBar,
+        [this]() { clearOrganisationState(); },
+        [this]() { db.ReadOrganisations(); },
+        [this]() { GenerateKey(); },
+        [this]() { updateActionAvailability(); }
+    });
 }
 
 void MainWindow::clearOrganisationState()
 {
-    organisationListController_.ClearSelection();
-    ui->orgID->clear();
-    ui->lineOrg->clear();
-    ui->lineHWID->clear();
-    ui->lineComment->clear();
-    clearKeyTable();
-    organisationListController_.Clear();
-    updateActionAvailability();
+    keyGenShellController_.ClearOrganisationState({
+        &organisationListController_,
+        &keyListController_,
+        ui->orgID,
+        ui->lineOrg,
+        ui->lineHWID,
+        ui->lineComment,
+        [this]() { updateActionAvailability(); }
+    });
 }
 
 void MainWindow::clearKeyTable()
 {
-    keyListController_.Clear();
-    updateActionAvailability();
+    keyGenShellController_.ClearKeyTable({
+        &keyListController_,
+        [this]() { updateActionAvailability(); }
+    });
 }
 
 void MainWindow::exportVisibleKeysToCsv()
 {
-    const QVector<int> sourceRows = keyListController_.VisibleSourceRows();
-    if (sourceRows.isEmpty()) {
-        ui->statusBar->showMessage(QStringLiteral("Нет данных для экспорта"), 6000);
-        return;
-    }
-
-    const QString orgName = ui->lineOrg->text().trimmed().isEmpty()
-        ? QStringLiteral("keys")
-        : safeFileStem(ui->lineOrg->text().trimmed());
-    const QString suggested =
-        QStringLiteral("Ключи_%1_%2.csv")
-            .arg(orgName)
-            .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss")));
-
-    const QString filePath = QFileDialog::getSaveFileName(
+    keyGenShellController_.ExportVisibleKeysToCsv({
         this,
-        QStringLiteral("Экспорт списка ключей"),
-        suggested,
-        QStringLiteral("CSV (*.csv)"));
-    if (filePath.isEmpty())
-        return;
-
-    QString error;
-    if (!KeyCsvExporter::Export(filePath, db.GetKeys(), sourceRows, &error)) {
-        ui->statusBar->showMessage(error, 10000);
-        return;
-    }
-
-    ui->statusBar->showMessage(QStringLiteral("CSV экспортирован"), 6000);
+        ui->statusBar,
+        &keyListController_,
+        &db.GetKeys(),
+        ui->lineOrg
+    });
 }
 
 void MainWindow::fillFormFromKeyRow(int sourceRow)
@@ -560,22 +509,12 @@ void MainWindow::updateActionAvailability()
 
 bool MainWindow::validateApiReady(const QString& actionName) const
 {
-    const QString error = config.apiValidationError();
-    if (error.isEmpty())
-        return true;
-
-    ui->statusBar->showMessage(QStringLiteral("Невозможно выполнить %1: %2").arg(actionName, error), 10000);
-    return false;
+    return keyGenShellController_.ValidateApiReady(actionName, config, ui->statusBar);
 }
 
 bool MainWindow::validateGenerationReady() const
 {
-    const QString error = config.generationValidationError();
-    if (error.isEmpty())
-        return true;
-
-    ui->statusBar->showMessage(QStringLiteral("Невозможно сгенерировать ключ: %1").arg(error), 10000);
-    return false;
+    return keyGenShellController_.ValidateGenerationReady(config, ui->statusBar);
 }
 
 int MainWindow::selectedOrganisationRow() const
@@ -584,3 +523,4 @@ int MainWindow::selectedOrganisationRow() const
 }
 
 } // namespace app::keygen
+
