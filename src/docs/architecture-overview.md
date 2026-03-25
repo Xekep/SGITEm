@@ -1,64 +1,112 @@
-# SGITEM Architecture Overview
+﻿# Обзор архитектуры SGITEM
 
-## Layers
+## Общая схема
 
-- `app/ui`
-  - Qt windows, widgets, event wiring.
-  - `MainWindow` is the composition root for UI components and delegates flows.
+Проект разделён на несколько слоёв, чтобы UI, сценарии работы, транспорт и протоколы не были смешаны в одном месте.
 
-- `app/presentation/controllers`
-  - UI orchestration and routing:
-    - `TabFlowCoordinator`
-    - `MenuCoordinator`
-    - `WorkMenuController`
-    - `CalibrationMenuController`
-    - `HeaderDragSelectionController`
-    - `StatusBarCoordinator`
-    - `PrimarySettingsCoordinator`
-    - `PollEngineController`
-    - `OperationQueueController`
+## Основные слои
 
-- `app/presentation/presenters`
-  - Table rendering and UI transformation logic without transport concerns.
-  - Includes polling row styling, settings/polling presenters, validation presenters.
+### `app/ui`
+- окна, вкладки и виджеты Qt;
+- пользовательские жесты, signal/slot wiring и базовая компоновка интерфейса;
+- `MainWindow` выступает как UI shell и composition root для основного приложения.
 
-- `app/features`
-  - Use-case level composition over controllers/presenters.
-  - `polling` and `primarysettings` features encapsulate scenario logic.
+### `app/orchestration`
+- крупные сценарии уровня приложения и экрана;
+- фасады, через которые `MainWindow` и другие UI-слои запускают use-case логику.
 
-- `device`
-  - Backend protocol sessions, transport, protocol fallback behavior.
+Ключевые классы:
+- `DeviceSessionManager`
+- `PollingOrchestrator`
+- `PrimarySettingsOrchestrator`
+- `CalibrationOrchestrator`
+- `OperationOrchestrator`
+- `SingleInstanceService`
 
-- `workflow`
-  - Mode/state enums and workflow state machine primitives.
+### `app/features`
+- прикладные блоки поведения, которые не должны разрастаться до отдельных экранных shell-ов;
+- обычно работают как leaf-слой вокруг конкретного аспекта UI или runtime.
 
-## Protocol extensibility
+Примеры:
+- `PollingSignalFeature`
+- `PollingStatusFeature`
+- `PollingTabsFeature`
+- `PortLifecycleFeature`
+- `AppShutdownFeature`
 
-- Protocol probing/selection is decoupled from table rendering.
-- Deprecated protocol handling is modeled in UI state (`DeviceUiState`).
-- Adding another protocol should primarily touch `device` and probing strategy, not UI orchestration.
+### `app/presentation`
+- presenters и controllers, которые преобразуют состояние в UI и маршрутизируют локальные действия;
+- здесь не должно быть знания о транспорте или владения runtime-ресурсами.
 
-## Operation pipeline
+### `app/core`
+- настройки приложения;
+- активация и доступы;
+- вспомогательные сервисы, не завязанные на конкретное окно.
 
-- Queued operations are handled by `OperationQueueController` and consumed through polling/workflow contexts.
-- Polling ticks consume queue requests through `PollingFeature` contexts.
+### `device` и `protocol`
+- backend, transport, протокольные сессии и fallback между modern/legacy путями;
+- этот слой отвечает за фактический обмен с приборами.
 
-## MainWindow role (current)
+### `workflow`
+- состояние сценариев polling/write/reset;
+- примитивы state machine для экранных операций.
 
-- Initializes UI and composes dependencies.
-- Owns Qt signal/slot bindings.
-- Delegates major flows to coordinators and presenters.
+## Роль `MainWindow`
 
-## Tab split status
+`MainWindow` больше не должен быть местом, где живут протокольные детали или полная логика use-case сценариев.
 
-- Work tab actions are routed via `WorkMenuController`.
-- Calibration tab actions are routed via `CalibrationMenuController`.
-- Primary settings read/write/finalize flow is routed via `PrimarySettingsCoordinator`.
-- Temp compensation chart dialog creation is moved to `TempCompChartService`.
+Его текущая роль:
+- собрать зависимости UI;
+- связать сигналы и слоты Qt;
+- делегировать крупные сценарии в orchestrator/feature слои;
+- хранить только локальное состояние окна и текущий UI context.
 
-## Next decomposition candidates
+## Polling-подсистема
 
-- Move chart dialog construction from `MainWindow::showTempCompChartFromContext` into a dedicated UI factory/service.
-- Move remaining table interaction handlers into focused controllers.
-- Add unit tests around coordinator decision branches.
+Основная логика опроса вынесена из `MainWindow` в `PollingOrchestrator` и связанные с ним внутренние блоки.
 
+Снаружи polling-подсистема отвечает за:
+- tick polling loop;
+- переключение вкладок между рабочим режимом и градуировкой;
+- контекстные меню таблиц опроса;
+- синхронизацию трендов, системной информации и температурной характеристики;
+- визуальное состояние строк, сигналов и исключений из опроса.
+
+Важно:
+- исключения из опроса и кэш строк теперь привязаны к абсолютным адресам;
+- при смещении окна адресов данные и исключения должны ехать вместе с адресами, а не оставаться на старых индексах строк.
+
+## Первичные настройки, градуировка и операции
+
+### `PrimarySettingsOrchestrator`
+Отвечает за:
+- чтение и запись первичных настроек;
+- синхронизацию legacy/unified представления;
+- валидацию и overlay состояния чтения.
+
+### `CalibrationOrchestrator`
+Отвечает за:
+- состояние действий на вкладке градуировки;
+- подготовку batch-планов для градуировки и температурной коррекции.
+
+### `OperationOrchestrator`
+Отвечает за:
+- запуск операций записи, сброса и reset-очередей;
+- exclusive write window;
+- orchestration вокруг `OperationQueueController`.
+
+## Настройки приложения
+
+Все постоянные настройки приложения должны проходить через единый store `Settings`.
+
+Текущее правило:
+- не хранить ini-ключи по окнам и feature-классам;
+- не читать `QSettings` напрямую из UI, если для этого уже есть API store-слоя.
+
+## Что важно беречь дальше
+
+При следующих изменениях стоит сохранять текущие границы:
+- не возвращать transport/runtime детали обратно в `MainWindow`;
+- не плодить новые orchestrator/facade классы без явной новой ответственности;
+- сначала упрощать public API существующих boundary-классов, а уже потом добавлять новые слои;
+- все рискованные изменения в polling/device/runtime проверять не только глазами, но и через сборку и ручной regression-checklist.

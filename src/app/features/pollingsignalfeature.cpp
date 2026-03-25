@@ -6,6 +6,7 @@
 #include <QTableWidgetItem>
 #include <QToolTip>
 
+#include "app/ui/theme.h"
 #include "app/ui/widgets/linkqualitybarwidget.h"
 
 namespace app::features
@@ -56,6 +57,17 @@ QColor resolveRowBackgroundColor(QTableWidget* table, int row, int signalColumn)
             return color;
     }
     return {};
+}
+
+QColor resolveSignalCellBackgroundColor(QTableWidget* table,
+                                        int row,
+                                        int signalColumn,
+                                        bool rowExcluded)
+{
+    const QColor rowColor = resolveRowBackgroundColor(table, row, signalColumn);
+    if (rowColor.isValid())
+        return rowColor;
+    return rowExcluded ? ::ui::theme::kDisabled : ::ui::theme::kNormal;
 }
 } // namespace
 
@@ -233,7 +245,10 @@ void PollingSignalFeature::RefreshCellsForCurrentRange(int baseAddr,
                 removeLinkQualityBarWidget(table, row, signalColumn);
                 item->setText(QString());
                 item->setToolTip(QString());
-                item->setBackground(QBrush());
+                item->setBackground(
+                    row < activeCount && excluded.contains(row)
+                        ? QBrush(::ui::theme::kDisabled)
+                        : QBrush(::ui::theme::kNormal));
             }
         }
     };
@@ -350,7 +365,10 @@ void PollingSignalFeature::UpdateSignalCell(QTableWidget* table,
         }
         item->setText(QString());
         item->setToolTip(QString());
-        item->setBackground(QBrush());
+        item->setBackground(
+            excluded.contains(row)
+                ? QBrush(::ui::theme::kDisabled)
+                : QBrush(::ui::theme::kNormal));
         return;
     }
 
@@ -367,7 +385,7 @@ void PollingSignalFeature::UpdateSignalCell(QTableWidget* table,
     if (auto* bar = ensureLinkQualityBarWidget(table, row, signalColumn))
     {
         bar->setState(level, samples, true);
-        bar->setRowBackgroundColor(resolveRowBackgroundColor(table, row, signalColumn));
+        bar->setRowBackgroundColor(resolveSignalCellBackgroundColor(table, row, signalColumn, false));
         bar->setToolTip(pollSignalStats_.signalTooltipForAddr(absoluteAddr));
     }
     item->setText(QString());

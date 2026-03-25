@@ -96,6 +96,7 @@ private:
     app::presentation::presenters::OperationQueuePresenter operationQueuePresenter_;
     app::presentation::controllers::StatusBarCoordinator statusBarCoordinator_;
     QVector<int> excludedRows_;
+    QVector<int> excludedAbsoluteAddrs_;
     bool isPrimarySettingsTableValid_ = false;
     bool isTempCompTableValid_ = true;
     bool shouldWriteTempCompAfterPrimary_ = false;
@@ -138,6 +139,7 @@ private:
     void applyTableTypography();
     void syncExcludedRowInteractivity();
     void setPollingRowExcluded(int row, bool exclude);
+    void rebuildVisibleExcludedRows();
     bool hasAnyConnectedPolledDevice();
     bool canCalibratePollingRow(int row);
     void refreshActionButtonsState();

@@ -1,45 +1,72 @@
-# SGITEM Regression Checklist
+﻿# SGITEM Regression Checklist
 
-Date: 2026-02-20
+Использовать после рискованных изменений в polling/device/runtime/UI и перед выкладкой на стенд.
 
-## Build and startup
-- [x] Configure/build `src/build` succeeds for SGITEM.
-- [ ] Manual launch of `SGITEM.exe`.
-- [ ] Manual close with opened child windows (trend/system info) exits process fully.
+## 1. Сборка и запуск
+- [ ] `build_debug.bat` проходит без ошибок.
+- [ ] `SGITEM.exe` запускается вручную.
+- [ ] Повторный запуск не создаёт второй экземпляр, а поднимает уже открытое окно.
+- [ ] Приложение корректно закрывается с открытыми дочерними окнами.
 
-## Polling and protocols
-- [ ] Start/stop polling on work tab.
-- [ ] Start/stop polling on calibration tab.
-- [ ] Switching work <-> calibration keeps polling continuity.
-- [ ] Modern-first probing with legacy fallback on no response.
-- [ ] Legacy disabled setting blocks legacy probing.
-- [ ] Legacy device rows marked as deprecated (yellow), no-reply rows red.
+## 2. Опрос и вкладки
+- [ ] Старт/стоп опроса в `Рабочем режиме`.
+- [ ] Старт/стоп опроса в `Градуировке`.
+- [ ] Переключение между вкладками не рвёт polling flow.
+- [ ] При переключении вкладок не видно явного белого мерцания в колонке `Связь`.
+- [ ] Изменение количества опрашиваемых не даёт белого промежуточного кадра в `Связь`.
+- [ ] Исключение/включение строки из опроса не даёт белого промежуточного кадра в `Связь`.
 
-## Primary settings
-- [ ] Read settings by dedicated address.
-- [ ] Address `0` behavior on primary settings (broadcast read path).
-- [ ] Write allowed fields by license scope only.
-- [ ] CO/CH4 switching updates dependent fields and defaults.
-- [ ] Temp compensation write blocked for CO.
+## 3. Диапазон адресов и исключения
+- [ ] Смещение базового адреса сразу перестраивает таблицы.
+- [ ] Кэш строк едет вместе с абсолютными адресами.
+- [ ] Исключения из опроса едут вместе с абсолютными адресами.
+- [ ] Возврат к уже опрошенному адресу восстанавливает данные из кэша без ожидания нового poll.
 
-## Calibration and resets
-- [ ] Calibrate selected rows only.
-- [ ] Calibrate polled rows mode when selection mode disabled.
-- [ ] Legacy calibration reset (no address corruption).
-- [ ] Toolbar broadcast reset works during polling.
-- [ ] Context menu reset is addressed (not broadcast).
+## 4. Протоколы
+- [ ] Modern probing работает как путь по умолчанию.
+- [ ] Legacy fallback срабатывает только когда разрешён и нужен.
+- [ ] Legacy-прибор поднимается на первом заходе в polling без перехода через вкладку первичных настроек.
+- [ ] Legacy-устройства продолжают опрашиваться без заметной потери частоты относительно baseline.
 
-## Windows and context menus
-- [ ] Trend window opens by double click for eligible rows only.
-- [ ] System info opens from context menu and updates while polling.
-- [ ] Access-gated menu items follow license capabilities.
+## 5. Первичные настройки
+- [ ] Чтение настроек по адресу работает.
+- [ ] Запись разрешённых полей работает.
+- [ ] Недоступные по ключу поля не записываются.
+- [ ] Переключение CO/CH4 обновляет связанные поля и значения по умолчанию.
+- [ ] Температурная коррекция для CO блокируется.
 
-## Status bar
-- [ ] Shows pending/query/response transitions without stale text.
-- [ ] No misleading `N/A` spam in normal polling flow.
+## 6. Градуировка, reset и batch-операции
+- [ ] Градуировка по выбранным строкам затрагивает только допустимые строки.
+- [ ] Режим по всем опрашиваемым строкам корректно пропускает исключённые.
+- [ ] Broadcast reset работает с панели.
+- [ ] Адресный reset из контекстного меню не превращается в broadcast.
+- [ ] Reset калибровки не ломает адресацию и polling state.
 
-## Current automated status
-- Build: PASS (`cmake --build src/build -j 8`)
-- Startup smoke (no hardware): PASS (`SGITEM.exe` started and stayed alive for 4s)
-- Revision under check: `ed40a84`
-- Manual scenario execution: PENDING (requires hardware stand)
+## 7. Контекстные меню и окна
+- [ ] Двойной клик по строке открывает тренд.
+- [ ] `Системная информация` открывается из контекстного меню и обновляется.
+- [ ] `Характеристика` на вкладке `Рабочий режим` открывает именно характеристику.
+- [ ] `Характеристика` на вкладке `Градуировка` тоже доступна и открывает характеристику.
+
+## 8. Тренд
+- [ ] Сетка и подписи осей читаются.
+- [ ] Crosshair и подписи на шкалах работают.
+- [ ] A/B-линейка ставится, двигается и считает дельты корректно.
+- [ ] При скрытом напряжении `ΔU` не показывается.
+- [ ] Возврат в live идёт только по явному действию, а не сам после pan.
+
+## 9. Индикация и специальные маркеры
+- [ ] `RX/TX` показывают устойчивую активность без ложных длинных пауз при штатном опросе.
+- [ ] Для неверной градуировки в концентрации отображается `*`.
+- [ ] Для `CH4` с флагом обрыва сенсора в концентрации отображается `*`.
+- [ ] Legacy visual mark и no-reply visual mark отображаются корректно.
+
+## 10. Быстрые автоматические проверки
+- [ ] `ctest -R "(appsettings|keygenconfig)_smoketest"` проходит.
+- [ ] При необходимости дополнительно прогнан `com_bus_smoketest` на стенде.
+
+## 11. Что фиксировать после прогона
+- [ ] Версия сборки.
+- [ ] Конфигурация стенда: порт, типы приборов, modern/legacy mix.
+- [ ] Какие сценарии проверены руками.
+- [ ] Какие дефекты найдены или подтверждено их отсутствие.

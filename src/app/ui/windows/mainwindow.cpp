@@ -472,12 +472,21 @@ void MainWindow::applyPolledDeviceCountToTables()
     const int count = activePollDeviceCount();
     pollDeviceCountCurrent_ = count;
 
+    rebuildVisibleExcludedRows();
+
+    const auto setTableUpdatesEnabled = [](QTableWidget* table, bool enabled) {
+        if (table == nullptr)
+            return;
+        table->setUpdatesEnabled(enabled);
+        if (table->viewport() != nullptr)
+            table->viewport()->setUpdatesEnabled(enabled);
+    };
+
+    setTableUpdatesEnabled(ui_->workModeTableWidget, false);
+    setTableUpdatesEnabled(ui_->calibrationTableWidget, false);
+
     for (int row = 0; row < app::orchestration::PollingOrchestrator::kWorkDeviceCount; ++row)
     {
-        const bool active = row < count;
-        if (!active && !excludedRows_.contains(row))
-            excludedRows_.append(row);
-
         if (row >= count)
             pollingOrchestrator_.Visuals().SetNoReply(row, false);
     }
@@ -486,6 +495,13 @@ void MainWindow::applyPolledDeviceCountToTables()
     restorePollingRowsForCurrentRange();
     refreshSignalCellsForCurrentRange();
     syncExcludedRowInteractivity();
+
+    setTableUpdatesEnabled(ui_->workModeTableWidget, true);
+    setTableUpdatesEnabled(ui_->calibrationTableWidget, true);
+    if (ui_->workModeTableWidget != nullptr)
+        ui_->workModeTableWidget->viewport()->update();
+    if (ui_->calibrationTableWidget != nullptr)
+        ui_->calibrationTableWidget->viewport()->update();
 }
 
 void MainWindow::updateAddressControlPanel()
@@ -648,6 +664,7 @@ void MainWindow::setPollingRowExcluded(int row, bool exclude)
     if (row < 0 || row >= app::orchestration::PollingOrchestrator::kWorkDeviceCount)
         return;
 
+    const int absoluteAddr = pollBaseAddressCurrent_ + row;
     const bool alreadyExcluded = excludedRows_.contains(row);
     if (exclude == alreadyExcluded)
         return;
@@ -656,6 +673,8 @@ void MainWindow::setPollingRowExcluded(int row, bool exclude)
 
     if (exclude)
     {
+        if (!excludedAbsoluteAddrs_.contains(absoluteAddr))
+            excludedAbsoluteAddrs_.append(absoluteAddr);
         if (!excludedRows_.contains(row))
             excludedRows_.append(row);
         if (row < ui_->workModeTableWidget->rowCount())
@@ -671,9 +690,9 @@ void MainWindow::setPollingRowExcluded(int row, bool exclude)
     }
     else
     {
+        excludedAbsoluteAddrs_.removeAll(absoluteAddr);
         excludedRows_.removeAll(row);
         pollingOrchestrator_.Visuals().SetNoReply(row, false);
-        const int absoluteAddr = pollBaseAddressCurrent_ + row;
         pollingOrchestrator_.Signals().MarkSuccess(absoluteAddr);
         if (row < ui_->workModeTableWidget->rowCount())
             pollingOrchestrator_.RowStylePresenter().SetRowColor(ui_->workModeTableWidget, row, ::ui::theme::kNormal);
@@ -693,10 +712,28 @@ void MainWindow::setPollingRowExcluded(int row, bool exclude)
         pollingOrchestrator_.Cadence().CompleteCycle(false);
     }
 
-    const int absoluteAddr = pollBaseAddressCurrent_ + row;
     pollingOrchestrator_.Signals().UpdateCellsForRow(row, absoluteAddr, activePollDeviceCount(), excludedRows_);
 
     applyPollingRowVisibility();
+}
+
+void MainWindow::rebuildVisibleExcludedRows()
+{
+    excludedRows_.clear();
+
+    const int activeCount = activePollDeviceCount();
+    for (int row = 0; row < app::orchestration::PollingOrchestrator::kWorkDeviceCount; ++row)
+    {
+        if (row >= activeCount)
+        {
+            excludedRows_.append(row);
+            continue;
+        }
+
+        const int absoluteAddr = pollBaseAddressCurrent_ + row;
+        if (excludedAbsoluteAddrs_.contains(absoluteAddr))
+            excludedRows_.append(row);
+    }
 }
 
 bool MainWindow::hasAnyConnectedPolledDevice()
@@ -1196,6 +1233,7 @@ void MainWindow::onPollBaseAddressChanged(int value)
         value,
         &pollBaseAddressCurrent_,
         &deviceSessionManager_,
+        [this]() { rebuildVisibleExcludedRows(); },
         [this]() {
             pollingOrchestrator_.SyncSystemInfoPermissions({
                 activate_.HasAccess(app::core::access_keys::kCalibration),

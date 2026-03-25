@@ -64,6 +64,11 @@ class TempComp;
 
 namespace app::orchestration
 {
+/// @brief Верхний фасад polling-подсистемы для UI-слоя.
+///
+/// Класс объединяет polling runtime, табличную визуализацию, контекстные меню
+/// и реакции на переключение вкладок. `MainWindow` должен работать с polling
+/// через этот фасад, а не собирать flow из внутренних polling-компонентов.
 class PollingOrchestrator
 {
 public:
@@ -91,6 +96,7 @@ public:
     using RedrawAllTablesArgs = PollingTableOrchestrator::RedrawAllTablesArgs;
     using RedrawTableForTabArgs = PollingTableOrchestrator::RedrawTableForTabArgs;
 
+    /// @brief Аргументы UI-реакции на смену вкладки без прямого знания о polling internals.
     struct UiTabChangeArgs
     {
         int newTabIndex = 0;
@@ -114,6 +120,7 @@ public:
         std::function<void()> refreshActionButtonsState;
     };
 
+    /// @brief Аргументы одного UI-tick, который совмещает polling и settings-flow.
     struct UiTickArgs
     {
         bool portOpen = false;
@@ -152,6 +159,7 @@ public:
         std::function<void()> emitEndDataSendingForCurrentOperation;
     };
 
+    /// @brief Аргументы обновления числа опрашиваемых устройств.
     struct UiPollCountChangeArgs
     {
         int requestedPollCount = 1;
@@ -163,6 +171,7 @@ public:
         std::function<void()> refreshAddressControlPanel;
     };
 
+    /// @brief Аргументы перерисовки панели адресов polling-окна.
     struct UiAddressPanelArgs
     {
         int currentTabIndex = 0;
@@ -179,11 +188,13 @@ public:
                            bool canShiftRight)> applyPanelState;
     };
 
+    /// @brief Аргументы смены базового адреса polling-окна.
     struct UiPollBaseAddressChangeArgs
     {
         int newBaseAddress = 1;
         int* pollBaseAddressCurrent = nullptr;
         DeviceSessionManager* deviceSessionManager = nullptr;
+        std::function<void()> rebuildVisibleExcludedRows;
         std::function<void()> syncSystemInfoPermissions;
         std::function<void()> onTabChangedCurrentIndex;
         std::function<void()> restorePollingRowsForCurrentRange;
@@ -191,6 +202,7 @@ public:
         std::function<void()> refreshAddressControlPanel;
     };
 
+    /// @brief Аргументы одного тика активного диапазона polling.
     struct ActiveRangeArgs
     {
         bool portOpen = false;
@@ -218,6 +230,7 @@ public:
         std::function<void(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol)> cachePollingRowState;
     };
 
+    /// @brief Аргументы контекстного меню таблицы рабочего режима.
     struct WorkContextMenuArgs
     {
         int row = -1;
@@ -235,6 +248,7 @@ public:
         std::function<void(uint)> onResetDevice;
     };
 
+    /// @brief Аргументы контекстного меню таблицы градуировки.
     struct CalibrationContextMenuArgs
     {
         int row = -1;
@@ -258,6 +272,7 @@ public:
         std::function<void(uint)> onResetDevice;
     };
 
+    /// @brief Низкоуровневые аргументы tab-flow внутри polling-подсистемы.
     struct TabChangeArgs
     {
         int newTabIndex = 0;
@@ -329,26 +344,50 @@ public:
     {
         pollingTableOrchestrator_.RedrawTableForTab(args);
     }
+
+    /// @brief Нормализует количество адресов в текущем polling-окне.
     static int ActivePollDeviceCount(int currentCount);
+
+    /// @brief Обрабатывает смену вкладки со стороны окна.
     void HandleUiTabChanged(const UiTabChangeArgs& args, int& lastTabIndex);
+
+    /// @brief Выполняет один UI-tick polling/settings runtime.
     void TickUi(const UiTickArgs& args);
+
+    /// @brief Применяет новое количество опрашиваемых адресов.
     void HandleUiPollCountChanged(const UiPollCountChangeArgs& args) const;
+
+    /// @brief Пересчитывает состояние панели адресов для текущего окна опроса.
     void RefreshUiAddressPanel(const UiAddressPanelArgs& args) const;
+
+    /// @brief Обрабатывает смену базового адреса polling-окна.
     void HandleUiPollBaseAddressChanged(const UiPollBaseAddressChangeArgs& args);
     void HandleTabChanged(const TabChangeArgs& args, int& lastTabIndex);
+
+    /// @brief Выполняет один polling-проход по активному диапазону.
     void TickActiveRange(const ActiveRangeArgs& args);
+
+    /// @brief Показывает контекстное меню рабочего режима.
     void ShowWorkContextMenu(const WorkContextMenuArgs& args);
+
+    /// @brief Показывает контекстное меню градуировки.
     void ShowCalibrationContextMenu(const CalibrationContextMenuArgs& args);
     void SyncSystemInfoPermissions(
         const app::features::devicewindows::DeviceWindowsFeature::SyncSystemInfoPermissionsContext& context);
     void OpenTrendWindowForRow(const app::features::PollingTabsFeature::OpenTrendWindowContext& context);
     void ShowTempCompChart(const app::ui::services::TempCompChartService::Context& context);
     void CloseAllWindows();
+
+    /// @brief Сбрасывает флаг подавления следующего клика по header после drag-selection.
     bool ConsumeSuppressNextHeaderClick();
+
+    /// @brief Передаёт mouse/header-событие в контроллер drag-selection.
     bool HandleHeaderDragEvent(
         QObject* watched,
         QEvent* event,
         const app::presentation::controllers::HeaderDragSelectionController::Context& context);
+
+    /// @brief Применяет подсветку header для активной строки и исключённых адресов.
     void ApplyHeaderHighlight(QTableWidget* table,
                               QItemSelectionModel* selectionModel,
                               int activePollRow,

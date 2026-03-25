@@ -23,16 +23,24 @@ class IDeviceSession;
 
 namespace app::orchestration
 {
+/// @brief Фасад над backend-слоем и набором протокольных сессий устройства.
+///
+/// Класс централизует владение `DeviceBackend` и `IDeviceSession`, чтобы UI-слой
+/// не управлял портом, протоколами и polling-сессиями напрямую.
 class DeviceSessionManager
 {
 public:
     DeviceSessionManager();
     ~DeviceSessionManager();
 
+    /// @brief Создаёт backend и заданное количество сессий.
     void Initialize(int sessionCount);
 
+    /// @brief Открывает COM-порт для всего runtime-слоя.
     bool OpenPort(const QString& portName, uint baudRate = 38400);
     void ClosePort();
+
+    /// @brief Выполняет упорядоченное завершение backend и worker-thread.
     void Shutdown();
 
     device::DeviceBackend* Backend();
@@ -47,10 +55,15 @@ public:
 
     bool IsPortOpen() const;
     bool IsTransportIdle() const;
+
+    /// @brief Отправляет широковещательный сброс всем приборам на шине.
     void ResetDeviceBroadcast();
+
+    /// @brief Открывает протоколы во всех сессиях с едиными настройками probing/fallback.
     void OpenAllProtocols(bool autoReconnect, bool legacyFallbackEnabled);
     void CloseAllProtocols();
 
+    /// @brief Возвращает последний snapshot состояния сессии.
     domain::DeviceState StateAt(int index);
     void ConnectAt(int index, int absoluteAddr);
     void RequestDataAt(int index);
@@ -69,7 +82,11 @@ public:
     void ResetCountersAt(int index);
     void SetPrimarySettingsAt(int index, const domain::PrimarySettings& settings);
     void ResetCalibrationAt(int index);
+
+    /// @brief Разрывает только polling-сессии, оставляя dedicated settings-session нетронутой.
     void DisconnectPollingSessions(int dedicatedSessionIndex);
+
+    /// @brief Разрывает все активные сессии менеджера.
     void DisconnectAll();
 
 private:

@@ -254,6 +254,8 @@ void PollingOrchestrator::HandleUiPollBaseAddressChanged(const UiPollBaseAddress
         return;
 
     *args.pollBaseAddressCurrent = args.newBaseAddress;
+    if (args.rebuildVisibleExcludedRows)
+        args.rebuildVisibleExcludedRows();
     pollingVisualsFeature_.ClearAllStale();
     pollingVisualsFeature_.ClearAllPreserved();
 
@@ -313,6 +315,16 @@ void PollingOrchestrator::HandleTabChanged(const TabChangeArgs& args, int& lastT
         [this,
          previousTabIndex,
          args]() {
+            const auto setViewportUpdatesEnabled = [](QTableWidget* table, bool enabled) {
+                if (table != nullptr && table->viewport() != nullptr)
+                    table->viewport()->setUpdatesEnabled(enabled);
+            };
+
+            const auto updateViewport = [](QTableWidget* table) {
+                if (table != nullptr && table->viewport() != nullptr)
+                    table->viewport()->update();
+            };
+
             if (previousTabIndex == args.settingsTabIndex)
             {
                 args.workflow->resetWaitConnectState();
@@ -326,11 +338,21 @@ void PollingOrchestrator::HandleTabChanged(const TabChangeArgs& args, int& lastT
                     return pollingVisualsFeature_.HasVisibleData(row, workTable, calibrationTable);
                 });
 
-            if (args.redrawAllPollingTables)
-                args.redrawAllPollingTables();
+            const auto refreshVisibleTables = [&]() {
+                if (args.redrawAllPollingTables)
+                    args.redrawAllPollingTables();
 
-            if (args.refreshSignalCellsForCurrentRange)
-                args.refreshSignalCellsForCurrentRange();
+                if (args.refreshSignalCellsForCurrentRange)
+                    args.refreshSignalCellsForCurrentRange();
+            };
+
+            setViewportUpdatesEnabled(args.workTable, false);
+            setViewportUpdatesEnabled(args.calibrationTable, false);
+            refreshVisibleTables();
+            setViewportUpdatesEnabled(args.workTable, true);
+            setViewportUpdatesEnabled(args.calibrationTable, true);
+            updateViewport(args.workTable);
+            updateViewport(args.calibrationTable);
 
             const qint64 idleWaitMs =
                 (previousTabIndex == args.settingsTabIndex) ? args.settingsToPollingIdleWaitMs

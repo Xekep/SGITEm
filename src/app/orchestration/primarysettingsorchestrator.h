@@ -38,15 +38,21 @@ class WorkflowController;
 
 namespace app::orchestration
 {
+/// @brief Оркеструет чтение, валидацию и запись первичных настроек.
+///
+/// Класс объединяет UI-tab первичных настроек, presenters и read-flow, чтобы
+/// `MainWindow` не управлял этим сценарием напрямую.
 class PrimarySettingsOrchestrator
 {
 public:
+    /// @brief Результат локальной проверки таблиц первичных настроек.
     struct ValidationState
     {
         bool settingsTableOk = false;
         bool tempCompTableOk = true;
     };
 
+    /// @brief Аргументы запуска чтения первичных настроек.
     struct StartReadArgs
     {
         QObject* owner = nullptr;
@@ -68,6 +74,7 @@ public:
         std::function<void(bool)> emitVerifyData;
     };
 
+    /// @brief Аргументы запуска записи первичных настроек.
     struct StartWriteArgs
     {
         app::core::Activate* activate = nullptr;
@@ -83,6 +90,7 @@ public:
         std::function<void()> enqueueWriteSettings;
     };
 
+    /// @brief Аргументы одного presenter-tick после запроса/записи.
     struct TickPresenterArgs
     {
         device::IDeviceSession* session = nullptr;
@@ -102,9 +110,12 @@ public:
     app::presentation::settings::PrimarySettingsCoordinator& Coordinator() { return coordinator_; }
     app::presentation::settings::SettingsPresenter& Presenter() { return settingsPresenter_; }
 
+    /// @brief Инициализирует layout и callback-и вкладки первичных настроек.
     void InitializeTabLayout(app::ui::tabs::PrimarySettingsTab* tab,
                              QObject* eventFilterTarget,
                              const app::ui::tabs::PrimarySettingsTab::Callbacks& callbacks) const;
+
+    /// @brief Синхронизирует unified-представление из legacy-таблицы.
     void SyncUnifiedFromLegacy(app::core::Activate& activate,
                                app::ui::tabs::PrimarySettingsTab* tab) const;
     void SyncLegacyFromUnified(app::ui::tabs::PrimarySettingsTab* tab, int row) const;
@@ -115,24 +126,36 @@ public:
     ValidationState ValidateSettingsTab(app::core::Activate& activate,
                                         app::ui::tabs::PrimarySettingsTab* tab) const;
     bool ValidateTempCompTab(app::ui::tabs::PrimarySettingsTab* tab) const;
+
+    /// @brief Завершает read-flow и синхронизирует UI после успешного чтения.
     void FinalizeRead(app::core::Activate& activate,
                       app::ui::tabs::PrimarySettingsTab* tab,
                       const std::function<void()>& refreshWriteAvailability) const;
+
+    /// @brief Применяет дефолты порогов и temp-comp для выбранного типа сенсора.
     void ApplySensorTypeDefaults(app::core::Activate& activate,
                                  const app::core::Settings& settings,
                                  app::ui::tabs::PrimarySettingsTab* tab,
                                  bool* tempCompTableValid,
                                  const std::function<void()>& refreshSettingsState) const;
+
+    /// @brief Запускает асинхронное чтение первичных настроек.
     void StartRead(const StartReadArgs& args);
     void CancelRead(app::ui::tabs::PrimarySettingsTab* tab,
                     const std::function<void()>& releaseExclusiveWriteWindow);
+
+    /// @brief Валидирует и подготавливает запись первичных настроек.
     bool StartWrite(const StartWriteArgs& args);
+
+    /// @brief Продвигает presenter-сценарий после чтения/записи.
     void TickPresenter(const TickPresenterArgs& args);
 
+    /// @brief Собирает context чтения для settings-presenter слоя.
     app::presentation::settings::SettingsReadPresenter::Context MakeReadContext(
         const app::ui::tabs::PrimarySettingsTab* tab,
         bool disableTempComp) const;
 
+    /// @brief Собирает context записи для settings-presenter слоя.
     app::presentation::settings::SettingsWritePresenter::Context MakeWriteContext(
         app::core::Activate& activate,
         const app::ui::tabs::PrimarySettingsTab* tab,
@@ -141,6 +164,7 @@ public:
         int lifeCounterValue,
         const std::function<QString(int)>& textAtRow) const;
 
+    /// @brief Собирает context валидации таблиц первичных настроек.
     app::presentation::settings::SettingsValidationPresenter::Context MakeValidationContext(
         app::core::Activate& activate,
         const app::ui::tabs::PrimarySettingsTab* tab,

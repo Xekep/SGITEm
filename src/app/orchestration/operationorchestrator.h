@@ -45,9 +45,14 @@ class PollCadenceController;
 
 namespace app::orchestration
 {
+/// @brief Управляет запуском batch-операций записи, сбросов и связанных окон прогресса.
+///
+/// Класс изолирует сценарии записи/сброса от `MainWindow` и держит состояние,
+/// которое нужно только во время операций над группой приборов.
 class OperationOrchestrator
 {
 public:
+    /// @brief Аргументы одного тика batch-записи по диапазону адресов.
     struct RangeWriteArgs
     {
         int addr = 0;
@@ -73,6 +78,7 @@ public:
         std::function<void()> onResetAllDevices;
     };
 
+    /// @brief Аргументы addressed reset для одного прибора.
     struct ResetDeviceArgs
     {
         int baseAddr = 0;
@@ -85,6 +91,7 @@ public:
         std::function<void()> delayPollingResume;
     };
 
+    /// @brief Аргументы широковещательного сброса всех приборов.
     struct BroadcastResetArgs
     {
         int pollDriverTickMs = 0;
@@ -99,6 +106,7 @@ public:
         std::function<void()> prepareUiForReset;
     };
 
+    /// @brief Аргументы постановки addressed reset в очередь операций.
     struct QueueResetDeviceArgs
     {
         uint32_t deviceAddr = 0;
@@ -109,18 +117,22 @@ public:
         QWidget* parent = nullptr;
     };
 
+    /// @brief Выделяет новый UI-идентификатор операции.
     int AllocateOperationId();
 
+    /// @brief Ставит операцию в очередь без показа отдельного окна.
     void Enqueue(app::presentation::controllers::OperationQueueController& queue,
                  app::workflow::Mode mode,
                  std::optional<uint32_t> deviceAddr,
                  int uiOperationId);
 
+    /// @brief Ставит операцию в очередь и показывает окно загрузки.
     int EnqueueLoading(app::presentation::controllers::OperationQueueController& queue,
                        app::workflow::Mode mode,
                        std::optional<uint32_t> deviceAddr,
                        QWidget* parent);
 
+    /// @brief Ставит batch-операцию в очередь и показывает окно прогресса.
     int EnqueueProgress(app::presentation::controllers::OperationQueueController& queue,
                         app::workflow::Mode mode,
                         std::optional<uint32_t> deviceAddr,
@@ -130,21 +142,35 @@ public:
 
     void ShowLoading(int uiOperationId, QWidget* parent);
 
+    /// @brief Резервирует эксклюзивное окно записи для одной сессии.
     bool EnsureExclusiveWriteWindow(app::workflow::WorkflowController& workflow,
                                     app::orchestration::DeviceSessionManager& deviceSessionManager,
                                     int targetIndex);
+
+    /// @brief Снимает эксклюзивное окно записи и возвращает polling в обычный режим.
     void ReleaseExclusiveWriteWindow(app::workflow::WorkflowController& workflow);
 
+    /// @brief Сбрасывает временное состояние batch-записи по диапазону.
     void ResetRangeWriteBatchState(app::workflow::WorkflowController& workflow);
+
+    /// @brief Возвращает набор строк, выбранных для текущей калибровки.
     QVector<int>& CalibrationTargetRows();
 
+    /// @brief Продвигает batch-операцию записи/калибровки по диапазону.
     void TickRangeWrite(const RangeWriteArgs& args,
                         app::orchestration::CalibrationOrchestrator& calibrationOrchestrator);
+
+    /// @brief Ставит addressed reset одного прибора в очередь.
     void QueueResetDevice(const QueueResetDeviceArgs& args);
+
+    /// @brief Продвигает выполнение addressed reset.
     void TickResetDevice(const ResetDeviceArgs& args);
+
+    /// @brief Запускает широковещательный сброс всех приборов.
     void BeginBroadcastResetAll(const BroadcastResetArgs& args);
 
 private:
+    /// @brief Собирает низкоуровневый context для `RangeWriteFeature`.
     app::features::RangeWriteFeature::Context BuildRangeWriteContext(const RangeWriteArgs& args) const;
 
     app::features::OperationLaunchFeature operationLaunchFeature_;
