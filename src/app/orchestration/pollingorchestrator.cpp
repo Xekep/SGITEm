@@ -748,6 +748,36 @@ void PollingOrchestrator::ShowTempCompChart(const app::ui::services::TempCompCha
     pollingTabsFeature_.ShowTempCompChart(context);
 }
 
+void PollingOrchestrator::ResetForPortStarted()
+{
+    pollingStatusFeature_.SetIoVisible(true);
+    pollingStatusFeature_.ResetIoIndicators();
+    pollingStatusFeature_.ResetPollingStats();
+    pollingSignalFeature_.ResetStats();
+    pollingSignalFeature_.ResetScheduling();
+    pollingVisualsFeature_.ClearAllNoReply();
+    pollingVisualsFeature_.ClearAllStale();
+    pollingVisualsFeature_.ClearAllPreserved();
+}
+
+void PollingOrchestrator::ResetForPortStopped()
+{
+    pollingStatusFeature_.SetIoVisible(false);
+    pollingStatusFeature_.ResetPollingStats();
+    pollingStatusFeature_.ResetIoIndicators();
+    pollCadenceController_.Reset();
+    pollingSignalFeature_.ResetStats();
+    pollingSignalFeature_.ResetScheduling();
+    pollingVisualsFeature_.ClearAllNoReply();
+    pollingVisualsFeature_.ClearAllStale();
+    pollingVisualsFeature_.ClearAllPreserved();
+}
+
+void PollingOrchestrator::ResetCadence()
+{
+    pollCadenceController_.Reset();
+}
+
 void PollingOrchestrator::CloseAllWindows()
 {
     pollingTabsFeature_.CloseAllWindows();

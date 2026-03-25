@@ -376,6 +376,9 @@ public:
         const app::features::devicewindows::DeviceWindowsFeature::SyncSystemInfoPermissionsContext& context);
     void OpenTrendWindowForRow(const app::features::PollingTabsFeature::OpenTrendWindowContext& context);
     void ShowTempCompChart(const app::ui::services::TempCompChartService::Context& context);
+    void ResetForPortStarted();
+    void ResetForPortStopped();
+    void ResetCadence();
     void CloseAllWindows();
 
     /// @brief Сбрасывает флаг подавления следующего клика по header после drag-selection.

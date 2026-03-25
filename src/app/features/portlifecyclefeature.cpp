@@ -5,13 +5,10 @@
 #include <QTabWidget>
 
 #include "app/orchestration/devicesessionmanager.h"
-#include "app/features/pollingsignalfeature.h"
-#include "app/features/pollingstatusfeature.h"
-#include "app/features/pollingvisualsfeature.h"
+#include "app/orchestration/pollingorchestrator.h"
 #include "app/features/polldriverfeature.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
 #include "app/presentation/controllers/statusbarcoordinator.h"
-#include "app/presentation/controllers/polling/pollcadencecontroller.h"
 #include "workflow/workflowcontroller.h"
 
 namespace app::features
@@ -36,23 +33,8 @@ void PortLifecycleFeature::ResetUiForStartedState(const Context& context) const
         context.actionLicenseKey->setEnabled(false);
     if (context.statusBarCoordinator != nullptr)
         context.statusBarCoordinator->SetPort(context.portName);
-    if (context.pollingStatusFeature != nullptr)
-    {
-        context.pollingStatusFeature->SetIoVisible(true);
-        context.pollingStatusFeature->ResetIoIndicators();
-        context.pollingStatusFeature->ResetPollingStats();
-    }
-    if (context.pollingSignalFeature != nullptr)
-    {
-        context.pollingSignalFeature->ResetStats();
-        context.pollingSignalFeature->ResetScheduling();
-    }
-    if (context.pollingVisualsFeature != nullptr)
-    {
-        context.pollingVisualsFeature->ClearAllNoReply();
-        context.pollingVisualsFeature->ClearAllStale();
-        context.pollingVisualsFeature->ClearAllPreserved();
-    }
+    if (context.pollingOrchestrator != nullptr)
+        context.pollingOrchestrator->ResetForPortStarted();
 
     if (context.settingsAddressCurrent != nullptr)
         *context.settingsAddressCurrent = context.defaultSettingsAddress;
@@ -99,25 +81,8 @@ void PortLifecycleFeature::ResetUiForStoppedState(const Context& context) const
         context.statusBarCoordinator->ClearPort();
         context.statusBarCoordinator->ClearAll();
     }
-    if (context.pollingStatusFeature != nullptr)
-    {
-        context.pollingStatusFeature->SetIoVisible(false);
-        context.pollingStatusFeature->ResetPollingStats();
-        context.pollingStatusFeature->ResetIoIndicators();
-    }
-    if (context.pollCadenceController != nullptr)
-        context.pollCadenceController->Reset();
-    if (context.pollingSignalFeature != nullptr)
-    {
-        context.pollingSignalFeature->ResetStats();
-        context.pollingSignalFeature->ResetScheduling();
-    }
-    if (context.pollingVisualsFeature != nullptr)
-    {
-        context.pollingVisualsFeature->ClearAllNoReply();
-        context.pollingVisualsFeature->ClearAllStale();
-        context.pollingVisualsFeature->ClearAllPreserved();
-    }
+    if (context.pollingOrchestrator != nullptr)
+        context.pollingOrchestrator->ResetForPortStopped();
     if (context.refreshSignalCellsForCurrentRange)
         context.refreshSignalCellsForCurrentRange();
     if (context.releaseExclusiveWriteWindow)
@@ -138,8 +103,8 @@ void PortLifecycleFeature::HandleStartStop(const Context& context)
         {
             if (context.actionStart != nullptr)
                 context.actionStart->setChecked(false);
-            if (context.pollingStatusFeature != nullptr)
-                context.pollingStatusFeature->SetIoVisible(false);
+            if (context.pollingOrchestrator != nullptr)
+                context.pollingOrchestrator->ResetForPortStopped();
             if (context.statusBarCoordinator != nullptr)
                 context.statusBarCoordinator->SetQuery(QObject::tr("Ошибка открытия порта"));
             if (context.showOpenPortError)
@@ -155,8 +120,8 @@ void PortLifecycleFeature::HandleStartStop(const Context& context)
 
         if (context.workflow != nullptr)
             context.workflow->currentMode = app::workflow::Mode::SendRequestData;
-        if (context.pollCadenceController != nullptr)
-            context.pollCadenceController->Reset();
+        if (context.pollingOrchestrator != nullptr)
+            context.pollingOrchestrator->ResetCadence();
 
         ResetUiForStartedState(context);
         return;
@@ -207,8 +172,8 @@ void PortLifecycleFeature::TryAutoReconnect(const Context& context)
 
     if (context.workflow != nullptr)
         context.workflow->currentMode = app::workflow::Mode::SendRequestData;
-    if (context.pollCadenceController != nullptr)
-        context.pollCadenceController->Reset();
+    if (context.pollingOrchestrator != nullptr)
+        context.pollingOrchestrator->ResetCadence();
     if (context.statusBarCoordinator != nullptr)
         context.statusBarCoordinator->SetQuery(QObject::tr("COM-порт восстановлен: ") + context.portName);
 }

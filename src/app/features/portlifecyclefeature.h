@@ -11,17 +11,13 @@ class QWidget;
 namespace app::orchestration
 {
 class DeviceSessionManager;
+class PollingOrchestrator;
 }
 
 namespace app::presentation::controllers
 {
 class OperationQueueController;
 class StatusBarCoordinator;
-}
-
-namespace app::presentation::polling
-{
-class PollCadenceController;
 }
 
 namespace app::workflow
@@ -32,9 +28,6 @@ class WorkflowController;
 namespace app::features
 {
 class PollDriverFeature;
-class PollingSignalFeature;
-class PollingStatusFeature;
-class PollingVisualsFeature;
 
 class PortLifecycleFeature
 {
@@ -59,12 +52,9 @@ public:
         QWidget* calibrationToolbarContainer = nullptr;
 
         app::orchestration::DeviceSessionManager* deviceSessionManager = nullptr;
+        app::orchestration::PollingOrchestrator* pollingOrchestrator = nullptr;
         app::presentation::controllers::OperationQueueController* operationQueue = nullptr;
         app::workflow::WorkflowController* workflow = nullptr;
-        app::presentation::polling::PollCadenceController* pollCadenceController = nullptr;
-        app::features::PollingSignalFeature* pollingSignalFeature = nullptr;
-        app::features::PollingStatusFeature* pollingStatusFeature = nullptr;
-        app::features::PollingVisualsFeature* pollingVisualsFeature = nullptr;
         app::features::PollDriverFeature* pollDriverFeature = nullptr;
         app::presentation::controllers::StatusBarCoordinator* statusBarCoordinator = nullptr;
 

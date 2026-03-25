@@ -1604,12 +1604,9 @@ app::features::PortLifecycleFeature::Context MainWindow::makePortLifecycleContex
     context.workToolbarContainer = ui_->workToolbarContainer;
     context.calibrationToolbarContainer = ui_->calibrationToolbarContainer;
     context.deviceSessionManager = &deviceSessionManager_;
+    context.pollingOrchestrator = &pollingOrchestrator_;
     context.operationQueue = &operationQueue_;
     context.workflow = &workflow_;
-    context.pollCadenceController = &pollingOrchestrator_.Cadence();
-    context.pollingSignalFeature = &pollingOrchestrator_.Signals();
-    context.pollingStatusFeature = &pollingOrchestrator_.Status();
-    context.pollingVisualsFeature = &pollingOrchestrator_.Visuals();
     context.pollDriverFeature = &pollDriverFeature_;
     context.resetRangeWriteBatchState = [this]() { operationOrchestrator_.ResetRangeWriteBatchState(workflow_); };
     context.statusBarCoordinator = &statusBarCoordinator_;
