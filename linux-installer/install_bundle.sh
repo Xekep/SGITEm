@@ -32,9 +32,46 @@ resolve_desktop_shortcut_dir() {
     printf '%s\n' "$HOME/Desktop"
 }
 
+ensure_path_entry() {
+    local target_file="$1"
+    [[ -n "$target_file" ]] || return 0
+    touch "$target_file"
+    if ! grep -Fq "$PROFILE_MARKER_BEGIN" "$target_file"; then
+        {
+            echo
+            echo "$PROFILE_MARKER_BEGIN"
+            echo 'case ":$PATH:" in'
+            echo '    *":$HOME/.local/bin:"*) ;;'
+            echo '    *) export PATH="$HOME/.local/bin:$PATH" ;;'
+            echo 'esac'
+            echo "$PROFILE_MARKER_END"
+        } >> "$target_file"
+        return 0
+    fi
+    return 1
+}
+
+write_desktop_entry() {
+    local target_file="$1"
+    local exec_path="$2"
+    local icon_path="$3"
+    cat > "$target_file" <<EOF
+[Desktop Entry]
+Type=Application
+Name=SGITEM
+Comment=Опрос и настройка датчиков SGITEM
+Exec=$exec_path
+Icon=$icon_path
+Terminal=false
+Categories=Utility;Science;Electronics;
+StartupNotify=true
+Keywords=SGITEM;датчик;градуировка;опрос;
+EOF
+}
+
 PREFIX=""
 MODE="auto"
-PROFILE_FILE=""
+PROFILE_FILES=()
 PROFILE_UPDATED=0
 DESKTOP_SHORTCUT_FILE=""
 
@@ -101,42 +138,42 @@ install -Dm755 "$SOURCE_DIR/uninstall.sh" "$PREFIX/uninstall.sh"
 ln -sfn "$PREFIX/bin/sgitem" "$BIN_LINK_DIR/sgitem"
 
 if [[ ${EUID:-$(id -u)} -ne 0 && ":$PATH:" != *":$BIN_LINK_DIR:"* ]]; then
-    PROFILE_FILE="$HOME/.profile"
-    touch "$PROFILE_FILE"
-    if ! grep -Fq "$PROFILE_MARKER_BEGIN" "$PROFILE_FILE"; then
-        {
-            echo
-            echo "$PROFILE_MARKER_BEGIN"
-            echo 'case ":$PATH:" in'
-            echo '    *":$HOME/.local/bin:"*) ;;'
-            echo '    *) export PATH="$HOME/.local/bin:$PATH" ;;'
-            echo 'esac'
-            echo "$PROFILE_MARKER_END"
-        } >> "$PROFILE_FILE"
-        PROFILE_UPDATED=1
+    for rc_file in "$HOME/.profile" "$HOME/.bashrc"; do
+        if ensure_path_entry "$rc_file"; then
+            PROFILE_UPDATED=1
+        fi
+        PROFILE_FILES+=("$rc_file")
+    done
+    if [[ -f "$HOME/.zshrc" ]]; then
+        if ensure_path_entry "$HOME/.zshrc"; then
+            PROFILE_UPDATED=1
+        fi
+        PROFILE_FILES+=("$HOME/.zshrc")
     fi
 fi
 
-install -Dm644 "$PREFIX/share/applications/sgitem.desktop" "$DESKTOP_DIR/sgitem.desktop"
+APPLICATION_DESKTOP_FILE="$DESKTOP_DIR/sgitem.desktop"
+write_desktop_entry \
+    "$APPLICATION_DESKTOP_FILE" \
+    "$PREFIX/bin/sgitem" \
+    "$PREFIX/share/icons/hicolor/256x256/apps/sgitem.png"
 install -Dm644 "$PREFIX/share/icons/hicolor/256x256/apps/sgitem.png" "$ICON_DIR/sgitem.png"
 
 if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
     DESKTOP_SHORTCUT_DIR="$(resolve_desktop_shortcut_dir)"
     mkdir -p "$DESKTOP_SHORTCUT_DIR"
     DESKTOP_SHORTCUT_FILE="$DESKTOP_SHORTCUT_DIR/SGITEM.desktop"
-    cat > "$DESKTOP_SHORTCUT_FILE" <<EOF
-[Desktop Entry]
-Type=Application
-Name=SGITEM
-Comment=Опрос и настройка датчиков SGITEM
-Exec=$BIN_LINK_DIR/sgitem
-Icon=$PREFIX/share/icons/hicolor/256x256/apps/sgitem.png
-Terminal=false
-Categories=Utility;Science;Electronics;
-StartupNotify=true
-Keywords=SGITEM;датчик;градуировка;опрос;
-EOF
+    write_desktop_entry \
+        "$DESKTOP_SHORTCUT_FILE" \
+        "$PREFIX/bin/sgitem" \
+        "$PREFIX/share/icons/hicolor/256x256/apps/sgitem.png"
     chmod +x "$DESKTOP_SHORTCUT_FILE"
+fi
+
+PROFILE_FILES_VALUE=""
+if [[ ${#PROFILE_FILES[@]} -gt 0 ]]; then
+    PROFILE_FILES_VALUE="$(printf '%s:' "${PROFILE_FILES[@]}")"
+    PROFILE_FILES_VALUE="${PROFILE_FILES_VALUE%:}"
 fi
 
 cat > "$PREFIX/.install-manifest" <<EOF
@@ -144,7 +181,7 @@ PREFIX=$PREFIX
 BIN_LINK_DIR=$BIN_LINK_DIR
 DESKTOP_DIR=$DESKTOP_DIR
 ICON_DIR=$ICON_DIR
-PROFILE_FILE=$PROFILE_FILE
+PROFILE_FILES=$PROFILE_FILES_VALUE
 DESKTOP_SHORTCUT_FILE=$DESKTOP_SHORTCUT_FILE
 EOF
 
@@ -164,6 +201,6 @@ if [[ -n "$DESKTOP_SHORTCUT_FILE" ]]; then
     echo "  $DESKTOP_SHORTCUT_FILE"
 fi
 if [[ "$PROFILE_UPDATED" == "1" ]]; then
-    echo "[INFO] Added ~/.local/bin to PATH in ~/.profile"
-    echo "[INFO] Open a new shell session or run: source ~/.profile"
+    echo "[INFO] Added ~/.local/bin to shell startup files"
+    echo "[INFO] Open a new terminal or run: source ~/.bashrc"
 fi
