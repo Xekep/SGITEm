@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.21)
+﻿cmake_minimum_required(VERSION 3.21)
 
 project(calibrate-sgitem LANGUAGES C CXX)
 include(CTest)
@@ -193,6 +193,7 @@ set(SGITEM_APP_SOURCES
     workflow/workflowcontroller.cpp
     app/ui/windows/aboutwindow.cpp
     app/ui/trend/trendwindow.cpp
+    app/ui/trend/trendplotwidget.cpp
     app/ui/trend/trendeventdetector.cpp
     app/ui/trend/trendinfoformatter.cpp
     app/ui/systeminfo/systeminfowindow.cpp
@@ -281,6 +282,7 @@ set(SGITEM_APP_HEADERS
     workflow/workflowtypes.h
     app/ui/windows/aboutwindow.h
     app/ui/trend/trendwindow.h
+    app/ui/trend/trendplotwidget.h
     app/ui/trend/trendeventdetector.h
     app/ui/trend/trendinfoformatter.h
     app/ui/trend/trendtypes.h
