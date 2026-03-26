@@ -1,4 +1,4 @@
-﻿cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.21)
 
 project(calibrate-sgitem LANGUAGES C CXX)
 include(CTest)
@@ -199,8 +199,6 @@ set(SGITEM_APP_SOURCES
     app/ui/services/tempcompchartservice.cpp
     app/ui/services/trendcsvexporter.cpp
     app/presentation/controllers/polling/pollcadencecontroller.cpp
-    app/presentation/controllers/contextmenu/workmenucontroller.cpp
-    app/presentation/controllers/contextmenu/calibrationmenucontroller.cpp
     app/presentation/controllers/headerdragselectioncontroller.cpp
     app/presentation/controllers/contextmenu/menucoordinator.cpp
     app/presentation/controllers/statusbarcoordinator.cpp
@@ -290,8 +288,6 @@ set(SGITEM_APP_HEADERS
     app/ui/services/tempcompchartservice.h
     app/ui/services/trendcsvexporter.h
     app/presentation/controllers/polling/pollcadencecontroller.h
-    app/presentation/controllers/contextmenu/workmenucontroller.h
-    app/presentation/controllers/contextmenu/calibrationmenucontroller.h
     app/presentation/controllers/headerdragselectioncontroller.h
     app/presentation/controllers/contextmenu/menucoordinator.h
     app/presentation/controllers/statusbarcoordinator.h

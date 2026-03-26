@@ -20,19 +20,19 @@ QString trMain(const char* sourceText)
 
 void PollingTabsFeature::ShowWorkContextMenu(const ShowWorkMenuContext& context)
 {
-    app::presentation::controllers::WorkMenuController::Context controllerContext;
-    controllerContext.row = context.row;
-    controllerContext.pollBaseAddress = context.pollBaseAddress;
-    controllerContext.table = context.table;
-    controllerContext.pos = context.pos;
-    controllerContext.parent = context.parent;
-    controllerContext.canShowTempCompChart = context.canShowTempCompChart;
-    controllerContext.canShowSystemInfo = context.canShowSystemInfo;
-    controllerContext.isExcluded = context.isExcluded;
-    controllerContext.isConnected = context.isConnected;
-    controllerContext.serialAt = context.serialAt;
-    controllerContext.onShowTempCompChart = context.onShowTempCompChart;
-    controllerContext.onShowSystemInfo = [this, context](int targetRow) {
+    app::presentation::controllers::MenuCoordinator::WorkContext menuContext;
+    menuContext.row = context.row;
+    menuContext.pollBaseAddress = context.pollBaseAddress;
+    menuContext.table = context.table;
+    menuContext.pos = context.pos;
+    menuContext.parent = context.parent;
+    menuContext.canShowTempCompChart = context.canShowTempCompChart;
+    menuContext.canShowSystemInfo = context.canShowSystemInfo;
+    menuContext.isExcluded = context.isExcluded;
+    menuContext.isConnected = context.isConnected;
+    menuContext.serialAt = context.serialAt;
+    menuContext.onShowTempCompChart = context.onShowTempCompChart;
+    menuContext.onShowSystemInfo = [this, context](int targetRow) {
         app::features::devicewindows::DeviceWindowsFeature::ShowSystemInfoContext showContext{};
         showContext.hasAccess = context.canShowSystemInfo;
         showContext.row = targetRow;
@@ -48,27 +48,27 @@ void PollingTabsFeature::ShowWorkContextMenu(const ShowWorkMenuContext& context)
         showContext.onAction = context.onSystemInfoAction;
         deviceWindowsFeature_.ShowSystemInfoForRow(showContext);
     };
-    controllerContext.onResetDevice = context.onResetDevice;
-    workMenuController_.Handle(controllerContext);
+    menuContext.onResetDevice = context.onResetDevice;
+    menuCoordinator_.HandleWork(menuContext);
 }
 
 void PollingTabsFeature::ShowCalibrationContextMenu(const ShowCalibrationMenuContext& context)
 {
-    app::presentation::controllers::CalibrationMenuController::Context controllerContext;
-    controllerContext.row = context.row;
-    controllerContext.pollBaseAddress = context.pollBaseAddress;
-    controllerContext.currentGasMix = context.currentGasMix;
-    controllerContext.gasMix2Value = context.gasMix2Value;
-    controllerContext.gasMix3Value = context.gasMix3Value;
-    controllerContext.coSensorTypeFlag = context.coSensorTypeFlag;
-    controllerContext.table = context.table;
-    controllerContext.pos = context.pos;
-    controllerContext.parent = context.parent;
-    controllerContext.canShowTempCompChart = context.canShowTempCompChart;
-    controllerContext.canShowSystemInfo = context.canShowSystemInfo;
-    controllerContext.isExcluded = context.isExcluded;
-    controllerContext.isConnected = context.isConnected;
-    controllerContext.ensureRowSelected = [table = context.table](int targetRow) {
+    app::presentation::controllers::MenuCoordinator::CalibrationContext menuContext;
+    menuContext.row = context.row;
+    menuContext.pollBaseAddress = context.pollBaseAddress;
+    menuContext.currentGasMix = context.currentGasMix;
+    menuContext.gasMix2Value = context.gasMix2Value;
+    menuContext.gasMix3Value = context.gasMix3Value;
+    menuContext.coSensorTypeFlag = context.coSensorTypeFlag;
+    menuContext.table = context.table;
+    menuContext.pos = context.pos;
+    menuContext.parent = context.parent;
+    menuContext.canShowTempCompChart = context.canShowTempCompChart;
+    menuContext.canShowSystemInfo = context.canShowSystemInfo;
+    menuContext.isExcluded = context.isExcluded;
+    menuContext.isConnected = context.isConnected;
+    menuContext.onEnsureRowSelected = [table = context.table](int targetRow) {
         if (table == nullptr || table->selectionModel() == nullptr)
             return;
         if (!table->selectionModel()->isRowSelected(targetRow, QModelIndex()))
@@ -77,12 +77,12 @@ void PollingTabsFeature::ShowCalibrationContextMenu(const ShowCalibrationMenuCon
             table->selectRow(targetRow);
         }
     };
-    controllerContext.serialAt = context.serialAt;
-    controllerContext.sensorTypeAt = context.sensorTypeAt;
-    controllerContext.onShowTempCompChart = context.onShowTempCompChart;
-    controllerContext.onCalibrateCurrentPgs = context.onCalibrateCurrentPgs;
-    controllerContext.onResetCalibration = context.onResetCalibration;
-    controllerContext.onShowSystemInfo = [this, context](int targetRow) {
+    menuContext.serialAt = context.serialAt;
+    menuContext.sensorTypeAt = context.sensorTypeAt;
+    menuContext.onShowTempCompChart = context.onShowTempCompChart;
+    menuContext.onCalibrateCurrentPgs = context.onCalibrateCurrentPgs;
+    menuContext.onResetCalibration = context.onResetCalibration;
+    menuContext.onShowSystemInfo = [this, context](int targetRow) {
         app::features::devicewindows::DeviceWindowsFeature::ShowSystemInfoContext showContext{};
         showContext.hasAccess = context.canShowSystemInfo;
         showContext.row = targetRow;
@@ -98,8 +98,8 @@ void PollingTabsFeature::ShowCalibrationContextMenu(const ShowCalibrationMenuCon
         showContext.onAction = context.onSystemInfoAction;
         deviceWindowsFeature_.ShowSystemInfoForRow(showContext);
     };
-    controllerContext.onResetDevice = context.onResetDevice;
-    calibrationMenuController_.Handle(controllerContext);
+    menuContext.onResetDevice = context.onResetDevice;
+    menuCoordinator_.HandleCalibration(menuContext);
 }
 
 void PollingTabsFeature::OpenTrendWindowForRow(const OpenTrendWindowContext& context)

@@ -8,8 +8,7 @@
 #include <QString>
 
 #include "app/features/devicewindows/devicewindowsfeature.h"
-#include "app/presentation/controllers/contextmenu/calibrationmenucontroller.h"
-#include "app/presentation/controllers/contextmenu/workmenucontroller.h"
+#include "app/presentation/controllers/contextmenu/menucoordinator.h"
 #include "app/ui/services/tempcompchartservice.h"
 #include "workflow/workflowtypes.h"
 
@@ -118,8 +117,7 @@ public:
 
 private:
     app::features::devicewindows::DeviceWindowsFeature deviceWindowsFeature_;
-    app::presentation::controllers::WorkMenuController workMenuController_;
-    app::presentation::controllers::CalibrationMenuController calibrationMenuController_;
+    app::presentation::controllers::MenuCoordinator menuCoordinator_;
     app::ui::services::TempCompChartService tempCompChartService_;
 };
 } // namespace app::features
