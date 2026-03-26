@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=SGITEM
+Comment=Опрос и настройка датчиков SGITEM
+Exec=sgitem
+Icon=sgitem
+Terminal=false
+Categories=Utility;Science;Electronics;
+StartupNotify=true
+Keywords=SGITEM;датчик;градуировка;опрос;
