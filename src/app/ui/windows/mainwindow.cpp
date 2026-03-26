@@ -358,6 +358,9 @@ void MainWindow::initializeWindowUi()
     if (ui_->actionResetDevices != nullptr)
     {
         ui_->actionResetDevices->setText(trMain("Сброс"));
+        ui_->actionResetDevices->setToolTip(QString());
+        ui_->actionResetDevices->setStatusTip(QString());
+        ui_->actionResetDevices->setWhatsThis(QString());
     }
 }
 
@@ -700,13 +703,14 @@ void MainWindow::setPollingRowExcluded(int row, bool exclude)
             pollingOrchestrator_.RowStylePresenter().SetRowColor(ui_->calibrationTableWidget, row, ::ui::theme::kNormal);
     }
 
-    // If the user excludedRows_ the currently processed row, abort pending wait
-    // immediately instead of waiting for timeout to expire.
+    // If the user excluded the currently processed row, abort the active session
+    // and immediately drain the shared bus before polling advances to the next row.
     if (exclude &&
         row == workflow_.pollIndex &&
         (workflow_.currentMode == app::workflow::Mode::WaitConnect ||
          workflow_.currentMode == app::workflow::Mode::WaitResponse))
     {
+        deviceSessionManager_.DisconnectAt(row);
         workflow_.resetWaitConnectState();
         workflow_.currentMode = app::workflow::Mode::SendRequestData;
         pollingOrchestrator_.Cadence().CompleteCycle(false);

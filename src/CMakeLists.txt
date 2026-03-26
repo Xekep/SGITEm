@@ -407,17 +407,33 @@ if(MINGW)
     target_compile_options(SGITEM PRIVATE -mno-ms-bitfields)
 endif()
 
-target_link_libraries(SGITEM PRIVATE
-    sgitemruntimeqt
-    sgitemcore
-    Qt6::Core
-    Qt6::Gui
-    Qt6::Widgets
-    Qt6::OpenGLWidgets
-    Qt6::SerialPort
-    Qt6::Network
-    Qt6::Svg
-)
+if(MINGW OR CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_link_libraries(SGITEM PRIVATE
+        -Wl,--start-group
+        sgitemruntimeqt
+        sgitemcore
+        -Wl,--end-group
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        Qt6::OpenGLWidgets
+        Qt6::SerialPort
+        Qt6::Network
+        Qt6::Svg
+    )
+else()
+    target_link_libraries(SGITEM PRIVATE
+        sgitemruntimeqt
+        sgitemcore
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        Qt6::OpenGLWidgets
+        Qt6::SerialPort
+        Qt6::Network
+        Qt6::Svg
+    )
+endif()
 
 add_dependencies(SGITEM increment_version)
 enable_qt_deploy(SGITEM)
@@ -446,13 +462,25 @@ if(MINGW)
     target_compile_options(com_bus_smoketest PRIVATE -mno-ms-bitfields)
 endif()
 
-target_link_libraries(com_bus_smoketest PRIVATE
-    sgitemruntimeqt
-    sgitemcore
-    Qt6::Core
-    Qt6::SerialPort
-    Qt6::Network
-)
+if(MINGW OR CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_link_libraries(com_bus_smoketest PRIVATE
+        -Wl,--start-group
+        sgitemruntimeqt
+        sgitemcore
+        -Wl,--end-group
+        Qt6::Core
+        Qt6::SerialPort
+        Qt6::Network
+    )
+else()
+    target_link_libraries(com_bus_smoketest PRIVATE
+        sgitemruntimeqt
+        sgitemcore
+        Qt6::Core
+        Qt6::SerialPort
+        Qt6::Network
+    )
+endif()
 
 add_subdirectory(keygen)
 

@@ -117,7 +117,16 @@ public:
 
     void DisconnectDevice(int index)
     {
-        InvokeSessionRead(index, false, [](ProtocolSession& session) { session.Disconnect(); });
+        UpdateWriteBarrier();
+        if (auto* session = SessionAt(index))
+        {
+            const bool wasBusy = session->GetState().Busy;
+            session->Disconnect();
+            // If we interrupted an in-flight exchange on the shared half-duplex line,
+            // drain trailing bytes before another polling session starts using the bus.
+            if (wasBusy)
+                DrainTransportQuietWindow();
+        }
     }
 
     void SetGasMixSettings1(int index, numeric::fixed gasMix, uint orgID)
