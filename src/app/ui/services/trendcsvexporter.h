@@ -6,7 +6,7 @@
 
 #include <cstdint>
 
-#include "app/ui/trend/trendwindow.h"
+#include "app/ui/trend/trendtypes.h"
 
 namespace app::ui::services
 {

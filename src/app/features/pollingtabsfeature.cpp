@@ -135,10 +135,13 @@ void PollingTabsFeature::AppendTrendSample(const AppendTrendSampleContext& conte
     if (auto* window = deviceWindowsFeature_.TrendWindowAt(context.absoluteAddr); window != nullptr)
     {
         window->SetDeviceSerial(context.data->Snum);
-        window->AppendSample(static_cast<double>(context.data->C),
-                             static_cast<double>(context.data->U.toFloat()),
-                             context.data->Type.SensorType,
-                             context.data->iFlags.raw());
+        app::ui::trend::TrendInputSample inputSample;
+        inputSample.time = QDateTime::currentDateTime();
+        inputSample.primaryValue = static_cast<double>(context.data->C);
+        inputSample.secondaryValue = static_cast<double>(context.data->U.toFloat());
+        inputSample.sampleKind = context.data->Type.SensorType;
+        inputSample.stateFlags = context.data->iFlags.raw();
+        window->AppendSample(inputSample);
     }
 
     deviceWindowsFeature_.UpdateSystemInfoWindow(

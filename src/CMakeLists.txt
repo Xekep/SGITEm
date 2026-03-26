@@ -193,6 +193,7 @@ set(SGITEM_APP_SOURCES
     workflow/workflowcontroller.cpp
     app/ui/windows/aboutwindow.cpp
     app/ui/trend/trendwindow.cpp
+    app/ui/trend/sgitemtrendwindowadapter.cpp
     app/ui/trend/trendplotwidget.cpp
     app/ui/trend/trendeventdetector.cpp
     app/ui/trend/trendinfoformatter.cpp
@@ -282,6 +283,8 @@ set(SGITEM_APP_HEADERS
     workflow/workflowtypes.h
     app/ui/windows/aboutwindow.h
     app/ui/trend/trendwindow.h
+    app/ui/trend/trendwindowadapter.h
+    app/ui/trend/sgitemtrendwindowadapter.h
     app/ui/trend/trendplotwidget.h
     app/ui/trend/trendeventdetector.h
     app/ui/trend/trendinfoformatter.h

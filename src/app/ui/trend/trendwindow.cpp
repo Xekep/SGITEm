@@ -5,32 +5,28 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
-#include <QToolButton>
 #include <QTimer>
+#include <QToolButton>
 #include <QVBoxLayout>
 #include <QWhatsThis>
 
-#include "app/ui/services/trendcsvexporter.h"
 #include "app/ui/trend/trendinfoformatter.h"
 #include "app/ui/trend/trendplotwidget.h"
-#include "protocol/model/sgitempayload.h"
 
 namespace app::ui::trend
 {
-
-namespace {
-
+namespace
+{
 QString trTrend(const char* sourceText)
 {
     return QCoreApplication::translate("TrendWindow", sourceText);
 }
-
 } // namespace
 
-TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
+TrendWindow::TrendWindow(int deviceAddr, std::unique_ptr<TrendWindowAdapter> adapter, QWidget* parent)
     : QDialog(parent)
     , deviceAddr(deviceAddr)
-    , sensorType(sensorType)
+    , adapter_(std::move(adapter))
 {
     setWindowFlags((windowFlags() & ~Qt::WindowContextHelpButtonHint) | Qt::WindowMinMaxButtonsHint);
     setWindowTitle(BuildWindowTitle());
@@ -55,8 +51,7 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
     statsLabel->setStyleSheet("color: #404040;");
     statsLabel->setWordWrap(true);
     statsLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    statsLabel->setText(
-        TrendInfoFormatter::BuildEmptyStatsHtml(SensorUnits(), false));
+    statsLabel->setText(TrendInfoFormatter::BuildEmptyStatsHtml(adapter_->PrimaryUnits(), false));
     statsLayout->addWidget(statsLabel, 1);
 
     auto* metricsHelpButton = new QToolButton(this);
@@ -79,10 +74,10 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
         });
     };
     connect(metricsHelpAction, &QAction::triggered, this, [this, showHelpPopup]() {
-        showHelpPopup(TrendInfoFormatter::BuildMetricsQuickHelpHtml(SensorUnits()));
+        showHelpPopup(TrendInfoFormatter::BuildMetricsQuickHelpHtml(adapter_->PrimaryUnits()));
     });
     connect(rulerHelpAction, &QAction::triggered, this, [this, showHelpPopup]() {
-        showHelpPopup(TrendInfoFormatter::BuildRulerQuickHelpHtml(SensorUnits()));
+        showHelpPopup(TrendInfoFormatter::BuildRulerQuickHelpHtml(adapter_->PrimaryUnits()));
     });
     connect(navigationHelpAction, &QAction::triggered, this, [showHelpPopup]() {
         showHelpPopup(TrendInfoFormatter::BuildNavigationQuickHelpHtml());
@@ -120,6 +115,8 @@ TrendWindow::TrendWindow(int deviceAddr, int sensorType, QWidget* parent)
     UpdateLegend(false);
 }
 
+TrendWindow::~TrendWindow() = default;
+
 void TrendWindow::SetDeviceSerial(uint serial)
 {
     if (deviceSerial == serial)
@@ -128,15 +125,10 @@ void TrendWindow::SetDeviceSerial(uint serial)
     setWindowTitle(BuildWindowTitle());
 }
 
-void TrendWindow::AppendSample(double concentration, double voltage, int newSensorType, uint16_t iFlags)
+void TrendWindow::AppendSample(const TrendInputSample& sample)
 {
-    sensorType = newSensorType;
-    const auto now = QDateTime::currentDateTime();
-    samples.push_back({now, concentration, voltage});
-
-    const auto events = eventDetector_.Detect(iFlags, now, concentration);
-    for (const auto& eventPoint : events)
-        eventPoints.push_back(eventPoint);
+    samples.push_back({sample.time, sample.primaryValue, sample.secondaryValue});
+    adapter_->AppendEvents(eventPoints, sample);
 
     constexpr int maxSamples = 10000;
     constexpr int maxEvents = 3000;
@@ -156,7 +148,7 @@ void TrendWindow::AppendSample(double concentration, double voltage, int newSens
 
 void TrendWindow::SchedulePlotRefresh()
 {
-    if(refreshScheduled || plotWidget == nullptr)
+    if (refreshScheduled || plotWidget == nullptr)
         return;
 
     refreshScheduled = true;
@@ -168,28 +160,19 @@ void TrendWindow::SchedulePlotRefresh()
 
 void TrendWindow::FlushPlotRefresh()
 {
-    if(plotWidget == nullptr)
+    if (plotWidget == nullptr)
         return;
-    plotWidget->SetData(samples, eventPoints, SensorUnits());
-}
-
-QString TrendWindow::SensorUnits() const
-{
-    if (sensorType == FLAG_CO_TYPE)
-        return "ppm";
-    return "vol.%";
+    plotWidget->SetData(samples, eventPoints, adapter_->PrimaryUnits());
 }
 
 QString TrendWindow::ExportCsvDefaultFileName() const
 {
-    return app::ui::services::TrendCsvExporter::DefaultFileName(deviceAddr, sensorType, deviceSerial);
+    return adapter_->ExportDefaultFileName(deviceAddr, deviceSerial);
 }
 
 QString TrendWindow::BuildWindowTitle() const
 {
-    if (deviceSerial > 0)
-        return trTrend("Тренд датчика #%1 (SN %2)").arg(deviceAddr).arg(deviceSerial);
-    return trTrend("Тренд датчика #%1").arg(deviceAddr);
+    return adapter_->BuildWindowTitle(deviceAddr, deviceSerial);
 }
 
 void TrendWindow::UpdateLegend(bool showVoltage)
@@ -201,31 +184,15 @@ void TrendWindow::UpdateLegend(bool showVoltage)
 
 void TrendWindow::ExportToCsv()
 {
-    QString defaultPath = ExportCsvDefaultFileName();
     const QString selectedPath = QFileDialog::getSaveFileName(
         this,
         trTrend("Экспорт в CSV"),
-        defaultPath,
-        "CSV (*.csv)");
+        ExportCsvDefaultFileName(),
+        QStringLiteral("CSV (*.csv)"));
     if (selectedPath.isEmpty())
         return;
 
-    app::ui::services::TrendCsvExporter::Export(samples, selectedPath);
+    adapter_->ExportSamples(samples, selectedPath);
 }
 
 } // namespace app::ui::trend
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

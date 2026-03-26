@@ -1,9 +1,12 @@
-﻿#include "app/presentation/controllers/devicewindowscontroller.h"
+#include "app/presentation/controllers/devicewindowscontroller.h"
 
 #include <QObject>
 #include <QWidget>
 
+#include <memory>
+
 #include "app/ui/systeminfo/systeminfowindow.h"
+#include "app/ui/trend/sgitemtrendwindowadapter.h"
 #include "app/ui/trend/trendwindow.h"
 
 namespace app::presentation::controllers
@@ -29,7 +32,10 @@ app::ui::trend::TrendWindow* DeviceWindowsController::EnsureTrendWindow(int abso
     auto window = trendWindows_.value(absoluteAddr);
     if (window == nullptr)
     {
-        window = new app::ui::trend::TrendWindow(absoluteAddr, sensorType, nullptr);
+        window = new app::ui::trend::TrendWindow(
+            absoluteAddr,
+            std::make_unique<app::ui::trend::SgitemTrendWindowAdapter>(sensorType),
+            nullptr);
         window->setAttribute(Qt::WA_DeleteOnClose);
         trendWindows_.insert(absoluteAddr, window);
     }
@@ -97,5 +103,3 @@ void DeviceWindowsController::CloseAll()
     systemInfoWindows_.clear();
 }
 } // namespace app::presentation::controllers
-
-

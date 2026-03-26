@@ -1,7 +1,9 @@
 ﻿#include "app/ui/services/trendcsvexporter.h"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QFile>
+#include <QStandardPaths>
 #include <QStringConverter>
 #include <QTextStream>
 
@@ -9,19 +11,34 @@
 
 namespace app::ui::services
 {
+namespace
+{
+QString DefaultExportDirectory()
+{
+    QString directory = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
+    if (directory.isEmpty())
+        directory = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    if (directory.isEmpty())
+        directory = QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
+    if (directory.isEmpty())
+        directory = QDir::homePath();
+    return directory;
+}
+} // namespace
+
 QString TrendCsvExporter::DefaultFileName(int deviceAddr, int sensorType, uint serial)
 {
     const QString sensorCode = (sensorType == FLAG_CO_TYPE) ? QStringLiteral("CO") : QStringLiteral("CH4");
-    if (serial > 0)
-    {
-        return QCoreApplication::translate("TrendCsvExporter", "Тренд датчика %1 %2 (SN %3).csv")
-            .arg(sensorCode)
-            .arg(deviceAddr)
-            .arg(serial);
-    }
-    return QCoreApplication::translate("TrendCsvExporter", "Тренд датчика %1 %2 (SN неизвестен).csv")
-        .arg(sensorCode)
-        .arg(deviceAddr);
+    const QString fileName = (serial > 0)
+        ? QCoreApplication::translate("TrendCsvExporter", "Тренд датчика %1 %2 (SN %3).csv")
+              .arg(sensorCode)
+              .arg(deviceAddr)
+              .arg(serial)
+        : QCoreApplication::translate("TrendCsvExporter", "Тренд датчика %1 %2 (SN неизвестен).csv")
+              .arg(sensorCode)
+              .arg(deviceAddr);
+
+    return QDir(DefaultExportDirectory()).filePath(fileName);
 }
 
 bool TrendCsvExporter::Export(const QVector<app::ui::trend::TrendSample>& samples, const QString& filePath)
@@ -58,4 +75,3 @@ bool TrendCsvExporter::Export(const QVector<app::ui::trend::TrendSample>& sample
     return out.status() == QTextStream::Ok;
 }
 } // namespace app::ui::services
-

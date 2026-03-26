@@ -1,17 +1,15 @@
 #ifndef TRENDWINDOW_H
 #define TRENDWINDOW_H
 
-#include <QDateTime>
 #include <QDialog>
 #include <QLabel>
 #include <QString>
-#include <QTimer>
 #include <QVector>
 
-#include <cstdint>
+#include <memory>
 
-#include "app/ui/trend/trendeventdetector.h"
 #include "app/ui/trend/trendtypes.h"
+#include "app/ui/trend/trendwindowadapter.h"
 
 namespace app::ui::trend
 {
@@ -21,9 +19,11 @@ class TrendWindow : public QDialog
 {
     Q_OBJECT
 public:
-    TrendWindow(int deviceAddr, int sensorType, QWidget* parent = nullptr);
+    TrendWindow(int deviceAddr, std::unique_ptr<TrendWindowAdapter> adapter, QWidget* parent = nullptr);
+    ~TrendWindow() override;
+
     int DeviceAddr() const { return deviceAddr; }
-    void AppendSample(double concentration, double voltage, int sensorType, uint16_t iFlags);
+    void AppendSample(const TrendInputSample& sample);
     void SetDeviceSerial(uint serial);
 
 private:
@@ -31,13 +31,11 @@ private:
     QString BuildWindowTitle() const;
     void UpdateLegend(bool showVoltage);
     void ExportToCsv();
-    QString SensorUnits() const;
     void SchedulePlotRefresh();
     void FlushPlotRefresh();
 
 private:
     int deviceAddr = 0;
-    int sensorType = 0;
     uint deviceSerial = 0;
     TrendPlotWidget* plotWidget = nullptr;
     QLabel* legendLabel = nullptr;
@@ -45,7 +43,7 @@ private:
     QLabel* statsLabel = nullptr;
     QVector<TrendSample> samples;
     QVector<TrendEventPoint> eventPoints;
-    TrendEventDetector eventDetector_;
+    std::unique_ptr<TrendWindowAdapter> adapter_;
     bool refreshScheduled = false;
 
     static constexpr int kPlotRefreshIntervalMs = 40;
