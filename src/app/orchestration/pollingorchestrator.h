@@ -382,7 +382,6 @@ public:
     void CloseAllWindows();
 
     /// @brief Сбрасывает флаг подавления следующего клика по header после drag-selection.
-    bool ConsumeSuppressNextHeaderClick();
 
     /// @brief Передаёт mouse/header-событие в контроллер drag-selection.
     bool HandleHeaderDragEvent(
@@ -419,3 +418,5 @@ private:
 } // namespace app::orchestration
 
 #endif // APP_ORCHESTRATION_POLLINGORCHESTRATOR_H
+
+

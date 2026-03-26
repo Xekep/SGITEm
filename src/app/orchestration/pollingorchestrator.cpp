@@ -783,11 +783,6 @@ void PollingOrchestrator::CloseAllWindows()
     pollingTabsFeature_.CloseAllWindows();
 }
 
-bool PollingOrchestrator::ConsumeSuppressNextHeaderClick()
-{
-    return headerDragSelectionController_.ConsumeSuppressNextClick();
-}
-
 bool PollingOrchestrator::HandleHeaderDragEvent(
     QObject* watched,
     QEvent* event,

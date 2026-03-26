@@ -126,7 +126,6 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     auto bindPollingTableSignals = [this, &pollHeaderHint](QTableWidget* table, const char* contextMenuSlot) {
         table->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(table, SIGNAL(customContextMenuRequested(QPoint)), this, contextMenuSlot);
-        connect(table->verticalHeader(), SIGNAL(sectionClicked(int)), SLOT(togglePollingRowInclusion(int)));
         table->verticalHeader()->viewport()->installEventFilter(this);
         table->verticalHeader()->setToolTip(pollHeaderHint);
         connect(table, SIGNAL(cellDoubleClicked(int,int)), SLOT(openTrendWindowForPollingRow(int,int)));
@@ -1127,9 +1126,6 @@ void MainWindow::tickRangeWriteOperation(int addr)
 
 void MainWindow::togglePollingRowInclusion(int row)
 {
-    if (pollingOrchestrator_.ConsumeSuppressNextHeaderClick())
-        return;
-
     const int maxRowsForTab = activePollDeviceCount();
     if (row < 0 || row >= maxRowsForTab)
         return;
@@ -1160,9 +1156,10 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
         ui_->workModeTableWidget->verticalHeader(),
         ui_->calibrationTableWidget->verticalHeader(),
         [this](QHeaderView*) { return activePollDeviceCount(); },
-        [this](int start, int end, QHeaderView*, bool excludeRange) {
-            for (int row = start; row <= end; ++row)
-                setPollingRowExcluded(row, excludeRange);
+        [this](int row, QHeaderView*) { return excludedRows_.contains(row); },
+        [this](int row, QHeaderView*, bool exclude) { setPollingRowExcluded(row, exclude); },
+        [this](int row, QHeaderView*) { togglePollingRowInclusion(row); },
+        [this](QHeaderView*) {
             const int tabIndex = ui_->tabWidget->currentIndex();
             redrawPollingTableForTab(tabIndex);
             syncExcludedRowInteractivity();
