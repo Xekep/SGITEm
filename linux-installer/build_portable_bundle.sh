@@ -33,7 +33,11 @@ copy_runtime_libs() {
         local base
         base="$(basename "$lib_path")"
         case "$base" in
-            libssl.so.*|libcrypto.so.*|libstdc++.so.*|libgcc_s.so.*|libz.so.*|libbrotlidec.so.*|libbrotlicommon.so.*)
+            ld-linux*.so.*|libc.so.*|libm.so.*|libdl.so.*|librt.so.*|libpthread.so.*|libresolv.so.*|libutil.so.*|libanl.so.*|libnsl.so.*)
+                ;;
+            libEGL.so.*|libGL.so.*|libGLX.so.*|libOpenGL.so.*|libGLdispatch.so.*|libdrm.so.*|libgbm.so.*)
+                ;;
+            *)
                 install -Dm755 "$lib_path" "$lib_dir/$base"
                 ;;
         esac
@@ -100,8 +104,8 @@ Default installation mode:
 - with root: /opt/SGITEm
 
 Notes:
-- the bundle contains application binaries and critical runtime libraries
-- system GUI/GLIBC/OpenGL libraries stay system-provided
+- the bundle contains application binaries and bundled Qt/XCB runtime libraries
+- core GLIBC and OpenGL driver libraries stay system-provided
 - for maximum compatibility, build the bundle on a not-too-new Linux base
 EOF
 

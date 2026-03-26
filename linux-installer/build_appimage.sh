@@ -34,7 +34,11 @@ copy_runtime_libs() {
         local base
         base="$(basename "$lib_path")"
         case "$base" in
-            libssl.so.*|libcrypto.so.*|libstdc++.so.*|libgcc_s.so.*|libz.so.*|libbrotlidec.so.*|libbrotlicommon.so.*)
+            ld-linux*.so.*|libc.so.*|libm.so.*|libdl.so.*|librt.so.*|libpthread.so.*|libresolv.so.*|libutil.so.*|libanl.so.*|libnsl.so.*)
+                ;;
+            libEGL.so.*|libGL.so.*|libGLX.so.*|libOpenGL.so.*|libGLdispatch.so.*|libdrm.so.*|libgbm.so.*)
+                ;;
+            *)
                 install -Dm755 "$lib_path" "$lib_dir/$base"
                 ;;
         esac
