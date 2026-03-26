@@ -67,12 +67,9 @@ cp -a "$SOURCE_DIR/share" "$PREFIX/"
 install -Dm755 "$SOURCE_DIR/uninstall.sh" "$PREFIX/uninstall.sh"
 
 ln -sfn "$PREFIX/bin/sgitem" "$BIN_LINK_DIR/sgitem"
-ln -sfn "$PREFIX/bin/sgitem-keygen" "$BIN_LINK_DIR/sgitem-keygen"
 
 install -Dm644 "$PREFIX/share/applications/sgitem.desktop" "$DESKTOP_DIR/sgitem.desktop"
-install -Dm644 "$PREFIX/share/applications/sgitem-keygen.desktop" "$DESKTOP_DIR/sgitem-keygen.desktop"
 install -Dm644 "$PREFIX/share/icons/hicolor/256x256/apps/sgitem.png" "$ICON_DIR/sgitem.png"
-install -Dm644 "$PREFIX/share/icons/hicolor/256x256/apps/sgitem-keygen.png" "$ICON_DIR/sgitem-keygen.png"
 
 cat > "$PREFIX/.install-manifest" <<EOF
 PREFIX=$PREFIX
@@ -92,4 +89,3 @@ fi
 echo "[OK] Installation completed."
 echo "[INFO] Launchers:"
 echo "  sgitem"
-echo "  sgitem-keygen"

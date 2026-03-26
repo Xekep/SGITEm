@@ -59,34 +59,25 @@ if [[ "$BUILD_FIRST" == "1" ]]; then
 fi
 
 require_file "$BUILD_OUTPUT_DIR/SGITEM"
-require_file "$BUILD_OUTPUT_DIR/KeyGen"
 require_file "$SCRIPT_DIR/install_bundle.sh"
 require_file "$SCRIPT_DIR/uninstall_bundle.sh"
 require_file "$SCRIPT_DIR/sgitem.desktop"
-require_file "$SCRIPT_DIR/sgitem-keygen.desktop"
 require_file "$SRC_DIR/resources/icons/logo/logo2.png"
-require_file "$SRC_DIR/resources/icons/key.png"
 
 rm -rf "$BUNDLE_DIR"
 mkdir -p "$BUNDLE_DIR/bin" "$BUNDLE_DIR/lib" "$BUNDLE_DIR/share/applications" \
          "$BUNDLE_DIR/share/icons/hicolor/256x256/apps"
 
 install -Dm755 "$BUILD_OUTPUT_DIR/SGITEM" "$BUNDLE_DIR/bin/sgitem.bin"
-install -Dm755 "$BUILD_OUTPUT_DIR/KeyGen" "$BUNDLE_DIR/bin/keygen.bin"
 write_wrapper "$BUNDLE_DIR/bin/sgitem" "sgitem.bin"
-write_wrapper "$BUNDLE_DIR/bin/sgitem-keygen" "keygen.bin"
 
 copy_runtime_libs "$BUILD_OUTPUT_DIR/SGITEM" "$BUNDLE_DIR/lib"
-copy_runtime_libs "$BUILD_OUTPUT_DIR/KeyGen" "$BUNDLE_DIR/lib"
 
 install -Dm755 "$SCRIPT_DIR/install_bundle.sh" "$BUNDLE_DIR/install.sh"
 install -Dm755 "$SCRIPT_DIR/uninstall_bundle.sh" "$BUNDLE_DIR/uninstall.sh"
 install -Dm644 "$SCRIPT_DIR/sgitem.desktop" "$BUNDLE_DIR/share/applications/sgitem.desktop"
-install -Dm644 "$SCRIPT_DIR/sgitem-keygen.desktop" "$BUNDLE_DIR/share/applications/sgitem-keygen.desktop"
 install -Dm644 "$SRC_DIR/resources/icons/logo/logo2.png" \
     "$BUNDLE_DIR/share/icons/hicolor/256x256/apps/sgitem.png"
-install -Dm644 "$SRC_DIR/resources/icons/key.png" \
-    "$BUNDLE_DIR/share/icons/hicolor/256x256/apps/sgitem-keygen.png"
 
 cat > "$BUNDLE_DIR/README.txt" <<EOF
 SGITEm Linux bundle
@@ -97,7 +88,6 @@ Architecture: $ARCH
 
 Contents:
 - SGITEM
-- SGITEM KeyGen
 - install.sh for installation
 - uninstall.sh for removal
 

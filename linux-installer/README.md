@@ -2,6 +2,8 @@
 
 Здесь лежит минимальная переносимая Linux-упаковка проекта без привязки к конкретному дистрибутиву.
 
+Подробная пошаговая инструкция по Linux-сборке лежит в [../LINUX-BUILD.md](../LINUX-BUILD.md).
+
 ## Что это такое
 
 Основной сценарий здесь не `deb/rpm`, а self-contained bundle:
@@ -9,7 +11,6 @@
 - `build_portable_bundle.sh` собирает архив `.tar.gz`
 - внутри архива уже лежат:
   - `SGITEM`
-  - `KeyGen`
   - нужные runtime-библиотеки
   - `install.sh`
   - `uninstall.sh`
@@ -37,6 +38,192 @@ BUILD_FIRST=1 ./build_portable_bundle.sh
 ```bash
 BUILD_OUTPUT_DIR=/путь/к/linux/build ./build_portable_bundle.sh
 ```
+
+## Как собрать AppImage
+
+Для этого нужен `appimagetool`.
+
+Поддерживаются варианты:
+
+- `appimagetool` уже есть в `PATH`;
+- путь задан через `APPIMAGETOOL=/путь/к/appimagetool`;
+- файл лежит по пути `linux-installer/tools/appimagetool-x86_64.AppImage`.
+
+Сборка:
+
+```bash
+cd /mnt/c/vscode/SGITEm/linux-installer
+./build_appimage.sh
+```
+
+Если нужно только подготовить `AppDir`, без финальной упаковки:
+
+```bash
+PREPARE_ONLY=1 ./build_appimage.sh
+```
+
+## Пошаговая сборка из исходников под Linux
+
+Ниже описан проверенный путь для Linux-сборки проекта с `Qt 6.10` и статической сборкой самого `Qt`.
+
+Важно:
+
+- здесь речь именно про **статический Qt**, а не про полностью статический ELF-бинарник приложения;
+- итоговые `SGITEM`-бинарники всё равно будут использовать системные `glibc`, `OpenGL/EGL` и часть других системных библиотек;
+- для WSL команды те же самые, просто выполнять их нужно внутри Ubuntu.
+
+### 1. Подготовить Linux-окружение
+
+Для Ubuntu 24.04:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y \
+  build-essential \
+  cmake \
+  ninja-build \
+  pkg-config \
+  python3 \
+  git \
+  perl \
+  bison \
+  flex \
+  gperf \
+  libgl1-mesa-dev \
+  libegl1 \
+  libx11-dev \
+  libx11-xcb-dev \
+  libxext-dev \
+  libxfixes-dev \
+  libxi-dev \
+  libxrender-dev \
+  libxrandr-dev \
+  libxcb1-dev \
+  libxkbcommon-dev \
+  libxkbcommon-x11-dev \
+  libfontconfig1-dev \
+  libdbus-1-dev \
+  libnss3-dev \
+  libasound2-dev \
+  libpulse-dev \
+  libssl-dev
+```
+
+### 2. Скачать исходники Qt 6.10
+
+Самый простой путь:
+
+1. скачать архив `qt-everywhere-src-6.10.2.tar.xz` на Windows;
+2. положить его, например, в `C:\Users\Я\Downloads`;
+3. внутри Linux/WSL распаковать:
+
+```bash
+mkdir -p /root/qt-src
+cp /mnt/c/Users/Я/Downloads/qt-everywhere-src-6.10.2.tar.xz /root/qt-src/
+cd /root/qt-src
+tar -xf qt-everywhere-src-6.10.2.tar.xz
+```
+
+Если архив уже лежит в другом месте, просто подставь свой путь.
+
+### 3. Собрать статический Qt 6.10.2
+
+```bash
+mkdir -p /root/qt-build-static-ssl
+cd /root/qt-build-static-ssl
+
+/root/qt-src/qt-everywhere-src-6.10.2/configure \
+  -prefix /root/Qt/6.10.2-static-ssl \
+  -static \
+  -release \
+  -opensource \
+  -confirm-license \
+  -nomake examples \
+  -nomake tests \
+  -submodules qtbase,qtserialport,qtsvg \
+  -openssl-linked
+
+cmake --build . --parallel "$(nproc)"
+cmake --install .
+```
+
+После установки `Qt6Config.cmake` должен лежать здесь:
+
+```bash
+/root/Qt/6.10.2-static-ssl/lib/cmake/Qt6/Qt6Config.cmake
+```
+
+### 4. Собрать проект SGITEm под Linux
+
+Есть два варианта.
+
+Вариант 1. Через готовый root-скрипт:
+
+```bash
+cd /mnt/c/vscode/SGITEm
+QT_PREFIX=/root/Qt/6.10.2-static-ssl ./build_release.sh
+```
+
+Вариант 2. Через прямой вызов `cmake`:
+
+```bash
+cmake -S /mnt/c/vscode/SGITEm/src \
+  -B /mnt/c/vscode/SGITEm/src/build-linux-static-ssl \
+  -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DQt6_DIR=/root/Qt/6.10.2-static-ssl/lib/cmake/Qt6
+
+cmake --build /mnt/c/vscode/SGITEm/src/build-linux-static-ssl --parallel "$(nproc)"
+```
+
+После успешной сборки Linux-бинарники будут лежать в:
+
+```bash
+/mnt/c/vscode/SGITEm/src/build
+```
+
+Главный бинарник:
+
+```bash
+/mnt/c/vscode/SGITEm/src/build/SGITEM
+```
+
+### 5. Собрать переносимый Linux bundle
+
+```bash
+cd /mnt/c/vscode/SGITEm/linux-installer
+./build_portable_bundle.sh
+```
+
+Если перед упаковкой нужно автоматически пересобрать Linux release:
+
+```bash
+BUILD_FIRST=1 ./build_portable_bundle.sh
+```
+
+### 6. Что получится на выходе
+
+На выходе будут:
+
+- архив `out/SGITEm-linux-x86_64-<version>.tar.gz`
+- файл контрольной суммы `out/SGITEm-linux-x86_64-<version>.tar.gz.sha256`
+
+### 7. Проверить bundle на Linux
+
+```bash
+tar -xzf out/SGITEm-linux-x86_64-<version>.tar.gz
+cd SGITEm-linux-x86_64-<version>
+./install.sh --prefix /tmp/sgitem-test
+/tmp/sgitem-test/bin/sgitem --help || true
+/tmp/sgitem-test/uninstall.sh
+```
+
+### 8. Что важно помнить
+
+- Это хороший переносимый вариант для `Ubuntu`, `Alt Linux` и похожих систем.
+- Это **не** `deb` и **не** `rpm`.
+- Это **не** полностью статический Linux-бинарник.
+- Если нужна максимальная переносимость, bundle лучше собирать на не слишком новой Linux-базе.
 
 ## Что получится
 

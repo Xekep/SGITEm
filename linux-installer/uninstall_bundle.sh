@@ -16,11 +16,8 @@ set +a
 
 echo "[INFO] Removing launchers and desktop integration"
 rm -f "$BIN_LINK_DIR/sgitem" \
-      "$BIN_LINK_DIR/sgitem-keygen" \
       "$DESKTOP_DIR/sgitem.desktop" \
-      "$DESKTOP_DIR/sgitem-keygen.desktop" \
-      "$ICON_DIR/sgitem.png" \
-      "$ICON_DIR/sgitem-keygen.png"
+      "$ICON_DIR/sgitem.png"
 
 echo "[INFO] Removing install prefix: $PREFIX"
 rm -rf "$PREFIX"
