@@ -113,6 +113,29 @@ jobs:
           aqt install-tool windows desktop tools_cmake qt.tools.cmake --outputdir C:\Qt
           aqt install-tool windows desktop tools_mingw1310 qt.tools.win64_mingw1310 --outputdir C:\Qt
 
+      - name: Resolve Windows toolchain paths
+        shell: pwsh
+        run: |
+          $qtConfig = Get-ChildItem -Path C:\Qt -Recurse -Filter Qt6Config.cmake | Select-Object -First 1
+          if (-not $qtConfig) {
+            throw "Qt6Config.cmake not found under C:\Qt"
+          }
+
+          $qtPrefix = $qtConfig.FullName -replace '\\lib\\cmake\\Qt6\\Qt6Config\.cmake$', ''
+          $cmakeExe = Get-ChildItem -Path C:\Qt -Recurse -Filter cmake.exe | Where-Object { $_.FullName -like '*Tools\CMake_64\bin\cmake.exe' } | Select-Object -First 1
+          $mingwMake = Get-ChildItem -Path C:\Qt -Recurse -Filter mingw32-make.exe | Select-Object -First 1
+
+          if (-not $cmakeExe) {
+            throw "cmake.exe not found under C:\Qt"
+          }
+          if (-not $mingwMake) {
+            throw "mingw32-make.exe not found under C:\Qt"
+          }
+
+          Add-Content -Path $env:GITHUB_ENV -Value "QT_PREFIX=$qtPrefix"
+          Add-Content -Path $env:GITHUB_ENV -Value "CMAKE_EXE=$($cmakeExe.FullName)"
+          Add-Content -Path $env:GITHUB_ENV -Value "MINGW_BIN=$(Split-Path $mingwMake.FullName -Parent)"
+
       - name: Install Inno Setup
         shell: pwsh
         run: choco install innosetup --no-progress -y
