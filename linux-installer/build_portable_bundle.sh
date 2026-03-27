@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 SRC_DIR="$REPO_ROOT/src"
-BUILD_OUTPUT_DIR="${BUILD_OUTPUT_DIR:-$SRC_DIR/build}"
+BUILD_OUTPUT_DIR="${BUILD_OUTPUT_DIR:-$SRC_DIR/.state/output-linux-release}"
 OUT_DIR="${OUT_DIR:-$SCRIPT_DIR/out}"
 WORK_ROOT="${WORK_ROOT:-$SCRIPT_DIR/.state}"
 BUILD_FIRST="${BUILD_FIRST:-0}"
@@ -117,3 +117,4 @@ tar -C "$WORK_ROOT" -czf "$OUT_DIR/${BUNDLE_NAME}.tar.gz" "$BUNDLE_NAME"
 echo "[OK] Portable bundle created:"
 echo "  $OUT_DIR/${BUNDLE_NAME}.tar.gz"
 echo "  $OUT_DIR/${BUNDLE_NAME}.tar.gz.sha256"
+

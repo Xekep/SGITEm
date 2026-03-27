@@ -6,6 +6,7 @@ SRC="$ROOT/src"
 BUILD="$SRC/.state/cmake-linux-release"
 QT_PREFIX="${QT_PREFIX:-/root/Qt/6.10.2-static-ssl}"
 QT_CMAKE_DIR="$QT_PREFIX/lib/cmake/Qt6"
+APP_OUTPUT_DIR="${APP_OUTPUT_DIR:-$SRC/.state/output-linux-release}"
 JOBS="${JOBS:-$(nproc)}"
 
 if ! command -v cmake >/dev/null 2>&1; then
@@ -27,6 +28,7 @@ fi
 echo "[INFO] Configure Release: \"$BUILD\""
 cmake -S "$SRC" -B "$BUILD" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
+    -DAPP_OUTPUT_DIR="$APP_OUTPUT_DIR" \
     -DQt6_DIR="$QT_CMAKE_DIR"
 
 echo "[INFO] Build Release"

@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 SRC_DIR="$REPO_ROOT/src"
-BUILD_OUTPUT_DIR="${BUILD_OUTPUT_DIR:-$SRC_DIR/build}"
+BUILD_OUTPUT_DIR="${BUILD_OUTPUT_DIR:-$SRC_DIR/.state/output-linux-release}"
 OUT_DIR="${OUT_DIR:-$SCRIPT_DIR/out}"
 WORK_ROOT="${WORK_ROOT:-$SCRIPT_DIR/.state}"
 BUILD_FIRST="${BUILD_FIRST:-0}"
@@ -58,6 +58,20 @@ find_appimagetool() {
 
     if [[ -x "$SCRIPT_DIR/tools/appimagetool-x86_64.AppImage" ]]; then
         printf '%s\n' "$SCRIPT_DIR/tools/appimagetool-x86_64.AppImage"
+        return 0
+    fi
+
+    return 1
+}
+
+find_runtime_file() {
+    if [[ -n "${APPIMAGE_RUNTIME_FILE:-}" && -f "${APPIMAGE_RUNTIME_FILE}" ]]; then
+        printf '%s\n' "${APPIMAGE_RUNTIME_FILE}"
+        return 0
+    fi
+
+    if [[ -f "$SCRIPT_DIR/tools/runtime-x86_64" ]]; then
+        printf '%s\n' "$SCRIPT_DIR/tools/runtime-x86_64"
         return 0
     fi
 
@@ -137,9 +151,17 @@ fi
 chmod +x "$APPIMAGETOOL_BIN" || true
 
 if [[ "$APPIMAGETOOL_BIN" == *.AppImage ]]; then
-    "$APPIMAGETOOL_BIN" --appimage-extract-and-run "$APPDIR" "$OUT_DIR/$APPIMAGE_NAME"
+    if RUNTIME_FILE="$(find_runtime_file)"; then
+        "$APPIMAGETOOL_BIN" --appimage-extract-and-run --runtime-file "$RUNTIME_FILE" "$APPDIR" "$OUT_DIR/$APPIMAGE_NAME"
+    else
+        "$APPIMAGETOOL_BIN" --appimage-extract-and-run "$APPDIR" "$OUT_DIR/$APPIMAGE_NAME"
+    fi
 else
-    "$APPIMAGETOOL_BIN" "$APPDIR" "$OUT_DIR/$APPIMAGE_NAME"
+    if RUNTIME_FILE="$(find_runtime_file)"; then
+        "$APPIMAGETOOL_BIN" --runtime-file "$RUNTIME_FILE" "$APPDIR" "$OUT_DIR/$APPIMAGE_NAME"
+    else
+        "$APPIMAGETOOL_BIN" "$APPDIR" "$OUT_DIR/$APPIMAGE_NAME"
+    fi
 fi
 
 echo "[OK] AppImage created:"
