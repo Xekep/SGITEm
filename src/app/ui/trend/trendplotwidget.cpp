@@ -9,7 +9,6 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
-#include <QTimer>
 #include <QToolTip>
 #include <QWheelEvent>
 
@@ -32,6 +31,21 @@ namespace {
 QString trTrend(const char* sourceText)
 {
     return QCoreApplication::translate("TrendWindow", sourceText);
+}
+
+double PrimaryChannelValue(const TrendSample& sample)
+{
+    return sample.concentration;
+}
+
+double SecondaryChannelValue(const TrendSample& sample)
+{
+    return sample.voltage;
+}
+
+double PrimaryEventValue(const TrendEventPoint& eventPoint)
+{
+    return eventPoint.concentration;
 }
 
 QColor EventColor(const TrendEventPoint& eventPoint)
@@ -59,14 +73,14 @@ bool IsGasThresholdRemovalEvent(const TrendEventPoint& eventPoint)
 {
     if(eventPoint.category != TrendEventCategory::GasThreshold)
         return false;
-    return eventPoint.text.contains(trTrend("СЃРЅСЏС‚"), Qt::CaseInsensitive);
+    return eventPoint.text.contains(trTrend("снят"), Qt::CaseInsensitive);
 }
 
 bool IsOverloadEvent(const TrendEventPoint& eventPoint)
 {
     if(eventPoint.category != TrendEventCategory::GasThreshold)
         return false;
-    return eventPoint.text.contains(trTrend("РїРµСЂРµРіСЂСѓР·"), Qt::CaseInsensitive);
+    return eventPoint.text.contains(trTrend("перегруз"), Qt::CaseInsensitive);
 }
 
 bool ShouldSnapEventToThreshold(const TrendEventPoint& eventPoint)
@@ -201,9 +215,9 @@ public:
         if (newSamples.isEmpty())
         {
             SetHoveredPlotCursorPos(std::nullopt);
-            SetHoveredVoltagePoint(std::nullopt);
-            hoveredVoltageY.reset();
-            hoveredVoltageValue.reset();
+            SetHoveredSecondaryPoint(std::nullopt);
+            hoveredSecondaryY.reset();
+            hoveredSecondaryValue.reset();
         }
         UpdateRulerReadout();
         update();
@@ -220,9 +234,9 @@ public:
         UpdateRulerReadout();
     }
 
-    void SetShowVoltage(bool enabled)
+    void SetSecondaryChannelVisible(bool enabled)
     {
-        showVoltage = enabled;
+        showSecondaryChannel = enabled;
         update();
     }
 
@@ -231,9 +245,9 @@ public:
         exportCsvCallback = std::move(callback);
     }
 
-    void SetVoltageVisibilityChangedCallback(std::function<void(bool)> callback)
+    void SetSecondaryChannelVisibilityChangedCallback(std::function<void(bool)> callback)
     {
-        voltageVisibilityChangedCallback = std::move(callback);
+        secondaryChannelVisibilityChangedCallback = std::move(callback);
     }
 
 private:
@@ -243,10 +257,10 @@ private:
         const QVector<TrendEventPoint>& eventPoints;
     };
 
-    struct VoltageHoverAnchor
+    struct SecondaryHoverAnchor
     {
         QPointF point;
-        double voltage = 0.0;
+        double value = 0.0;
     };
 
     struct RulerPoint
@@ -254,8 +268,8 @@ private:
         int sampleIndex = -1;
         qint64 timeMs = 0;
         QDateTime time;
-        double concentration = 0.0;
-        double voltage = 0.0;
+        double primaryValue = 0.0;
+        double secondaryValue = 0.0;
 
         bool IsValid() const { return sampleIndex >= 0; }
     };
@@ -274,11 +288,11 @@ private:
         int visibleCount = 0;
         qint64 visibleSpanMs = 1;
         bool useMovingAverage = false;
-        bool showConcentrationMarkers = false;
+        bool showPrimaryMarkers = false;
         int averageWindow = 3;
     };
 
-    QRectF VoltageToggleRect() const
+    QRectF SecondaryChannelToggleRect() const
     {
         if(plotArea.isEmpty())
             return {};
@@ -287,9 +301,9 @@ private:
         return QRectF(plotArea.right(), plotArea.top(), rightSpace, plotArea.height());
     }
 
-    QString VoltageToggleTooltip() const
+    QString SecondaryChannelToggleTooltip() const
     {
-        return showVoltage
+        return showSecondaryChannel
             ? trTrend("Двойной щелчок: скрыть дополнительный канал")
             : trTrend("Двойной щелчок: показать дополнительный канал");
     }
@@ -302,14 +316,14 @@ protected:
         p.setRenderHint(QPainter::TextAntialiasing, true);
         p.fillRect(rect(), QColor(Qt::white));
 
-        const int rightMargin = showVoltage ? 82 : 20;
+        const int rightMargin = showSecondaryChannel ? 82 : 20;
         const QRectF plot = rect().adjusted(64, 20, -rightMargin, -56);
         plotArea = plot;
         p.setPen(QPen(QColor(220, 220, 220), 1));
         p.drawRect(plot);
         markerTooltipAnchors.clear();
         sampleTooltipAnchors.clear();
-        voltageTooltipAnchors.clear();
+        secondaryTooltipAnchors.clear();
 
         const DataRefs data = ResolveDataRefs();
         const QVector<TrendSample>& samples = data.samples;
@@ -317,13 +331,13 @@ protected:
 
         if(samples.isEmpty())
         {
-            renderedConcentrationSeries.clear();
-            renderedVoltageSeries.clear();
-            hoveredVoltagePoint.reset();
-            hoveredVoltageY.reset();
-            hoveredVoltageValue.reset();
+            renderedPrimarySeries.clear();
+            renderedSecondarySeries.clear();
+            hoveredSecondaryPoint.reset();
+            hoveredSecondaryY.reset();
+            hoveredSecondaryValue.reset();
             p.setPen(QPen(QColor(Qt::darkGray)));
-            p.drawText(plot, Qt::AlignCenter, trTrend("РќРµС‚ РґР°РЅРЅС‹С… РґР»СЏ С‚СЂРµРЅРґР°"));
+            p.drawText(plot, Qt::AlignCenter, trTrend("Нет данных для тренда"));
             return;
         }
 
@@ -343,7 +357,7 @@ protected:
         };
         auto formatTimeInfo = [&](const QDateTime& ts) -> QString {
             const double fromStartSec = static_cast<double>(ts.toMSecsSinceEpoch() - dataMinTime) / 1000.0;
-            return trTrend("Р’СЂРµРјСЏ: %1\nРћС‚ СЃС‚Р°СЂС‚Р°: %2 СЃ")
+            return trTrend("Время: %1\nОт старта: %2 с")
                 .arg(ts.toString("dd.MM.yyyy HH:mm:ss"))
                 .arg(fromStartSec, 0, 'f', 1);
         };
@@ -384,17 +398,17 @@ protected:
 
         const VisibleSampleRange visibleRange = ComputeVisibleSampleRange(samples, plot);
         const bool useMovingAverage = visibleRange.useMovingAverage;
-        const bool showConcentrationMarkers = visibleRange.showConcentrationMarkers;
+        const bool showPrimaryMarkers = visibleRange.showPrimaryMarkers;
         const int averageWindow = visibleRange.averageWindow;
         const int firstIdx = visibleRange.firstIdx;
         const int lastIdx = visibleRange.lastIdx;
         const QVector<QPair<qint64, double>> plottedSeries =
             BuildPlottedSeries(samples, visibleRange, [](const TrendSample& sample) {
-                return sample.concentration;
+                return PrimaryChannelValue(sample);
             });
         const QVector<QPair<qint64, double>> pathSeries =
             DecimateSeriesForPath(plottedSeries, plot, visibleRange.visibleSpanMs);
-        renderedConcentrationSeries = pathSeries;
+        renderedPrimarySeries = pathSeries;
         QPainterPath path;
         bool hasFirst = false;
         for(const auto& point : pathSeries)
@@ -411,11 +425,12 @@ protected:
             }
         }
         const auto [threshold1, threshold2] = ExtractThresholds(eventPoints);
-        bool voltageAxisVisible = false;
-        double voltageAxisMin = 0.0;
-        double voltageAxisMax = 0.0;
-        qreal voltageAxisYTop = plot.top();
-        qreal voltageAxisYBottom = plot.bottom();
+        bool secondaryAxisVisible = false;
+        double secondaryAxisMin = 0.0;
+        double secondaryAxisMax = 0.0;
+        double secondaryAxisTickStep = 0.25;
+        qreal secondaryAxisYTop = plot.top();
+        qreal secondaryAxisYBottom = plot.bottom();
         p.save();
         p.setClipRect(plot.adjusted(1, 1, -1, -1));
         auto drawThreshold = [&](double value, const QColor& color, const QString& name) {
@@ -427,153 +442,175 @@ protected:
                        QString("%1: %2").arg(name).arg(value, 0, 'f', 3));
         };
         if(threshold1.has_value())
-            drawThreshold(*threshold1, QColor(200, 120, 20), trTrend("РџРѕСЂРѕРі 1"));
+            drawThreshold(*threshold1, QColor(200, 120, 20), trTrend("Порог 1"));
         if(threshold2.has_value())
-            drawThreshold(*threshold2, QColor(200, 40, 40), trTrend("РџРѕСЂРѕРі 2"));
+            drawThreshold(*threshold2, QColor(200, 40, 40), trTrend("Порог 2"));
         p.setPen(QPen(QColor(40, 120, 220), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.drawPath(path);
 
-        if(showVoltage)
+        if(showSecondaryChannel)
         {
-            double minUVisible = std::numeric_limits<double>::max();
-            double maxUVisible = std::numeric_limits<double>::lowest();
-            bool haveVoltage = false;
+            double secondaryMinVisible = std::numeric_limits<double>::max();
+            double secondaryMaxVisible = std::numeric_limits<double>::lowest();
+            bool haveSecondary = false;
+            const std::optional<TrendAxisSpec> secondaryAxisSpec = displaySpec.secondary.axis;
+            const std::optional<double> axisMinimum = secondaryAxisSpec.has_value() ? secondaryAxisSpec->minimum : std::nullopt;
+            const std::optional<double> axisMaximum = secondaryAxisSpec.has_value() ? secondaryAxisSpec->maximum : std::nullopt;
             for(int i = firstIdx; i >= 0 && i <= lastIdx; ++i)
             {
                 const auto& sample = samples.at(i);
                 const qint64 t = sample.time.toMSecsSinceEpoch();
                 if(t < viewMinTime || t > viewMaxTime)
                     continue;
-                const double u = std::clamp(sample.voltage, 0.0, 5.0);
-                if(!haveVoltage)
+                double secondaryValue = SecondaryChannelValue(sample);
+                if (axisMinimum.has_value())
+                    secondaryValue = std::max(secondaryValue, *axisMinimum);
+                if (axisMaximum.has_value())
+                    secondaryValue = std::min(secondaryValue, *axisMaximum);
+                if(!haveSecondary)
                 {
-                    minUVisible = maxUVisible = u;
-                    haveVoltage = true;
+                    secondaryMinVisible = secondaryMaxVisible = secondaryValue;
+                    haveSecondary = true;
                 }
                 else
                 {
-                    minUVisible = std::min(minUVisible, u);
-                    maxUVisible = std::max(maxUVisible, u);
+                    secondaryMinVisible = std::min(secondaryMinVisible, secondaryValue);
+                    secondaryMaxVisible = std::max(secondaryMaxVisible, secondaryValue);
                 }
             }
 
-            double minU = 0.0;
-            double maxU = 5.0;
-            if(haveVoltage)
+            double secondaryMin = axisMinimum.value_or(0.0);
+            double secondaryMax = axisMaximum.value_or(1.0);
+            if(haveSecondary)
             {
-                // Use a local voltage window so oscillations stay readable,
-                // but keep a minimum span to avoid over-amplifying tiny noise
-                // into a fake "same shape as concentration" graph.
-                static constexpr double kVoltageAxisStep = 0.25;
-                static constexpr double kVoltageMinSpan = 1.0;
-                const double visibleSpan = std::max(0.01, maxUVisible - minUVisible);
-                const double paddedSpan = std::max(kVoltageMinSpan, visibleSpan * 1.8);
-                const double center = (minUVisible + maxUVisible) * 0.5;
+                const double preferredTickStep = (secondaryAxisSpec.has_value() && secondaryAxisSpec->preferredTickStep > 0.0)
+                    ? secondaryAxisSpec->preferredTickStep
+                    : NiceLinearStep(std::max(0.05, secondaryMaxVisible - secondaryMinVisible) / 4.0);
+                secondaryAxisTickStep = preferredTickStep;
+                const double minimumSpan = (secondaryAxisSpec.has_value() && secondaryAxisSpec->minimumSpan > 0.0)
+                    ? secondaryAxisSpec->minimumSpan
+                    : std::max(preferredTickStep, std::max(0.05, secondaryMaxVisible - secondaryMinVisible) * 0.75);
+                const double visibleSpan = std::max(0.01, secondaryMaxVisible - secondaryMinVisible);
+                const double paddedSpan = std::max(minimumSpan, visibleSpan * 1.8);
+                const double center = (secondaryMinVisible + secondaryMaxVisible) * 0.5;
 
-                minU = center - paddedSpan * 0.5;
-                maxU = center + paddedSpan * 0.5;
+                secondaryMin = center - paddedSpan * 0.5;
+                secondaryMax = center + paddedSpan * 0.5;
 
-                if(minU < 0.0)
+                if (axisMinimum.has_value() && secondaryMin < *axisMinimum)
                 {
-                    maxU -= minU;
-                    minU = 0.0;
+                    secondaryMax += (*axisMinimum - secondaryMin);
+                    secondaryMin = *axisMinimum;
                 }
-                if(maxU > 5.0)
+                if (axisMaximum.has_value() && secondaryMax > *axisMaximum)
                 {
-                    minU -= (maxU - 5.0);
-                    maxU = 5.0;
+                    secondaryMin -= (secondaryMax - *axisMaximum);
+                    secondaryMax = *axisMaximum;
                 }
 
-                minU = std::clamp(minU, 0.0, 5.0);
-                maxU = std::clamp(maxU, 0.0, 5.0);
+                if (axisMinimum.has_value())
+                    secondaryMin = std::max(secondaryMin, *axisMinimum);
+                if (axisMaximum.has_value())
+                    secondaryMax = std::min(secondaryMax, *axisMaximum);
 
-                minU = std::floor(minU / kVoltageAxisStep) * kVoltageAxisStep;
-                maxU = std::ceil(maxU / kVoltageAxisStep) * kVoltageAxisStep;
+                secondaryMin = std::floor(secondaryMin / preferredTickStep) * preferredTickStep;
+                secondaryMax = std::ceil(secondaryMax / preferredTickStep) * preferredTickStep;
 
-                minU = std::clamp(minU, 0.0, 5.0);
-                maxU = std::clamp(maxU, 0.0, 5.0);
+                if (axisMinimum.has_value())
+                    secondaryMin = std::max(secondaryMin, *axisMinimum);
+                if (axisMaximum.has_value())
+                    secondaryMax = std::min(secondaryMax, *axisMaximum);
 
-                if((maxU - minU) < kVoltageMinSpan)
+                if((secondaryMax - secondaryMin) < minimumSpan)
                 {
-                    const double axisCenter = (maxU + minU) * 0.5;
-                    minU = std::clamp(axisCenter - kVoltageMinSpan * 0.5, 0.0, 5.0 - kVoltageMinSpan);
-                    maxU = minU + kVoltageMinSpan;
+                    const double axisCenter = (secondaryMax + secondaryMin) * 0.5;
+                    secondaryMin = axisCenter - minimumSpan * 0.5;
+                    secondaryMax = axisCenter + minimumSpan * 0.5;
+                    if (axisMinimum.has_value() && secondaryMin < *axisMinimum)
+                    {
+                        secondaryMax += (*axisMinimum - secondaryMin);
+                        secondaryMin = *axisMinimum;
+                    }
+                    if (axisMaximum.has_value() && secondaryMax > *axisMaximum)
+                    {
+                        secondaryMin -= (secondaryMax - *axisMaximum);
+                        secondaryMax = *axisMaximum;
+                    }
                 }
             }
 
-            auto toVoltagePoint = [&](qint64 tMs, double uValue) -> QPointF {
+            auto toSecondaryPoint = [&](qint64 tMs, double secondaryValue) -> QPointF {
                 const double x = plot.left() + (static_cast<double>(tMs - viewMinTime) / static_cast<double>(viewMaxTime - viewMinTime)) * plot.width();
-                const double clampedU = std::clamp(uValue, minU, maxU);
-                const double y = plot.bottom() - ((clampedU - minU) / (maxU - minU)) * plot.height();
+                const double clampedSecondary = std::clamp(secondaryValue, secondaryMin, secondaryMax);
+                const double y = plot.bottom() - ((clampedSecondary - secondaryMin) / (secondaryMax - secondaryMin)) * plot.height();
                 return {x, y};
             };
 
-            const QVector<QPair<qint64, double>> plottedVoltageSeries =
+            const QVector<QPair<qint64, double>> plottedSecondarySeries =
                 BuildPlottedSeries(samples, visibleRange, [](const TrendSample& sample) {
-                    return sample.voltage;
+                    return SecondaryChannelValue(sample);
                 });
-            const QVector<QPair<qint64, double>> voltagePathSeries =
-                DecimateSeriesForPath(plottedVoltageSeries, plot, visibleRange.visibleSpanMs);
-            renderedVoltageSeries = voltagePathSeries;
+            const QVector<QPair<qint64, double>> secondaryPathSeries =
+                DecimateSeriesForPath(plottedSecondarySeries, plot, visibleRange.visibleSpanMs);
+            renderedSecondarySeries = secondaryPathSeries;
 
-            QPainterPath voltagePath;
-            bool hasVoltagePoint = false;
-            for(const auto& point : voltagePathSeries)
+            QPainterPath secondaryPath;
+            bool hasSecondaryPoint = false;
+            for(const auto& point : secondaryPathSeries)
             {
-                const QPointF pt = toVoltagePoint(point.first, point.second);
-                if(!hasVoltagePoint)
+                const QPointF pt = toSecondaryPoint(point.first, point.second);
+                if(!hasSecondaryPoint)
                 {
-                    voltagePath.moveTo(pt);
-                    hasVoltagePoint = true;
+                    secondaryPath.moveTo(pt);
+                    hasSecondaryPoint = true;
                 }
                 else
                 {
-                    voltagePath.lineTo(pt);
+                    secondaryPath.lineTo(pt);
                 }
             }
 
-            if(!voltagePath.isEmpty())
+            if(!secondaryPath.isEmpty())
             {
                 p.setPen(QPen(QColor(90, 90, 90, 210), 1, Qt::DashLine, Qt::RoundCap, Qt::RoundJoin));
-                p.drawPath(voltagePath);
+                p.drawPath(secondaryPath);
             }
 
-            std::optional<QPointF> highlightedVoltagePoint;
-            if (hoveredVoltagePoint.has_value())
-                highlightedVoltagePoint = hoveredVoltagePoint;
-            if (highlightedVoltagePoint.has_value() && plot.contains(*highlightedVoltagePoint))
+            std::optional<QPointF> highlightedSecondaryPoint;
+            if (hoveredSecondaryPoint.has_value())
+                highlightedSecondaryPoint = hoveredSecondaryPoint;
+            if (highlightedSecondaryPoint.has_value() && plot.contains(*highlightedSecondaryPoint))
             {
                 p.setPen(QPen(QColor(55, 55, 55), 1));
                 p.setBrush(QColor(255, 255, 255, 230));
-                p.drawEllipse(*highlightedVoltagePoint, 3.5, 3.5);
+                p.drawEllipse(*highlightedSecondaryPoint, 3.5, 3.5);
             }
 
-            for(const auto& point : voltagePathSeries)
+            for(const auto& point : secondaryPathSeries)
             {
                 const qint64 t = point.first;
                 if(t < viewMinTime || t > viewMaxTime)
                     continue;
-                const QPointF pt = toVoltagePoint(t, point.second);
+                const QPointF pt = toSecondaryPoint(t, point.second);
                 if(!plot.contains(pt))
                     continue;
-                voltageTooltipAnchors.push_back({pt, point.second});
+                secondaryTooltipAnchors.push_back({pt, point.second});
             }
 
-            // Right Y axis for voltage (fixed 0..5 V).
             p.setPen(QPen(QColor(50, 50, 50), 1));
             p.drawLine(QPointF(plot.right(), plot.top()), QPointF(plot.right(), plot.bottom()));
-            auto yForU = [&](double u) {
-                return plot.bottom() - ((u - minU) / (maxU - minU)) * plot.height();
+            auto yForSecondary = [&](double secondaryValue) {
+                return plot.bottom() - ((secondaryValue - secondaryMin) / (secondaryMax - secondaryMin)) * plot.height();
             };
-            voltageAxisVisible = true;
-            voltageAxisMin = minU;
-            voltageAxisMax = maxU;
-            voltageAxisYTop = yForU(maxU);
-            voltageAxisYBottom = yForU(minU);
+            secondaryAxisVisible = true;
+            secondaryAxisMin = secondaryMin;
+            secondaryAxisMax = secondaryMax;
+            secondaryAxisYTop = yForSecondary(secondaryMax);
+            secondaryAxisYBottom = yForSecondary(secondaryMin);
         }
         else
         {
-            renderedVoltageSeries.clear();
+            renderedSecondarySeries.clear();
         }
 
         const std::optional<RulerPoint> effectiveHoveredPoint =
@@ -581,8 +618,8 @@ protected:
                 ? PickRulerPoint(*hoveredPlotCursorPos)
                 : std::nullopt;
 
-        // Concentration points are hidden while smoothing is enabled or when point density is too high.
-        if(showConcentrationMarkers)
+        // Primary-channel markers are hidden while smoothing is enabled or when point density is too high.
+        if(showPrimaryMarkers)
         {
             p.setPen(Qt::NoPen);
             p.setBrush(QColor(40, 120, 220, 190));
@@ -592,14 +629,14 @@ protected:
                 const qint64 t = sample.time.toMSecsSinceEpoch();
                 if(t < viewMinTime || t > viewMaxTime)
                     continue;
-                const QPointF pt = toPoint(t, sample.concentration);
+                const QPointF pt = toPoint(t, PrimaryChannelValue(sample));
                 p.drawEllipse(pt, 2.0, 2.0);
                 if(plot.contains(pt))
                 {
                     sampleTooltipAnchors.push_back(
                         {pt, QString("%1: %2 %3\n%4")
                                  .arg(displaySpec.primary.label)
-                                 .arg(sample.concentration, 0, 'f', 3)
+                                 .arg(PrimaryChannelValue(sample), 0, 'f', 3)
                                  .arg(displaySpec.primary.units)
                                  .arg(formatTimeInfo(sample.time))});
                 }
@@ -675,7 +712,7 @@ protected:
             qint64 t = eventPoint.time.toMSecsSinceEpoch();
             if(t < viewMinTime || t > viewMaxTime)
                 continue;
-            double eventY = useMovingAverage ? smoothedYAt(t, eventPoint.concentration) : eventPoint.concentration;
+            double eventY = useMovingAverage ? smoothedYAt(t, PrimaryEventValue(eventPoint)) : PrimaryEventValue(eventPoint);
             const bool snapToThreshold = ShouldSnapEventToThreshold(eventPoint);
             if(snapToThreshold && eventPoint.thresholdLevel == 1)
             {
@@ -707,7 +744,7 @@ protected:
                 if(plot.contains(anchor))
                 {
                     markerTooltipAnchors.push_back(
-                        {anchor, trTrend("РЎРѕР±С‹С‚РёРµ: %1\n%2")
+                        {anchor, trTrend("Событие: %1\n%2")
                                      .arg(eventPoint.text)
                                      .arg(formatTimeInfo(eventPoint.time))});
                 }
@@ -723,20 +760,20 @@ protected:
                         << QPointF(pt.x() - 5.0, pt.y());
                 p.drawPolygon(diamond);
                 markerTooltipAnchors.push_back(
-                    {pt, trTrend("РЎРѕР±С‹С‚РёРµ: %1\n%2")
+                    {pt, trTrend("Событие: %1\n%2")
                              .arg(eventPoint.text)
                              .arg(formatTimeInfo(eventPoint.time))});
             }
         }
         auto drawRulerMarker = [&](const RulerPoint& point, const QColor& color, const QString& label) {
-            const QPointF concentrationPoint = toPoint(point.timeMs, point.concentration);
-            const qreal x = concentrationPoint.x();
+            const QPointF primaryPoint = toPoint(point.timeMs, point.primaryValue);
+            const qreal x = primaryPoint.x();
             p.setPen(QPen(color, 1, Qt::DashLine));
             p.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()));
 
             p.setPen(QPen(color.darker(135), 2));
             p.setBrush(Qt::white);
-            p.drawEllipse(concentrationPoint, 4.0, 4.0);
+            p.drawEllipse(primaryPoint, 4.0, 4.0);
 
             const QRectF labelRect(x - 14.0, plot.top() + 6.0, 28.0, 18.0);
             p.fillRect(labelRect.adjusted(-2.0, 0.0, 2.0, 0.0), QColor(255, 255, 255, 225));
@@ -746,8 +783,8 @@ protected:
 
         if (rulerA.has_value() && rulerB.has_value())
         {
-            const qreal ax = toPoint(rulerA->timeMs, rulerA->concentration).x();
-            const qreal bx = toPoint(rulerB->timeMs, rulerB->concentration).x();
+            const qreal ax = toPoint(rulerA->timeMs, rulerA->primaryValue).x();
+            const qreal bx = toPoint(rulerB->timeMs, rulerB->primaryValue).x();
             const QRectF bandRect(std::min(ax, bx),
                                   plot.top(),
                                   std::abs(bx - ax),
@@ -760,7 +797,7 @@ protected:
             drawRulerMarker(*rulerB, QColor(5, 150, 105), "B");
         if (effectiveHoveredPoint.has_value())
         {
-            const QPointF cursorPoint = toPoint(effectiveHoveredPoint->timeMs, effectiveHoveredPoint->concentration);
+            const QPointF cursorPoint = toPoint(effectiveHoveredPoint->timeMs, effectiveHoveredPoint->primaryValue);
             const QColor crosshairColor(13, 148, 136, 180);
             p.setPen(QPen(crosshairColor, 1, Qt::DashLine));
             p.drawLine(QPointF(cursorPoint.x(), plot.top()), QPointF(cursorPoint.x(), plot.bottom()));
@@ -773,13 +810,13 @@ protected:
 
         if (effectiveHoveredPoint.has_value())
         {
-            const QPointF cursorPoint = toPoint(effectiveHoveredPoint->timeMs, effectiveHoveredPoint->concentration);
+            const QPointF cursorPoint = toPoint(effectiveHoveredPoint->timeMs, effectiveHoveredPoint->primaryValue);
             const QRectF leftLabelRect(4.0, cursorPoint.y() - 10.0, plot.left() - 10.0, 20.0);
             p.fillRect(leftLabelRect.adjusted(0.0, 0.0, -4.0, 0.0), QColor(240, 253, 250, 240));
             p.setPen(QPen(QColor(15, 118, 110), 1));
             p.drawText(leftLabelRect.adjusted(0.0, 0.0, -6.0, 0.0),
                        Qt::AlignRight | Qt::AlignVCenter,
-                       QString::number(effectiveHoveredPoint->concentration, 'f', 3));
+                        QString::number(effectiveHoveredPoint->primaryValue, 'f', 3));
 
             const QRectF bottomLabelRect(cursorPoint.x() - 42.0, plot.bottom() + 26.0, 84.0, 18.0);
             p.fillRect(bottomLabelRect, QColor(240, 253, 250, 240));
@@ -788,28 +825,27 @@ protected:
                        effectiveHoveredPoint->time.time().toString("HH:mm:ss"));
         }
 
-        if (voltageAxisVisible)
+        if (secondaryAxisVisible)
         {
             const qreal axisX = plot.right() + 10.0;
             const qreal textLeft = axisX + 8.0;
             const qreal textWidth = std::max<qreal>(42.0, rect().right() - textLeft - 4.0);
-            const double axisRange = std::max(1e-9, voltageAxisMax - voltageAxisMin);
-            auto yForAxisVoltage = [&](double u) -> qreal {
-                const double alpha = (u - voltageAxisMin) / axisRange;
-                return voltageAxisYBottom - std::clamp(alpha, 0.0, 1.0) * (voltageAxisYBottom - voltageAxisYTop);
+            const double axisRange = std::max(1e-9, secondaryAxisMax - secondaryAxisMin);
+            auto yForAxisSecondary = [&](double u) -> qreal {
+                const double alpha = (u - secondaryAxisMin) / axisRange;
+                return secondaryAxisYBottom - std::clamp(alpha, 0.0, 1.0) * (secondaryAxisYBottom - secondaryAxisYTop);
             };
 
             p.setPen(QPen(QColor(50, 50, 50), 1));
             p.drawLine(QPointF(axisX, plot.top()), QPointF(axisX, plot.bottom()));
 
-            static constexpr double kVoltageTickStep = 0.25;
-            const double tickStart = std::ceil(voltageAxisMin / kVoltageTickStep) * kVoltageTickStep;
-            const double tickEnd = std::floor(voltageAxisMax / kVoltageTickStep) * kVoltageTickStep;
+            const double tickStart = std::ceil(secondaryAxisMin / secondaryAxisTickStep) * secondaryAxisTickStep;
+            const double tickEnd = std::floor(secondaryAxisMax / secondaryAxisTickStep) * secondaryAxisTickStep;
             p.setPen(QPen(QColor(45, 45, 45), 1));
-            for (double tick = tickStart; tick <= tickEnd + 1e-9; tick += kVoltageTickStep)
+            for (double tick = tickStart; tick <= tickEnd + 1e-9; tick += secondaryAxisTickStep)
             {
-                const qreal y = yForAxisVoltage(tick);
-                const bool majorTick = std::fmod(std::round(tick * 100.0), 50.0) == 0.0;
+                const qreal y = yForAxisSecondary(tick);
+                const bool majorTick = std::fmod(std::round(tick / secondaryAxisTickStep), 2.0) == 0.0;
                 p.drawLine(QPointF(axisX - (majorTick ? 5.0 : 3.0), y), QPointF(axisX, y));
                 if (majorTick)
                 {
@@ -826,20 +862,20 @@ protected:
 
             if (effectiveHoveredPoint.has_value())
             {
-                const double hoveredVoltage = std::clamp(effectiveHoveredPoint->voltage, voltageAxisMin, voltageAxisMax);
-                const qreal y = yForAxisVoltage(hoveredVoltage);
+                const double hoveredSecondary = std::clamp(effectiveHoveredPoint->secondaryValue, secondaryAxisMin, secondaryAxisMax);
+                const qreal y = yForAxisSecondary(hoveredSecondary);
                 const QColor crosshairColor(13, 148, 136, 180);
 
-                const double voltageX = plot.left() +
+                const double secondaryX = plot.left() +
                     (static_cast<double>(effectiveHoveredPoint->timeMs - viewMinTime) /
                      static_cast<double>(viewMaxTime - viewMinTime)) *
                         plot.width();
-                const QPointF voltagePoint(voltageX, y);
-                if (plot.contains(voltagePoint))
+                const QPointF secondaryPoint(secondaryX, y);
+                if (plot.contains(secondaryPoint))
                 {
                     p.setPen(QPen(crosshairColor.darker(140), 1));
                     p.setBrush(QColor(255, 255, 255, 230));
-                    p.drawEllipse(voltagePoint, 3.5, 3.5);
+                    p.drawEllipse(secondaryPoint, 3.5, 3.5);
                 }
 
                 p.setPen(QPen(QColor(15, 118, 110), 1));
@@ -849,47 +885,47 @@ protected:
                 p.fillRect(labelRect.adjusted(-2.0, 0.0, 0.0, 0.0), QColor(240, 253, 250, 240));
                 p.drawText(labelRect,
                            Qt::AlignLeft | Qt::AlignVCenter,
-                           QString::number(hoveredVoltage, 'f', 3));
+                           QString::number(hoveredSecondary, 'f', 3));
             }
-            else if(hoveredVoltageY.has_value())
+            else if(hoveredSecondaryY.has_value())
             {
-                const qreal y = std::clamp(*hoveredVoltageY, plot.top(), plot.bottom());
+                const qreal y = std::clamp(*hoveredSecondaryY, plot.top(), plot.bottom());
                 const QColor crosshairColor(13, 148, 136, 180);
-                if (hoveredVoltagePoint.has_value())
+                if (hoveredSecondaryPoint.has_value())
                 {
                     p.setPen(QPen(crosshairColor.darker(140), 1));
                     p.setBrush(QColor(255, 255, 255, 230));
-                    p.drawEllipse(*hoveredVoltagePoint, 3.5, 3.5);
+                    p.drawEllipse(*hoveredSecondaryPoint, 3.5, 3.5);
                 }
                 p.setPen(QPen(QColor(15, 118, 110), 1));
                 p.drawLine(QPointF(axisX - 7, y), QPointF(axisX + 2, y));
-                if (hoveredVoltageValue.has_value())
+                if (hoveredSecondaryValue.has_value())
                 {
                     const qreal labelTop = std::clamp(y - 10.0, plot.top(), plot.bottom() - 20.0);
                     const QRectF labelRect(textLeft, labelTop, textWidth, 20.0);
                     p.fillRect(labelRect.adjusted(-2.0, 0.0, 0.0, 0.0), QColor(240, 253, 250, 240));
                     p.drawText(labelRect,
                                Qt::AlignLeft | Qt::AlignVCenter,
-                               QString::number(*hoveredVoltageValue, 'f', 3));
+                               QString::number(*hoveredSecondaryValue, 'f', 3));
                 }
             }
         }
         else
         {
-            hoveredVoltageY.reset();
-            hoveredVoltageValue.reset();
-            const QRectF toggleRect = VoltageToggleRect();
+            hoveredSecondaryY.reset();
+            hoveredSecondaryValue.reset();
+            const QRectF toggleRect = SecondaryChannelToggleRect();
             p.setPen(QPen(QColor(175, 180, 188), 1));
-            p.drawText(toggleRect.adjusted(0, 0, -2, 0), Qt::AlignCenter, "U");
+            p.drawText(toggleRect.adjusted(0, 0, -2, 0), Qt::AlignCenter, displaySpec.secondary.label);
         }
 
         const double leftSec = static_cast<double>(viewMinTime - dataMinTime) / 1000.0;
         const double rightSec = static_cast<double>(viewMaxTime - dataMinTime) / 1000.0;
-        const QString modeText = followLatest ? trTrend("Р Р•РђР›Р¬РќРћР• Р’Р Р•РњРЇ") : trTrend("РРЎРўРћР РРЇ");
+        const QString modeText = followLatest ? trTrend("РЕАЛЬНОЕ ВРЕМЯ") : trTrend("ИСТОРИЯ");
         p.drawText(QRectF(plot.left(), 2, plot.width() - 240, 16), Qt::AlignLeft,
-                   QString("%1  [%2 СЃ .. %3 СЃ]").arg(modeText)
-                       .arg(leftSec, 0, 'f', 1)
-                       .arg(rightSec, 0, 'f', 1));
+                   QString("%1  [%2 с .. %3 с]").arg(modeText)
+                        .arg(leftSec, 0, 'f', 1)
+                        .arg(rightSec, 0, 'f', 1));
 
         UpdateStatsLabel(samples);
     }
@@ -960,16 +996,16 @@ protected:
 
     void mouseMoveEvent(QMouseEvent* event) override
     {
-        auto setHoveredVoltage = [this](std::optional<QPointF> point, std::optional<qreal> y, std::optional<double> value) {
+        auto setHoveredSecondary = [this](std::optional<QPointF> point, std::optional<qreal> y, std::optional<double> value) {
             const bool changed =
-                (hoveredVoltageY.has_value() != y.has_value()) ||
-                (hoveredVoltageY.has_value() && y.has_value() && std::abs(*hoveredVoltageY - *y) > 0.5) ||
-                (hoveredVoltageValue.has_value() != value.has_value()) ||
-                (hoveredVoltageValue.has_value() && value.has_value() &&
-                 std::abs(*hoveredVoltageValue - *value) > 1e-6);
-            SetHoveredVoltagePoint(point);
-            hoveredVoltageY = y;
-            hoveredVoltageValue = value;
+                (hoveredSecondaryY.has_value() != y.has_value()) ||
+                (hoveredSecondaryY.has_value() && y.has_value() && std::abs(*hoveredSecondaryY - *y) > 0.5) ||
+                (hoveredSecondaryValue.has_value() != value.has_value()) ||
+                (hoveredSecondaryValue.has_value() && value.has_value() &&
+                 std::abs(*hoveredSecondaryValue - *value) > 1e-6);
+            SetHoveredSecondaryPoint(point);
+            hoveredSecondaryY = y;
+            hoveredSecondaryValue = value;
             if(changed)
                 update();
         };
@@ -1005,7 +1041,7 @@ protected:
                 followLatest = false;
                 setCursor(Qt::ClosedHandCursor);
                 QToolTip::hideText();
-                setHoveredVoltage(std::nullopt, std::nullopt, std::nullopt);
+                setHoveredSecondary(std::nullopt, std::nullopt, std::nullopt);
                 SetHoveredPlotCursorPos(std::nullopt);
             }
         }
@@ -1048,7 +1084,7 @@ protected:
         constexpr double radiusSquared = radius * radius;
         if (HitTestRulerHandle(cursor).has_value())
         {
-            setHoveredVoltage(std::nullopt, std::nullopt, std::nullopt);
+            setHoveredSecondary(std::nullopt, std::nullopt, std::nullopt);
             if (!dragging)
                 setCursor(Qt::SizeHorCursor);
             QToolTip::hideText();
@@ -1060,7 +1096,7 @@ protected:
             const double distSquared = delta.x() * delta.x() + delta.y() * delta.y();
             if(distSquared <= radiusSquared)
             {
-                setHoveredVoltage(std::nullopt, std::nullopt, std::nullopt);
+                setHoveredSecondary(std::nullopt, std::nullopt, std::nullopt);
                 QToolTip::showText(event->globalPosition().toPoint(), marker.second, this);
                 return;
             }
@@ -1071,33 +1107,33 @@ protected:
             const double distSquared = delta.x() * delta.x() + delta.y() * delta.y();
             if(distSquared <= radiusSquared)
             {
-                setHoveredVoltage(std::nullopt, std::nullopt, std::nullopt);
+                setHoveredSecondary(std::nullopt, std::nullopt, std::nullopt);
                 QToolTip::showText(event->globalPosition().toPoint(), sample.second, this);
                 return;
             }
         }
-        for(const auto& sample : voltageTooltipAnchors)
+        for(const auto& sample : secondaryTooltipAnchors)
         {
             const QPointF delta = sample.point - cursor;
             const double distSquared = delta.x() * delta.x() + delta.y() * delta.y();
             if(distSquared <= radiusSquared)
             {
-                setHoveredVoltage(sample.point, sample.point.y(), sample.voltage);
+                setHoveredSecondary(sample.point, sample.point.y(), sample.value);
                 QToolTip::hideText();
                 return;
             }
         }
-        if(VoltageToggleRect().contains(cursor))
+        if(SecondaryChannelToggleRect().contains(cursor))
         {
-            setHoveredVoltage(std::nullopt, std::nullopt, std::nullopt);
+            setHoveredSecondary(std::nullopt, std::nullopt, std::nullopt);
             if(!dragging)
                 setCursor(Qt::PointingHandCursor);
-            QToolTip::showText(event->globalPosition().toPoint(), VoltageToggleTooltip(), this);
+            QToolTip::showText(event->globalPosition().toPoint(), SecondaryChannelToggleTooltip(), this);
             return;
         }
         if(!dragging && (QWidget::cursor().shape() == Qt::PointingHandCursor || QWidget::cursor().shape() == Qt::SizeHorCursor))
             unsetCursor();
-        setHoveredVoltage(std::nullopt, std::nullopt, std::nullopt);
+        setHoveredSecondary(std::nullopt, std::nullopt, std::nullopt);
         QToolTip::hideText();
         QWidget::mouseMoveEvent(event);
     }
@@ -1105,23 +1141,23 @@ protected:
     void leaveEvent(QEvent* event) override
     {
         SetHoveredPlotCursorPos(std::nullopt);
-        SetHoveredVoltagePoint(std::nullopt);
-        hoveredVoltageY.reset();
-        hoveredVoltageValue.reset();
+        SetHoveredSecondaryPoint(std::nullopt);
+        hoveredSecondaryY.reset();
+        hoveredSecondaryValue.reset();
         QToolTip::hideText();
         QWidget::leaveEvent(event);
     }
 
     void mouseDoubleClickEvent(QMouseEvent* event) override
     {
-        if(event->button() == Qt::LeftButton && VoltageToggleRect().contains(event->position()))
+        if(event->button() == Qt::LeftButton && SecondaryChannelToggleRect().contains(event->position()))
         {
-            showVoltage = !showVoltage;
-            if(voltageVisibilityChangedCallback)
-                voltageVisibilityChangedCallback(showVoltage);
+            showSecondaryChannel = !showSecondaryChannel;
+            if(secondaryChannelVisibilityChangedCallback)
+                secondaryChannelVisibilityChangedCallback(showSecondaryChannel);
             unsetCursor();
             update();
-            QToolTip::showText(event->globalPosition().toPoint(), VoltageToggleTooltip(), this);
+            QToolTip::showText(event->globalPosition().toPoint(), SecondaryChannelToggleTooltip(), this);
             event->accept();
             return;
         }
@@ -1199,18 +1235,18 @@ protected:
         bool hasRulerActions = false;
         if (clickedPoint.has_value())
         {
-            setAAction = menu.addAction(trTrend("РџРѕСЃС‚Р°РІРёС‚СЊ A Р·РґРµСЃСЊ"));
-            setBAction = menu.addAction(trTrend("РџРѕСЃС‚Р°РІРёС‚СЊ B Р·РґРµСЃСЊ"));
+            setAAction = menu.addAction(trTrend("Поставить A здесь"));
+            setBAction = menu.addAction(trTrend("Поставить B здесь"));
             hasRulerActions = true;
         }
         if (rulerA.has_value() || rulerB.has_value())
         {
-            clearRulerAction = menu.addAction(trTrend("РЎР±СЂРѕСЃРёС‚СЊ A/B"));
+            clearRulerAction = menu.addAction(trTrend("Сбросить A/B"));
             hasRulerActions = true;
         }
         if (hasRulerActions)
             menu.addSeparator();
-        QAction* exportAction = menu.addAction(trTrend("Р­РєСЃРїРѕСЂС‚ РІ CSV"));
+        QAction* exportAction = menu.addAction(trTrend("Экспорт в CSV"));
         QAction* selected = menu.exec(event->globalPos());
         if (selected == setAAction && clickedPoint.has_value())
             SetRulerPointA(*clickedPoint);
@@ -1236,14 +1272,14 @@ private:
             update();
     }
 
-    void SetHoveredVoltagePoint(std::optional<QPointF> point)
+    void SetHoveredSecondaryPoint(std::optional<QPointF> point)
     {
         const bool changed =
-            (hoveredVoltagePoint.has_value() != point.has_value()) ||
-            (hoveredVoltagePoint.has_value() && point.has_value() &&
-             (std::abs(hoveredVoltagePoint->x() - point->x()) > 0.5 ||
-              std::abs(hoveredVoltagePoint->y() - point->y()) > 0.5));
-        hoveredVoltagePoint = std::move(point);
+            (hoveredSecondaryPoint.has_value() != point.has_value()) ||
+            (hoveredSecondaryPoint.has_value() && point.has_value() &&
+             (std::abs(hoveredSecondaryPoint->x() - point->x()) > 0.5 ||
+              std::abs(hoveredSecondaryPoint->y() - point->y()) > 0.5));
+        hoveredSecondaryPoint = std::move(point);
         if (changed)
             update();
     }
@@ -1280,7 +1316,7 @@ private:
         const double x = plotArea.left() +
             (static_cast<double>(point.timeMs - viewMinTime) / static_cast<double>(viewMaxTime - viewMinTime)) * plotArea.width();
         const double y = plotArea.bottom() -
-            ((point.concentration - displayedMinY) / (displayedMaxY - displayedMinY)) * plotArea.height();
+            ((point.primaryValue - displayedMinY) / (displayedMaxY - displayedMinY)) * plotArea.height();
         return {x, y};
     }
 
@@ -1349,16 +1385,16 @@ private:
 
         const TrendSample& sample = samples.at(index);
         const qint64 sampleTimeMs = sample.time.toMSecsSinceEpoch();
-        const double concentrationValue =
-            InterpolateSeriesValue(renderedConcentrationSeries, sampleTimeMs).value_or(sample.concentration);
-        const double voltageValue =
-            InterpolateSeriesValue(renderedVoltageSeries, sampleTimeMs).value_or(sample.voltage);
+        const double primaryValue =
+            InterpolateSeriesValue(renderedPrimarySeries, sampleTimeMs).value_or(PrimaryChannelValue(sample));
+        const double secondaryValue =
+            InterpolateSeriesValue(renderedSecondarySeries, sampleTimeMs).value_or(SecondaryChannelValue(sample));
         return RulerPoint{
             index,
             sampleTimeMs,
             sample.time,
-            concentrationValue,
-            voltageValue
+            primaryValue,
+            secondaryValue
         };
     }
 
@@ -1414,18 +1450,18 @@ private:
 
         if (!rulerA.has_value() || !rulerB.has_value())
         {
-            rulerCallback(trTrend("<span style='color:#4b5563;'>A/B-Р»РёРЅРµР№РєР°: РІС‹Р±РµСЂРёС‚Рµ РІС‚РѕСЂСѓСЋ С‚РѕС‡РєСѓ.</span>"));
+            rulerCallback(trTrend("<span style='color:#4b5563;'>A/B-линейка: выберите вторую точку.</span>"));
             return;
         }
 
         rulerCallback(TrendInfoFormatter::BuildRulerHtml(rulerA->time,
-                                                         rulerA->concentration,
-                                                         rulerA->voltage,
+                                                         rulerA->primaryValue,
+                                                         rulerA->secondaryValue,
                                                          rulerB->time,
-                                                         rulerB->concentration,
-                                                         rulerB->voltage,
+                                                         rulerB->primaryValue,
+                                                         rulerB->secondaryValue,
                                                          displaySpec,
-                                                         showVoltage));
+                                                         showSecondaryChannel));
     }
 
     DataRefs ResolveDataRefs() const
@@ -1493,13 +1529,13 @@ private:
             haveVisibleSamples = true;
             if(!haveVisibleY)
             {
-                minY = maxY = sample.concentration;
+                minY = maxY = PrimaryChannelValue(sample);
                 haveVisibleY = true;
             }
             else
             {
-                minY = std::min(minY, sample.concentration);
-                maxY = std::max(maxY, sample.concentration);
+                minY = std::min(minY, PrimaryChannelValue(sample));
+                maxY = std::max(maxY, PrimaryChannelValue(sample));
             }
         }
         if(!haveVisibleSamples)
@@ -1517,19 +1553,19 @@ private:
                     continue;
                 if(!haveVisibleY)
                 {
-                    minY = maxY = sample.concentration;
+                    minY = maxY = PrimaryChannelValue(sample);
                     haveVisibleY = true;
                 }
                 else
                 {
-                    minY = std::min(minY, sample.concentration);
-                    maxY = std::max(maxY, sample.concentration);
+                    minY = std::min(minY, PrimaryChannelValue(sample));
+                    maxY = std::max(maxY, PrimaryChannelValue(sample));
                 }
             }
         }
         if(!haveVisibleY)
         {
-            minY = maxY = samples.back().concentration;
+            minY = maxY = PrimaryChannelValue(samples.back());
         }
         const double dataCenter = (minY + maxY) * 0.5;
         double targetSpan = std::max(0.02, (maxY - minY) * 1.15);
@@ -1620,8 +1656,8 @@ private:
         range.visibleSpanMs = std::max<qint64>(1, viewMaxTime - viewMinTime);
         const double zoomFactorX = static_cast<double>(range.visibleSpanMs) / static_cast<double>(kMinWindowMs);
         range.useMovingAverage = (zoomFactorX > 1.0) && (range.visibleCount > 8);
-        const int maxConcentrationMarkers = std::max(80, static_cast<int>(std::floor(plot.width() * 0.75)));
-        range.showConcentrationMarkers = !range.useMovingAverage && (range.visibleCount <= maxConcentrationMarkers);
+        const int maxPrimaryMarkers = std::max(80, static_cast<int>(std::floor(plot.width() * 0.75)));
+        range.showPrimaryMarkers = !range.useMovingAverage && (range.visibleCount <= maxPrimaryMarkers);
         range.averageWindow = std::clamp(static_cast<int>(std::lround(zoomFactorX * 2.0)), 3, 60);
         return range;
     }
@@ -1763,9 +1799,9 @@ private:
             if(!ShouldSnapEventToThreshold(eventPoint))
                 continue;
             if(!threshold1.has_value() && eventPoint.thresholdLevel == 1)
-                threshold1 = eventPoint.concentration;
+                threshold1 = PrimaryEventValue(eventPoint);
             if(!threshold2.has_value() && eventPoint.thresholdLevel == 2)
-                threshold2 = eventPoint.concentration;
+                threshold2 = PrimaryEventValue(eventPoint);
             if(threshold1.has_value() && threshold2.has_value())
                 break;
         }
@@ -1789,20 +1825,20 @@ private:
         if(!statsCallback)
             return;
 
-        double concentrationMin = std::numeric_limits<double>::max();
-        double concentrationMax = std::numeric_limits<double>::lowest();
-        double concentrationSum = 0.0;
-        double concentrationSumSq = 0.0;
-        double voltageMin = std::numeric_limits<double>::max();
-        double voltageMax = std::numeric_limits<double>::lowest();
-        double voltageSum = 0.0;
-        double voltageSumSq = 0.0;
+        double primaryMin = std::numeric_limits<double>::max();
+        double primaryMax = std::numeric_limits<double>::lowest();
+        double primarySum = 0.0;
+        double primarySumSq = 0.0;
+        double secondaryMin = std::numeric_limits<double>::max();
+        double secondaryMax = std::numeric_limits<double>::lowest();
+        double secondarySum = 0.0;
+        double secondarySumSq = 0.0;
         int count = 0;
         bool haveFirst = false;
-        double firstValue = 0.0;
-        double lastValue = 0.0;
-        double firstVoltage = 0.0;
-        double lastVoltage = 0.0;
+        double firstPrimaryValue = 0.0;
+        double lastPrimaryValue = 0.0;
+        double firstSecondaryValue = 0.0;
+        double lastSecondaryValue = 0.0;
         qint64 firstTime = 0;
         qint64 lastTime = 0;
 
@@ -1812,27 +1848,27 @@ private:
             if(t < viewMinTime || t > viewMaxTime)
                 continue;
 
-            const double concentration = sample.concentration;
-            const double voltage = sample.voltage;
-            concentrationMin = std::min(concentrationMin, concentration);
-            concentrationMax = std::max(concentrationMax, concentration);
-            concentrationSum += concentration;
-            concentrationSumSq += concentration * concentration;
-            voltageMin = std::min(voltageMin, voltage);
-            voltageMax = std::max(voltageMax, voltage);
-            voltageSum += voltage;
-            voltageSumSq += voltage * voltage;
+            const double primaryValue = PrimaryChannelValue(sample);
+            const double secondaryValue = SecondaryChannelValue(sample);
+            primaryMin = std::min(primaryMin, primaryValue);
+            primaryMax = std::max(primaryMax, primaryValue);
+            primarySum += primaryValue;
+            primarySumSq += primaryValue * primaryValue;
+            secondaryMin = std::min(secondaryMin, secondaryValue);
+            secondaryMax = std::max(secondaryMax, secondaryValue);
+            secondarySum += secondaryValue;
+            secondarySumSq += secondaryValue * secondaryValue;
             ++count;
 
             if(!haveFirst)
             {
                 haveFirst = true;
-                firstValue = concentration;
-                firstVoltage = voltage;
+                firstPrimaryValue = primaryValue;
+                firstSecondaryValue = secondaryValue;
                 firstTime = t;
             }
-            lastValue = concentration;
-            lastVoltage = voltage;
+            lastPrimaryValue = primaryValue;
+            lastSecondaryValue = secondaryValue;
             lastTime = t;
         }
 
@@ -1840,76 +1876,76 @@ private:
         {
             previousMetricTexts.clear();
             metricHighlightUntilMs.clear();
-            statsCallback(TrendInfoFormatter::BuildEmptyStatsHtml(displaySpec, showVoltage));
+            statsCallback(TrendInfoFormatter::BuildEmptyStatsHtml(displaySpec, showSecondaryChannel));
             return;
         }
 
-        const double avgConcentration = concentrationSum / static_cast<double>(count);
-        const double avgVoltage = voltageSum / static_cast<double>(count);
-        const double rangeConcentration = concentrationMax - concentrationMin;
-        const double rangeVoltage = voltageMax - voltageMin;
-        const double varianceConcentration = std::max(0.0,
-                                                      (concentrationSumSq / static_cast<double>(count)) -
-                                                      (avgConcentration * avgConcentration));
-        const double varianceVoltage = std::max(0.0,
-                                                (voltageSumSq / static_cast<double>(count)) -
-                                                (avgVoltage * avgVoltage));
-        const double stdConcentration = std::sqrt(varianceConcentration);
-        const double stdVoltage = std::sqrt(varianceVoltage);
+        const double averagePrimary = primarySum / static_cast<double>(count);
+        const double averageSecondary = secondarySum / static_cast<double>(count);
+        const double primaryRange = primaryMax - primaryMin;
+        const double secondaryRange = secondaryMax - secondaryMin;
+        const double primaryVariance = std::max(0.0,
+                                                      (primarySumSq / static_cast<double>(count)) -
+                                                      (averagePrimary * averagePrimary));
+        const double secondaryVariance = std::max(0.0,
+                                                (secondarySumSq / static_cast<double>(count)) -
+                                                (averageSecondary * averageSecondary));
+        const double primaryStdDev = std::sqrt(primaryVariance);
+        const double secondaryStdDev = std::sqrt(secondaryVariance);
 
-        QString concentrationDeltaText = "-";
-        QString concentrationRateText = "-";
-        QString voltageDeltaText = "-";
-        QString voltageRateText = "-";
+        QString primaryDeltaText = "-";
+        QString primaryRateText = "-";
+        QString secondaryDeltaText = "-";
+        QString secondaryRateText = "-";
         if(haveFirst && lastTime > firstTime)
         {
-            const double concentrationDelta = lastValue - firstValue;
-            const double voltageDelta = lastVoltage - firstVoltage;
+            const double primaryDelta = lastPrimaryValue - firstPrimaryValue;
+            const double secondaryDelta = lastSecondaryValue - firstSecondaryValue;
             const double minutes = static_cast<double>(lastTime - firstTime) / 60000.0;
-            concentrationDeltaText = QString("%1 %2").arg(concentrationDelta, 0, 'f', 3).arg(displaySpec.primary.units);
-            voltageDeltaText = QString("%1 %2").arg(voltageDelta, 0, 'f', 3).arg(displaySpec.secondary.units);
+            primaryDeltaText = QString("%1 %2").arg(primaryDelta, 0, 'f', 3).arg(displaySpec.primary.units);
+            secondaryDeltaText = QString("%1 %2").arg(secondaryDelta, 0, 'f', 3).arg(displaySpec.secondary.units);
             if(minutes > 1e-9)
             {
-                const double concentrationSlope = concentrationDelta / minutes;
-                const double voltageSlope = voltageDelta / minutes;
-                concentrationRateText = QString("%1 %2/min").arg(concentrationSlope, 0, 'f', 3).arg(displaySpec.primary.units);
-                voltageRateText = QString("%1 %2/min").arg(voltageSlope, 0, 'f', 3).arg(displaySpec.secondary.units);
+                const double primaryRate = primaryDelta / minutes;
+                const double secondaryRate = secondaryDelta / minutes;
+                primaryRateText = QString("%1 %2/min").arg(primaryRate, 0, 'f', 3).arg(displaySpec.primary.units);
+                secondaryRateText = QString("%1 %2/min").arg(secondaryRate, 0, 'f', 3).arg(displaySpec.secondary.units);
             }
         }
 
         const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
-        const QString concentrationMinText = QString("%1 %2").arg(concentrationMin, 0, 'f', 3).arg(displaySpec.primary.units);
-        const QString concentrationMaxText = QString("%1 %2").arg(concentrationMax, 0, 'f', 3).arg(displaySpec.primary.units);
-        const QString concentrationAvgText = QString("%1 %2").arg(avgConcentration, 0, 'f', 3).arg(displaySpec.primary.units);
-        const QString concentrationRangeText = QString("%1 %2").arg(rangeConcentration, 0, 'f', 3).arg(displaySpec.primary.units);
-        const QString concentrationStdText = QString("%1 %2").arg(stdConcentration, 0, 'f', 3).arg(displaySpec.primary.units);
-        const QString voltageMinText = QString("%1 %2").arg(voltageMin, 0, 'f', 3).arg(displaySpec.secondary.units);
-        const QString voltageMaxText = QString("%1 %2").arg(voltageMax, 0, 'f', 3).arg(displaySpec.secondary.units);
-        const QString voltageAvgText = QString("%1 %2").arg(avgVoltage, 0, 'f', 3).arg(displaySpec.secondary.units);
-        const QString voltageRangeText = QString("%1 %2").arg(rangeVoltage, 0, 'f', 3).arg(displaySpec.secondary.units);
-        const QString voltageStdText = QString("%1 %2").arg(stdVoltage, 0, 'f', 3).arg(displaySpec.secondary.units);
-        const QString concentrationRow = TrendInfoFormatter::BuildMetricRowHtml(
+        const QString primaryMinText = QString("%1 %2").arg(primaryMin, 0, 'f', 3).arg(displaySpec.primary.units);
+        const QString primaryMaxText = QString("%1 %2").arg(primaryMax, 0, 'f', 3).arg(displaySpec.primary.units);
+        const QString primaryAvgText = QString("%1 %2").arg(averagePrimary, 0, 'f', 3).arg(displaySpec.primary.units);
+        const QString primaryRangeText = QString("%1 %2").arg(primaryRange, 0, 'f', 3).arg(displaySpec.primary.units);
+        const QString primaryStdText = QString("%1 %2").arg(primaryStdDev, 0, 'f', 3).arg(displaySpec.primary.units);
+        const QString secondaryMinText = QString("%1 %2").arg(secondaryMin, 0, 'f', 3).arg(displaySpec.secondary.units);
+        const QString secondaryMaxText = QString("%1 %2").arg(secondaryMax, 0, 'f', 3).arg(displaySpec.secondary.units);
+        const QString secondaryAvgText = QString("%1 %2").arg(averageSecondary, 0, 'f', 3).arg(displaySpec.secondary.units);
+        const QString secondaryRangeText = QString("%1 %2").arg(secondaryRange, 0, 'f', 3).arg(displaySpec.secondary.units);
+        const QString secondaryStdText = QString("%1 %2").arg(secondaryStdDev, 0, 'f', 3).arg(displaySpec.secondary.units);
+        const QString primaryRow = TrendInfoFormatter::BuildMetricRowHtml(
             displaySpec.primary,
-            FormatMetricValue("c_min", concentrationMinText, nowMs),
-            FormatMetricValue("c_max", concentrationMaxText, nowMs),
-            FormatMetricValue("c_avg", concentrationAvgText, nowMs),
-            FormatMetricValue("c_range", concentrationRangeText, nowMs),
-            FormatMetricValue("c_delta", concentrationDeltaText, nowMs),
-            FormatMetricValue("c_rate", concentrationRateText, nowMs),
-            FormatMetricValue("c_std", concentrationStdText, nowMs));
-        const QString voltageRow = showVoltage
+            FormatMetricValue("primary_min", primaryMinText, nowMs),
+            FormatMetricValue("primary_max", primaryMaxText, nowMs),
+            FormatMetricValue("primary_avg", primaryAvgText, nowMs),
+            FormatMetricValue("primary_range", primaryRangeText, nowMs),
+            FormatMetricValue("primary_delta", primaryDeltaText, nowMs),
+            FormatMetricValue("primary_rate", primaryRateText, nowMs),
+            FormatMetricValue("primary_std", primaryStdText, nowMs));
+        const QString secondaryRow = showSecondaryChannel
             ? TrendInfoFormatter::BuildMetricRowHtml(
                 displaySpec.secondary,
-                FormatMetricValue("u_min", voltageMinText, nowMs),
-                FormatMetricValue("u_max", voltageMaxText, nowMs),
-                FormatMetricValue("u_avg", voltageAvgText, nowMs),
-                FormatMetricValue("u_range", voltageRangeText, nowMs),
-                FormatMetricValue("u_delta", voltageDeltaText, nowMs),
-                FormatMetricValue("u_rate", voltageRateText, nowMs),
-                FormatMetricValue("u_std", voltageStdText, nowMs))
+                FormatMetricValue("secondary_min", secondaryMinText, nowMs),
+                FormatMetricValue("secondary_max", secondaryMaxText, nowMs),
+                FormatMetricValue("secondary_avg", secondaryAvgText, nowMs),
+                FormatMetricValue("secondary_range", secondaryRangeText, nowMs),
+                FormatMetricValue("secondary_delta", secondaryDeltaText, nowMs),
+                FormatMetricValue("secondary_rate", secondaryRateText, nowMs),
+                FormatMetricValue("secondary_std", secondaryStdText, nowMs))
             : QString();
 
-        statsCallback(TrendInfoFormatter::BuildStatsTableHtml(concentrationRow, voltageRow));
+        statsCallback(TrendInfoFormatter::BuildStatsTableHtml(primaryRow, secondaryRow));
     }
 
     const QVector<TrendSample>* samplesPtr = nullptr;
@@ -1920,13 +1956,13 @@ private:
     };
     QVector<QPair<QPointF, QString>> markerTooltipAnchors;
     QVector<QPair<QPointF, QString>> sampleTooltipAnchors;
-    QVector<VoltageHoverAnchor> voltageTooltipAnchors;
-    QVector<QPair<qint64, double>> renderedConcentrationSeries;
-    QVector<QPair<qint64, double>> renderedVoltageSeries;
+    QVector<SecondaryHoverAnchor> secondaryTooltipAnchors;
+    QVector<QPair<qint64, double>> renderedPrimarySeries;
+    QVector<QPair<qint64, double>> renderedSecondarySeries;
     std::optional<QPointF> hoveredPlotCursorPos;
-    std::optional<QPointF> hoveredVoltagePoint;
-    std::optional<qreal> hoveredVoltageY;
-    std::optional<double> hoveredVoltageValue;
+    std::optional<QPointF> hoveredSecondaryPoint;
+    std::optional<qreal> hoveredSecondaryY;
+    std::optional<double> hoveredSecondaryValue;
     QRectF plotArea;
     qint64 dataMinTime = 0;
     qint64 dataMaxTime = 0;
@@ -1943,13 +1979,13 @@ private:
     bool hasDisplayedYRange = false;
     double displayedMinY = 0.0;
     double displayedMaxY = 1.0;
-    bool showVoltage = false;
+    bool showSecondaryChannel = false;
     std::optional<RulerPoint> rulerA;
     std::optional<RulerPoint> rulerB;
     std::function<void(const QString&)> statsCallback;
     std::function<void(const QString&)> rulerCallback;
     std::function<void()> exportCsvCallback;
-    std::function<void(bool)> voltageVisibilityChangedCallback;
+    std::function<void(bool)> secondaryChannelVisibilityChangedCallback;
     QHash<QString, QString> previousMetricTexts;
     QHash<QString, qint64> metricHighlightUntilMs;
 

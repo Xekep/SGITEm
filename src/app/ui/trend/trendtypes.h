@@ -4,12 +4,23 @@
 #include <QDateTime>
 #include <QString>
 
+#include <optional>
+
 namespace app::ui::trend
 {
+struct TrendAxisSpec
+{
+    std::optional<double> minimum;
+    std::optional<double> maximum;
+    double preferredTickStep = 0.0;
+    double minimumSpan = 0.0;
+};
+
 struct TrendChannelSpec
 {
     QString label;
     QString units;
+    std::optional<TrendAxisSpec> axis;
 };
 
 struct TrendDisplaySpec

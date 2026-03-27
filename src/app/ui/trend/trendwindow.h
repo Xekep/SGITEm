@@ -29,7 +29,7 @@ public:
 private:
     QString ExportCsvDefaultFileName() const;
     QString BuildWindowTitle() const;
-    void UpdateLegend(bool showVoltage);
+    void UpdateLegend(bool showSecondaryChannel);
     void ExportToCsv();
     void SchedulePlotRefresh();
     void FlushPlotRefresh();

@@ -95,7 +95,8 @@ TrendWindow::TrendWindow(int deviceAddr, std::unique_ptr<TrendWindowAdapter> ada
             rulerLabel->setText(text);
     });
     plotWidget->SetExportCsvCallback([this]() { ExportToCsv(); });
-    plotWidget->SetVoltageVisibilityChangedCallback([this](bool showVoltage) { UpdateLegend(showVoltage); });
+    plotWidget->SetSecondaryChannelVisibilityChangedCallback(
+        [this](bool showSecondaryChannel) { UpdateLegend(showSecondaryChannel); });
     rootLayout->addWidget(plotWidget, 1);
 
     rulerLabel = new QLabel(this);
@@ -175,11 +176,11 @@ QString TrendWindow::BuildWindowTitle() const
     return adapter_->BuildWindowTitle(deviceAddr, deviceSerial);
 }
 
-void TrendWindow::UpdateLegend(bool showVoltage)
+void TrendWindow::UpdateLegend(bool showSecondaryChannel)
 {
     if (legendLabel == nullptr)
         return;
-    legendLabel->setText(TrendInfoFormatter::BuildLegendHtml(adapter_->DisplaySpec(), showVoltage));
+    legendLabel->setText(TrendInfoFormatter::BuildLegendHtml(adapter_->DisplaySpec(), showSecondaryChannel));
 }
 
 void TrendWindow::ExportToCsv()

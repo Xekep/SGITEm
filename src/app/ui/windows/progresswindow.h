@@ -2,8 +2,6 @@
 #define PROGRESSWINDOW_H
 
 #include <QDialog>
-#include <QTimer>
-#include "protocol/sgitemprotocol.h"
 
 namespace Ui {
 class progresswindow;

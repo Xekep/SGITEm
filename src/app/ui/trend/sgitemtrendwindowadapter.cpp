@@ -31,6 +31,12 @@ TrendDisplaySpec SgitemTrendWindowAdapter::DisplaySpec() const
 
     spec.secondary.label = QStringLiteral("U");
     spec.secondary.units = QStringLiteral("V");
+    spec.secondary.axis = TrendAxisSpec{
+        0.0,
+        5.0,
+        0.25,
+        1.0
+    };
     return spec;
 }
 

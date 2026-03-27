@@ -2,7 +2,6 @@
 #define LOADINGWINDOW_H
 
 #include <QDialog>
-#include <QSvgRenderer>
 #include <QMovie>
 
 namespace Ui {
