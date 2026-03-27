@@ -60,7 +60,8 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
     statusLabel = new QLabel(this);
     statusLabel->setWordWrap(true);
     statusLabel->setText(QStringLiteral(
-        "Конфигурация API хранится в web/config.local.php. Для первого админ-токена используй web/create_admin_token.php."));
+        "Конфигурация API хранится в web/config.local.php. "
+        "Первый admin-токен создаётся через web/create_admin_token.php."));
 
     auto* buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     connect(buttonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
@@ -75,7 +76,8 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
     connect(testConnectionButton, &QPushButton::clicked, this, [this]() {
         const KeyGenConfig cfg = currentConfig();
         const QString validationError = cfg.apiValidationError();
-        if (!validationError.isEmpty()) {
+        if (!validationError.isEmpty())
+        {
             setStatus(validationError, false);
             return;
         }
@@ -116,7 +118,8 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
 
         KeyGenConfig imported;
         QString error;
-        if (!KeyGenConfig::LoadFromFile(filePath, &imported, &error)) {
+        if (!KeyGenConfig::LoadFromFile(filePath, &imported, &error))
+        {
             setStatus(error, false);
             return;
         }
@@ -140,7 +143,8 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
             return;
 
         QString error;
-        if (!currentConfig().SaveToFile(filePath, &error)) {
+        if (!currentConfig().SaveToFile(filePath, &error))
+        {
             setStatus(error, false);
             return;
         }
@@ -153,8 +157,8 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
             QStringLiteral("Развёртывание"),
             QStringLiteral(
                 "1. Скопируй web/config.local.example.php в web/config.local.php и заполни доступ к БД.\n"
-                "2. Разверни web/ на HTTPS.\n"
-                "3. Выполни schema из web/sgitemkeys.sql или migration_20260311.sql.\n"
+                "2. Создай базу и выполни schema из web/sgitemkeys.sql.\n"
+                "3. Разверни web/ за nginx или Apache только по HTTPS.\n"
                 "4. Создай первый admin-токен через web/create_admin_token.php.\n"
                 "5. Используй admin-токен для выдачи остальных токенов по ролям."));
     });

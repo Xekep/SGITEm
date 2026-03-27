@@ -106,6 +106,52 @@ class database
         ];
     }
 
+    public function gettokens(): array
+    {
+        $rows = $this->db->orderBy('Active', 'DESC')
+            ->orderBy('ID', 'DESC')
+            ->get('tokens');
+        foreach ($rows as &$row) {
+            $row['CreatedBy'] = $this->tokenLabelById((int) ($row['CreatedByTokenID'] ?? 0));
+        }
+        unset($row);
+        return $rows;
+    }
+
+    public function settokenactive(int $tokenId, bool $active, int $actorTokenId): bool
+    {
+        if ($tokenId <= 0) {
+            throw new RuntimeException('Некорректный идентификатор токена');
+        }
+
+        $token = $this->db->where('ID', $tokenId)->getOne('tokens');
+        if (!is_array($token)) {
+            throw new RuntimeException('Токен не найден');
+        }
+
+        if (!$active && $tokenId === $actorTokenId) {
+            throw new RuntimeException('Нельзя отключить текущий токен');
+        }
+
+        if ((int) ($token['Active'] ?? 0) === ($active ? 1 : 0)) {
+            return true;
+        }
+
+        $updated = $this->db->where('ID', $tokenId)->update('tokens', [
+            'Active' => $active ? 1 : 0,
+        ]);
+        if (!$updated) {
+            throw new RuntimeException($active
+                ? 'Не удалось включить токен'
+                : 'Не удалось отключить токен');
+        }
+
+        $this->audit($actorTokenId, $active ? 'token.activate' : 'token.deactivate', 'token', $tokenId, [
+            'label' => (string) ($token['Label'] ?? ''),
+        ]);
+        return true;
+    }
+
     public function addkey(array $keydata, int $tokenId, ?int $sourceKeyId = null): int
     {
         $orgId = (int) $keydata['OrgID'];

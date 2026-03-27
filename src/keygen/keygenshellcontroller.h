@@ -4,10 +4,10 @@
 #include <functional>
 
 #include <QString>
-#include <QVector>
 
 #include "database.h"
 
+class QAction;
 class QMenuBar;
 class QLineEdit;
 class QStatusBar;
@@ -39,8 +39,14 @@ public:
         QWidget* parent = nullptr;
         QMenuBar* menuBar = nullptr;
         std::function<void()> openSettings;
+        std::function<void()> manageTokens;
         std::function<void()> refreshOrganisations;
         std::function<void()> exportVisibleKeys;
+    };
+
+    struct MenuHandles
+    {
+        QAction* manageTokensAction = nullptr;
     };
 
     struct OpenSettingsArgs
@@ -88,21 +94,21 @@ public:
         QLineEdit* organisationNameEdit = nullptr;
     };
 
-    void SetupMenu(const MenuArgs& args) const;
-    bool OpenSettingsDialog(const OpenSettingsArgs& args) const;
-    void ApplyConfig(const ApplyConfigArgs& args) const;
-    void ClearOrganisationState(const ClearOrganisationStateArgs& args) const;
-    void ClearKeyTable(const ClearKeyTableArgs& args) const;
-    bool ExportVisibleKeysToCsv(const ExportArgs& args) const;
-    bool ValidateApiReady(const QString& actionName, const KeyGenConfig& config, QStatusBar* statusBar) const;
-    bool ValidateGenerationReady(const KeyGenConfig& config, QStatusBar* statusBar) const;
-    void ShowNotice(QStatusBar* statusBar, Notice notice) const;
-    void ShowError(QStatusBar* statusBar, const QString& reason) const;
+    MenuHandles setupMenu(const MenuArgs& args) const;
+    bool openSettingsDialog(const OpenSettingsArgs& args) const;
+    void applyConfig(const ApplyConfigArgs& args) const;
+    void clearOrganisationState(const ClearOrganisationStateArgs& args) const;
+    void clearKeyTable(const ClearKeyTableArgs& args) const;
+    bool exportVisibleKeysToCsv(const ExportArgs& args) const;
+    bool validateApiReady(const QString& actionName, const KeyGenConfig& config, QStatusBar* statusBar) const;
+    bool validateGenerationReady(const KeyGenConfig& config, QStatusBar* statusBar) const;
+    void showNotice(QStatusBar* statusBar, Notice notice) const;
+    void showError(QStatusBar* statusBar, const QString& reason) const;
 
 private:
-    static QString SafeFileStem(QString value);
-    static QString NoticeText(Notice notice);
-    static int NoticeTimeoutMs(Notice notice);
+    static QString safeFileStem(QString value);
+    static QString noticeText(Notice notice);
+    static int noticeTimeoutMs(Notice notice);
 };
 } // namespace app::keygen
 

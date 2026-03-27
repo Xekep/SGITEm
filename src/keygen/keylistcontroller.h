@@ -24,10 +24,10 @@ public:
     using VoidCallback = std::function<void()>;
     using RowCallback = std::function<void(int sourceRow)>;
 
-    void Setup(QTableView* tableView, QLineEdit* filterEdit, QWidget* menuParent = nullptr);
-    void Populate(const std::vector<KeyInfo>& keys);
-    void Clear();
-    QVector<int> VisibleSourceRows() const;
+    void setup(QTableView* tableView, QLineEdit* filterEdit, QWidget* menuParent = nullptr);
+    void populate(const std::vector<KeyInfo>& keys);
+    void clear();
+    QVector<int> visibleSourceRows() const;
 
     RowCallback onRowActivated;
     VoidCallback onRefreshRequested;
@@ -38,8 +38,8 @@ public:
     RowCallback onDeleteRequested;
 
 private:
-    int MapToSourceRow(const QModelIndex& index) const;
-    void ShowContextMenu(const QPoint& pos);
+    int mapToSourceRow(const QModelIndex& index) const;
+    void showContextMenu(const QPoint& pos);
 
     QTableView* tableView_ = nullptr;
     QWidget* menuParent_ = nullptr;

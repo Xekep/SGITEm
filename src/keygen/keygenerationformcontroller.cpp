@@ -1,15 +1,19 @@
 #include "keygenerationformcontroller.h"
 
+#include <QAbstractItemView>
 #include <QApplication>
 #include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
 #include <QDateEdit>
+#include <QHeaderView>
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QStringList>
 #include <QTableWidget>
+#include <QTableWidgetItem>
 
 #include "keygen.h"
 #include "keygenconfig.h"
@@ -18,6 +22,21 @@ namespace app::keygen
 {
 namespace
 {
+QStringList optionLabels()
+{
+    return {
+        QStringLiteral("Заводской номер"),
+        QStringLiteral("Пороги"),
+        QStringLiteral("Время жизни"),
+        QStringLiteral("Тип прибора"),
+        QStringLiteral("Класс прибора"),
+        QStringLiteral("Системные настройки"),
+        QStringLiteral("Температурные пороги"),
+        QStringLiteral("Температурная компенсация"),
+        QStringLiteral("Градуировка")
+    };
+}
+
 QString wrapKeyForClipboard(const QString& key)
 {
     QString wrappedText;
@@ -27,26 +46,36 @@ QString wrapKeyForClipboard(const QString& key)
 }
 } // namespace
 
-void KeyGenerationFormController::Bind(const Widgets& widgets)
+void KeyGenerationFormController::bind(const Widgets& widgets)
 {
     widgets_ = widgets;
 }
 
-void KeyGenerationFormController::ApplyProfileSelection(int index) const
+void KeyGenerationFormController::initializeFormUi() const
+{
+    initializeFieldDecorations();
+    initializeProfileCombo();
+    initializeOptionsTable();
+
+    if (widgets_.expireDateEdit != nullptr && widgets_.expireCheckBox != nullptr)
+        widgets_.expireDateEdit->setEnabled(widgets_.expireCheckBox->isChecked());
+}
+
+void KeyGenerationFormController::applyProfileSelection(int index) const
 {
     if (widgets_.optionsTable == nullptr || index == 0)
         return;
 
     widgets_.optionsTable->blockSignals(true);
-    for (int i = 0; i < widgets_.optionsTable->rowCount(); ++i)
+    for (int row = 0; row < widgets_.optionsTable->rowCount(); ++row)
     {
-        const bool checked = index == 2 || (index == 1 && (i == 2 || i == 8)) || (index == 3 && i == 8);
-        widgets_.optionsTable->item(i, 1)->setCheckState(checked ? Qt::Checked : Qt::Unchecked);
+        const bool checked = index == 2 || (index == 1 && (row == 2 || row == 8)) || (index == 3 && row == 8);
+        widgets_.optionsTable->item(row, kOptionTextColumn)->setCheckState(checked ? Qt::Checked : Qt::Unchecked);
     }
     widgets_.optionsTable->blockSignals(false);
 }
 
-KeyGenerationFormController::GenerationResult KeyGenerationFormController::Generate(const KeyGenConfig& config) const
+KeyGenerationFormController::GenerationResult KeyGenerationFormController::generate(const KeyGenConfig& config) const
 {
     GenerationResult result;
     result.error = config.generationValidationError();
@@ -54,12 +83,12 @@ KeyGenerationFormController::GenerationResult KeyGenerationFormController::Gener
         return result;
 
     result.configValid = true;
-    result.inputValid = IsInputReady();
+    result.inputValid = isInputReady();
     if (!result.inputValid)
         return result;
 
     KeyGenerator keyGenerator;
-    keyGenerator.SetOptions(CollectOptions());
+    keyGenerator.SetOptions(collectOptions());
     keyGenerator.SetOrganisationName(widgets_.lineOrg->text());
     keyGenerator.SetHWID(widgets_.lineHwid->text());
     keyGenerator.SetOrganisationID(widgets_.orgId->text().toInt());
@@ -71,7 +100,7 @@ KeyGenerationFormController::GenerationResult KeyGenerationFormController::Gener
     return result;
 }
 
-KeyGenerationFormController::ClipboardCheckResult KeyGenerationFormController::CheckClipboardKey(
+KeyGenerationFormController::ClipboardCheckResult KeyGenerationFormController::checkClipboardKey(
     const QString& clipboardText,
     const KeyGenConfig& config) const
 {
@@ -104,18 +133,18 @@ KeyGenerationFormController::ClipboardCheckResult KeyGenerationFormController::C
     return result;
 }
 
-KeyInfo KeyGenerationFormController::BuildKeyInfo() const
+KeyInfo KeyGenerationFormController::buildKeyInfo() const
 {
     KeyInfo keyInfo;
-    keyInfo.SN = widgets_.optionsTable->item(0, 1)->checkState() == Qt::Checked;
-    keyInfo.Thresholds = widgets_.optionsTable->item(1, 1)->checkState() == Qt::Checked;
-    keyInfo.LifeCounter = widgets_.optionsTable->item(2, 1)->checkState() == Qt::Checked;
-    keyInfo.SensorType = widgets_.optionsTable->item(3, 1)->checkState() == Qt::Checked;
-    keyInfo.DeviceClass = widgets_.optionsTable->item(4, 1)->checkState() == Qt::Checked;
-    keyInfo.SysInfo = widgets_.optionsTable->item(5, 1)->checkState() == Qt::Checked;
-    keyInfo.TempThresholds = widgets_.optionsTable->item(6, 1)->checkState() == Qt::Checked;
-    keyInfo.TempCompensation = widgets_.optionsTable->item(7, 1)->checkState() == Qt::Checked;
-    keyInfo.Calibration = widgets_.optionsTable->item(8, 1)->checkState() == Qt::Checked;
+    keyInfo.SN = widgets_.optionsTable->item(0, kOptionTextColumn)->checkState() == Qt::Checked;
+    keyInfo.Thresholds = widgets_.optionsTable->item(1, kOptionTextColumn)->checkState() == Qt::Checked;
+    keyInfo.LifeCounter = widgets_.optionsTable->item(2, kOptionTextColumn)->checkState() == Qt::Checked;
+    keyInfo.SensorType = widgets_.optionsTable->item(3, kOptionTextColumn)->checkState() == Qt::Checked;
+    keyInfo.DeviceClass = widgets_.optionsTable->item(4, kOptionTextColumn)->checkState() == Qt::Checked;
+    keyInfo.SysInfo = widgets_.optionsTable->item(5, kOptionTextColumn)->checkState() == Qt::Checked;
+    keyInfo.TempThresholds = widgets_.optionsTable->item(6, kOptionTextColumn)->checkState() == Qt::Checked;
+    keyInfo.TempCompensation = widgets_.optionsTable->item(7, kOptionTextColumn)->checkState() == Qt::Checked;
+    keyInfo.Calibration = widgets_.optionsTable->item(8, kOptionTextColumn)->checkState() == Qt::Checked;
     keyInfo.OrgID = widgets_.orgId->text().toInt();
     keyInfo.HWID = widgets_.lineHwid->text().trimmed();
     keyInfo.Expire = widgets_.expireCheckBox->isChecked();
@@ -126,7 +155,7 @@ KeyInfo KeyGenerationFormController::BuildKeyInfo() const
     return keyInfo;
 }
 
-void KeyGenerationFormController::FillFromKey(const KeyInfo& keyInfo) const
+void KeyGenerationFormController::fillFromKey(const KeyInfo& keyInfo) const
 {
     widgets_.optionsTable->blockSignals(true);
     widgets_.expireCheckBox->blockSignals(true);
@@ -148,15 +177,15 @@ void KeyGenerationFormController::FillFromKey(const KeyInfo& keyInfo) const
     }
 
     widgets_.profileCombo->setCurrentIndex(0);
-    widgets_.optionsTable->item(0, 1)->setCheckState(keyInfo.SN ? Qt::Checked : Qt::Unchecked);
-    widgets_.optionsTable->item(1, 1)->setCheckState(keyInfo.Thresholds ? Qt::Checked : Qt::Unchecked);
-    widgets_.optionsTable->item(2, 1)->setCheckState(keyInfo.LifeCounter ? Qt::Checked : Qt::Unchecked);
-    widgets_.optionsTable->item(3, 1)->setCheckState(keyInfo.SensorType ? Qt::Checked : Qt::Unchecked);
-    widgets_.optionsTable->item(4, 1)->setCheckState(keyInfo.DeviceClass ? Qt::Checked : Qt::Unchecked);
-    widgets_.optionsTable->item(5, 1)->setCheckState(keyInfo.SysInfo ? Qt::Checked : Qt::Unchecked);
-    widgets_.optionsTable->item(6, 1)->setCheckState(keyInfo.TempThresholds ? Qt::Checked : Qt::Unchecked);
-    widgets_.optionsTable->item(7, 1)->setCheckState(keyInfo.TempCompensation ? Qt::Checked : Qt::Unchecked);
-    widgets_.optionsTable->item(8, 1)->setCheckState(keyInfo.Calibration ? Qt::Checked : Qt::Unchecked);
+    widgets_.optionsTable->item(0, kOptionTextColumn)->setCheckState(keyInfo.SN ? Qt::Checked : Qt::Unchecked);
+    widgets_.optionsTable->item(1, kOptionTextColumn)->setCheckState(keyInfo.Thresholds ? Qt::Checked : Qt::Unchecked);
+    widgets_.optionsTable->item(2, kOptionTextColumn)->setCheckState(keyInfo.LifeCounter ? Qt::Checked : Qt::Unchecked);
+    widgets_.optionsTable->item(3, kOptionTextColumn)->setCheckState(keyInfo.SensorType ? Qt::Checked : Qt::Unchecked);
+    widgets_.optionsTable->item(4, kOptionTextColumn)->setCheckState(keyInfo.DeviceClass ? Qt::Checked : Qt::Unchecked);
+    widgets_.optionsTable->item(5, kOptionTextColumn)->setCheckState(keyInfo.SysInfo ? Qt::Checked : Qt::Unchecked);
+    widgets_.optionsTable->item(6, kOptionTextColumn)->setCheckState(keyInfo.TempThresholds ? Qt::Checked : Qt::Unchecked);
+    widgets_.optionsTable->item(7, kOptionTextColumn)->setCheckState(keyInfo.TempCompensation ? Qt::Checked : Qt::Unchecked);
+    widgets_.optionsTable->item(8, kOptionTextColumn)->setCheckState(keyInfo.Calibration ? Qt::Checked : Qt::Unchecked);
 
     widgets_.optionsTable->blockSignals(false);
     widgets_.expireCheckBox->blockSignals(false);
@@ -165,27 +194,27 @@ void KeyGenerationFormController::FillFromKey(const KeyInfo& keyInfo) const
     widgets_.lineComment->blockSignals(false);
 }
 
-void KeyGenerationFormController::CopyGeneratedKeyToClipboard() const
+void KeyGenerationFormController::copyGeneratedKeyToClipboard() const
 {
     QApplication::clipboard()->setText(wrapKeyForClipboard(widgets_.generatedKey->toPlainText()));
 }
 
-void KeyGenerationFormController::ClearGeneratedKey() const
+void KeyGenerationFormController::clearGeneratedKey() const
 {
     widgets_.generatedKey->clear();
 }
 
-void KeyGenerationFormController::SetGeneratedKey(const QString& generatedKey) const
+void KeyGenerationFormController::setGeneratedKey(const QString& generatedKey) const
 {
     widgets_.generatedKey->setPlainText(generatedKey);
 }
 
-bool KeyGenerationFormController::HasGeneratedKey() const
+bool KeyGenerationFormController::hasGeneratedKey() const
 {
     return widgets_.generatedKey != nullptr && !widgets_.generatedKey->toPlainText().isEmpty();
 }
 
-bool KeyGenerationFormController::IsInputReady() const
+bool KeyGenerationFormController::isInputReady() const
 {
     return widgets_.lineOrg != nullptr &&
            widgets_.orgId != nullptr &&
@@ -195,38 +224,108 @@ bool KeyGenerationFormController::IsInputReady() const
            KeyGenerator::IsValidHwid(widgets_.lineHwid->text());
 }
 
-void KeyGenerationFormController::SetGenerateEnabled(bool enabled) const
+void KeyGenerationFormController::setGenerateEnabled(bool enabled) const
 {
     widgets_.generateButton->setEnabled(enabled);
 }
 
-void KeyGenerationFormController::SetCheckEnabled(bool enabled) const
+void KeyGenerationFormController::setCheckEnabled(bool enabled) const
 {
     widgets_.checkKeyButton->setEnabled(enabled);
 }
 
-void KeyGenerationFormController::SetCopyEnabled(bool enabled) const
+void KeyGenerationFormController::setCopyEnabled(bool enabled) const
 {
     widgets_.copyKeyButton->setEnabled(enabled);
 }
 
-void KeyGenerationFormController::SetAddToDbEnabled(bool enabled) const
+void KeyGenerationFormController::setAddToDbEnabled(bool enabled) const
 {
     widgets_.addKeyToDbButton->setEnabled(enabled);
 }
 
-QMap<KeyGenerator::Option, bool> KeyGenerationFormController::CollectOptions() const
+QMap<KeyGenerator::Option, bool> KeyGenerationFormController::collectOptions() const
 {
     return {
-        {KeyGenerator::SN, widgets_.optionsTable->item(0, 1)->checkState() == Qt::Checked},
-        {KeyGenerator::Thresholds, widgets_.optionsTable->item(1, 1)->checkState() == Qt::Checked},
-        {KeyGenerator::LifeCounter, widgets_.optionsTable->item(2, 1)->checkState() == Qt::Checked},
-        {KeyGenerator::SensorType, widgets_.optionsTable->item(3, 1)->checkState() == Qt::Checked},
-        {KeyGenerator::DeviceClass, widgets_.optionsTable->item(4, 1)->checkState() == Qt::Checked},
-        {KeyGenerator::SysInfo, widgets_.optionsTable->item(5, 1)->checkState() == Qt::Checked},
-        {KeyGenerator::TempThresholds, widgets_.optionsTable->item(6, 1)->checkState() == Qt::Checked},
-        {KeyGenerator::TempCompensation, widgets_.optionsTable->item(7, 1)->checkState() == Qt::Checked},
-        {KeyGenerator::Calibration, widgets_.optionsTable->item(8, 1)->checkState() == Qt::Checked}
+        {KeyGenerator::SN, widgets_.optionsTable->item(0, kOptionTextColumn)->checkState() == Qt::Checked},
+        {KeyGenerator::Thresholds, widgets_.optionsTable->item(1, kOptionTextColumn)->checkState() == Qt::Checked},
+        {KeyGenerator::LifeCounter, widgets_.optionsTable->item(2, kOptionTextColumn)->checkState() == Qt::Checked},
+        {KeyGenerator::SensorType, widgets_.optionsTable->item(3, kOptionTextColumn)->checkState() == Qt::Checked},
+        {KeyGenerator::DeviceClass, widgets_.optionsTable->item(4, kOptionTextColumn)->checkState() == Qt::Checked},
+        {KeyGenerator::SysInfo, widgets_.optionsTable->item(5, kOptionTextColumn)->checkState() == Qt::Checked},
+        {KeyGenerator::TempThresholds, widgets_.optionsTable->item(6, kOptionTextColumn)->checkState() == Qt::Checked},
+        {KeyGenerator::TempCompensation, widgets_.optionsTable->item(7, kOptionTextColumn)->checkState() == Qt::Checked},
+        {KeyGenerator::Calibration, widgets_.optionsTable->item(8, kOptionTextColumn)->checkState() == Qt::Checked}
     };
+}
+
+void KeyGenerationFormController::initializeOptionsTable() const
+{
+    if (widgets_.optionsTable == nullptr)
+        return;
+
+    widgets_.optionsTable->setColumnCount(kOptionsColumnCount);
+    widgets_.optionsTable->setSelectionMode(QAbstractItemView::SingleSelection);
+    widgets_.optionsTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+    widgets_.optionsTable->horizontalHeader()->hide();
+    widgets_.optionsTable->horizontalHeader()->setStretchLastSection(true);
+    widgets_.optionsTable->hideColumn(0);
+    widgets_.optionsTable->setSelectionMode(QAbstractItemView::NoSelection);
+
+    const QStringList labels = optionLabels();
+    widgets_.optionsTable->setRowCount(labels.size());
+    for (int row = 0; row < labels.size(); ++row)
+    {
+        auto* item = new QTableWidgetItem(labels.at(row));
+        item->setFlags(item->flags() & ~Qt::ItemIsEditable);
+        item->setCheckState(Qt::Unchecked);
+        widgets_.optionsTable->setItem(row, kOptionTextColumn, item);
+    }
+    widgets_.optionsTable->resizeColumnsToContents();
+}
+
+void KeyGenerationFormController::initializeProfileCombo() const
+{
+    if (widgets_.profileCombo == nullptr)
+        return;
+
+    widgets_.profileCombo->clear();
+    widgets_.profileCombo->addItem(QStringLiteral("Нет профиля"));
+    widgets_.profileCombo->addItem(QStringLiteral("Ремонт"));
+    widgets_.profileCombo->addItem(QStringLiteral("Производство"));
+    widgets_.profileCombo->addItem(QStringLiteral("Градуировка"));
+}
+
+void KeyGenerationFormController::initializeFieldDecorations() const
+{
+    if (widgets_.lineOrg != nullptr)
+    {
+        widgets_.lineOrg->setPlaceholderText(QStringLiteral("Название организации"));
+        widgets_.lineOrg->setToolTip(QStringLiteral("Название организации"));
+    }
+    if (widgets_.lineHwid != nullptr)
+    {
+        widgets_.lineHwid->setPlaceholderText(QStringLiteral("ID машины"));
+        widgets_.lineHwid->setToolTip(QStringLiteral("Идентификатор машины для привязки ключа"));
+    }
+    if (widgets_.generatedKey != nullptr)
+    {
+        widgets_.generatedKey->setPlaceholderText(QStringLiteral("Поле для сгенерированного ключа"));
+        widgets_.generatedKey->setToolTip(QStringLiteral("Текст сгенерированного ключа"));
+    }
+    if (widgets_.orgId != nullptr)
+    {
+        widgets_.orgId->setPlaceholderText(QStringLiteral("ID организации"));
+        widgets_.orgId->setToolTip(QStringLiteral("ID организации"));
+    }
+    if (widgets_.lineComment != nullptr)
+    {
+        widgets_.lineComment->setPlaceholderText(QStringLiteral("Комментарий"));
+        widgets_.lineComment->setToolTip(QStringLiteral("Комментарий к выпуску"));
+    }
+    if (widgets_.checkKeyButton != nullptr)
+        widgets_.checkKeyButton->setToolTip(QStringLiteral("Проверить ключ из буфера обмена"));
+    if (widgets_.copyKeyButton != nullptr)
+        widgets_.copyKeyButton->setToolTip(QStringLiteral("Копировать ключ в буфер обмена"));
 }
 } // namespace app::keygen

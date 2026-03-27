@@ -16,7 +16,7 @@
 
 namespace app::keygen
 {
-void OrganisationListController::Setup(QTableView* tableView, QLineEdit* filterEdit, QWidget* menuParent)
+void OrganisationListController::setup(QTableView* tableView, QLineEdit* filterEdit, QWidget* menuParent)
 {
     tableView_ = tableView;
     menuParent_ = menuParent != nullptr ? menuParent : tableView;
@@ -55,18 +55,18 @@ void OrganisationListController::Setup(QTableView* tableView, QLineEdit* filterE
                      [this](const QItemSelection& selected, const QItemSelection&) {
                          if (selected.isEmpty() || onSelectionChanged == nullptr)
                              return;
-                         const int sourceRow = MapToSourceRow(selected.indexes().constFirst());
+                         const int sourceRow = mapToSourceRow(selected.indexes().constFirst());
                          if (sourceRow >= 0)
                              onSelectionChanged(sourceRow);
                      });
 
     tableView_->setContextMenuPolicy(Qt::CustomContextMenu);
     QObject::connect(tableView_, &QTableView::customContextMenuRequested, tableView_, [this](const QPoint& pos) {
-        ShowContextMenu(pos);
+        showContextMenu(pos);
     });
 }
 
-void OrganisationListController::Populate(const std::vector<OrganisationInfo>& organisations)
+void OrganisationListController::populate(const std::vector<OrganisationInfo>& organisations)
 {
     if (model_ == nullptr)
         return;
@@ -91,19 +91,19 @@ void OrganisationListController::Populate(const std::vector<OrganisationInfo>& o
     }
 }
 
-void OrganisationListController::Clear()
+void OrganisationListController::clear()
 {
     if (model_ != nullptr)
         model_->removeRows(0, model_->rowCount());
 }
 
-void OrganisationListController::ClearSelection()
+void OrganisationListController::clearSelection()
 {
     if (tableView_ != nullptr && tableView_->selectionModel() != nullptr)
         tableView_->selectionModel()->clear();
 }
 
-int OrganisationListController::CurrentSourceRow() const
+int OrganisationListController::currentSourceRow() const
 {
     if (tableView_ == nullptr || tableView_->selectionModel() == nullptr)
         return -1;
@@ -112,17 +112,17 @@ int OrganisationListController::CurrentSourceRow() const
     if (!currentIndex.isValid())
         return -1;
 
-    return MapToSourceRow(currentIndex);
+    return mapToSourceRow(currentIndex);
 }
 
-int OrganisationListController::MapToSourceRow(const QModelIndex& index) const
+int OrganisationListController::mapToSourceRow(const QModelIndex& index) const
 {
     if (!index.isValid() || proxyModel_ == nullptr)
         return -1;
     return proxyModel_->mapToSource(index).row();
 }
 
-void OrganisationListController::ShowContextMenu(const QPoint& pos)
+void OrganisationListController::showContextMenu(const QPoint& pos)
 {
     if (tableView_ == nullptr)
         return;
@@ -147,7 +147,7 @@ void OrganisationListController::ShowContextMenu(const QPoint& pos)
 
     if (clickedIndex.isValid())
     {
-        const int sourceRow = MapToSourceRow(clickedIndex);
+        const int sourceRow = mapToSourceRow(clickedIndex);
         QAction* deleteAction = menu.addAction(QStringLiteral("Удалить"));
         QObject::connect(deleteAction, &QAction::triggered, tableView_, [this, sourceRow]() {
             if (sourceRow >= 0 && onDeleteRequested != nullptr)

@@ -24,6 +24,9 @@ class KeyGenConfig;
 class KeyGenerationFormController
 {
 public:
+    static constexpr int kOptionsColumnCount = 2;
+    static constexpr int kOptionTextColumn = 1;
+
     struct Widgets
     {
         QLineEdit* lineOrg = nullptr;
@@ -64,24 +67,28 @@ public:
         std::optional<ParsedKeyDetails> details;
     };
 
-    void Bind(const Widgets& widgets);
-    void ApplyProfileSelection(int index) const;
-    GenerationResult Generate(const KeyGenConfig& config) const;
-    ClipboardCheckResult CheckClipboardKey(const QString& clipboardText, const KeyGenConfig& config) const;
-    KeyInfo BuildKeyInfo() const;
-    void FillFromKey(const KeyInfo& keyInfo) const;
-    void CopyGeneratedKeyToClipboard() const;
-    void ClearGeneratedKey() const;
-    void SetGeneratedKey(const QString& generatedKey) const;
-    bool HasGeneratedKey() const;
-    bool IsInputReady() const;
-    void SetGenerateEnabled(bool enabled) const;
-    void SetCheckEnabled(bool enabled) const;
-    void SetCopyEnabled(bool enabled) const;
-    void SetAddToDbEnabled(bool enabled) const;
+    void bind(const Widgets& widgets);
+    void initializeFormUi() const;
+    void applyProfileSelection(int index) const;
+    GenerationResult generate(const KeyGenConfig& config) const;
+    ClipboardCheckResult checkClipboardKey(const QString& clipboardText, const KeyGenConfig& config) const;
+    KeyInfo buildKeyInfo() const;
+    void fillFromKey(const KeyInfo& keyInfo) const;
+    void copyGeneratedKeyToClipboard() const;
+    void clearGeneratedKey() const;
+    void setGeneratedKey(const QString& generatedKey) const;
+    bool hasGeneratedKey() const;
+    bool isInputReady() const;
+    void setGenerateEnabled(bool enabled) const;
+    void setCheckEnabled(bool enabled) const;
+    void setCopyEnabled(bool enabled) const;
+    void setAddToDbEnabled(bool enabled) const;
 
 private:
-    QMap<KeyGenerator::Option, bool> CollectOptions() const;
+    QMap<KeyGenerator::Option, bool> collectOptions() const;
+    void initializeOptionsTable() const;
+    void initializeProfileCombo() const;
+    void initializeFieldDecorations() const;
 
     Widgets widgets_;
 };

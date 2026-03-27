@@ -19,7 +19,7 @@
 
 namespace app::keygen
 {
-void KeyListController::Setup(QTableView* tableView, QLineEdit* filterEdit, QWidget* menuParent)
+void KeyListController::setup(QTableView* tableView, QLineEdit* filterEdit, QWidget* menuParent)
 {
     tableView_ = tableView;
     menuParent_ = menuParent != nullptr ? menuParent : tableView;
@@ -59,18 +59,18 @@ void KeyListController::Setup(QTableView* tableView, QLineEdit* filterEdit, QWid
     });
 
     QObject::connect(tableView_, &QTableView::clicked, tableView_, [this](const QModelIndex& index) {
-        const int sourceRow = MapToSourceRow(index);
+        const int sourceRow = mapToSourceRow(index);
         if (sourceRow >= 0 && onRowActivated != nullptr)
             onRowActivated(sourceRow);
     });
 
     tableView_->setContextMenuPolicy(Qt::CustomContextMenu);
     QObject::connect(tableView_, &QTableView::customContextMenuRequested, tableView_, [this](const QPoint& pos) {
-        ShowContextMenu(pos);
+        showContextMenu(pos);
     });
 }
 
-void KeyListController::Populate(const std::vector<KeyInfo>& keys)
+void KeyListController::populate(const std::vector<KeyInfo>& keys)
 {
     keys_ = &keys;
     if (model_ == nullptr)
@@ -119,14 +119,14 @@ void KeyListController::Populate(const std::vector<KeyInfo>& keys)
     }
 }
 
-void KeyListController::Clear()
+void KeyListController::clear()
 {
     keys_ = nullptr;
     if (model_ != nullptr)
         model_->removeRows(0, model_->rowCount());
 }
 
-QVector<int> KeyListController::VisibleSourceRows() const
+QVector<int> KeyListController::visibleSourceRows() const
 {
     QVector<int> rows;
     if (proxyModel_ == nullptr)
@@ -134,21 +134,21 @@ QVector<int> KeyListController::VisibleSourceRows() const
 
     for (int row = 0; row < proxyModel_->rowCount(); ++row)
     {
-        const int sourceRow = MapToSourceRow(proxyModel_->index(row, 0));
+        const int sourceRow = mapToSourceRow(proxyModel_->index(row, 0));
         if (sourceRow >= 0)
             rows.push_back(sourceRow);
     }
     return rows;
 }
 
-int KeyListController::MapToSourceRow(const QModelIndex& index) const
+int KeyListController::mapToSourceRow(const QModelIndex& index) const
 {
     if (!index.isValid() || proxyModel_ == nullptr)
         return -1;
     return proxyModel_->mapToSource(index).row();
 }
 
-void KeyListController::ShowContextMenu(const QPoint& pos)
+void KeyListController::showContextMenu(const QPoint& pos)
 {
     if (tableView_ == nullptr)
         return;
@@ -157,7 +157,7 @@ void KeyListController::ShowContextMenu(const QPoint& pos)
     if (clickedIndex.isValid())
         tableView_->selectRow(clickedIndex.row());
 
-    const int sourceRow = MapToSourceRow(clickedIndex);
+    const int sourceRow = mapToSourceRow(clickedIndex);
 
     QMenu menu(menuParent_);
 

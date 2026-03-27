@@ -1,25 +1,98 @@
 # SGITEm KeyGen API
 
-## Deploy
-1. Copy `config.local.example.php` to `config.local.php`.
-2. Fill DB connection parameters.
-3. Apply `sgitemkeys.sql` for a new DB or `migration_20260311.sql` for an existing one.
-4. Publish the `web/` folder behind HTTPS.
-5. Create the first admin token:
+Эта папка содержит простой PHP API для генератора ключей. Ниже оставлен один актуальный сценарий развёртывания: `nginx + php-fpm + MySQL/MariaDB`.
+
+## Что здесь лежит
+
+- `index.php` — точка входа API.
+- `class.database.php`, `class.mysqlidb.php` — работа с БД.
+- `config.local.example.php` — пример локальной конфигурации.
+- `create_admin_token.php` — создание первого admin-токена из CLI.
+- `sgitemkeys.sql` — полная схема БД.
+- `BACKUP_RESTORE.md` — заметки по резервному копированию.
+- `htaccess` — legacy-файл для Apache, под `nginx` не нужен.
+
+## Быстрый старт
+
+1. Скопируй `config.local.example.php` в `config.local.php`.
+2. Заполни параметры подключения к БД.
+3. Создай пустую базу и загрузи схему:
+
+```bash
+mysql -u sgitemkeys -p sgitemkeys < sgitemkeys.sql
+```
+
+4. Разверни папку `web/` за `nginx` и `php-fpm`.
+5. Создай первый admin-токен:
 
 ```bash
 php create_admin_token.php "Admin workstation" "Bootstrap token"
 ```
 
-6. Put the issued token into the generator settings and create role-specific tokens through `POST /api/addtoken`.
+6. Используй выданный токен в настройках генератора ключей.
+7. Если это `admin`-токен, дальнейший выпуск и отключение рабочих токенов можно делать прямо из окна `Токены API...` в `KeyGen`.
 
-## Token scopes
-- `read`: `ping`, `orgslist`, `keyslist`
-- `issue`: `addorg`, `addkey`, `reissuekey`
-- `delete`: `delorg`, `revokekey`, `restorekey`, `delkey`
-- `admin`: all scopes and token issuance
+## Пример конфигурации nginx
 
-## Notes
-- Raw tokens are not stored in DB, only `SHA-256` hashes.
-- API rejects plain HTTP unless request comes from localhost and `allow_insecure_localhost=true`.
-- All key and org mutations are written to `audit_log`.
+Ниже минимальная конфигурация для отдельного виртуального хоста:
+
+```nginx
+server {
+    listen 80;
+    server_name api.example.local;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name api.example.local;
+
+    ssl_certificate     /etc/ssl/certs/sgitem-api.crt;
+    ssl_certificate_key /etc/ssl/private/sgitem-api.key;
+
+    root /var/www/sgitem-keygen;
+    index index.php;
+
+    location /api/ {
+        rewrite ^/api/(.*)$ /index.php?p=$1 last;
+    }
+
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+    }
+}
+```
+
+Если `php-fpm` слушает TCP, замени `fastcgi_pass` на адрес вида `127.0.0.1:9000`.
+
+## Проверка после развёртывания
+
+1. Убедись, что `config.local.php` читается и подключение к БД работает.
+2. Выполни `php create_admin_token.php`, сохрани выданный токен.
+3. Проверь `GET /api/ping` с этим токеном.
+4. После первого изменения организации или ключа проверь, что в `audit_log` появились записи.
+
+## Права токенов
+
+- `read` — `ping`, `orgslist`, `keyslist`
+- `issue` — `addorg`, `addkey`, `reissuekey`
+- `delete` — `delorg`, `revokekey`, `restorekey`, `delkey`
+- `admin` — все права и выпуск новых токенов
+
+## Управление токенами
+
+После bootstrap через `create_admin_token.php` дальнейшая работа обычно выглядит так:
+
+1. входишь в `KeyGen` с `admin`-токеном;
+2. открываешь окно `Токены API...`;
+3. выпускаешь отдельные токены для ролей `read`, `issue`, `delete`;
+4. при необходимости отключаешь токены без удаления истории.
+
+Plain token показывается только в момент создания. В БД хранится только его `SHA-256` хеш.
+
+## Важные замечания
+
+- В БД хранятся только `SHA-256` хеши токенов, не исходные значения.
+- API отклоняет обычный HTTP, если запрос не с `localhost` и в конфиге не разрешён insecure localhost.
+- Для `nginx` файл `htaccess` не используется.

@@ -15,6 +15,8 @@ set(KEYGEN_SOURCES
     keygenconfig.cpp
     keygensettingsdialog.cpp
     requester.cpp
+    tokenadminclient.cpp
+    tokenmanagementdialog.cpp
 )
 
 set(KEYGEN_HEADERS
@@ -34,6 +36,8 @@ set(KEYGEN_HEADERS
     keygenconfig.h
     keygensettingsdialog.h
     requester.h
+    tokenadminclient.h
+    tokenmanagementdialog.h
 )
 
 set(KEYGEN_FORMS

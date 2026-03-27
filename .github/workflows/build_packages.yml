@@ -206,5 +206,5 @@ jobs:
             release-assets/linux/*.AppImage
             release-assets/linux/*.tar.gz
             release-assets/linux/*.sha256
-            release-assets/windows/*.exe
-            release-assets/windows/*.zip
+            release-assets/windows/**/*.exe
+            release-assets/windows/**/*.zip

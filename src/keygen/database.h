@@ -1,7 +1,6 @@
 #ifndef DATABASE_H
 #define DATABASE_H
 
-#include <QJsonArray>
 #include <QObject>
 #include <vector>
 
@@ -54,36 +53,40 @@ public:
     void setConnectionSettings(const RequesterSettings& settings);
     bool isConfigured() const;
 
-    void AddKey(const KeyInfo& key);
-    void ReissueKey(int keyID, const QString& comment);
-    void RevokeKey(int keyID, const QString& reason);
-    void RestoreKey(int keyID);
-    void DeleteKey(int keyID);
-    void DeleteOrganisation(int orgID);
-    void AddOrganisation(const QString& name);
-    void ReadKeys(int orgID);
-    void ReadOrganisations();
+    void addKey(const KeyInfo& key);
+    void reissueKey(int keyID, const QString& comment);
+    void revokeKey(int keyID, const QString& reason);
+    void restoreKey(int keyID);
+    void deleteKey(int keyID);
+    void deleteOrganisation(int orgID);
+    void addOrganisation(const QString& name);
+    void readKeys(int orgID);
+    void readOrganisations();
 
-    const std::vector<OrganisationInfo>& GetOrganisations() const { return organisations; }
-    const std::vector<KeyInfo>& GetKeys() const { return keys; }
+    const std::vector<OrganisationInfo>& organisations() const { return organisations_; }
+    const std::vector<KeyInfo>& keys() const { return keys_; }
 
-    VoidCallback onReadOrgsFinish;
-    VoidCallback onReadKeysFinish;
+    VoidCallback onReadOrganisationsFinished;
+    VoidCallback onReadKeysFinished;
     VoidCallback onOrgSuccess;
     VoidCallback onKeySuccess;
     VoidCallback onErrorConnect;
     ErrorCallback onError;
 
 private:
-    void SendRequest(const QString& apiPath,
+    HandleFunc makeMutationHandler(const VoidCallback& onSuccess);
+    void sendMutationRequest(const QString& apiPath,
+                             const QVariantMap& data,
+                             const VoidCallback& onSuccess);
+    void sendRequest(const QString& apiPath,
                      const HandleFunc& onSuccess,
                      const HandleFunc& onError,
                      Requester::Type type,
                      const QVariantMap& data = QVariantMap());
 
-    Requester requester;
-    std::vector<OrganisationInfo> organisations;
-    std::vector<KeyInfo> keys;
+    Requester requester_;
+    std::vector<OrganisationInfo> organisations_;
+    std::vector<KeyInfo> keys_;
 };
 } // namespace app::keygen
 

@@ -24,7 +24,8 @@ class Requester : public QObject
 public:
     using HandleFunc = std::function<void(const QJsonObject&)>;
 
-    enum class Type {
+    enum class Type
+    {
         Post,
         Get,
         Patch,
@@ -57,8 +58,8 @@ private:
     static void enrichNetworkErrors(QNetworkReply* reply, QJsonObject& obj);
     static QString httpStatusText(int code);
 
-    RequesterSettings settings;
-    QNetworkAccessManager* manager = nullptr;
+    RequesterSettings settings_;
+    QNetworkAccessManager* manager_ = nullptr;
 };
 } // namespace app::keygen
 

@@ -22,20 +22,20 @@ const QString Requester::KeyContentNotFound = QStringLiteral("ContentNotFoundErr
 
 Requester::Requester(QObject* parent)
     : QObject(parent)
-    , manager(new QNetworkAccessManager(this))
+    , manager_(new QNetworkAccessManager(this))
 {
 }
 
 void Requester::setConnectionSettings(const RequesterSettings& value)
 {
-    settings = value;
-    settings.host = settings.host.trimmed();
-    settings.token = settings.token.trimmed();
+    settings_ = value;
+    settings_.host = settings_.host.trimmed();
+    settings_.token = settings_.token.trimmed();
 }
 
 bool Requester::isConfigured() const
 {
-    return !settings.host.isEmpty() && settings.port > 0 && !settings.token.isEmpty();
+    return !settings_.host.isEmpty() && settings_.port > 0 && !settings_.token.isEmpty();
 }
 
 void Requester::sendRequest(const QString& apiPath,
@@ -44,7 +44,7 @@ void Requester::sendRequest(const QString& apiPath,
                             Type type,
                             const QVariantMap& data)
 {
-    if (!settings.useHttps && !isLocalHost(settings.host))
+    if (!settings_.useHttps && !isLocalHost(settings_.host))
     {
         if (onError != nullptr)
         {
@@ -60,13 +60,13 @@ void Requester::sendRequest(const QString& apiPath,
 
     switch (type) {
     case Type::Post:
-        reply = manager->post(request, variantMapToJson(data));
+        reply = manager_->post(request, variantMapToJson(data));
         break;
     case Type::Get:
-        reply = manager->get(request);
+        reply = manager_->get(request);
         break;
     case Type::Delete:
-        reply = data.isEmpty() ? manager->deleteResource(request)
+        reply = data.isEmpty() ? manager_->deleteResource(request)
                                : sendCustomRequest(request, QByteArrayLiteral("DELETE"), data);
         break;
     case Type::Patch:
@@ -104,15 +104,15 @@ QByteArray Requester::variantMapToJson(const QVariantMap& data)
 
 QNetworkRequest Requester::createRequest(const QString& apiPath) const
 {
-    const QString scheme = settings.useHttps ? QStringLiteral("https") : QStringLiteral("http");
-    const QString url = QStringLiteral("%1://%2:%3/api/%4").arg(scheme, settings.host).arg(settings.port).arg(apiPath);
+    const QString scheme = settings_.useHttps ? QStringLiteral("https") : QStringLiteral("http");
+    const QString url = QStringLiteral("%1://%2:%3/api/%4").arg(scheme, settings_.host).arg(settings_.port).arg(apiPath);
 
     QNetworkRequest request{QUrl(url)};
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
-    request.setRawHeader("Authorization", QStringLiteral("token %1").arg(settings.token).toUtf8());
+    request.setRawHeader("Authorization", QStringLiteral("token %1").arg(settings_.token).toUtf8());
     request.setTransferTimeout(5000);
 
-    if (settings.useHttps)
+    if (settings_.useHttps)
         request.setSslConfiguration(QSslConfiguration::defaultConfiguration());
 
     return request;
@@ -125,7 +125,7 @@ QNetworkReply* Requester::sendCustomRequest(QNetworkRequest& request,
     auto* buffer = new QBuffer;
     buffer->setData(variantMapToJson(data));
     buffer->open(QIODevice::ReadOnly);
-    QNetworkReply* reply = manager->sendCustomRequest(request, method, buffer);
+    QNetworkReply* reply = manager_->sendCustomRequest(request, method, buffer);
     buffer->setParent(reply);
     return reply;
 }

@@ -1,4 +1,4 @@
-#include "keygenshellcontroller.h"
+﻿#include "keygenshellcontroller.h"
 
 #include <QDateTime>
 #include <QFileDialog>
@@ -16,13 +16,13 @@
 
 namespace app::keygen
 {
-QString KeyGenShellController::SafeFileStem(QString value)
+QString KeyGenShellController::safeFileStem(QString value)
 {
     value.replace(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|]+")), QStringLiteral("_"));
     return value.trimmed();
 }
 
-QString KeyGenShellController::NoticeText(Notice notice)
+QString KeyGenShellController::noticeText(Notice notice)
 {
     switch (notice)
     {
@@ -47,7 +47,7 @@ QString KeyGenShellController::NoticeText(Notice notice)
     return QString();
 }
 
-int KeyGenShellController::NoticeTimeoutMs(Notice notice)
+int KeyGenShellController::noticeTimeoutMs(Notice notice)
 {
     switch (notice)
     {
@@ -67,16 +67,23 @@ int KeyGenShellController::NoticeTimeoutMs(Notice notice)
     return 6000;
 }
 
-void KeyGenShellController::SetupMenu(const MenuArgs& args) const
+KeyGenShellController::MenuHandles KeyGenShellController::setupMenu(const MenuArgs& args) const
 {
+    MenuHandles handles;
     if (args.menuBar == nullptr)
-        return;
+        return handles;
 
     QMenu* settingsMenu = args.menuBar->addMenu(QStringLiteral("Настройки"));
     QAction* settingsAction = settingsMenu->addAction(QStringLiteral("Параметры генератора..."));
     QObject::connect(settingsAction, &QAction::triggered, args.parent, [openSettings = args.openSettings]() {
         if (openSettings)
             openSettings();
+    });
+    QAction* manageTokensAction = settingsMenu->addAction(QStringLiteral("Токены API..."));
+    handles.manageTokensAction = manageTokensAction;
+    QObject::connect(manageTokensAction, &QAction::triggered, args.parent, [manageTokens = args.manageTokens]() {
+        if (manageTokens)
+            manageTokens();
     });
 
     QMenu* actionsMenu = args.menuBar->addMenu(QStringLiteral("Действия"));
@@ -98,15 +105,17 @@ void KeyGenShellController::SetupMenu(const MenuArgs& args) const
             parent,
             QStringLiteral("Развёртывание API"),
             QStringLiteral(
-                "1. Скопируй web/config.local.example.php в web/config.local.php.\n"
-                "2. Выполни web/sgitemkeys.sql или migration_20260311.sql.\n"
-                "3. Создай первый admin-токен через web/create_admin_token.php.\n"
-                "4. Разверни API только по HTTPS.\n"
+                "1. Скопируй web/config.local.example.php в web/config.local.php.\\n"
+                "2. Создай базу и выполни web/sgitemkeys.sql.\\n"
+                "3. Разверни web/ за nginx или Apache только по HTTPS.\\n"
+                "4. Создай первый admin-токен через web/create_admin_token.php.\\n"
                 "5. Настрой отдельные токены на чтение, выпуск и удаление."));
     });
+
+    return handles;
 }
 
-bool KeyGenShellController::OpenSettingsDialog(const OpenSettingsArgs& args) const
+bool KeyGenShellController::openSettingsDialog(const OpenSettingsArgs& args) const
 {
     if (args.config == nullptr)
         return false;
@@ -119,11 +128,11 @@ bool KeyGenShellController::OpenSettingsDialog(const OpenSettingsArgs& args) con
     args.config->Save();
     if (args.applyConfig)
         args.applyConfig(true);
-    ShowNotice(args.statusBar, Notice::SettingsSaved);
+    showNotice(args.statusBar, Notice::SettingsSaved);
     return true;
 }
 
-void KeyGenShellController::ApplyConfig(const ApplyConfigArgs& args) const
+void KeyGenShellController::applyConfig(const ApplyConfigArgs& args) const
 {
     if (args.config == nullptr || args.db == nullptr)
         return;
@@ -152,12 +161,12 @@ void KeyGenShellController::ApplyConfig(const ApplyConfigArgs& args) const
         args.updateActionAvailability();
 }
 
-void KeyGenShellController::ClearOrganisationState(const ClearOrganisationStateArgs& args) const
+void KeyGenShellController::clearOrganisationState(const ClearOrganisationStateArgs& args) const
 {
     if (args.organisationListController != nullptr)
     {
-        args.organisationListController->ClearSelection();
-        args.organisationListController->Clear();
+        args.organisationListController->clearSelection();
+        args.organisationListController->clear();
     }
     if (args.orgIdEdit != nullptr)
         args.orgIdEdit->clear();
@@ -168,26 +177,26 @@ void KeyGenShellController::ClearOrganisationState(const ClearOrganisationStateA
     if (args.commentEdit != nullptr)
         args.commentEdit->clear();
 
-    ClearKeyTable({args.keyListController, args.updateActionAvailability});
+    clearKeyTable({args.keyListController, args.updateActionAvailability});
 }
 
-void KeyGenShellController::ClearKeyTable(const ClearKeyTableArgs& args) const
+void KeyGenShellController::clearKeyTable(const ClearKeyTableArgs& args) const
 {
     if (args.keyListController != nullptr)
-        args.keyListController->Clear();
+        args.keyListController->clear();
     if (args.updateActionAvailability)
         args.updateActionAvailability();
 }
 
-bool KeyGenShellController::ExportVisibleKeysToCsv(const ExportArgs& args) const
+bool KeyGenShellController::exportVisibleKeysToCsv(const ExportArgs& args) const
 {
     if (args.keyListController == nullptr || args.keys == nullptr)
         return false;
 
-    const QVector<int> sourceRows = args.keyListController->VisibleSourceRows();
+    const QVector<int> sourceRows = args.keyListController->visibleSourceRows();
     if (sourceRows.isEmpty())
     {
-        ShowNotice(args.statusBar, Notice::NoExportData);
+        showNotice(args.statusBar, Notice::NoExportData);
         return false;
     }
 
@@ -195,7 +204,7 @@ bool KeyGenShellController::ExportVisibleKeysToCsv(const ExportArgs& args) const
         args.organisationNameEdit == nullptr ? QString() : args.organisationNameEdit->text().trimmed();
     const QString orgName = organisationName.isEmpty()
         ? QStringLiteral("keys")
-        : SafeFileStem(organisationName);
+        : safeFileStem(organisationName);
     const QString suggested =
         QStringLiteral("Ключи_%1_%2.csv")
             .arg(orgName)
@@ -217,11 +226,11 @@ bool KeyGenShellController::ExportVisibleKeysToCsv(const ExportArgs& args) const
         return false;
     }
 
-    ShowNotice(args.statusBar, Notice::CsvExported);
+    showNotice(args.statusBar, Notice::CsvExported);
     return true;
 }
 
-bool KeyGenShellController::ValidateApiReady(const QString& actionName,
+bool KeyGenShellController::validateApiReady(const QString& actionName,
                                              const KeyGenConfig& config,
                                              QStatusBar* statusBar) const
 {
@@ -234,7 +243,7 @@ bool KeyGenShellController::ValidateApiReady(const QString& actionName,
     return false;
 }
 
-bool KeyGenShellController::ValidateGenerationReady(const KeyGenConfig& config, QStatusBar* statusBar) const
+bool KeyGenShellController::validateGenerationReady(const KeyGenConfig& config, QStatusBar* statusBar) const
 {
     const QString error = config.generationValidationError();
     if (error.isEmpty())
@@ -245,17 +254,18 @@ bool KeyGenShellController::ValidateGenerationReady(const KeyGenConfig& config, 
     return false;
 }
 
-void KeyGenShellController::ShowNotice(QStatusBar* statusBar, Notice notice) const
+void KeyGenShellController::showNotice(QStatusBar* statusBar, Notice notice) const
 {
     if (statusBar == nullptr)
         return;
-    statusBar->showMessage(NoticeText(notice), NoticeTimeoutMs(notice));
+    statusBar->showMessage(noticeText(notice), noticeTimeoutMs(notice));
 }
 
-void KeyGenShellController::ShowError(QStatusBar* statusBar, const QString& reason) const
+void KeyGenShellController::showError(QStatusBar* statusBar, const QString& reason) const
 {
     if (statusBar == nullptr)
         return;
     statusBar->showMessage(QStringLiteral("Ошибка: %1").arg(reason), 10000);
 }
 } // namespace app::keygen
+

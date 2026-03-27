@@ -1,18 +1,19 @@
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
-#include <QMainWindow>
+#include <QAction>
 #include <QLineEdit>
-
+#include <QMainWindow>
 
 #include "database.h"
 #include "keygenconfig.h"
 #include "keygenerationformcontroller.h"
+#include "keylistcontroller.h"
 #include "keygenshellcontroller.h"
 #include "organisationlistcontroller.h"
-#include "keylistcontroller.h"
 
-namespace Ui {
+namespace Ui
+{
 class MainWindow;
 }
 
@@ -25,22 +26,27 @@ public:
     ~MainWindow() override;
 
 private:
-    void changeTable();
-    void on_comboBox_currentIndexChanged(int index);
-    void on_checkKeyButton_clicked();
-    void on_copyKeyButton_clicked();
-    void GenerateKey();
-    void DBReadOrganisations();
-    void DBReadKeys();
-    void DBAddKey();
+    void setupForm();
+    void setupConnections();
+    void setupDatabaseCallbacks();
+    void handleOptionsChanged();
+    void onProfileChanged(int index);
+    void onCheckClipboardKeyClicked();
+    void onCopyKeyClicked();
+    void generateKey();
+    void handleOrganisationsRead();
+    void handleKeysRead();
+    void addCurrentKeyToDatabase();
 
-    void TableOrganisationsIni();
-    void TableKeysIni();
-    void TableOptionsIni();
+    void initOrganisationTable();
+    void initKeyTable();
     void setupMenu();
     void setupFilters();
     void openSettings();
+    void openTokenManagement();
     void applyConfig(bool reloadData);
+    void refreshAdminCapability();
+    void updateManageTokensVisibility();
     void clearOrganisationState();
     void clearKeyTable();
     void exportVisibleKeysToCsv();
@@ -50,15 +56,18 @@ private:
     bool validateGenerationReady() const;
     int selectedOrganisationRow() const;
 
-    Ui::MainWindow* ui = nullptr;
-    QLineEdit* organisationFilterEdit = nullptr;
-    QLineEdit* keyFilterEdit = nullptr;
+    Ui::MainWindow* ui_ = nullptr;
+    QLineEdit* organisationFilterEdit_ = nullptr;
+    QLineEdit* keyFilterEdit_ = nullptr;
+    QAction* manageTokensAction_ = nullptr;
     KeyGenerationFormController keyGenerationFormController_;
     KeyGenShellController keyGenShellController_;
     OrganisationListController organisationListController_;
     KeyListController keyListController_;
-    KeyGenConfig config;
-    Database db;
+    KeyGenConfig config_;
+    Database database_;
+    int adminCapabilityRequestId_ = 0;
+    bool apiAdminAvailable_ = false;
 };
 } // namespace app::keygen
 

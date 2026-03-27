@@ -29,6 +29,7 @@ try {
             'actor' => [
                 'id' => (int) $actor['ID'],
                 'label' => (string) $actor['Label'],
+                'scopes' => array_values(array_filter(array_map('trim', explode(',', (string) ($actor['Scopes'] ?? ''))))),
                 'scopesText' => $db->scopesText($actor),
             ],
         ]);
@@ -38,6 +39,15 @@ try {
         requireMethod($method, ['GET']);
         requireScope($db, $actor, 'read');
         respondOk($db->getorganisations());
+        break;
+
+    case 'tokenslist':
+        requireMethod($method, ['GET']);
+        requireScope($db, $actor, 'admin');
+        respondOk([
+            'currentActorId' => (int) $actor['ID'],
+            'tokens' => $db->gettokens(),
+        ]);
         break;
 
     case 'addorg':
@@ -162,6 +172,15 @@ try {
             (string) ($data['comment'] ?? ''),
             (int) $actor['ID']);
         respondOk($token, 201);
+        break;
+
+    case 'settokenactive':
+        requireMethod($method, ['POST']);
+        requireScope($db, $actor, 'admin');
+        requireField($data, 'tokenid');
+        requireField($data, 'active');
+        $db->settokenactive((int) $data['tokenid'], (bool) $data['active'], (int) $actor['ID']);
+        respondOk(null);
         break;
 
     default:
