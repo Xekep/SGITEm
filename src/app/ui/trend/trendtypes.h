@@ -6,6 +6,18 @@
 
 namespace app::ui::trend
 {
+struct TrendChannelSpec
+{
+    QString label;
+    QString units;
+};
+
+struct TrendDisplaySpec
+{
+    TrendChannelSpec primary;
+    TrendChannelSpec secondary;
+};
+
 struct TrendSample
 {
     QDateTime time;

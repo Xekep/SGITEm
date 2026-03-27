@@ -20,11 +20,18 @@ SgitemTrendWindowAdapter::SgitemTrendWindowAdapter(int sensorType)
 {
 }
 
-QString SgitemTrendWindowAdapter::PrimaryUnits() const
+TrendDisplaySpec SgitemTrendWindowAdapter::DisplaySpec() const
 {
+    TrendDisplaySpec spec;
+    spec.primary.label = QStringLiteral("C");
     if (sensorType_ == FLAG_CO_TYPE)
-        return QStringLiteral("ppm");
-    return QStringLiteral("vol.%");
+        spec.primary.units = QStringLiteral("ppm");
+    else
+        spec.primary.units = QStringLiteral("vol.%");
+
+    spec.secondary.label = QStringLiteral("U");
+    spec.secondary.units = QStringLiteral("V");
+    return spec;
 }
 
 QString SgitemTrendWindowAdapter::BuildWindowTitle(int deviceAddr, uint deviceSerial) const

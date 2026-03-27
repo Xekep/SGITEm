@@ -51,7 +51,7 @@ TrendWindow::TrendWindow(int deviceAddr, std::unique_ptr<TrendWindowAdapter> ada
     statsLabel->setStyleSheet("color: #404040;");
     statsLabel->setWordWrap(true);
     statsLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    statsLabel->setText(TrendInfoFormatter::BuildEmptyStatsHtml(adapter_->PrimaryUnits(), false));
+    statsLabel->setText(TrendInfoFormatter::BuildEmptyStatsHtml(adapter_->DisplaySpec(), false));
     statsLayout->addWidget(statsLabel, 1);
 
     auto* metricsHelpButton = new QToolButton(this);
@@ -74,10 +74,10 @@ TrendWindow::TrendWindow(int deviceAddr, std::unique_ptr<TrendWindowAdapter> ada
         });
     };
     connect(metricsHelpAction, &QAction::triggered, this, [this, showHelpPopup]() {
-        showHelpPopup(TrendInfoFormatter::BuildMetricsQuickHelpHtml(adapter_->PrimaryUnits()));
+        showHelpPopup(TrendInfoFormatter::BuildMetricsQuickHelpHtml(adapter_->DisplaySpec()));
     });
     connect(rulerHelpAction, &QAction::triggered, this, [this, showHelpPopup]() {
-        showHelpPopup(TrendInfoFormatter::BuildRulerQuickHelpHtml(adapter_->PrimaryUnits()));
+        showHelpPopup(TrendInfoFormatter::BuildRulerQuickHelpHtml(adapter_->DisplaySpec()));
     });
     connect(navigationHelpAction, &QAction::triggered, this, [showHelpPopup]() {
         showHelpPopup(TrendInfoFormatter::BuildNavigationQuickHelpHtml());
@@ -162,7 +162,7 @@ void TrendWindow::FlushPlotRefresh()
 {
     if (plotWidget == nullptr)
         return;
-    plotWidget->SetData(samples, eventPoints, adapter_->PrimaryUnits());
+    plotWidget->SetData(samples, eventPoints, adapter_->DisplaySpec());
 }
 
 QString TrendWindow::ExportCsvDefaultFileName() const
@@ -179,7 +179,7 @@ void TrendWindow::UpdateLegend(bool showVoltage)
 {
     if (legendLabel == nullptr)
         return;
-    legendLabel->setText(TrendInfoFormatter::BuildLegendHtml(showVoltage));
+    legendLabel->setText(TrendInfoFormatter::BuildLegendHtml(adapter_->DisplaySpec(), showVoltage));
 }
 
 void TrendWindow::ExportToCsv()

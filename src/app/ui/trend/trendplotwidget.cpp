@@ -59,14 +59,14 @@ bool IsGasThresholdRemovalEvent(const TrendEventPoint& eventPoint)
 {
     if(eventPoint.category != TrendEventCategory::GasThreshold)
         return false;
-    return eventPoint.text.contains(trTrend("снят"), Qt::CaseInsensitive);
+    return eventPoint.text.contains(trTrend("СЃРЅСЏС‚"), Qt::CaseInsensitive);
 }
 
 bool IsOverloadEvent(const TrendEventPoint& eventPoint)
 {
     if(eventPoint.category != TrendEventCategory::GasThreshold)
         return false;
-    return eventPoint.text.contains(trTrend("перегруз"), Qt::CaseInsensitive);
+    return eventPoint.text.contains(trTrend("РїРµСЂРµРіСЂСѓР·"), Qt::CaseInsensitive);
 }
 
 bool ShouldSnapEventToThreshold(const TrendEventPoint& eventPoint)
@@ -191,11 +191,13 @@ public:
         setUpdateBehavior(QOpenGLWidget::PartialUpdate);
     }
 
-    void SetData(const QVector<TrendSample>& newSamples, const QVector<TrendEventPoint>& newEventPoints, const QString& units)
+    void SetData(const QVector<TrendSample>& newSamples,
+                 const QVector<TrendEventPoint>& newEventPoints,
+                 const TrendDisplaySpec& newDisplaySpec)
     {
         samplesPtr = &newSamples;
         eventPointsPtr = &newEventPoints;
-        yUnits = units;
+        displaySpec = newDisplaySpec;
         if (newSamples.isEmpty())
         {
             SetHoveredPlotCursorPos(std::nullopt);
@@ -288,8 +290,8 @@ private:
     QString VoltageToggleTooltip() const
     {
         return showVoltage
-            ? trTrend("Двойной щелчок: скрыть напряжение")
-            : trTrend("Двойной щелчок: показать напряжение");
+            ? trTrend("Двойной щелчок: скрыть дополнительный канал")
+            : trTrend("Двойной щелчок: показать дополнительный канал");
     }
 
 protected:
@@ -321,7 +323,7 @@ protected:
             hoveredVoltageY.reset();
             hoveredVoltageValue.reset();
             p.setPen(QPen(QColor(Qt::darkGray)));
-            p.drawText(plot, Qt::AlignCenter, trTrend("Нет данных для тренда"));
+            p.drawText(plot, Qt::AlignCenter, trTrend("РќРµС‚ РґР°РЅРЅС‹С… РґР»СЏ С‚СЂРµРЅРґР°"));
             return;
         }
 
@@ -341,7 +343,7 @@ protected:
         };
         auto formatTimeInfo = [&](const QDateTime& ts) -> QString {
             const double fromStartSec = static_cast<double>(ts.toMSecsSinceEpoch() - dataMinTime) / 1000.0;
-            return trTrend("Время: %1\nОт старта: %2 с")
+            return trTrend("Р’СЂРµРјСЏ: %1\nРћС‚ СЃС‚Р°СЂС‚Р°: %2 СЃ")
                 .arg(ts.toString("dd.MM.yyyy HH:mm:ss"))
                 .arg(fromStartSec, 0, 'f', 1);
         };
@@ -378,7 +380,7 @@ protected:
                        Qt::AlignHCenter | Qt::AlignTop,
                        FormatTimeTick(tick, viewMaxTime - viewMinTime));
         }
-        p.drawText(QRectF(6, 2, 60, 16), Qt::AlignLeft, yUnits);
+        p.drawText(QRectF(6, 2, 80, 16), Qt::AlignLeft, displaySpec.primary.units);
 
         const VisibleSampleRange visibleRange = ComputeVisibleSampleRange(samples, plot);
         const bool useMovingAverage = visibleRange.useMovingAverage;
@@ -425,9 +427,9 @@ protected:
                        QString("%1: %2").arg(name).arg(value, 0, 'f', 3));
         };
         if(threshold1.has_value())
-            drawThreshold(*threshold1, QColor(200, 120, 20), trTrend("Порог 1"));
+            drawThreshold(*threshold1, QColor(200, 120, 20), trTrend("РџРѕСЂРѕРі 1"));
         if(threshold2.has_value())
-            drawThreshold(*threshold2, QColor(200, 40, 40), trTrend("Порог 2"));
+            drawThreshold(*threshold2, QColor(200, 40, 40), trTrend("РџРѕСЂРѕРі 2"));
         p.setPen(QPen(QColor(40, 120, 220), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.drawPath(path);
 
@@ -595,9 +597,10 @@ protected:
                 if(plot.contains(pt))
                 {
                     sampleTooltipAnchors.push_back(
-                        {pt, trTrend("Концентрация: %1 %2\n%3")
+                        {pt, QString("%1: %2 %3\n%4")
+                                 .arg(displaySpec.primary.label)
                                  .arg(sample.concentration, 0, 'f', 3)
-                                 .arg(yUnits)
+                                 .arg(displaySpec.primary.units)
                                  .arg(formatTimeInfo(sample.time))});
                 }
             }
@@ -704,7 +707,7 @@ protected:
                 if(plot.contains(anchor))
                 {
                     markerTooltipAnchors.push_back(
-                        {anchor, trTrend("Событие: %1\n%2")
+                        {anchor, trTrend("РЎРѕР±С‹С‚РёРµ: %1\n%2")
                                      .arg(eventPoint.text)
                                      .arg(formatTimeInfo(eventPoint.time))});
                 }
@@ -720,7 +723,7 @@ protected:
                         << QPointF(pt.x() - 5.0, pt.y());
                 p.drawPolygon(diamond);
                 markerTooltipAnchors.push_back(
-                    {pt, trTrend("Событие: %1\n%2")
+                    {pt, trTrend("РЎРѕР±С‹С‚РёРµ: %1\n%2")
                              .arg(eventPoint.text)
                              .arg(formatTimeInfo(eventPoint.time))});
             }
@@ -815,10 +818,11 @@ protected:
                                QString::number(tick, 'f', 2));
                 }
             }
-            const QRectF axisTitleRect(textLeft, plot.top() - 18.0, 46.0, 16.0);
+            const QRectF axisTitleRect(textLeft, plot.top() - 18.0, 70.0, 16.0);
             p.fillRect(axisTitleRect.adjusted(-2.0, 0.0, 2.0, 0.0), QColor(248, 250, 252, 235));
             p.setPen(QPen(QColor(71, 85, 105), 1));
-            p.drawText(axisTitleRect, Qt::AlignLeft | Qt::AlignVCenter, trTrend("U, В"));
+            p.drawText(axisTitleRect, Qt::AlignLeft | Qt::AlignVCenter,
+                       QString("%1, %2").arg(displaySpec.secondary.label, displaySpec.secondary.units));
 
             if (effectiveHoveredPoint.has_value())
             {
@@ -881,9 +885,9 @@ protected:
 
         const double leftSec = static_cast<double>(viewMinTime - dataMinTime) / 1000.0;
         const double rightSec = static_cast<double>(viewMaxTime - dataMinTime) / 1000.0;
-        const QString modeText = followLatest ? trTrend("РЕАЛЬНОЕ ВРЕМЯ") : trTrend("ИСТОРИЯ");
+        const QString modeText = followLatest ? trTrend("Р Р•РђР›Р¬РќРћР• Р’Р Р•РњРЇ") : trTrend("РРЎРўРћР РРЇ");
         p.drawText(QRectF(plot.left(), 2, plot.width() - 240, 16), Qt::AlignLeft,
-                   QString("%1  [%2 с .. %3 с]").arg(modeText)
+                   QString("%1  [%2 СЃ .. %3 СЃ]").arg(modeText)
                        .arg(leftSec, 0, 'f', 1)
                        .arg(rightSec, 0, 'f', 1));
 
@@ -1195,18 +1199,18 @@ protected:
         bool hasRulerActions = false;
         if (clickedPoint.has_value())
         {
-            setAAction = menu.addAction(trTrend("Поставить A здесь"));
-            setBAction = menu.addAction(trTrend("Поставить B здесь"));
+            setAAction = menu.addAction(trTrend("РџРѕСЃС‚Р°РІРёС‚СЊ A Р·РґРµСЃСЊ"));
+            setBAction = menu.addAction(trTrend("РџРѕСЃС‚Р°РІРёС‚СЊ B Р·РґРµСЃСЊ"));
             hasRulerActions = true;
         }
         if (rulerA.has_value() || rulerB.has_value())
         {
-            clearRulerAction = menu.addAction(trTrend("Сбросить A/B"));
+            clearRulerAction = menu.addAction(trTrend("РЎР±СЂРѕСЃРёС‚СЊ A/B"));
             hasRulerActions = true;
         }
         if (hasRulerActions)
             menu.addSeparator();
-        QAction* exportAction = menu.addAction(trTrend("Экспорт в CSV"));
+        QAction* exportAction = menu.addAction(trTrend("Р­РєСЃРїРѕСЂС‚ РІ CSV"));
         QAction* selected = menu.exec(event->globalPos());
         if (selected == setAAction && clickedPoint.has_value())
             SetRulerPointA(*clickedPoint);
@@ -1410,7 +1414,7 @@ private:
 
         if (!rulerA.has_value() || !rulerB.has_value())
         {
-            rulerCallback(trTrend("<span style='color:#4b5563;'>A/B-линейка: выберите вторую точку.</span>"));
+            rulerCallback(trTrend("<span style='color:#4b5563;'>A/B-Р»РёРЅРµР№РєР°: РІС‹Р±РµСЂРёС‚Рµ РІС‚РѕСЂСѓСЋ С‚РѕС‡РєСѓ.</span>"));
             return;
         }
 
@@ -1420,7 +1424,7 @@ private:
                                                          rulerB->time,
                                                          rulerB->concentration,
                                                          rulerB->voltage,
-                                                         yUnits,
+                                                         displaySpec,
                                                          showVoltage));
     }
 
@@ -1836,7 +1840,7 @@ private:
         {
             previousMetricTexts.clear();
             metricHighlightUntilMs.clear();
-            statsCallback(TrendInfoFormatter::BuildEmptyStatsHtml(yUnits, showVoltage));
+            statsCallback(TrendInfoFormatter::BuildEmptyStatsHtml(displaySpec, showVoltage));
             return;
         }
 
@@ -1862,31 +1866,30 @@ private:
             const double concentrationDelta = lastValue - firstValue;
             const double voltageDelta = lastVoltage - firstVoltage;
             const double minutes = static_cast<double>(lastTime - firstTime) / 60000.0;
-            concentrationDeltaText = QString("%1 %2").arg(concentrationDelta, 0, 'f', 3).arg(yUnits);
-            voltageDeltaText = QString("%1 V").arg(voltageDelta, 0, 'f', 3);
+            concentrationDeltaText = QString("%1 %2").arg(concentrationDelta, 0, 'f', 3).arg(displaySpec.primary.units);
+            voltageDeltaText = QString("%1 %2").arg(voltageDelta, 0, 'f', 3).arg(displaySpec.secondary.units);
             if(minutes > 1e-9)
             {
                 const double concentrationSlope = concentrationDelta / minutes;
                 const double voltageSlope = voltageDelta / minutes;
-                concentrationRateText = QString("%1 %2/min").arg(concentrationSlope, 0, 'f', 3).arg(yUnits);
-                voltageRateText = QString("%1 V/min").arg(voltageSlope, 0, 'f', 3);
+                concentrationRateText = QString("%1 %2/min").arg(concentrationSlope, 0, 'f', 3).arg(displaySpec.primary.units);
+                voltageRateText = QString("%1 %2/min").arg(voltageSlope, 0, 'f', 3).arg(displaySpec.secondary.units);
             }
         }
 
         const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
-        const QString concentrationMinText = QString("%1 %2").arg(concentrationMin, 0, 'f', 3).arg(yUnits);
-        const QString concentrationMaxText = QString("%1 %2").arg(concentrationMax, 0, 'f', 3).arg(yUnits);
-        const QString concentrationAvgText = QString("%1 %2").arg(avgConcentration, 0, 'f', 3).arg(yUnits);
-        const QString concentrationRangeText = QString("%1 %2").arg(rangeConcentration, 0, 'f', 3).arg(yUnits);
-        const QString concentrationStdText = QString("%1 %2").arg(stdConcentration, 0, 'f', 3).arg(yUnits);
-        const QString voltageMinText = QString("%1 V").arg(voltageMin, 0, 'f', 3);
-        const QString voltageMaxText = QString("%1 V").arg(voltageMax, 0, 'f', 3);
-        const QString voltageAvgText = QString("%1 V").arg(avgVoltage, 0, 'f', 3);
-        const QString voltageRangeText = QString("%1 V").arg(rangeVoltage, 0, 'f', 3);
-        const QString voltageStdText = QString("%1 V").arg(stdVoltage, 0, 'f', 3);
+        const QString concentrationMinText = QString("%1 %2").arg(concentrationMin, 0, 'f', 3).arg(displaySpec.primary.units);
+        const QString concentrationMaxText = QString("%1 %2").arg(concentrationMax, 0, 'f', 3).arg(displaySpec.primary.units);
+        const QString concentrationAvgText = QString("%1 %2").arg(avgConcentration, 0, 'f', 3).arg(displaySpec.primary.units);
+        const QString concentrationRangeText = QString("%1 %2").arg(rangeConcentration, 0, 'f', 3).arg(displaySpec.primary.units);
+        const QString concentrationStdText = QString("%1 %2").arg(stdConcentration, 0, 'f', 3).arg(displaySpec.primary.units);
+        const QString voltageMinText = QString("%1 %2").arg(voltageMin, 0, 'f', 3).arg(displaySpec.secondary.units);
+        const QString voltageMaxText = QString("%1 %2").arg(voltageMax, 0, 'f', 3).arg(displaySpec.secondary.units);
+        const QString voltageAvgText = QString("%1 %2").arg(avgVoltage, 0, 'f', 3).arg(displaySpec.secondary.units);
+        const QString voltageRangeText = QString("%1 %2").arg(rangeVoltage, 0, 'f', 3).arg(displaySpec.secondary.units);
+        const QString voltageStdText = QString("%1 %2").arg(stdVoltage, 0, 'f', 3).arg(displaySpec.secondary.units);
         const QString concentrationRow = TrendInfoFormatter::BuildMetricRowHtml(
-            "C",
-            yUnits,
+            displaySpec.primary,
             FormatMetricValue("c_min", concentrationMinText, nowMs),
             FormatMetricValue("c_max", concentrationMaxText, nowMs),
             FormatMetricValue("c_avg", concentrationAvgText, nowMs),
@@ -1896,8 +1899,7 @@ private:
             FormatMetricValue("c_std", concentrationStdText, nowMs));
         const QString voltageRow = showVoltage
             ? TrendInfoFormatter::BuildMetricRowHtml(
-                "U",
-                "V",
+                displaySpec.secondary,
                 FormatMetricValue("u_min", voltageMinText, nowMs),
                 FormatMetricValue("u_max", voltageMaxText, nowMs),
                 FormatMetricValue("u_avg", voltageAvgText, nowMs),
@@ -1912,7 +1914,10 @@ private:
 
     const QVector<TrendSample>* samplesPtr = nullptr;
     const QVector<TrendEventPoint>* eventPointsPtr = nullptr;
-    QString yUnits;
+    TrendDisplaySpec displaySpec{
+        TrendChannelSpec{QStringLiteral("C"), QString()},
+        TrendChannelSpec{QStringLiteral("U"), QStringLiteral("V")}
+    };
     QVector<QPair<QPointF, QString>> markerTooltipAnchors;
     QVector<QPair<QPointF, QString>> sampleTooltipAnchors;
     QVector<VoltageHoverAnchor> voltageTooltipAnchors;

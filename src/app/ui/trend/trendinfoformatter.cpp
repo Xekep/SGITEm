@@ -1,4 +1,4 @@
-#include "app/ui/trend/trendinfoformatter.h"
+﻿#include "app/ui/trend/trendinfoformatter.h"
 
 #include <QCoreApplication>
 
@@ -33,14 +33,14 @@ QString MetricCellHtml(const QString& title, const QString& valueHtml)
         .arg(title.toHtmlEscaped(), valueHtml);
 }
 
-QString MetricRowHeaderHtml(const QString& label, const QString& units)
+QString MetricRowHeaderHtml(const TrendChannelSpec& channel)
 {
     return QString(
         "<td width='74' style='padding:2px 6px 4px 0; vertical-align:top;'>"
         "<div style='font-weight:700; color:#1f2937;'>%1</div>"
         "<div style='font-size:11px; color:#6b7280;'>%2</div>"
         "</td>")
-        .arg(label.toHtmlEscaped(), units.toHtmlEscaped());
+        .arg(channel.label.toHtmlEscaped(), channel.units.toHtmlEscaped());
 }
 
 struct MetricRowTitles
@@ -54,29 +54,17 @@ struct MetricRowTitles
     QString stddev;
 };
 
-MetricRowTitles BuildMetricRowTitles(const QString& label)
+MetricRowTitles BuildMetricRowTitles(const TrendChannelSpec& channel)
 {
-    if (label == "U")
-    {
-        return MetricRowTitles{
-            "Umin",
-            "Umax",
-            "Uavg",
-            "rU",
-            "ΔU",
-            "ΔU/Δt",
-            "sU"
-        };
-    }
-
+    const QString label = channel.label.trimmed().isEmpty() ? QStringLiteral("Y") : channel.label.trimmed();
     return MetricRowTitles{
-        "Cmin",
-        "Cmax",
-        "Cavg",
-        "rC",
-        "ΔC",
-        "ΔC/Δt",
-        "sC"
+        QStringLiteral("%1min").arg(label),
+        QStringLiteral("%1max").arg(label),
+        QStringLiteral("%1avg").arg(label),
+        QStringLiteral("r%1").arg(label),
+        QStringLiteral("Δ%1").arg(label),
+        QStringLiteral("Δ%1/Δt").arg(label),
+        QStringLiteral("s%1").arg(label)
     };
 }
 
@@ -96,55 +84,86 @@ QString FormatDurationMs(qint64 durationMs)
 
     return QString("%1.%2 с").arg(seconds).arg(tenths);
 }
+
+QString ChannelWithUnits(const TrendChannelSpec& channel)
+{
+    if (channel.units.isEmpty())
+        return channel.label;
+    return QStringLiteral("%1 (%2)").arg(channel.label, channel.units);
+}
+
+QString ChannelValueText(const TrendChannelSpec& channel, double value)
+{
+    if (channel.units.isEmpty())
+        return QStringLiteral("%1").arg(value, 0, 'f', 3);
+    return QStringLiteral("%1 %2").arg(value, 0, 'f', 3).arg(channel.units);
+}
+
+QString ChannelRateText(const TrendChannelSpec& channel, double value)
+{
+    if (channel.units.isEmpty())
+        return QStringLiteral("%1 /min").arg(value, 0, 'f', 3);
+    return QStringLiteral("%1 %2/min").arg(value, 0, 'f', 3).arg(channel.units);
+}
 } // namespace
 
-QString TrendInfoFormatter::BuildMetricsQuickHelpHtml(const QString& concentrationUnits)
+QString TrendInfoFormatter::BuildMetricsQuickHelpHtml(const TrendDisplaySpec& displaySpec)
 {
+    const QString primaryLabel = displaySpec.primary.label.toHtmlEscaped();
+    const QString secondaryLabel = displaySpec.secondary.label.toHtmlEscaped();
+    const QString primaryUnits = displaySpec.primary.units.toHtmlEscaped();
+    const QString secondaryUnits = displaySpec.secondary.units.toHtmlEscaped();
     return trTrendInfo(
-        "<div style='max-width:460px;'>"
+        "<div style='max-width:480px;'>"
         "<b>Метрики окна тренда</b><br/>"
         "Все метрики считаются только по видимой части графика.<br/>"
         "<br/>"
         "<table cellspacing='0' cellpadding='3' border='0'>"
-        "<tr><td><b>Cmin / Cmax / Cavg</b></td>"
-        "<td><code>min(C), max(C), (1/N)&Sigma;C</code></td>"
-        "<td>Минимум, максимум и среднее.</td></tr>"
-        "<tr><td><b>rC</b></td>"
-        "<td><code>Cmax - Cmin</code></td>"
-        "<td>Размах концентрации.</td></tr>"
-        "<tr><td><b>&Delta;C</b></td>"
-        "<td><code>Clast - Cfirst</code></td>"
+        "<tr><td><b>%1min / %1max / %1avg</b></td>"
+        "<td><code>min(%1), max(%1), (1/N)&Sigma;%1</code></td>"
+        "<td>Минимум, максимум и среднее по основному каналу.</td></tr>"
+        "<tr><td><b>r%1</b></td>"
+        "<td><code>%1max - %1min</code></td>"
+        "<td>Размах основного канала.</td></tr>"
+        "<tr><td><b>&Delta;%1</b></td>"
+        "<td><code>%1last - %1first</code></td>"
         "<td>Смещение от начала окна к концу.</td></tr>"
-        "<tr><td><b>&Delta;C/&Delta;t</b></td>"
-        "<td><code>(Clast - Cfirst) / (tlast - tfirst)</code></td>"
-        "<td>Средняя скорость изменения.</td></tr>"
-        "<tr><td><b>sC</b></td>"
-        "<td><code>&radic;((1/N)&Sigma;(Ci - Cavg)<sup>2</sup>)</code></td>"
-        "<td>Разброс и шум сигнала.</td></tr>"
-        "<tr><td><b>Umin / Umax / Uavg</b></td>"
-        "<td><code>min(U), max(U), (1/N)&Sigma;U</code></td>"
-        "<td>Минимум, максимум и среднее по U.</td></tr>"
-        "<tr><td><b>rU</b></td>"
-        "<td><code>Umax - Umin</code></td>"
-        "<td>Размах напряжения.</td></tr>"
-        "<tr><td><b>&Delta;U</b></td>"
-        "<td><code>Ulast - Ufirst</code></td>"
-        "<td>Смещение напряжения.</td></tr>"
-        "<tr><td><b>&Delta;U/&Delta;t</b></td>"
-        "<td><code>(Ulast - Ufirst) / (tlast - tfirst)</code></td>"
-        "<td>Средняя скорость изменения U.</td></tr>"
-        "<tr><td><b>sU</b></td>"
-        "<td><code>&radic;((1/N)&Sigma;(Ui - Uavg)<sup>2</sup>)</code></td>"
-        "<td>Разброс напряжения.</td></tr>"
+        "<tr><td><b>&Delta;%1/&Delta;t</b></td>"
+        "<td><code>(%1last - %1first) / (tlast - tfirst)</code></td>"
+        "<td>Средняя скорость изменения основного канала.</td></tr>"
+        "<tr><td><b>s%1</b></td>"
+        "<td><code>&radic;((1/N)&Sigma;(%1i - %1avg)<sup>2</sup>)</code></td>"
+        "<td>Разброс и шум основного канала.</td></tr>"
+        "<tr><td><b>%2min / %2max / %2avg</b></td>"
+        "<td><code>min(%2), max(%2), (1/N)&Sigma;%2</code></td>"
+        "<td>Минимум, максимум и среднее по дополнительному каналу.</td></tr>"
+        "<tr><td><b>r%2</b></td>"
+        "<td><code>%2max - %2min</code></td>"
+        "<td>Размах дополнительного канала.</td></tr>"
+        "<tr><td><b>&Delta;%2</b></td>"
+        "<td><code>%2last - %2first</code></td>"
+        "<td>Смещение дополнительного канала.</td></tr>"
+        "<tr><td><b>&Delta;%2/&Delta;t</b></td>"
+        "<td><code>(%2last - %2first) / (tlast - tfirst)</code></td>"
+        "<td>Средняя скорость изменения дополнительного канала.</td></tr>"
+        "<tr><td><b>s%2</b></td>"
+        "<td><code>&radic;((1/N)&Sigma;(%2i - %2avg)<sup>2</sup>)</code></td>"
+        "<td>Разброс дополнительного канала.</td></tr>"
         "</table>"
         "<br/>"
-        "Единицы концентрации: <b>%1</b>."
+        "Основной канал: <b>%3</b>.<br/>"
+        "Дополнительный канал: <b>%4</b>."
         "</div>")
-        .arg(concentrationUnits.toHtmlEscaped());
+        .arg(primaryLabel)
+        .arg(secondaryLabel)
+        .arg(ChannelWithUnits(displaySpec.primary).toHtmlEscaped())
+        .arg(ChannelWithUnits(displaySpec.secondary).toHtmlEscaped());
 }
 
-QString TrendInfoFormatter::BuildRulerQuickHelpHtml(const QString& concentrationUnits)
+QString TrendInfoFormatter::BuildRulerQuickHelpHtml(const TrendDisplaySpec& displaySpec)
 {
+    const QString primaryLabel = displaySpec.primary.label.toHtmlEscaped();
+    const QString secondaryLabel = displaySpec.secondary.label.toHtmlEscaped();
     return trTrendInfo(
         "<div style='max-width:420px;'>"
         "<b>A/B-линейка</b><br/>"
@@ -155,17 +174,18 @@ QString TrendInfoFormatter::BuildRulerQuickHelpHtml(const QString& concentration
         "<tr><td><b>&Delta;t</b></td>"
         "<td><code>tB - tA</code></td>"
         "<td>Время между точками.</td></tr>"
-        "<tr><td><b>&Delta;C</b></td>"
-        "<td><code>CB - CA</code></td>"
-        "<td>Изменение концентрации (%1).</td></tr>"
-        "<tr><td><b>&Delta;U</b></td>"
-        "<td><code>UB - UA</code></td>"
-        "<td>Изменение напряжения, если U отображается.</td></tr>"
+        "<tr><td><b>&Delta;%1</b></td>"
+        "<td><code>%1B - %1A</code></td>"
+        "<td>Изменение основного канала.</td></tr>"
+        "<tr><td><b>&Delta;%2</b></td>"
+        "<td><code>%2B - %2A</code></td>"
+        "<td>Изменение дополнительного канала, если он отображается.</td></tr>"
         "</table>"
         "<br/>"
-        "Правая кнопка мыши по графику - точная установка или сброс A/B."
+        "Правая кнопка мыши по графику — точная установка или сброс A/B."
         "</div>")
-        .arg(concentrationUnits.toHtmlEscaped());
+        .arg(primaryLabel)
+        .arg(secondaryLabel);
 }
 
 QString TrendInfoFormatter::BuildNavigationQuickHelpHtml()
@@ -173,12 +193,12 @@ QString TrendInfoFormatter::BuildNavigationQuickHelpHtml()
     return trTrendInfo(
         "<div style='max-width:340px;'>"
         "<b>Навигация</b><br/>"
-        "Левая кнопка - двигать график.<br/>"
-        "Колесо мыши - масштаб по времени.<br/>"
+        "Левая кнопка — двигать график.<br/>"
+        "Колесо мыши — масштаб по времени.<br/>"
         "<br/>"
         "<b>Ctrl</b> или <b>Shift</b> с колесом меняют шаг масштаба.<br/>"
         "Средняя кнопка возвращает график в режим реального времени.<br/>"
-        "Двойной щелчок по правой зоне <b>U</b> показывает или скрывает напряжение."
+        "Двойной щелчок по правой зоне показывает или скрывает дополнительный канал."
         "</div>");
 }
 
@@ -193,8 +213,7 @@ QString TrendInfoFormatter::BuildEmptyMetricBadgeHtml()
     return QString("<span style='%1'>-</span>").arg(MetricBadgeStyle(false));
 }
 
-QString TrendInfoFormatter::BuildMetricRowHtml(const QString& label,
-                                               const QString& units,
+QString TrendInfoFormatter::BuildMetricRowHtml(const TrendChannelSpec& channel,
                                                const QString& minValueHtml,
                                                const QString& maxValueHtml,
                                                const QString& avgValueHtml,
@@ -203,12 +222,12 @@ QString TrendInfoFormatter::BuildMetricRowHtml(const QString& label,
                                                const QString& rateValueHtml,
                                                const QString& stdValueHtml)
 {
-    const MetricRowTitles titles = BuildMetricRowTitles(label);
+    const MetricRowTitles titles = BuildMetricRowTitles(channel);
     return QString(
         "<tr>"
         "%1%2%3%4%5%6%7%8"
         "</tr>")
-        .arg(MetricRowHeaderHtml(label, units))
+        .arg(MetricRowHeaderHtml(channel))
         .arg(MetricCellHtml(titles.min, minValueHtml))
         .arg(MetricCellHtml(titles.max, maxValueHtml))
         .arg(MetricCellHtml(titles.avg, avgValueHtml))
@@ -218,29 +237,27 @@ QString TrendInfoFormatter::BuildMetricRowHtml(const QString& label,
         .arg(MetricCellHtml(titles.stddev, stdValueHtml));
 }
 
-QString TrendInfoFormatter::BuildStatsTableHtml(const QString& concentrationRowHtml, const QString& voltageRowHtml)
+QString TrendInfoFormatter::BuildStatsTableHtml(const QString& primaryRowHtml, const QString& secondaryRowHtml)
 {
     return QString(
         "<table style='border-collapse:separate; border-spacing:0 3px; color:#404040;'>"
         "%1%2"
         "</table>")
-        .arg(concentrationRowHtml, voltageRowHtml);
+        .arg(primaryRowHtml, secondaryRowHtml);
 }
 
-QString TrendInfoFormatter::BuildEmptyStatsHtml(const QString& concentrationUnits, bool showVoltage)
+QString TrendInfoFormatter::BuildEmptyStatsHtml(const TrendDisplaySpec& displaySpec, bool showSecondary)
 {
-    const QString concentrationRow = BuildMetricRowHtml("C",
-                                                        concentrationUnits,
-                                                        BuildEmptyMetricBadgeHtml(),
-                                                        BuildEmptyMetricBadgeHtml(),
-                                                        BuildEmptyMetricBadgeHtml(),
-                                                        BuildEmptyMetricBadgeHtml(),
-                                                        BuildEmptyMetricBadgeHtml(),
-                                                        BuildEmptyMetricBadgeHtml(),
-                                                        BuildEmptyMetricBadgeHtml());
-    const QString voltageRow = showVoltage
-        ? BuildMetricRowHtml("U",
-                             "V",
+    const QString primaryRow = BuildMetricRowHtml(displaySpec.primary,
+                                                  BuildEmptyMetricBadgeHtml(),
+                                                  BuildEmptyMetricBadgeHtml(),
+                                                  BuildEmptyMetricBadgeHtml(),
+                                                  BuildEmptyMetricBadgeHtml(),
+                                                  BuildEmptyMetricBadgeHtml(),
+                                                  BuildEmptyMetricBadgeHtml(),
+                                                  BuildEmptyMetricBadgeHtml());
+    const QString secondaryRow = showSecondary
+        ? BuildMetricRowHtml(displaySpec.secondary,
                              BuildEmptyMetricBadgeHtml(),
                              BuildEmptyMetricBadgeHtml(),
                              BuildEmptyMetricBadgeHtml(),
@@ -249,7 +266,7 @@ QString TrendInfoFormatter::BuildEmptyStatsHtml(const QString& concentrationUnit
                              BuildEmptyMetricBadgeHtml(),
                              BuildEmptyMetricBadgeHtml())
         : QString();
-    return BuildStatsTableHtml(concentrationRow, voltageRow);
+    return BuildStatsTableHtml(primaryRow, secondaryRow);
 }
 
 QString TrendInfoFormatter::BuildRulerHintHtml()
@@ -261,40 +278,48 @@ QString TrendInfoFormatter::BuildRulerHintHtml()
 }
 
 QString TrendInfoFormatter::BuildRulerHtml(const QDateTime& timeA,
-                                           double concentrationA,
-                                           double voltageA,
+                                           double primaryValueA,
+                                           double secondaryValueA,
                                            const QDateTime& timeB,
-                                           double concentrationB,
-                                           double voltageB,
-                                           const QString& concentrationUnits,
-                                           bool showVoltage)
+                                           double primaryValueB,
+                                           double secondaryValueB,
+                                           const TrendDisplaySpec& displaySpec,
+                                           bool showSecondary)
 {
     const qint64 deltaMs = timeA.msecsTo(timeB);
-    const double deltaC = concentrationB - concentrationA;
-    const double deltaU = voltageB - voltageA;
+    const double primaryDelta = primaryValueB - primaryValueA;
+    const double secondaryDelta = secondaryValueB - secondaryValueA;
 
     QString html = trTrendInfo(
         "<span style='color:#374151;'><b>A/B</b>: "
         "&Delta;t = <b>%1</b> &nbsp;&nbsp; "
-        "&Delta;C = <b>%2 %3</b>")
+        "&Delta;%2 = <b>%3</b>")
         .arg(FormatDurationMs(deltaMs).toHtmlEscaped())
-        .arg(deltaC, 0, 'f', 3)
-        .arg(concentrationUnits.toHtmlEscaped());
+        .arg(displaySpec.primary.label.toHtmlEscaped())
+        .arg(ChannelValueText(displaySpec.primary, primaryDelta).toHtmlEscaped());
 
-    if (showVoltage)
-        html += trTrendInfo(" &nbsp;&nbsp; &Delta;U = <b>%1 В</b>").arg(deltaU, 0, 'f', 3);
+    if (showSecondary)
+    {
+        html += trTrendInfo(" &nbsp;&nbsp; &Delta;%1 = <b>%2</b>")
+            .arg(displaySpec.secondary.label.toHtmlEscaped())
+            .arg(ChannelValueText(displaySpec.secondary, secondaryDelta).toHtmlEscaped());
+    }
 
     html += "</span>";
     return html;
 }
 
-QString TrendInfoFormatter::BuildLegendHtml(bool showVoltage)
+QString TrendInfoFormatter::BuildLegendHtml(const TrendDisplaySpec& displaySpec, bool showSecondary)
 {
-    QString legend =
-        trTrendInfo("<span style='color:#2878dc;'>■ Концентрация C(t)</span>"
-                    "   <span style='color:#b43c96;'>◆ События</span>");
-    if (showVoltage)
-        legend += trTrendInfo("   <span style='color:#5a5a5a;'>■ Напряжение U(t)</span>");
+    QString legend = QString(
+        "<span style='color:#2878dc;'>■ %1(t)</span>"
+        "   <span style='color:#b43c96;'>◆ События</span>")
+        .arg(displaySpec.primary.label.toHtmlEscaped());
+    if (showSecondary)
+    {
+        legend += QString("   <span style='color:#5a5a5a;'>■ %1(t)</span>")
+            .arg(displaySpec.secondary.label.toHtmlEscaped());
+    }
     return legend;
 }
 } // namespace app::ui::trend

@@ -25,7 +25,7 @@ class TrendWindowAdapter
 public:
     virtual ~TrendWindowAdapter() = default;
 
-    virtual QString PrimaryUnits() const = 0;
+    virtual TrendDisplaySpec DisplaySpec() const = 0;
     virtual QString BuildWindowTitle(int deviceAddr, uint deviceSerial) const = 0;
     virtual QString ExportDefaultFileName(int deviceAddr, uint deviceSerial) const = 0;
     virtual bool ExportSamples(const QVector<TrendSample>& samples, const QString& filePath) const = 0;

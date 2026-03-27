@@ -11,7 +11,7 @@ class SgitemTrendWindowAdapter final : public TrendWindowAdapter
 public:
     explicit SgitemTrendWindowAdapter(int sensorType);
 
-    QString PrimaryUnits() const override;
+    TrendDisplaySpec DisplaySpec() const override;
     QString BuildWindowTitle(int deviceAddr, uint deviceSerial) const override;
     QString ExportDefaultFileName(int deviceAddr, uint deviceSerial) const override;
     bool ExportSamples(const QVector<TrendSample>& samples, const QString& filePath) const override;

@@ -21,7 +21,7 @@ public:
 
     virtual void SetData(const QVector<TrendSample>& newSamples,
                          const QVector<TrendEventPoint>& newEventPoints,
-                         const QString& units) = 0;
+                         const TrendDisplaySpec& displaySpec) = 0;
     virtual void SetStatsCallback(std::function<void(const QString&)> callback) = 0;
     virtual void SetRulerCallback(std::function<void(const QString&)> callback) = 0;
     virtual void SetShowVoltage(bool enabled) = 0;

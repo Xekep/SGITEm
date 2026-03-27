@@ -5,6 +5,7 @@
 #include "app/core/accesskeys.h"
 #include "app/core/activate.h"
 #include "app/core/settings.h"
+#include "app/ui/windowchrome.h"
 #include "app/ui/windows/aboutwindow.h"
 #include "app/ui/windows/activatewindow.h"
 #include "app/ui/windows/enteringkeycode.h"
@@ -60,13 +61,13 @@ void ActivationUiFeature::ShowSettingsWindow(app::core::Settings* settings,
     auto* window = new app::ui::SettingsWindow(settings, parent);
     if (onClosed)
         QObject::connect(window, &QObject::destroyed, [onClosed]() { onClosed(); });
-    window->show();
+    app::ui::windowchrome::showCenteredOverParent(window, parent);
 }
 
 void ActivationUiFeature::ShowAboutWindow(QWidget* parent) const
 {
     auto* about = new app::ui::AboutWindow(parent);
-    about->show();
+    app::ui::windowchrome::showCenteredOverParent(about, parent);
 }
 
 void ActivationUiFeature::ShowActivationWindow(app::core::Activate& activate, QWidget* parent) const
@@ -74,11 +75,11 @@ void ActivationUiFeature::ShowActivationWindow(app::core::Activate& activate, QW
     if (activate.IsRegistered())
     {
         auto* activationWindow = new app::ui::ActivationWindow(activate, parent);
-        activationWindow->show();
+        app::ui::windowchrome::showCenteredOverParent(activationWindow, parent);
         return;
     }
 
     auto* activationKeyDialog = new app::ui::ActivationKeyDialog(activate, parent);
-    activationKeyDialog->show();
+    app::ui::windowchrome::showCenteredOverParent(activationKeyDialog, parent);
 }
 } // namespace app::features
