@@ -7,7 +7,7 @@ namespace app::ui
 //extern Serial serial;
 
 progresswindow::progresswindow(QString title, int q, int operationId, QWidget *parent) :
-    QDialog(parent, Qt::Window | Qt::WindowTitleHint | Qt::CustomizeWindowHint),
+    QDialog(parent, Qt::Window | Qt::WindowTitleHint | Qt::CustomizeWindowHint | Qt::WindowCloseButtonHint),
     ui(new Ui::progresswindow)
 {
     this->operationId = operationId;
@@ -62,8 +62,6 @@ void progresswindow::endDataSending(int signalOperationId)
 
     ui->pushButton->setEnabled(true);
     canClose = true;
-    setWindowFlags(windowFlags() | Qt::WindowCloseButtonHint);
-    show();
     startTimer(1000);
 }
 

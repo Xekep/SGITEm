@@ -5,7 +5,7 @@
 namespace app::ui
 {
 LoadingWindow::LoadingWindow(int operationId, QWidget *parent) :
-    QDialog(parent, Qt::Window | Qt::WindowTitleHint | Qt::CustomizeWindowHint),
+    QDialog(parent, Qt::Window | Qt::WindowTitleHint | Qt::CustomizeWindowHint | Qt::WindowCloseButtonHint),
     ui(new Ui::LoadingWindow)
 {
     this->operationId = operationId;
@@ -43,8 +43,6 @@ void LoadingWindow::verifyData(int signalOperationId, bool success)
         return;
 
     canClose = true;
-    setWindowFlags(windowFlags() | Qt::WindowCloseButtonHint);
-    show();
     ui->pushButton->setEnabled(true);
     startTimer(1000);
     ui->imgLabel->clear();
