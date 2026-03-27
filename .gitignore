@@ -6,3 +6,4 @@ build*/
 src/.state/
 *.exe
 *.dll
+win-installer/out/
