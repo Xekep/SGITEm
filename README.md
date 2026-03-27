@@ -1,73 +1,126 @@
 # SGITEm
 
-Проект переведен на CMake (Qt 6.10, C++23).
+`SGITEm` — настольное приложение для настройки, опроса, записи параметров и градуировки приборов SGITEm.
 
-## Требования
+Проект собирается на:
 
-- Windows
-- Qt `6.10.2` в `C:\Qt\6.10.2\mingw_64`
-- MinGW `13.1.0` в `C:\Qt\Tools\mingw1310_64`
-- CMake в `C:\Qt\Tools\CMake_64\bin`
+- `Windows` с `Qt 6.10.2`, `MinGW 13.1.0`, `CMake`
+- `Linux` / `WSL` с `Qt 6.10.2`, включая вариант со статическим `Qt`
 
-## Сборка
+Основной стек:
+
+- `Qt 6.10.2`
+- `C++23`
+- `CMake 3.21+`
+
+## Что есть в репозитории
+
+- `src/`
+  - исходный код приложения, тестов и вспомогательных утилит
+- `win-installer/`
+  - сборка Windows installer через `Inno Setup`
+- `linux-installer/`
+  - сборка Linux bundle и `AppImage`
+- `.github/workflows/`
+  - CI-сборки и публикация release-артефактов
+- `src/docs/`
+  - живая техническая документация по архитектуре, runbook и регрессионной проверке
+
+## Готовые артефакты
+
+По релизному тегу вида `v*` GitHub Actions автоматически собирает и публикует:
+
+- Windows installer `.exe`
+- Linux `AppImage`
+- Linux `.tar.gz` bundle
+- файлы контрольных сумм `.sha256`
+
+Если нужен ручной запуск пайплайнов:
+
+- основной packaging workflow: `.github/workflows/build_packages.yml`
+- экспериментальный static Qt workflow для Linux: `.github/workflows/build_static_qt_linux.yml`
+
+## Быстрый старт
+
+### Windows
+
+Сборка release:
 
 ```powershell
-$env:Path="C:\Qt\Tools\CMake_64\bin;C:\Qt\Tools\mingw1310_64\bin;$env:Path"
-cmake -S .\src -B .\src\.state\cmake -G "MinGW Makefiles" `
-  -DCMAKE_PREFIX_PATH=C:/Qt/6.10.2/mingw_64 `
-  -DCMAKE_MAKE_PROGRAM=C:/Qt/Tools/mingw1310_64/bin/mingw32-make.exe `
-  -DCMAKE_C_COMPILER=C:/Qt/Tools/mingw1310_64/bin/gcc.exe `
-  -DCMAKE_CXX_COMPILER=C:/Qt/Tools/mingw1310_64/bin/g++.exe
-cmake --build .\src\.state\cmake --config Release -j 8
+.\build_release.bat
 ```
 
-## Автоинкремент версии
+Сборка debug:
 
-- Номер сборки хранится в `src/.state/build.txt`.
-- При каждой сборке номер автоматически увеличивается.
-- Генерируется `build_version.h` в `src/build/generated`.
+```powershell
+.\build_debug.bat
+```
+
+По умолчанию ожидается:
+
+- `Qt 6.10.2` в `C:\Qt\6.10.2\mingw_64`
+- `MinGW 13.1.0` в `C:\Qt\Tools\mingw1310_64`
+- `CMake` в `C:\Qt\Tools\CMake_64\bin`
+
+Windows installer собирается из `win-installer/setup.iss`.
+
+### Linux / WSL
+
+Сборка release:
+
+```bash
+./build_release.sh
+```
+
+Сборка debug:
+
+```bash
+./build_debug.sh
+```
+
+Подробная инструкция по Linux-сборке, статическому `Qt`, bundle и `AppImage` лежит в [LINUX-BUILD.md](./LINUX-BUILD.md).
 
 ## Выход сборки
 
-- Все исполняемые файлы и зависимости складываются в `src/build`.
-- Основные файлы:
-  - `src/build/SGITEM.exe`
-  - `src/build/KeyGen.exe`
+Основные бинарники складываются в `src/build`.
 
-## Метрики
+Ключевые файлы:
 
-Cmin      = min(Ci)
-Cmax      = max(Ci)
-Cavg      = (1/N) * sum(Ci)
-RangeC    = Cmax - Cmin
-dC        = Clast - Cfirst
-dCdt      = (Clast - Cfirst) / (tlast - tfirst)
+- `src/build/SGITEM.exe` или `src/build/SGITEM`
+- `src/build/KeyGen.exe` или `src/build/KeyGen`
+- `src/build/com_bus_smoketest`
 
-Umin      = min(Ui)
-Umax      = max(Ui)
-Uavg      = (1/N) * sum(Ui)
-RangeU    = Umax - Umin
-dU        = Ulast - Ufirst
-dUdt      = (Ulast - Ufirst) / (tlast - tfirst)
+Отдельные Linux-пакеты складываются в `linux-installer/out`.
 
-StdC      = sqrt((1/N) * sum((Ci - Cavg)^2))
-StdU      = sqrt((1/N) * sum((Ui - Uavg)^2))
-NoiseRMS  = sqrt((1/N) * sum((Ui - Uref)^2))
-DriftC    = (Clast - Cfirst) / (tlast - tfirst)
-DriftU    = (Ulast - Ufirst) / (tlast - tfirst)
+## Версионирование
 
-Sensitivity = (Umax - Umin) / (Cmax - Cmin)
-SNR         = (Umax - Umin) / NoiseRMS
-CorrCU      = corr(C, U)
-R2          = 1 - sum((Ci - Ĉi)^2) / sum((Ci - Cavg)^2)
+- базовая версия приложения задаётся в `src/CMakeLists.txt`
+- номер сборки хранится в `src/.state/build.txt`
+- при сборке генерируется `build_version.h`
+- Windows installer подтягивает версию из собранного `SGITEM.exe`
 
-GasOn     : C(t) > Cbase + ThresholdC
-T10       = t(U = Ubase + 0.1*(Ufinal - Ubase)) - ton
-T50       = t(U = Ubase + 0.5*(Ufinal - Ubase)) - ton
-T90       = t(U = Ubase + 0.9*(Ufinal - Ubase)) - ton
-RecoveryTime = t(U = Ubase + 0.1*(Ufinal - Ubase)) - toff
+## Полезные документы
 
-Err       = Ccalc - Cref
-MAE       = (1/N) * sum(abs(Ccalc - Cref))
-RMSE      = sqrt((1/N) * sum((Ccalc - Cref)^2))
-MaxErr    = max(abs(Ccalc - Cref))
+- [LINUX-BUILD.md](./LINUX-BUILD.md)
+  - пошаговая Linux-сборка, static Qt, bundle, `AppImage`
+- [src/docs/README.md](./src/docs/README.md)
+  - обзор постоянной документации проекта
+- [src/docs/architecture-overview.md](./src/docs/architecture-overview.md)
+  - актуальная архитектурная карта
+- [src/docs/RUNBOOK.md](./src/docs/RUNBOOK.md)
+  - практический сценарий запуска, опроса и базовой диагностики
+- [src/docs/regression-checklist.md](./src/docs/regression-checklist.md)
+  - ручной чеклист после рискованных изменений
+
+## Замечания по Linux
+
+- текущая Linux-схема поддерживает вариант со статическим `Qt`
+- это не fully-static ELF: системные `glibc`, `OpenGL/EGL` и часть runtime-зависимостей остаются внешними
+- Linux `bundle` и `AppImage` пакуют основное приложение `SGITEM`; `KeyGen` в Linux-пакеты сейчас не входит
+- для доставки доступны два практических формата:
+  - переносимый `.tar.gz` bundle
+  - `AppImage`
+
+## Лицензии и сторонние компоненты
+
+Проект использует `Qt`, `OpenSSL` и другие системные/сторонние зависимости. При упаковке и публикации релизов стоит учитывать их лицензионные требования отдельно от кода приложения.
