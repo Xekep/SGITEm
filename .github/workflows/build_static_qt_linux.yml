@@ -1,0 +1,154 @@
+name: Build Static Qt Toolchain (Linux)
+
+on:
+  workflow_dispatch:
+    inputs:
+      qt_version:
+        description: Qt version to build
+        required: true
+        default: "6.10.2"
+
+jobs:
+  build-static-qt-linux:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            cmake \
+            ninja-build \
+            pkg-config \
+            curl \
+            perl \
+            python3 \
+            libfontconfig1-dev \
+            libfreetype6-dev \
+            libglib2.0-dev \
+            libssl-dev \
+            libdbus-1-dev \
+            libgl1-mesa-dev \
+            libegl1-mesa-dev \
+            libx11-dev \
+            libx11-xcb-dev \
+            libxext-dev \
+            libxfixes-dev \
+            libxrandr-dev \
+            libxi-dev \
+            libsm-dev \
+            libice-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libxcb1-dev \
+            libxcb-glx0-dev \
+            libxcb-cursor-dev \
+            libxcb-icccm4-dev \
+            libxcb-image0-dev \
+            libxcb-keysyms1-dev \
+            libxcb-randr0-dev \
+            libxcb-render-util0-dev \
+            libxcb-shape0-dev \
+            libxcb-shm0-dev \
+            libxcb-sync-dev \
+            libxcb-util-dev \
+            libxcb-xfixes0-dev \
+            libxcb-xinerama0-dev \
+            libxcb-xkb-dev
+
+      - name: Build minimal static Qt toolchain
+        env:
+          QT_VERSION: ${{ inputs.qt_version }}
+          STATE_DIR: ${{ runner.temp }}/sgitem-static-qt
+          DOWNLOAD_DIR: ${{ runner.temp }}/sgitem-static-qt/downloads
+        run: |
+          chmod +x linux-installer/build_static_qt_toolchain.sh
+          ./linux-installer/build_static_qt_toolchain.sh
+
+      - name: Upload static Qt toolchain
+        uses: actions/upload-artifact@v4
+        with:
+          name: static-qt-linux-${{ inputs.qt_version }}
+          path: |
+            linux-installer/out/qt-${{ inputs.qt_version }}-static-minimal-linux-x86_64.tar.xz
+            linux-installer/out/qt-${{ inputs.qt_version }}-static-minimal-linux-x86_64.tar.xz.sha256
+
+  build-linux-static-packages:
+    runs-on: ubuntu-24.04
+    needs: build-static-qt-linux
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            cmake \
+            ninja-build \
+            pkg-config \
+            curl \
+            libgl1-mesa-dev \
+            libegl1-mesa-dev \
+            libfontconfig1-dev \
+            libfreetype6-dev \
+            libdbus-1-dev \
+            libglib2.0-dev \
+            libssl-dev \
+            libx11-dev \
+            libx11-xcb-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libxcb1-dev \
+            libxcb-glx0-dev \
+            libxcb-cursor-dev \
+            libxcb-icccm4-dev \
+            libxcb-image0-dev \
+            libxcb-keysyms1-dev \
+            libxcb-randr0-dev \
+            libxcb-render-util0-dev \
+            libxcb-shape0-dev \
+            libxcb-shm0-dev \
+            libxcb-sync-dev \
+            libxcb-util-dev \
+            libxcb-xfixes0-dev \
+            libxcb-xinerama0-dev \
+            libxcb-xkb-dev
+
+      - name: Download static Qt toolchain artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: static-qt-linux-${{ inputs.qt_version }}
+          path: ${{ runner.temp }}/static-qt-artifact
+
+      - name: Extract static Qt toolchain
+        run: |
+          mkdir -p "${RUNNER_TEMP}/static-qt-prefix"
+          tar -C "${RUNNER_TEMP}/static-qt-prefix" -xf "${RUNNER_TEMP}/static-qt-artifact/qt-${{ inputs.qt_version }}-static-minimal-linux-x86_64.tar.xz"
+          QT_PREFIX="$(find "${RUNNER_TEMP}/static-qt-prefix" -mindepth 1 -maxdepth 1 -type d | head -n1)"
+          if [ -z "${QT_PREFIX}" ] || [ ! -f "${QT_PREFIX}/lib/cmake/Qt6/Qt6Config.cmake" ]; then
+            echo "Extracted Qt prefix is invalid" >&2
+            exit 1
+          fi
+          echo "QT_PREFIX=${QT_PREFIX}" >> "$GITHUB_ENV"
+          echo "APP_OUTPUT_DIR=${RUNNER_TEMP}/sgitem-static-output" >> "$GITHUB_ENV"
+
+      - name: Build Linux artifacts from static Qt
+        run: |
+          chmod +x build_release.sh linux-installer/*.sh
+          ./linux-installer/build_ci_artifacts.sh
+
+      - name: Upload Linux static artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-static-packages-${{ inputs.qt_version }}
+          path: |
+            linux-installer/out/*.AppImage
+            linux-installer/out/*.tar.gz
+            linux-installer/out/*.sha256
