@@ -1,0 +1,125 @@
+name: Build Packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  linux-appimage:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            cmake \
+            ninja-build \
+            pkg-config \
+            curl \
+            libgl1-mesa-dev \
+            libegl1-mesa-dev \
+            libfontconfig1-dev \
+            libfreetype6-dev \
+            libdbus-1-dev \
+            libglib2.0-dev \
+            libssl-dev \
+            libx11-dev \
+            libx11-xcb-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libxcb1-dev \
+            libxcb-glx0-dev \
+            libxcb-cursor-dev \
+            libxcb-icccm4-dev \
+            libxcb-image0-dev \
+            libxcb-keysyms1-dev \
+            libxcb-randr0-dev \
+            libxcb-render-util0-dev \
+            libxcb-shape0-dev \
+            libxcb-shm0-dev \
+            libxcb-sync-dev \
+            libxcb-util-dev \
+            libxcb-xfixes0-dev \
+            libxcb-xinerama0-dev \
+            libxcb-xkb-dev
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install aqt
+        run: python -m pip install --upgrade pip aqtinstall
+
+      - name: Install Qt 6.10.2
+        run: |
+          aqt install-qt linux desktop 6.10.2 linux_gcc_64 \
+            --outputdir "${HOME}/Qt" \
+            -m qtserialport qtsvg
+
+      - name: Resolve Qt prefix
+        run: |
+          QT_PREFIX="$(find "${HOME}/Qt/6.10.2" -type f -path '*/lib/cmake/Qt6/Qt6Config.cmake' -printf '%h\n' | sed 's:/lib/cmake/Qt6$::' | head -n1)"
+          if [ -z "${QT_PREFIX}" ]; then
+            echo "Qt6Config.cmake not found" >&2
+            exit 1
+          fi
+          echo "QT_PREFIX=${QT_PREFIX}" >> "$GITHUB_ENV"
+
+      - name: Build Linux artifacts
+        run: |
+          chmod +x build_release.sh linux-installer/*.sh
+          ./linux-installer/build_ci_artifacts.sh
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages
+          path: |
+            linux-installer/out/*.AppImage
+            linux-installer/out/*.tar.gz
+            linux-installer/out/*.sha256
+
+  windows-installer:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install aqt
+        shell: pwsh
+        run: python -m pip install --upgrade pip aqtinstall
+
+      - name: Install Qt 6.10.2 and tools
+        shell: pwsh
+        run: |
+          aqt install-qt windows desktop 6.10.2 win64_mingw --outputdir C:\Qt -m qtserialport qtsvg
+          aqt install-tool windows desktop tools_cmake qt.tools.cmake --outputdir C:\Qt
+          aqt install-tool windows desktop tools_mingw1310 qt.tools.win64_mingw1310 --outputdir C:\Qt
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: .\win-installer\build_installer.ps1
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: win-installer/Setup SGITEm.exe

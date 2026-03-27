@@ -3,10 +3,11 @@ setlocal
 
 set "ROOT=%~dp0"
 set "SRC=%ROOT%src"
-set "BUILD=%SRC%\.state\cmake-release"
-set "CMAKE_EXE=C:\Qt\Tools\CMake_64\bin\cmake.exe"
-set "MINGW_BIN=C:\Qt\Tools\mingw1310_64\bin"
-set "QT_PREFIX=C:\Qt\6.10.2\mingw_64"
+if not defined BUILD set "BUILD=%SRC%\.state\cmake-release"
+if not defined CMAKE_EXE set "CMAKE_EXE=C:\Qt\Tools\CMake_64\bin\cmake.exe"
+if not defined MINGW_BIN set "MINGW_BIN=C:\Qt\Tools\mingw1310_64\bin"
+if not defined QT_PREFIX set "QT_PREFIX=C:\Qt\6.10.2\mingw_64"
+if not defined APP_OUTPUT_DIR set "APP_OUTPUT_DIR=%SRC%\build"
 
 if not exist "%CMAKE_EXE%" (
     echo [ERROR] CMake not found: "%CMAKE_EXE%"
@@ -24,7 +25,7 @@ if not exist "%QT_PREFIX%\lib\cmake\Qt6\Qt6Config.cmake" (
 set "PATH=%MINGW_BIN%;%PATH%"
 
 echo [INFO] Configure Release: "%BUILD%"
-"%CMAKE_EXE%" -S "%SRC%" -B "%BUILD%" -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="%QT_PREFIX%"
+"%CMAKE_EXE%" -S "%SRC%" -B "%BUILD%" -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="%QT_PREFIX%" -DAPP_OUTPUT_DIR="%APP_OUTPUT_DIR%"
 if errorlevel 1 exit /b 1
 
 echo [INFO] Build Release
