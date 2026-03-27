@@ -3,6 +3,9 @@ name: Build Packages
 permissions:
   contents: write
 
+env:
+  BUILD_NUMBER_OVERRIDE: ${{ github.run_number }}
+
 on:
   workflow_dispatch:
   push:

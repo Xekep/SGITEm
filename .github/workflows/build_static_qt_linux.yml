@@ -1,5 +1,8 @@
 name: Build Static Qt Toolchain (Linux)
 
+env:
+  BUILD_NUMBER_OVERRIDE: ${{ github.run_number }}
+
 on:
   workflow_dispatch:
     inputs:
