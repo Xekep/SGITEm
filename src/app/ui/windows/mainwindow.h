@@ -6,6 +6,7 @@
 #include <optional>
 #include <vector>
 #include <QMainWindow>
+#include <QRect>
 #include <QString>
 #include <QVector>
 #include "app/orchestration/calibrationorchestrator.h"
@@ -43,8 +44,10 @@ class QCloseEvent;
 class QComboBox;
 class QEvent;
 class QLabel;
+class QMoveEvent;
 class QObject;
 class QPoint;
+class QResizeEvent;
 class QShortcut;
 class QTableWidget;
 class QTimer;
@@ -158,6 +161,8 @@ private:
     void emitVerifyDataForCurrentOperation(bool success);
     void emitDataSentForCurrentOperation(const QString& text, bool success);
     void emitEndDataSendingForCurrentOperation();
+    void applyVerticalMaximize();
+    void restoreVerticalMaximize();
 
 signals:
     void verifyData(int operationId, bool success);
@@ -191,10 +196,16 @@ private slots:
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
+    bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
+    void moveEvent(QMoveEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
     void closeEvent(QCloseEvent* event) override;
 
 private:
     int lastTabIndex_ = Tabs::settingsTab;
+    QRect verticalMaximizeRestoreGeometry_;
+    bool verticalMaximized_ = false;
+    bool handlingVerticalMaximize_ = false;
 };
 } // namespace app::ui
 

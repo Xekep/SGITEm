@@ -9,7 +9,7 @@
 
 namespace app::ui::windowchrome
 {
-inline void applyNoMaximizeButtons(QWidget* widget, bool allowMinimize)
+inline void applyWindowButtons(QWidget* widget, bool allowMinimize, bool allowMaximize)
 {
     if (widget == nullptr)
         return;
@@ -20,16 +20,29 @@ inline void applyNoMaximizeButtons(QWidget* widget, bool allowMinimize)
     flags |= Qt::WindowSystemMenuHint;
     flags |= Qt::WindowCloseButtonHint;
 
-    flags &= ~Qt::WindowMaximizeButtonHint;
     flags &= ~Qt::WindowMinMaxButtonsHint;
+
+    if (allowMaximize)
+        flags |= Qt::WindowMaximizeButtonHint;
+    else
+        flags &= ~Qt::WindowMaximizeButtonHint;
 
     if (allowMinimize)
         flags |= Qt::WindowMinimizeButtonHint;
     else
         flags &= ~Qt::WindowMinimizeButtonHint;
 
+    if (allowMinimize || allowMaximize)
+        flags |= Qt::WindowMinMaxButtonsHint;
+
     widget->setWindowFlags(flags);
-    widget->setWindowState(widget->windowState() & ~Qt::WindowMaximized);
+    if (!allowMaximize)
+        widget->setWindowState(widget->windowState() & ~Qt::WindowMaximized);
+}
+
+inline void applyNoMaximizeButtons(QWidget* widget, bool allowMinimize)
+{
+    applyWindowButtons(widget, allowMinimize, false);
 }
 
 inline QRect referenceGeometry(QWidget* widget, QWidget* parent)

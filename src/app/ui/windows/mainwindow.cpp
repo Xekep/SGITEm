@@ -21,13 +21,19 @@
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPushButton>
-#include <QScopedValueRollback>
+#include <QScreen>
 #include <QShortcut>
 #include <QStackedWidget>
 #include <QStyle>
+#include <QMoveEvent>
+#include <QResizeEvent>
 #include <QTableWidget>
 #include <QTimer>
 #include <algorithm>
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 namespace app::ui{
 namespace
@@ -46,6 +52,50 @@ constexpr int kStatusIndicatorLedSizePx = 10;
 constexpr int kStatusIndicatorWidthPx = 14;
 constexpr int kStatusIndicatorOffGray = 78;
 constexpr int kPrimarySpinButtonWidthPx = 24;
+
+#ifdef Q_OS_WIN
+QRect nativeWindowRect(HWND hwnd)
+{
+    RECT rect{};
+    if (hwnd == nullptr || !::GetWindowRect(hwnd, &rect))
+        return {};
+    return QRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+}
+
+QRect nativeWorkAreaForWindow(HWND hwnd)
+{
+    if (hwnd == nullptr)
+        return {};
+
+    const HMONITOR monitor = ::MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    if (monitor == nullptr)
+        return {};
+
+    MONITORINFO info{};
+    info.cbSize = sizeof(info);
+    if (!::GetMonitorInfoW(monitor, &info))
+        return {};
+
+    return QRect(info.rcWork.left,
+                 info.rcWork.top,
+                 info.rcWork.right - info.rcWork.left,
+                 info.rcWork.bottom - info.rcWork.top);
+}
+
+void setNativeFrameRect(HWND hwnd, const QRect& rect)
+{
+    if (hwnd == nullptr || !rect.isValid() || rect.isEmpty())
+        return;
+
+    ::SetWindowPos(hwnd,
+                   nullptr,
+                   rect.left(),
+                   rect.top(),
+                   rect.width(),
+                   rect.height(),
+                   SWP_NOZORDER | SWP_NOACTIVATE);
+}
+#endif
 } // namespace
 
 MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
@@ -58,7 +108,7 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     calibrationTab_ = std::make_unique<app::ui::tabs::CalibrationTab>(ui_);
     workModeTab_ = std::make_unique<app::ui::tabs::WorkModeTab>(ui_);
     lastTabIndex_ = ui_->tabWidget->currentIndex();
-    windowchrome::applyNoMaximizeButtons(this, true);
+    windowchrome::applyWindowButtons(this, true, true);
 
     deviceSessionManager_.Initialize(app::orchestration::PollingOrchestrator::kDeviceSessionCount);
     pollingOrchestrator_.Initialize(app::orchestration::PollingOrchestrator::kWorkDeviceCount);
@@ -1701,6 +1751,142 @@ app::features::AppShutdownFeature::Context MainWindow::makeAppShutdownContext()
 MainWindow::~MainWindow()
 {
     delete ui_;
+}
+
+void MainWindow::applyVerticalMaximize()
+{
+#ifdef Q_OS_WIN
+    const HWND hwnd = HWND(winId());
+    QRect restoreGeometry = verticalMaximizeRestoreGeometry_;
+    if (!restoreGeometry.isValid() || restoreGeometry.isEmpty())
+        restoreGeometry = nativeWindowRect(hwnd);
+    if (!restoreGeometry.isValid() || restoreGeometry.isEmpty())
+        return;
+
+    const QRect available = nativeWorkAreaForWindow(hwnd);
+    if (!available.isValid() || available.isEmpty())
+        return;
+
+    const QRect targetFrame(restoreGeometry.left(), available.top(), restoreGeometry.width(), available.height());
+
+    handlingVerticalMaximize_ = true;
+    setNativeFrameRect(hwnd, targetFrame);
+    handlingVerticalMaximize_ = false;
+    verticalMaximized_ = true;
+#else
+    QRect restoreGeometry = verticalMaximizeRestoreGeometry_;
+    if (!restoreGeometry.isValid() || restoreGeometry.isEmpty())
+        restoreGeometry = frameGeometry();
+    if (!restoreGeometry.isValid() || restoreGeometry.isEmpty())
+        return;
+
+    QScreen* targetScreen = screen();
+    if (targetScreen == nullptr)
+        targetScreen = QGuiApplication::primaryScreen();
+    if (targetScreen == nullptr)
+        return;
+
+    const QRect available = targetScreen->availableGeometry();
+    if (!available.isValid() || available.isEmpty())
+        return;
+
+    QRect targetFrame(restoreGeometry.left(), available.y(), restoreGeometry.width(), available.height());
+
+    handlingVerticalMaximize_ = true;
+#ifdef Q_OS_WIN
+    ::SetWindowPos(HWND(winId()),
+                   nullptr,
+                   targetFrame.left(),
+                   targetFrame.top(),
+                   targetFrame.width(),
+                   targetFrame.height(),
+                   SWP_NOZORDER | SWP_NOACTIVATE);
+#else
+    setGeometry(targetFrame);
+#endif
+    handlingVerticalMaximize_ = false;
+    verticalMaximized_ = true;
+#endif
+}
+
+void MainWindow::restoreVerticalMaximize()
+{
+    if (!verticalMaximizeRestoreGeometry_.isValid() || verticalMaximizeRestoreGeometry_.isEmpty())
+        return;
+
+#ifdef Q_OS_WIN
+    const HWND hwnd = HWND(winId());
+    handlingVerticalMaximize_ = true;
+    setNativeFrameRect(hwnd, verticalMaximizeRestoreGeometry_);
+    handlingVerticalMaximize_ = false;
+#else
+    handlingVerticalMaximize_ = true;
+    setGeometry(verticalMaximizeRestoreGeometry_);
+    handlingVerticalMaximize_ = false;
+#endif
+    verticalMaximized_ = false;
+}
+
+bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr* result)
+{
+#ifdef Q_OS_WIN
+    Q_UNUSED(eventType);
+    if (message == nullptr || handlingVerticalMaximize_)
+        return QMainWindow::nativeEvent(eventType, message, result);
+
+    auto* msg = static_cast<MSG*>(message);
+    if (msg->message == WM_SYSCOMMAND)
+    {
+        const UINT command = (static_cast<UINT>(msg->wParam) & 0xFFF0u);
+        if (command == SC_MAXIMIZE)
+        {
+            if (verticalMaximized_)
+                restoreVerticalMaximize();
+            else
+            {
+                verticalMaximizeRestoreGeometry_ = nativeWindowRect(HWND(winId()));
+                applyVerticalMaximize();
+            }
+            if (result != nullptr)
+                *result = 0;
+            return true;
+        }
+        if (command == SC_RESTORE && verticalMaximized_)
+        {
+            restoreVerticalMaximize();
+            if (result != nullptr)
+                *result = 0;
+            return true;
+        }
+    }
+#else
+    Q_UNUSED(eventType);
+    Q_UNUSED(message);
+    Q_UNUSED(result);
+#endif
+    return QMainWindow::nativeEvent(eventType, message, result);
+}
+
+void MainWindow::moveEvent(QMoveEvent* event)
+{
+    QMainWindow::moveEvent(event);
+    if (!verticalMaximized_ && !handlingVerticalMaximize_)
+#ifdef Q_OS_WIN
+        verticalMaximizeRestoreGeometry_ = nativeWindowRect(HWND(winId()));
+#else
+        verticalMaximizeRestoreGeometry_ = frameGeometry();
+#endif
+}
+
+void MainWindow::resizeEvent(QResizeEvent* event)
+{
+    QMainWindow::resizeEvent(event);
+    if (!verticalMaximized_ && !handlingVerticalMaximize_)
+#ifdef Q_OS_WIN
+        verticalMaximizeRestoreGeometry_ = nativeWindowRect(HWND(winId()));
+#else
+        verticalMaximizeRestoreGeometry_ = frameGeometry();
+#endif
 }
 
 void MainWindow::closeEvent(QCloseEvent* event)
