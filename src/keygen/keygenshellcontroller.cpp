@@ -72,27 +72,31 @@ KeyGenShellController::MenuHandles KeyGenShellController::setupMenu(const MenuAr
     if (args.menuBar == nullptr)
         return handles;
 
-    QMenu* settingsMenu = args.menuBar->addMenu(QStringLiteral("Настройки"));
-    QAction* settingsAction = settingsMenu->addAction(QStringLiteral("Параметры генератора..."));
+    QMenu* mainMenu = args.menuBar->addMenu(QStringLiteral("Меню"));
+
+    QAction* settingsAction = mainMenu->addAction(QStringLiteral("Настройки..."));
     QObject::connect(settingsAction, &QAction::triggered, args.parent, [openSettings = args.openSettings]() {
         if (openSettings)
             openSettings();
     });
-    QAction* manageTokensAction = settingsMenu->addAction(QStringLiteral("Токены API..."));
+
+    QAction* manageTokensAction = mainMenu->addAction(QStringLiteral("Токены API..."));
     handles.manageTokensAction = manageTokensAction;
     QObject::connect(manageTokensAction, &QAction::triggered, args.parent, [manageTokens = args.manageTokens]() {
         if (manageTokens)
             manageTokens();
     });
 
-    QMenu* actionsMenu = args.menuBar->addMenu(QStringLiteral("Действия"));
-    QAction* refreshAction = actionsMenu->addAction(QStringLiteral("Обновить организации"));
+    mainMenu->addSeparator();
+
+    QAction* refreshAction = mainMenu->addAction(QStringLiteral("Обновить организации"));
     handles.refreshOrganisationsAction = refreshAction;
     QObject::connect(refreshAction, &QAction::triggered, args.parent, [refresh = args.refreshOrganisations]() {
         if (refresh)
             refresh();
     });
-    QAction* exportAction = actionsMenu->addAction(QStringLiteral("Экспорт текущего списка ключей в CSV"));
+
+    QAction* exportAction = mainMenu->addAction(QStringLiteral("Экспорт ключей в CSV"));
     handles.exportVisibleKeysAction = exportAction;
     QObject::connect(exportAction, &QAction::triggered, args.parent, [exportKeys = args.exportVisibleKeys]() {
         if (exportKeys)

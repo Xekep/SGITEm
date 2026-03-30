@@ -542,6 +542,35 @@ if(BUILD_TESTING)
     )
 
     add_test(NAME keygenconfig_smoketest COMMAND keygenconfig_smoketest)
+
+    add_executable(keycaps_smoketest
+        tests/keycaps_smoketest.cpp
+        crypto/bigint.cpp
+        crypto/mini-gmp.c
+        crypto/qrsaencryption.cpp
+        keygen/encrypt.cpp
+        keygen/keygen.cpp
+        keygen/keygenconfig.cpp
+    )
+
+    set_target_properties(keycaps_smoketest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+        LIBRARY_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+        ARCHIVE_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}"
+    )
+
+    target_include_directories(keycaps_smoketest PRIVATE
+        ${CMAKE_SOURCE_DIR}
+        ${CMAKE_SOURCE_DIR}/crypto
+        ${CMAKE_SOURCE_DIR}/keygen
+    )
+
+    target_link_libraries(keycaps_smoketest PRIVATE
+        Qt6::Core
+        Qt6::Network
+    )
+
+    add_test(NAME keycaps_smoketest COMMAND keycaps_smoketest)
 endif()
 
 

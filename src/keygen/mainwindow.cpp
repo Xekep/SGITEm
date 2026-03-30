@@ -4,12 +4,15 @@
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
+#include <QCursor>
 #include <QInputDialog>
 #include <QJsonArray>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QRegularExpressionValidator>
+#include <QStyle>
+#include <QStyleOptionViewItem>
 
 #include "requester.h"
 #include "tokenmanagementdialog.h"
@@ -91,6 +94,9 @@ void MainWindow::setupConnections()
     connect(ui_->tableWidget, &QTableWidget::clicked, this, [this](const QModelIndex& index) {
         auto* item = ui_->tableWidget->item(index.row(), KeyGenerationFormController::kOptionTextColumn);
         if (item == nullptr)
+            return;
+        const QPoint viewportPos = ui_->tableWidget->viewport()->mapFromGlobal(QCursor::pos());
+        if (isOptionCheckboxHit(index, viewportPos))
             return;
         item->setCheckState(item->checkState() == Qt::Checked ? Qt::Unchecked : Qt::Checked);
     });
@@ -469,6 +475,7 @@ void MainWindow::refreshApiCapabilities()
     apiKeyCheckAvailable_ = false;
     updateManageTokensVisibility();
     updateActionAvailability();
+    updateModeBanner();
 
     if (!config_.canUseApi())
         return;
@@ -502,6 +509,7 @@ void MainWindow::refreshApiCapabilities()
                                         .toBool(false);
             updateManageTokensVisibility();
             updateActionAvailability();
+            updateModeBanner();
         },
         [this, requester, requestId](const QJsonObject&) {
             requester->deleteLater();
@@ -512,6 +520,7 @@ void MainWindow::refreshApiCapabilities()
             apiKeyCheckAvailable_ = false;
             updateManageTokensVisibility();
             updateActionAvailability();
+            updateModeBanner();
         },
         Requester::Type::Get);
 }
@@ -543,8 +552,49 @@ void MainWindow::refreshOperatingModeUi()
     ui_->keyLogTableView->setVisible(!localMode);
 
     setFixedSize(localMode ? localWindowSize_ : fullWindowSize_);
+    updateModeBanner();
     updateMenuActionsVisibility();
     updateActionAvailability();
+}
+
+void MainWindow::updateModeBanner()
+{
+    if (ui_ == nullptr)
+        return;
+
+    const bool localMode = config_.usesLocalGenerationMode();
+    const QString badgeText = localMode
+        ? QStringLiteral("Локальный режим")
+        : QStringLiteral("API-режим");
+    const QString badgeStyle = localMode
+        ? QStringLiteral("QLabel { background:#FFF3CD; color:#8A5A00; border:1px solid #F2D48A; border-radius:10px; padding:4px 10px; font-weight:600; }")
+        : QStringLiteral("QLabel { background:#E8F1FF; color:#1E4A8D; border:1px solid #BFD5FF; border-radius:10px; padding:4px 10px; font-weight:600; }");
+
+    QString hintText;
+    if (localMode)
+    {
+        hintText = QStringLiteral(
+            "Ключ выпускается локально по приватному ключу. Список организаций и журнал ключей скрыты.");
+        if (!config_.canCheckKeysLocally())
+        {
+            hintText.append(
+                QStringLiteral(" Для локальной проверки ключей задай публичный ключ в настройках."));
+        }
+    }
+    else
+    {
+        hintText = QStringLiteral(
+            "Работа через API: можно загружать организации, видеть журнал ключей и использовать серверную проверку.");
+        if (config_.canUseApi() && !apiKeyCheckAvailable_)
+        {
+            hintText.append(
+                QStringLiteral(" Проверка ключей на сервере пока недоступна: задай key_public на web-стороне."));
+        }
+    }
+
+    ui_->modeBadgeLabel->setText(badgeText);
+    ui_->modeBadgeLabel->setStyleSheet(badgeStyle);
+    ui_->modeHintLabel->setText(hintText);
 }
 
 void MainWindow::updateMenuActionsVisibility()
@@ -698,6 +748,33 @@ bool MainWindow::validateGenerationReady() const
 int MainWindow::selectedOrganisationRow() const
 {
     return organisationListController_.currentSourceRow();
+}
+
+bool MainWindow::isOptionCheckboxHit(const QModelIndex& index, const QPoint& viewportPos) const
+{
+    if (!index.isValid() || ui_ == nullptr || ui_->tableWidget == nullptr)
+        return false;
+
+    const QModelIndex optionIndex = ui_->tableWidget->model()->index(
+        index.row(),
+        KeyGenerationFormController::kOptionTextColumn);
+    if (!optionIndex.isValid())
+        return false;
+
+    auto* item = ui_->tableWidget->item(index.row(), KeyGenerationFormController::kOptionTextColumn);
+    if (item == nullptr)
+        return false;
+
+    QStyleOptionViewItem option;
+    option.initFrom(ui_->tableWidget);
+    option.rect = ui_->tableWidget->visualRect(optionIndex);
+    option.features = QStyleOptionViewItem::HasCheckIndicator | QStyleOptionViewItem::HasDisplay;
+    option.checkState = item->checkState();
+    option.text = item->text();
+
+    const QRect checkRect =
+        ui_->tableWidget->style()->subElementRect(QStyle::SE_ItemViewItemCheckIndicator, &option, ui_->tableWidget);
+    return checkRect.contains(viewportPos);
 }
 
 } // namespace app::keygen

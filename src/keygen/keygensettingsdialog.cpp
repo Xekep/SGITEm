@@ -31,24 +31,15 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
     : QDialog(parent)
 {
     setWindowTitle(QStringLiteral("Параметры генератора ключей"));
-    resize(760, 620);
+    resize(680, 500);
 
     auto* mainLayout = new QVBoxLayout(this);
-    mainLayout->setContentsMargins(16, 16, 16, 16);
-    mainLayout->setSpacing(12);
-
-    auto* introLabel = new QLabel(
-        QStringLiteral(
-            "Выбери режим работы генератора. В API-режиме используются серверный справочник организаций "
-            "и журнал ключей. В локальном режиме ключи генерируются вручную по введённым данным."),
-        this);
-    introLabel->setWordWrap(true);
-    introLabel->setStyleSheet(QStringLiteral("color: #475467;"));
-    mainLayout->addWidget(introLabel);
+    mainLayout->setContentsMargins(14, 14, 14, 14);
+    mainLayout->setSpacing(10);
 
     auto* modeGroup = new QGroupBox(QStringLiteral("Режим работы"), this);
     auto* modeLayout = new QVBoxLayout(modeGroup);
-    modeLayout->setSpacing(8);
+    modeLayout->setSpacing(6);
 
     apiModeRadioButton_ = new QRadioButton(QStringLiteral("Работа через API"), modeGroup);
     localModeRadioButton_ = new QRadioButton(QStringLiteral("Локальная генерация"), modeGroup);
@@ -74,21 +65,12 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
 
     auto* apiGroup = new QGroupBox(QStringLiteral("Подключение к API"), apiPage);
     auto* apiGroupLayout = new QVBoxLayout(apiGroup);
-    apiGroupLayout->setSpacing(8);
-
-    auto* apiHelpLabel = new QLabel(
-        QStringLiteral(
-            "Используется для справочника организаций, журнала ключей и управления токенами. "
-            "Здесь достаточно настроить сервер и рабочий токен."),
-        apiGroup);
-    apiHelpLabel->setWordWrap(true);
-    apiHelpLabel->setStyleSheet(QStringLiteral("color: #475467;"));
-    apiGroupLayout->addWidget(apiHelpLabel);
+    apiGroupLayout->setSpacing(6);
 
     auto* apiForm = new QFormLayout();
     apiForm->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-    apiForm->setHorizontalSpacing(12);
-    apiForm->setVerticalSpacing(8);
+    apiForm->setHorizontalSpacing(10);
+    apiForm->setVerticalSpacing(6);
 
     hostEdit_ = new QLineEdit(config.apiHost, apiGroup);
     hostEdit_->setPlaceholderText(QStringLiteral("localhost"));
@@ -115,13 +97,6 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
     testConnectionButton_ = new QPushButton(QStringLiteral("Проверить API"), apiGroup);
     apiGroupLayout->addWidget(testConnectionButton_, 0, Qt::AlignLeft);
 
-    auto* exportHintLabel = new QLabel(
-        QStringLiteral("Обычный экспорт сохраняет безопасную конфигурацию без API-токена и приватного ключа."),
-        apiGroup);
-    exportHintLabel->setWordWrap(true);
-    exportHintLabel->setStyleSheet(QStringLiteral("color: #667085;"));
-    apiGroupLayout->addWidget(exportHintLabel);
-
     apiPageLayout->addWidget(apiGroup);
     apiPageLayout->addStretch(1);
 
@@ -132,37 +107,23 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
 
     auto* localGroup = new QGroupBox(QStringLiteral("Локальная генерация"), localPage);
     auto* localGroupLayout = new QVBoxLayout(localGroup);
-    localGroupLayout->setSpacing(8);
+    localGroupLayout->setSpacing(6);
 
-    auto* localHelpLabel = new QLabel(
-        QStringLiteral(
-            "Используется, когда нужно генерировать ключи без серверного справочника организаций. "
-            "В этом режиме организация и её ID вводятся вручную в основном окне."),
-        localGroup);
-    localHelpLabel->setWordWrap(true);
-    localHelpLabel->setStyleSheet(QStringLiteral("color: #475467;"));
-    localGroupLayout->addWidget(localHelpLabel);
+    auto* privateKeyTitle = new QLabel(QStringLiteral("Приватный ключ"), localGroup);
+    privateKeyTitle->setStyleSheet(QStringLiteral("font-weight: 600;"));
+    localGroupLayout->addWidget(privateKeyTitle);
 
     privateKeyEdit_ = new QPlainTextEdit(config.privateKey, localGroup);
-    applyKeyEditStyle(privateKeyEdit_, 180, QStringLiteral("Приватный ключ для локальной генерации ключей"));
-
-    auto* localForm = new QFormLayout();
-    localForm->setLabelAlignment(Qt::AlignLeft | Qt::AlignTop);
-    localForm->setHorizontalSpacing(12);
-    localForm->setVerticalSpacing(8);
-    localForm->addRow(QStringLiteral("Приватный ключ"), privateKeyEdit_);
-    localGroupLayout->addLayout(localForm);
+    applyKeyEditStyle(privateKeyEdit_, 130, QStringLiteral("Приватный ключ для локальной генерации"));
+    localGroupLayout->addWidget(privateKeyEdit_);
 
     localModeWarningLabel_ = new QLabel(localGroup);
     localModeWarningLabel_->setWordWrap(true);
     localGroupLayout->addWidget(localModeWarningLabel_);
 
     auto* securityHintLabel = new QLabel(
-        QStringLiteral(
-            "Приватный ключ не сохраняется в локальные настройки программы. "
-            "После перезапуска его нужно ввести заново или загрузить из конфигурационного файла."),
+        QStringLiteral("Ключ не сохраняется локально."),
         localGroup);
-    securityHintLabel->setWordWrap(true);
     securityHintLabel->setStyleSheet(QStringLiteral("color: #b54708;"));
     localGroupLayout->addWidget(securityHintLabel);
 
@@ -175,31 +136,16 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
 
     verifyGroup_ = new QGroupBox(QStringLiteral("Локальная проверка ключей"), this);
     auto* verifyLayout = new QVBoxLayout(verifyGroup_);
-    verifyLayout->setSpacing(8);
-
-    auto* verifyHelpLabel = new QLabel(
-        QStringLiteral(
-            "Этот блок нужен только для локальной проверки уже выпущенных ключей. "
-            "В API-режиме кнопка проверки работает через сервер и публичный ключ на рабочем месте не требуется."),
-        verifyGroup_);
-    verifyHelpLabel->setWordWrap(true);
-    verifyHelpLabel->setStyleSheet(QStringLiteral("color: #475467;"));
-    verifyLayout->addWidget(verifyHelpLabel);
+    verifyLayout->setSpacing(6);
 
     publicKeyEdit_ = new QPlainTextEdit(config.publicKey, verifyGroup_);
-    applyKeyEditStyle(publicKeyEdit_, 96, QStringLiteral("Публичный ключ для локальной проверки ключей"));
-
-    auto* verifyForm = new QFormLayout();
-    verifyForm->setLabelAlignment(Qt::AlignLeft | Qt::AlignTop);
-    verifyForm->setHorizontalSpacing(12);
-    verifyForm->setVerticalSpacing(8);
-    verifyForm->addRow(QStringLiteral("Публичный ключ"), publicKeyEdit_);
-    verifyLayout->addLayout(verifyForm);
+    applyKeyEditStyle(publicKeyEdit_, 72, QStringLiteral("Публичный ключ для локальной проверки"));
+    verifyLayout->addWidget(publicKeyEdit_);
 
     mainLayout->addWidget(verifyGroup_);
 
     auto* toolsLayout = new QHBoxLayout();
-    guideButton_ = new QPushButton(QStringLiteral("Памятка по развёртыванию API"), this);
+    guideButton_ = new QPushButton(QStringLiteral("Памятка"), this);
     importButton_ = new QPushButton(QStringLiteral("Импорт"), this);
     exportButton_ = new QPushButton(QStringLiteral("Экспорт"), this);
     toolsLayout->addWidget(guideButton_);
@@ -210,12 +156,8 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
 
     statusLabel_ = new QLabel(this);
     statusLabel_->setWordWrap(true);
-    statusLabel_->setMinimumHeight(44);
-    setStatus(
-        QStringLiteral(
-            "Конфигурация API хранится в web/config.local.php. "
-            "Первый admin-токен создаётся через web/create_admin_token.php."),
-        true);
+    statusLabel_->setMinimumHeight(0);
+    setStatus(QStringLiteral("Импорт и экспорт не сохраняют API-токен и приватный ключ."), true);
     mainLayout->addWidget(statusLabel_);
 
     auto* buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -336,8 +278,8 @@ void KeyGenSettingsDialog::setStatus(const QString& text, bool success)
 {
     statusLabel_->setText(text);
     statusLabel_->setStyleSheet(
-        QStringLiteral("padding: 10px 12px; border-radius: 8px; background: %1; color: %2;")
-            .arg(success ? QStringLiteral("#ecfdf3") : QStringLiteral("#fef3f2"))
+        QStringLiteral("padding: 6px 10px; border-radius: 6px; background: %1; color: %2;")
+            .arg(success ? QStringLiteral("#f5f8ff") : QStringLiteral("#fef3f2"))
             .arg(success ? QStringLiteral("#166534") : QStringLiteral("#b42318")));
 }
 
@@ -351,7 +293,7 @@ void KeyGenSettingsDialog::updateModeUi()
     if (localMode)
     {
         modeDescriptionLabel_->setText(
-            QStringLiteral("Ключи генерируются локально, а организация и её ID вводятся вручную. Публичный ключ нужен только если ты хочешь проверять ключи локально на этом рабочем месте."));
+            QStringLiteral("Локальный выпуск ключей без списка организаций."));
         modeDescriptionLabel_->setStyleSheet(QStringLiteral("color: #0f766e; font-weight: 600;"));
 
         const bool hasPrivateKey = !KeyGenConfig::NormalizeKeyMaterial(privateKeyEdit_->toPlainText()).isEmpty();
@@ -366,7 +308,7 @@ void KeyGenSettingsDialog::updateModeUi()
     else
     {
         modeDescriptionLabel_->setText(
-            QStringLiteral("Основной сценарий: справочник организаций и проверка ключей идут через API. Публичный ключ на рабочем месте для этого режима не нужен."));
+            QStringLiteral("Организации, журнал ключей и проверка работают через API."));
         modeDescriptionLabel_->setStyleSheet(QStringLiteral("color: #1d4ed8; font-weight: 600;"));
         localModeWarningLabel_->clear();
     }

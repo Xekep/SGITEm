@@ -2,6 +2,7 @@
 #define MAINWINDOW_H
 
 #include <QAction>
+#include <QModelIndex>
 #include <QLineEdit>
 #include <QMainWindow>
 #include <QSize>
@@ -30,6 +31,7 @@ private:
     void setupForm();
     void setupConnections();
     void setupDatabaseCallbacks();
+    void updateModeBanner();
     void handleOptionsChanged();
     void onProfileChanged(int index);
     void onCheckClipboardKeyClicked();
@@ -61,6 +63,7 @@ private:
     bool validateApiReady(const QString& actionName) const;
     bool validateGenerationReady() const;
     int selectedOrganisationRow() const;
+    bool isOptionCheckboxHit(const QModelIndex& index, const QPoint& viewportPos) const;
 
     Ui::MainWindow* ui_ = nullptr;
     QLineEdit* organisationFilterEdit_ = nullptr;
