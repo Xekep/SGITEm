@@ -3,7 +3,6 @@
 
 #include <optional>
 
-#include <QMap>
 #include <QString>
 
 #include "database.h"
@@ -86,7 +85,7 @@ public:
     void setAddToDbEnabled(bool enabled) const;
 
 private:
-    QMap<KeyGenerator::Option, bool> collectOptions() const;
+    KeyCapabilitiesMask collectCapabilitiesMask() const;
     void initializeOptionsTable() const;
     void initializeProfileCombo() const;
     void initializeFieldDecorations() const;

@@ -4,6 +4,7 @@
 #include <QObject>
 #include <vector>
 
+#include "keycapabilities.h"
 #include "requester.h"
 
 namespace app::keygen
@@ -29,15 +30,7 @@ struct KeyInfo
     QString CreatedBy;
     QString RevokedBy;
     bool Expire = false;
-    bool SN = false;
-    bool Thresholds = false;
-    bool LifeCounter = false;
-    bool SensorType = false;
-    bool DeviceClass = false;
-    bool Calibration = false;
-    bool SysInfo = false;
-    bool TempThresholds = false;
-    bool TempCompensation = false;
+    KeyCapabilitiesMask CapabilitiesMask = 0;
     bool Revoked = false;
 };
 

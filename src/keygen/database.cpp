@@ -41,15 +41,7 @@ KeyInfo parseKeyInfo(const QJsonValue& item)
     key.HWID = item["HWID"].toString();
     key.Expire = item["Expire"].toBool();
     key.ExpireDate = item["ExpireDate"].toString();
-    key.SN = item["SN"].toBool();
-    key.Thresholds = item["Thresholds"].toBool();
-    key.LifeCounter = item["LifeCounter"].toBool();
-    key.SensorType = item["SensorType"].toBool();
-    key.DeviceClass = item["DeviceClass"].toBool();
-    key.Calibration = item["Calibration"].toBool();
-    key.SysInfo = item["SysInfo"].toBool();
-    key.TempThresholds = item["TempThresholds"].toBool();
-    key.TempCompensation = item["TempCompensation"].toBool();
+    key.CapabilitiesMask = static_cast<KeyCapabilitiesMask>(item["CapabilitiesMask"].toInt());
     key.CreateDate = item["CreateDate"].toString();
     key.Comment = item["Comment"].toString();
     key.StatusText = item["StatusText"].toString();
@@ -86,19 +78,11 @@ bool Database::isConfigured() const
 void Database::addKey(const KeyInfo& key)
 {
     QJsonObject json;
-    json["SN"] = key.SN;
     json["HWID"] = key.HWID;
     json["OrgID"] = key.OrgID;
-    json["SysInfo"] = key.SysInfo;
-    json["Thresholds"] = key.Thresholds;
     json["Expire"] = key.Expire;
     json["ExpireDate"] = key.ExpireDate;
-    json["SensorType"] = key.SensorType;
-    json["Calibration"] = key.Calibration;
-    json["DeviceClass"] = key.DeviceClass;
-    json["LifeCounter"] = key.LifeCounter;
-    json["TempThresholds"] = key.TempThresholds;
-    json["TempCompensation"] = key.TempCompensation;
+    json["CapabilitiesMask"] = static_cast<int>(key.CapabilitiesMask);
     json["Comment"] = key.Comment;
 
     sendMutationRequest(QStringLiteral("addkey"), json.toVariantMap(), onKeySuccess);

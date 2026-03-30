@@ -5,6 +5,8 @@ require_once 'class.mysqlidb.php';
 
 class database
 {
+    private const MAX_CAPABILITIES_MASK = 0x1FF;
+
     private MysqliDb $db;
     private array $config;
     private array $tokenLabelCache = [];
@@ -166,6 +168,7 @@ class database
     {
         $orgId = (int) $keydata['OrgID'];
         $this->ensureOrganisationExists($orgId);
+        $capabilitiesMask = $this->normalizeCapabilitiesMask($keydata['CapabilitiesMask'] ?? null);
 
         $expiration = '0000-00-00';
         if (!empty($keydata['expire'])) {
@@ -182,15 +185,7 @@ class database
             'expiration' => $expiration,
             'createdate' => $this->db->now(),
             'expire' => (int) !empty($keydata['expire']),
-            'sn' => (int) !empty($keydata['sn']),
-            'Thresholds' => (int) !empty($keydata['Thresholds']),
-            'lifecounter' => (int) !empty($keydata['lifecounter']),
-            'sensortype' => (int) !empty($keydata['sensortype']),
-            'deviceclass' => (int) !empty($keydata['deviceclass']),
-            'sysinfo' => (int) !empty($keydata['sysinfo']),
-            'tThresholds' => (int) !empty($keydata['tThresholds']),
-            'tcomp' => (int) !empty($keydata['tcomp']),
-            'calibration' => (int) !empty($keydata['calibration']),
+            'CapabilitiesMask' => $capabilitiesMask,
             'comment' => trim((string) ($keydata['comment'] ?? '')),
             'Revoked' => 0,
             'RevokedAt' => null,
@@ -213,6 +208,7 @@ class database
             'orgId' => $orgId,
             'hwid' => $data['hwid'],
             'sourceKeyId' => $sourceKeyId,
+            'capabilitiesMask' => $capabilitiesMask,
         ]);
         return (int) $insertId;
     }
@@ -298,15 +294,7 @@ class database
                 ? ''
                 : DateTime::createFromFormat('Y-m-d', (string) $row['expiration'])->format('d-m-Y'),
             'expire' => (int) $row['expire'] === 1,
-            'sn' => (int) $row['sn'] === 1,
-            'Thresholds' => (int) $row['Thresholds'] === 1,
-            'lifecounter' => (int) $row['lifecounter'] === 1,
-            'sensortype' => (int) $row['sensortype'] === 1,
-            'deviceclass' => (int) $row['deviceclass'] === 1,
-            'sysinfo' => (int) $row['sysinfo'] === 1,
-            'tThresholds' => (int) $row['tThresholds'] === 1,
-            'tcomp' => (int) $row['tcomp'] === 1,
-            'calibration' => (int) $row['calibration'] === 1,
+            'CapabilitiesMask' => (int) $row['CapabilitiesMask'],
             'comment' => trim($comment) !== '' ? trim($comment) : (string) $row['comment'],
         ], $tokenId, $keyid);
     }
@@ -407,6 +395,20 @@ class database
         $label = $this->db->where('ID', $tokenId)->getValue('tokens', 'Label');
         $this->tokenLabelCache[$tokenId] = is_string($label) ? $label : '';
         return $this->tokenLabelCache[$tokenId];
+    }
+
+    private function normalizeCapabilitiesMask(mixed $value): int
+    {
+        if (!is_int($value) && !is_numeric($value)) {
+            throw new RuntimeException('Не задана корректная маска возможностей ключа');
+        }
+
+        $mask = (int) $value;
+        if ($mask < 0 || $mask > self::MAX_CAPABILITIES_MASK) {
+            throw new RuntimeException('Маска возможностей ключа содержит неподдерживаемые биты');
+        }
+
+        return $mask;
     }
 
     private function normalizeScopes(array $scopes): array

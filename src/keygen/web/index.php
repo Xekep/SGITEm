@@ -83,15 +83,7 @@ try {
                 'HWID' => (string) $key['hwid'],
                 'ExpireDate' => (string) $key['expiration'],
                 'Expire' => (bool) $key['expire'],
-                'SN' => (bool) $key['sn'],
-                'Thresholds' => (bool) $key['Thresholds'],
-                'LifeCounter' => (bool) $key['lifecounter'],
-                'SensorType' => (bool) $key['sensortype'],
-                'DeviceClass' => (bool) $key['deviceclass'],
-                'SysInfo' => (bool) $key['sysinfo'],
-                'TempThresholds' => (bool) $key['tThresholds'],
-                'TempCompensation' => (bool) $key['tcomp'],
-                'Calibration' => (bool) $key['calibration'],
+                'CapabilitiesMask' => (int) $key['CapabilitiesMask'],
                 'CreateDate' => (string) $key['createdate'],
                 'Comment' => (string) $key['comment'],
                 'Revoked' => (bool) ($key['Revoked'] ?? 0),
@@ -116,8 +108,7 @@ try {
     case 'addkey':
         requireMethod($method, ['POST']);
         requireScope($db, $actor, 'issue');
-        foreach (['OrgID', 'HWID', 'ExpireDate', 'Expire', 'SN', 'Thresholds', 'LifeCounter', 'SensorType',
-                     'DeviceClass', 'SysInfo', 'TempThresholds', 'TempCompensation', 'Calibration', 'Comment'] as $field) {
+        foreach (['OrgID', 'HWID', 'ExpireDate', 'Expire', 'CapabilitiesMask', 'Comment'] as $field) {
             requireField($data, $field);
         }
         $db->addkey([
@@ -125,15 +116,7 @@ try {
             'hwid' => (string) $data['HWID'],
             'expiration' => (string) $data['ExpireDate'],
             'expire' => (bool) $data['Expire'],
-            'sn' => (bool) $data['SN'],
-            'Thresholds' => (bool) $data['Thresholds'],
-            'lifecounter' => (bool) $data['LifeCounter'],
-            'sensortype' => (bool) $data['SensorType'],
-            'deviceclass' => (bool) $data['DeviceClass'],
-            'sysinfo' => (bool) $data['SysInfo'],
-            'tThresholds' => (bool) $data['TempThresholds'],
-            'tcomp' => (bool) $data['TempCompensation'],
-            'calibration' => (bool) $data['Calibration'],
+            'CapabilitiesMask' => (int) $data['CapabilitiesMask'],
             'comment' => (string) $data['Comment'],
         ], (int) $actor['ID']);
         respondOk(null);

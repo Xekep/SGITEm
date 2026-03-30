@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 final class KeyCodec
 {
+    private const CURRENT_FORMAT_VERSION = 3;
+    private const MAX_CAPABILITIES_MASK = 0x1FF;
+
     public static function checkKey(string $encodedKey, string $publicKeyMaterial): array
     {
         if (!function_exists('openssl_pkey_get_public') || !function_exists('openssl_public_decrypt')) {
@@ -50,26 +53,14 @@ final class KeyCodec
 
     private static function parsePayload(array $json): array
     {
-        $version = array_key_exists('version', $json) ? (int) $json['version'] : 1;
-        if ($version !== 1 && $version !== 2) {
+        $version = array_key_exists('version', $json) ? (int) $json['version'] : -1;
+        if ($version !== self::CURRENT_FORMAT_VERSION) {
             throw new RuntimeException('Неподдерживаемая версия формата ключа');
         }
 
-        $requiredBoolFields = [
-            'sn',
-            'Thresholds',
-            'lifecounter',
-            'sensortype',
-            'deviceclass',
-            'calibration',
-            'sysinfo',
-            'tThresholds',
-            'tcomp',
-        ];
-        foreach ($requiredBoolFields as $field) {
-            if (!array_key_exists($field, $json) || !is_bool($json[$field])) {
-                throw new RuntimeException("В ключе отсутствует корректное поле '{$field}'");
-            }
+        $capabilitiesMask = self::readRequiredInt($json, 'caps');
+        if ($capabilitiesMask < 0 || $capabilitiesMask > self::MAX_CAPABILITIES_MASK) {
+            throw new RuntimeException('Маска возможностей в ключе содержит неподдерживаемые биты');
         }
 
         $organisationName = self::readRequiredString($json, 'orgname');
@@ -89,6 +80,7 @@ final class KeyCodec
             'organisationId' => $organisationId,
             'hwid' => trim($hwid),
             'expireDate' => $expireDate,
+            'capabilitiesMask' => $capabilitiesMask,
         ];
     }
 

@@ -5,6 +5,20 @@
 
 namespace app::keygen
 {
+namespace
+{
+constexpr KeyCapabilitiesMask kAllCapabilitiesMask =
+    capabilityMask(KeyCapability::SerialNumber) |
+    capabilityMask(KeyCapability::Thresholds) |
+    capabilityMask(KeyCapability::LifeCounter) |
+    capabilityMask(KeyCapability::SensorType) |
+    capabilityMask(KeyCapability::DeviceClass) |
+    capabilityMask(KeyCapability::SystemInfo) |
+    capabilityMask(KeyCapability::TempThresholds) |
+    capabilityMask(KeyCapability::TempCompensation) |
+    capabilityMask(KeyCapability::Calibration);
+} // namespace
+
 void KeyGenerator::SetOrganisationID(int id)
 {
     organisationId = id;
@@ -25,14 +39,14 @@ void KeyGenerator::SetExpireDate(const QString& date)
     expireDate = date;
 }
 
-void KeyGenerator::SetOptions(const QMap<Option, bool>& value)
+void KeyGenerator::SetCapabilitiesMask(KeyCapabilitiesMask value)
 {
-    options = value;
+    capabilitiesMask = value;
 }
 
-const QMap<KeyGenerator::Option, bool>& KeyGenerator::GetOptions() const
+KeyCapabilitiesMask KeyGenerator::GetCapabilitiesMask() const
 {
-    return options;
+    return capabilitiesMask;
 }
 
 QString KeyGenerator::BuildKey(const KeyGenConfig& config, QString* error) const
@@ -45,15 +59,7 @@ QString KeyGenerator::BuildKey(const KeyGenConfig& config, QString* error) const
 
     QJsonObject json;
     json["version"] = CurrentFormatVersion;
-    json["sn"] = options.value(SN, false);
-    json["Thresholds"] = options.value(Thresholds, false);
-    json["lifecounter"] = options.value(LifeCounter, false);
-    json["sensortype"] = options.value(SensorType, false);
-    json["deviceclass"] = options.value(DeviceClass, false);
-    json["calibration"] = options.value(Calibration, false);
-    json["sysinfo"] = options.value(SysInfo, false);
-    json["tThresholds"] = options.value(TempThresholds, false);
-    json["tcomp"] = options.value(TempCompensation, false);
+    json["caps"] = static_cast<int>(capabilitiesMask);
     json["hwid"] = hwid;
     json["orgname"] = organisationName;
     json["expiredate"] = expireDate;
@@ -93,14 +99,14 @@ bool KeyGenerator::ParseKey(const QString& key, const KeyGenConfig& config, QStr
     }
 
     const QJsonObject json = doc.object();
-    const int version = json.contains("version") ? json.value("version").toInt(-1) : 1;
-    if (version != 1 && version != CurrentFormatVersion) {
+    const int version = json.contains("version") ? json.value("version").toInt(-1) : -1;
+    if (version != CurrentFormatVersion) {
         if (error != nullptr)
             *error = QStringLiteral("Неподдерживаемая версия формата ключа");
         return false;
     }
 
-    return parseJson(json, version, error);
+    return parseJson(json, error);
 }
 
 int KeyGenerator::GetOrganisationID() const
@@ -129,38 +135,23 @@ bool KeyGenerator::IsValidHwid(const QString& hwid)
     return expression.match(hwid.trimmed()).hasMatch();
 }
 
-bool KeyGenerator::parseJson(const QJsonObject& json, int version, QString* error)
+bool KeyGenerator::parseJson(const QJsonObject& json, QString* error)
 {
-    Q_UNUSED(version);
+    int capsValue = 0;
+    if (!readRequiredInt(json, QStringLiteral("caps"), &capsValue, error))
+        return false;
+    if (capsValue < 0) {
+        if (error != nullptr)
+            *error = QStringLiteral("Маска возможностей в ключе не может быть отрицательной");
+        return false;
+    }
 
-    bool value = false;
-    if (!readRequiredBool(json, QStringLiteral("sn"), &value, error))
+    capabilitiesMask = static_cast<KeyCapabilitiesMask>(capsValue);
+    if ((capabilitiesMask & ~kAllCapabilitiesMask) != 0) {
+        if (error != nullptr)
+            *error = QStringLiteral("Маска возможностей в ключе содержит неподдерживаемые биты");
         return false;
-    options[SN] = value;
-    if (!readRequiredBool(json, QStringLiteral("Thresholds"), &value, error))
-        return false;
-    options[Thresholds] = value;
-    if (!readRequiredBool(json, QStringLiteral("lifecounter"), &value, error))
-        return false;
-    options[LifeCounter] = value;
-    if (!readRequiredBool(json, QStringLiteral("sensortype"), &value, error))
-        return false;
-    options[SensorType] = value;
-    if (!readRequiredBool(json, QStringLiteral("deviceclass"), &value, error))
-        return false;
-    options[DeviceClass] = value;
-    if (!readRequiredBool(json, QStringLiteral("calibration"), &value, error))
-        return false;
-    options[Calibration] = value;
-    if (!readRequiredBool(json, QStringLiteral("sysinfo"), &value, error))
-        return false;
-    options[SysInfo] = value;
-    if (!readRequiredBool(json, QStringLiteral("tThresholds"), &value, error))
-        return false;
-    options[TempThresholds] = value;
-    if (!readRequiredBool(json, QStringLiteral("tcomp"), &value, error))
-        return false;
-    options[TempCompensation] = value;
+    }
 
     if (!readRequiredString(json, QStringLiteral("orgname"), &organisationName, error))
         return false;
@@ -182,17 +173,6 @@ bool KeyGenerator::parseJson(const QJsonObject& json, int version, QString* erro
         return false;
     }
 
-    return true;
-}
-
-bool KeyGenerator::readRequiredBool(const QJsonObject& json, const QString& key, bool* value, QString* error)
-{
-    if (!json.contains(key) || !json.value(key).isBool()) {
-        if (error != nullptr)
-            *error = QStringLiteral("В ключе отсутствует корректное поле '%1'").arg(key);
-        return false;
-    }
-    *value = json.value(key).toBool();
     return true;
 }
 

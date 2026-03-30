@@ -20,15 +20,15 @@ QString csvField(QString value)
 QString KeyCsvExporter::BuildOptionsSummary(const KeyInfo& key)
 {
     QStringList options;
-    if (key.SN) options << QStringLiteral("SN");
-    if (key.Thresholds) options << QStringLiteral("Пороги");
-    if (key.LifeCounter) options << QStringLiteral("Ресурс");
-    if (key.SensorType) options << QStringLiteral("Тип");
-    if (key.DeviceClass) options << QStringLiteral("Класс");
-    if (key.SysInfo) options << QStringLiteral("SysInfo");
-    if (key.TempThresholds) options << QStringLiteral("T-пороги");
-    if (key.TempCompensation) options << QStringLiteral("ТК");
-    if (key.Calibration) options << QStringLiteral("Градуировка");
+    if (hasCapability(key.CapabilitiesMask, KeyCapability::SerialNumber)) options << QStringLiteral("SN");
+    if (hasCapability(key.CapabilitiesMask, KeyCapability::Thresholds)) options << QStringLiteral("Пороги");
+    if (hasCapability(key.CapabilitiesMask, KeyCapability::LifeCounter)) options << QStringLiteral("Ресурс");
+    if (hasCapability(key.CapabilitiesMask, KeyCapability::SensorType)) options << QStringLiteral("Тип");
+    if (hasCapability(key.CapabilitiesMask, KeyCapability::DeviceClass)) options << QStringLiteral("Класс");
+    if (hasCapability(key.CapabilitiesMask, KeyCapability::SystemInfo)) options << QStringLiteral("SysInfo");
+    if (hasCapability(key.CapabilitiesMask, KeyCapability::TempThresholds)) options << QStringLiteral("T-пороги");
+    if (hasCapability(key.CapabilitiesMask, KeyCapability::TempCompensation)) options << QStringLiteral("ТК");
+    if (hasCapability(key.CapabilitiesMask, KeyCapability::Calibration)) options << QStringLiteral("Градуировка");
     return options.join(QStringLiteral(", "));
 }
 
