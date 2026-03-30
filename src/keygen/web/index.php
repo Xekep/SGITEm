@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once 'class.database.php';
+require_once 'class.keycodec.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -31,6 +32,9 @@ try {
                 'label' => (string) $actor['Label'],
                 'scopes' => array_values(array_filter(array_map('trim', explode(',', (string) ($actor['Scopes'] ?? ''))))),
                 'scopesText' => $db->scopesText($actor),
+            ],
+            'capabilities' => [
+                'checkKey' => $db->hasPublicKey(),
             ],
         ]);
         break;
@@ -100,6 +104,13 @@ try {
             ];
         }
         respondOk($result);
+        break;
+
+    case 'checkkey':
+        requireMethod($method, ['POST']);
+        requireScope($db, $actor, 'read');
+        requireField($data, 'key');
+        respondOk(KeyCodec::checkKey((string) $data['key'], $db->publicKey()));
         break;
 
     case 'addkey':

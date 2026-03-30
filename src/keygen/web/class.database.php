@@ -34,6 +34,16 @@ class database
         return (bool) ($this->config['allow_insecure_localhost'] ?? true);
     }
 
+    public function publicKey(): string
+    {
+        return trim((string) ($this->config['key_public'] ?? ''));
+    }
+
+    public function hasPublicKey(): bool
+    {
+        return $this->publicKey() !== '';
+    }
+
     public function findToken(string $token): ?array
     {
         $token = trim($token);
@@ -431,6 +441,7 @@ class database
             'db_name' => $config['db_name'] ?? getenv('SGITEM_KEYGEN_DB_NAME') ?: 'sgitemkeys',
             'require_https' => $config['require_https'] ?? true,
             'allow_insecure_localhost' => $config['allow_insecure_localhost'] ?? true,
+            'key_public' => trim((string) ($config['key_public'] ?? getenv('SGITEM_KEYGEN_PUBLIC_KEY') ?: '')),
         ];
     }
 }

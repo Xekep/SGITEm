@@ -71,9 +71,9 @@ QString KeyGenerator::BuildKey(const KeyGenConfig& config, QString* error) const
 
 bool KeyGenerator::ParseKey(const QString& key, const KeyGenConfig& config, QString* error)
 {
-    if (!config.canCheckKeys()) {
+    if (!config.canCheckKeysLocally()) {
         if (error != nullptr)
-            *error = QStringLiteral("Не задан публичный ключ в настройках генератора");
+            *error = QStringLiteral("Не задан публичный ключ для локальной проверки");
         return false;
     }
 

@@ -70,6 +70,7 @@ public:
     void bind(const Widgets& widgets);
     void initializeFormUi() const;
     void applyProfileSelection(int index) const;
+    static QString extractKeyPayload(const QString& text, QString* error = nullptr);
     GenerationResult generate(const KeyGenConfig& config) const;
     ClipboardCheckResult checkClipboardKey(const QString& clipboardText, const KeyGenConfig& config) const;
     KeyInfo buildKeyInfo() const;

@@ -6,6 +6,7 @@
 
 - `index.php` — точка входа API.
 - `class.database.php`, `class.mysqlidb.php` — работа с БД.
+- `class.keycodec.php` — серверная проверка и разбор ключей.
 - `config.local.example.php` — пример локальной конфигурации.
 - `create_admin_token.php` — создание первого admin-токена из CLI.
 - `sgitemkeys.sql` — полная схема БД.
@@ -16,21 +17,22 @@
 
 1. Скопируй `config.local.example.php` в `config.local.php`.
 2. Заполни параметры подключения к БД.
-3. Создай пустую базу и загрузи схему:
+3. Если в API-режиме нужна проверка ключей, задай `key_public` в `config.local.php`.
+4. Создай пустую базу и загрузи схему:
 
 ```bash
 mysql -u sgitemkeys -p sgitemkeys < sgitemkeys.sql
 ```
 
-4. Разверни папку `web/` за `nginx` и `php-fpm`.
-5. Создай первый admin-токен:
+5. Разверни папку `web/` за `nginx` и `php-fpm`.
+6. Создай первый admin-токен:
 
 ```bash
 php create_admin_token.php "Admin workstation" "Bootstrap token"
 ```
 
-6. Используй выданный токен в настройках генератора ключей.
-7. Если это `admin`-токен, дальнейший выпуск и отключение рабочих токенов можно делать прямо из окна `Токены API...` в `KeyGen`.
+7. Используй выданный токен в настройках генератора ключей.
+8. Если это `admin`-токен, дальнейший выпуск и отключение рабочих токенов можно делать прямо из окна `Токены API...` в `KeyGen`.
 
 ## Пример конфигурации nginx
 
@@ -71,11 +73,12 @@ server {
 1. Убедись, что `config.local.php` читается и подключение к БД работает.
 2. Выполни `php create_admin_token.php`, сохрани выданный токен.
 3. Проверь `GET /api/ping` с этим токеном.
-4. После первого изменения организации или ключа проверь, что в `audit_log` появились записи.
+4. Если задан `key_public`, проверь `POST /api/checkkey` на любом тестовом ключе.
+5. После первого изменения организации или ключа проверь, что в `audit_log` появились записи.
 
 ## Права токенов
 
-- `read` — `ping`, `orgslist`, `keyslist`
+- `read` — `ping`, `orgslist`, `keyslist`, `checkkey`
 - `issue` — `addorg`, `addkey`, `reissuekey`
 - `delete` — `delorg`, `revokekey`, `restorekey`, `delkey`
 - `admin` — все права и выпуск новых токенов
@@ -94,5 +97,6 @@ Plain token показывается только в момент создани
 ## Важные замечания
 
 - В БД хранятся только `SHA-256` хеши токенов, не исходные значения.
+- Для `POST /api/checkkey` серверу нужен `key_public` в `config.local.php` или в `SGITEM_KEYGEN_PUBLIC_KEY`.
 - API отклоняет обычный HTTP, если запрос не с `localhost` и в конфиге не разрешён insecure localhost.
 - Для `nginx` файл `htaccess` не используется.

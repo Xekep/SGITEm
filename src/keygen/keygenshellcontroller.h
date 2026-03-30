@@ -47,6 +47,8 @@ public:
     struct MenuHandles
     {
         QAction* manageTokensAction = nullptr;
+        QAction* refreshOrganisationsAction = nullptr;
+        QAction* exportVisibleKeysAction = nullptr;
     };
 
     struct OpenSettingsArgs
@@ -62,6 +64,8 @@ public:
         const KeyGenConfig* config = nullptr;
         Database* db = nullptr;
         QStatusBar* statusBar = nullptr;
+        bool localGenerationMode = false;
+        bool reloadData = false;
         std::function<void()> clearOrganisationState;
         std::function<void()> reloadOrganisations;
         std::function<void()> generateKey;
@@ -72,10 +76,6 @@ public:
     {
         OrganisationListController* organisationListController = nullptr;
         KeyListController* keyListController = nullptr;
-        QLineEdit* orgIdEdit = nullptr;
-        QLineEdit* organisationNameEdit = nullptr;
-        QLineEdit* hwidEdit = nullptr;
-        QLineEdit* commentEdit = nullptr;
         std::function<void()> updateActionAvailability;
     };
 

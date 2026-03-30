@@ -3,11 +3,14 @@
 
 #include <QCheckBox>
 #include <QDialog>
+#include <QGroupBox>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QSpinBox>
+#include <QStackedWidget>
 
 #include "keygenconfig.h"
 
@@ -21,19 +24,29 @@ public:
 
 private:
     void setStatus(const QString& text, bool success);
+    void updateModeUi();
     KeyGenConfig currentConfig() const;
 
-    QLineEdit* hostEdit = nullptr;
-    QSpinBox* portSpin = nullptr;
-    QCheckBox* httpsCheck = nullptr;
-    QLineEdit* tokenEdit = nullptr;
-    QPlainTextEdit* publicKeyEdit = nullptr;
-    QPlainTextEdit* privateKeyEdit = nullptr;
-    QPushButton* testConnectionButton = nullptr;
-    QPushButton* importButton = nullptr;
-    QPushButton* exportButton = nullptr;
-    QPushButton* guideButton = nullptr;
-    QLabel* statusLabel = nullptr;
+    QRadioButton* apiModeRadioButton_ = nullptr;
+    QRadioButton* localModeRadioButton_ = nullptr;
+    QLabel* modeDescriptionLabel_ = nullptr;
+    QStackedWidget* modeStack_ = nullptr;
+
+    QLineEdit* hostEdit_ = nullptr;
+    QSpinBox* portSpin_ = nullptr;
+    QCheckBox* httpsCheck_ = nullptr;
+    QLineEdit* tokenEdit_ = nullptr;
+    QPushButton* testConnectionButton_ = nullptr;
+
+    QGroupBox* verifyGroup_ = nullptr;
+    QPlainTextEdit* publicKeyEdit_ = nullptr;
+    QPlainTextEdit* privateKeyEdit_ = nullptr;
+    QLabel* localModeWarningLabel_ = nullptr;
+
+    QPushButton* importButton_ = nullptr;
+    QPushButton* exportButton_ = nullptr;
+    QPushButton* guideButton_ = nullptr;
+    QLabel* statusLabel_ = nullptr;
 };
 } // namespace app::keygen
 

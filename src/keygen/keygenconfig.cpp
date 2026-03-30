@@ -1,4 +1,4 @@
-#include "keygenconfig.h"
+﻿#include "keygenconfig.h"
 
 #include <QFile>
 #include <QJsonDocument>
@@ -21,6 +21,8 @@ KeyGenConfig KeyGenConfig::Load()
     config.apiHost = settings.value("keygen/apiHost", config.apiHost).toString().trimmed();
     config.apiPort = settings.value("keygen/apiPort", config.apiPort).toInt();
     config.apiUseHttps = settings.value("keygen/apiUseHttps", config.apiUseHttps).toBool();
+    config.localGenerationMode =
+        settings.value("keygen/localGenerationMode", config.localGenerationMode).toBool();
     config.publicKey = NormalizeKeyMaterial(settings.value("keygen/publicKey", config.publicKey).toString());
     settings.remove("keygen/apiToken");
     settings.remove("keygen/privateKey");
@@ -63,6 +65,7 @@ void KeyGenConfig::Save() const
     settings.setValue("keygen/apiHost", apiHost.trimmed());
     settings.setValue("keygen/apiPort", apiPort);
     settings.setValue("keygen/apiUseHttps", apiUseHttps);
+    settings.setValue("keygen/localGenerationMode", localGenerationMode);
     settings.setValue("keygen/publicKey", NormalizeKeyMaterial(publicKey));
     settings.remove("keygen/apiToken");
     settings.remove("keygen/privateKey");
@@ -108,6 +111,7 @@ QJsonObject KeyGenConfig::ToJson(bool includeSensitive) const
     json["apiHost"] = apiHost.trimmed();
     json["apiPort"] = apiPort;
     json["apiUseHttps"] = apiUseHttps;
+    json["localGenerationMode"] = localGenerationMode;
     json["publicKey"] = NormalizeKeyMaterial(publicKey);
     if (includeSensitive)
     {
@@ -148,6 +152,9 @@ bool KeyGenConfig::FromJson(const QJsonObject& json, KeyGenConfig* config, QStri
     config->publicKey = NormalizeKeyMaterial(json.value("publicKey").toString());
     config->privateKey =
         json.contains("privateKey") ? NormalizeKeyMaterial(json.value("privateKey").toString()) : QString();
+    config->localGenerationMode = json.contains("localGenerationMode")
+        ? json.value("localGenerationMode").toBool()
+        : !config->privateKey.isEmpty();
     return true;
 }
 
@@ -161,6 +168,11 @@ RequesterSettings KeyGenConfig::requesterSettings() const
     return settings;
 }
 
+bool KeyGenConfig::usesLocalGenerationMode() const
+{
+    return localGenerationMode;
+}
+
 bool KeyGenConfig::canGenerateKeys() const
 {
     return generationValidationError().isEmpty();
@@ -168,7 +180,17 @@ bool KeyGenConfig::canGenerateKeys() const
 
 bool KeyGenConfig::canCheckKeys() const
 {
-    return checkValidationError().isEmpty();
+    return usesLocalGenerationMode() ? canCheckKeysLocally() : canCheckKeysViaApi();
+}
+
+bool KeyGenConfig::canCheckKeysLocally() const
+{
+    return NormalizeKeyMaterial(publicKey).isEmpty() == false;
+}
+
+bool KeyGenConfig::canCheckKeysViaApi() const
+{
+    return apiValidationError().isEmpty();
 }
 
 bool KeyGenConfig::canUseApi() const
@@ -193,8 +215,17 @@ QString KeyGenConfig::generationValidationError() const
 
 QString KeyGenConfig::checkValidationError() const
 {
-    if (NormalizeKeyMaterial(publicKey).isEmpty())
-        return QStringLiteral("Не задан публичный ключ для проверки");
+    if (usesLocalGenerationMode())
+    {
+        if (NormalizeKeyMaterial(publicKey).isEmpty())
+            return QStringLiteral("Не задан публичный ключ для локальной проверки");
+        return QString();
+    }
+
+    const QString apiError = apiValidationError();
+    if (!apiError.isEmpty())
+        return apiError;
+
     return QString();
 }
 
@@ -211,3 +242,4 @@ QString KeyGenConfig::apiValidationError() const
     return QString();
 }
 } // namespace app::keygen
+

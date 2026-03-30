@@ -4,7 +4,6 @@
 #include <QFileDialog>
 #include <QMenu>
 #include <QMenuBar>
-#include <QMessageBox>
 #include <QRegularExpression>
 #include <QStatusBar>
 
@@ -88,28 +87,16 @@ KeyGenShellController::MenuHandles KeyGenShellController::setupMenu(const MenuAr
 
     QMenu* actionsMenu = args.menuBar->addMenu(QStringLiteral("Действия"));
     QAction* refreshAction = actionsMenu->addAction(QStringLiteral("Обновить организации"));
+    handles.refreshOrganisationsAction = refreshAction;
     QObject::connect(refreshAction, &QAction::triggered, args.parent, [refresh = args.refreshOrganisations]() {
         if (refresh)
             refresh();
     });
     QAction* exportAction = actionsMenu->addAction(QStringLiteral("Экспорт текущего списка ключей в CSV"));
+    handles.exportVisibleKeysAction = exportAction;
     QObject::connect(exportAction, &QAction::triggered, args.parent, [exportKeys = args.exportVisibleKeys]() {
         if (exportKeys)
             exportKeys();
-    });
-
-    QMenu* helpMenu = args.menuBar->addMenu(QStringLiteral("Справка"));
-    QAction* deployGuideAction = helpMenu->addAction(QStringLiteral("Развёртывание API"));
-    QObject::connect(deployGuideAction, &QAction::triggered, args.parent, [parent = args.parent]() {
-        QMessageBox::information(
-            parent,
-            QStringLiteral("Развёртывание API"),
-            QStringLiteral(
-                "1. Скопируй web/config.local.example.php в web/config.local.php.\\n"
-                "2. Создай базу и выполни web/sgitemkeys.sql.\\n"
-                "3. Разверни web/ за nginx или Apache только по HTTPS.\\n"
-                "4. Создай первый admin-токен через web/create_admin_token.php.\\n"
-                "5. Настрой отдельные токены на чтение, выпуск и удаление."));
     });
 
     return handles;
@@ -139,7 +126,18 @@ void KeyGenShellController::applyConfig(const ApplyConfigArgs& args) const
 
     args.db->setConnectionSettings(args.config->requesterSettings());
 
-    if (!args.config->canUseApi())
+    if (args.localGenerationMode)
+    {
+        if (args.clearOrganisationState)
+            args.clearOrganisationState();
+        if (args.statusBar != nullptr)
+        {
+            args.statusBar->showMessage(
+                QStringLiteral("Локальный режим: список организаций скрыт, ключи генерируются по введённым полям"),
+                8000);
+        }
+    }
+    else if (!args.config->canUseApi())
     {
         if (args.clearOrganisationState)
             args.clearOrganisationState();
@@ -150,8 +148,10 @@ void KeyGenShellController::applyConfig(const ApplyConfigArgs& args) const
                 10000);
         }
     }
-    else if (args.reloadOrganisations)
+    else if (args.reloadData && args.reloadOrganisations)
     {
+        if (args.clearOrganisationState)
+            args.clearOrganisationState();
         args.reloadOrganisations();
     }
 
@@ -168,14 +168,6 @@ void KeyGenShellController::clearOrganisationState(const ClearOrganisationStateA
         args.organisationListController->clearSelection();
         args.organisationListController->clear();
     }
-    if (args.orgIdEdit != nullptr)
-        args.orgIdEdit->clear();
-    if (args.organisationNameEdit != nullptr)
-        args.organisationNameEdit->clear();
-    if (args.hwidEdit != nullptr)
-        args.hwidEdit->clear();
-    if (args.commentEdit != nullptr)
-        args.commentEdit->clear();
 
     clearKeyTable({args.keyListController, args.updateActionAvailability});
 }

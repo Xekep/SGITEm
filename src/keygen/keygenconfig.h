@@ -22,8 +22,11 @@ public:
     static bool FromJson(const QJsonObject& json, KeyGenConfig* config, QString* error = nullptr);
 
     RequesterSettings requesterSettings() const;
+    bool usesLocalGenerationMode() const;
     bool canGenerateKeys() const;
     bool canCheckKeys() const;
+    bool canCheckKeysLocally() const;
+    bool canCheckKeysViaApi() const;
     bool canUseApi() const;
     bool isLocalApiHost() const;
     QString generationValidationError() const;
@@ -33,6 +36,7 @@ public:
     QString apiHost = "localhost";
     int apiPort = 443;
     bool apiUseHttps = true;
+    bool localGenerationMode = false;
     QString apiToken;
     QString publicKey = DefaultPublicKey();
     QString privateKey;

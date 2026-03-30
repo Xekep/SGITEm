@@ -4,6 +4,7 @@
 #include <QAction>
 #include <QLineEdit>
 #include <QMainWindow>
+#include <QSize>
 
 #include "database.h"
 #include "keygenconfig.h"
@@ -45,12 +46,17 @@ private:
     void openSettings();
     void openTokenManagement();
     void applyConfig(bool reloadData);
-    void refreshAdminCapability();
+    void refreshApiCapabilities();
+    void refreshOperatingModeUi();
+    void updateMenuActionsVisibility();
     void updateManageTokensVisibility();
     void clearOrganisationState();
     void clearKeyTable();
     void exportVisibleKeysToCsv();
     void fillFormFromKeyRow(int sourceRow);
+    void checkClipboardKeyViaApi(const QString& keyPayload);
+    void showCheckedKeyDetails(const KeyGenerationFormController::ParsedKeyDetails& details);
+    bool canCheckClipboardKeys() const;
     void updateActionAvailability();
     bool validateApiReady(const QString& actionName) const;
     bool validateGenerationReady() const;
@@ -60,14 +66,20 @@ private:
     QLineEdit* organisationFilterEdit_ = nullptr;
     QLineEdit* keyFilterEdit_ = nullptr;
     QAction* manageTokensAction_ = nullptr;
+    QAction* refreshOrganisationsAction_ = nullptr;
+    QAction* exportVisibleKeysAction_ = nullptr;
     KeyGenerationFormController keyGenerationFormController_;
     KeyGenShellController keyGenShellController_;
     OrganisationListController organisationListController_;
     KeyListController keyListController_;
     KeyGenConfig config_;
     Database database_;
+    QSize fullWindowSize_;
+    QSize localWindowSize_;
     int adminCapabilityRequestId_ = 0;
     bool apiAdminAvailable_ = false;
+    bool apiKeyCheckAvailable_ = false;
+    bool localGenerationModeActive_ = false;
 };
 } // namespace app::keygen
 

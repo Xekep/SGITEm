@@ -1,4 +1,4 @@
-#include "keygenerationformcontroller.h"
+﻿#include "keygenerationformcontroller.h"
 
 #include <QAbstractItemView>
 #include <QApplication>
@@ -100,13 +100,9 @@ KeyGenerationFormController::GenerationResult KeyGenerationFormController::gener
     return result;
 }
 
-KeyGenerationFormController::ClipboardCheckResult KeyGenerationFormController::checkClipboardKey(
-    const QString& clipboardText,
-    const KeyGenConfig& config) const
+QString KeyGenerationFormController::extractKeyPayload(const QString& text, QString* error)
 {
-    ClipboardCheckResult result;
-
-    QString keyString = clipboardText;
+    QString keyString = text;
     keyString.replace(QRegularExpression(QStringLiteral("[-]+ (.*) [-]+")), QString());
     keyString.remove(QLatin1Char('\n'));
 
@@ -115,12 +111,26 @@ KeyGenerationFormController::ClipboardCheckResult KeyGenerationFormController::c
     const QRegularExpressionMatch match = re.match(keyString);
     if (!match.hasMatch())
     {
-        result.error = QStringLiteral("Ключ в буфере обмена не найден");
-        return result;
+        if (error != nullptr)
+            *error = QStringLiteral("Ключ в буфере обмена не найден");
+        return QString();
     }
 
+    return match.captured(0);
+}
+
+KeyGenerationFormController::ClipboardCheckResult KeyGenerationFormController::checkClipboardKey(
+    const QString& clipboardText,
+    const KeyGenConfig& config) const
+{
+    ClipboardCheckResult result;
+
+    const QString keyPayload = extractKeyPayload(clipboardText, &result.error);
+    if (keyPayload.isEmpty())
+        return result;
+
     KeyGenerator keyGenerator;
-    if (!keyGenerator.ParseKey(match.captured(0), config, &result.error))
+    if (!keyGenerator.ParseKey(keyPayload, config, &result.error))
         return result;
 
     ParsedKeyDetails details;
@@ -216,11 +226,12 @@ bool KeyGenerationFormController::hasGeneratedKey() const
 
 bool KeyGenerationFormController::isInputReady() const
 {
+    const int organisationId = widgets_.orgId == nullptr ? 0 : widgets_.orgId->text().toInt();
     return widgets_.lineOrg != nullptr &&
            widgets_.orgId != nullptr &&
            widgets_.lineHwid != nullptr &&
-           !widgets_.lineOrg->text().isEmpty() &&
-           !widgets_.orgId->text().isEmpty() &&
+           !widgets_.lineOrg->text().trimmed().isEmpty() &&
+           organisationId > 0 &&
            KeyGenerator::IsValidHwid(widgets_.lineHwid->text());
 }
 
