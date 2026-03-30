@@ -146,9 +146,25 @@ jobs:
         shell: pwsh
         run: choco install innosetup --no-progress -y
 
+      - name: Build Windows release
+        shell: pwsh
+        run: |
+          cmd /c .\build_release.bat
+
+      - name: Run Windows smoke tests
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:QT_PREFIX\bin;$env:PATH"
+          & .\src\build\appsettings_smoketest.exe
+          if ($LASTEXITCODE -ne 0) { throw "appsettings_smoketest failed with exit code $LASTEXITCODE" }
+          & .\src\build\keygenconfig_smoketest.exe
+          if ($LASTEXITCODE -ne 0) { throw "keygenconfig_smoketest failed with exit code $LASTEXITCODE" }
+          & .\src\build\keycaps_smoketest.exe
+          if ($LASTEXITCODE -ne 0) { throw "keycaps_smoketest failed with exit code $LASTEXITCODE" }
+
       - name: Build Windows installer
         shell: pwsh
-        run: .\win-installer\build_installer.ps1
+        run: .\win-installer\build_installer.ps1 -SkipBuild
 
       - name: Build KeyGen portable archive
         shell: pwsh
@@ -185,17 +201,6 @@ jobs:
       - name: Show release assets
         run: |
           find release-assets -maxdepth 3 -type f | sort
-
-      - name: Remove existing release assets
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            gh release view "${GITHUB_REF_NAME}" --json assets --jq '.assets[].name' | while read -r asset_name; do
-              [ -n "${asset_name}" ] || continue
-              gh release delete-asset "${GITHUB_REF_NAME}" "${asset_name}" --yes
-            done
-          fi
 
       - name: Publish GitHub Release assets
         uses: softprops/action-gh-release@v2

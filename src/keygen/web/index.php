@@ -183,7 +183,13 @@ try {
 } catch (RuntimeException $exception) {
     respondError(422, $exception->getMessage());
 } catch (Throwable $exception) {
-    respondError(500, $exception->getMessage());
+    error_log(sprintf(
+        '[SGITEm KeyGen API] %s in %s:%d',
+        $exception->getMessage(),
+        $exception->getFile(),
+        $exception->getLine()
+    ));
+    respondError(500, 'Внутренняя ошибка сервера');
 }
 
 function enforceTransport(database $db): void

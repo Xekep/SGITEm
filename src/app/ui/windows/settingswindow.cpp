@@ -55,7 +55,6 @@ void SettingsWindow::okayButton()
 
     settings->App().portName = portName;
     settings->App().legacyProtocolEnabled = ui->legacyProtocolCheckBox->isChecked();
-    settings->App().signalStatsEnabled = true;
     settings->saveSettings();
 
     close();
@@ -66,9 +65,3 @@ void SettingsWindow::cancelButton()
     close();
 }
 } // namespace app::ui
-
-
-
-
-
-
