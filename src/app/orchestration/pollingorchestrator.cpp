@@ -256,6 +256,7 @@ void PollingOrchestrator::HandleUiPollBaseAddressChanged(const UiPollBaseAddress
     *args.pollBaseAddressCurrent = args.newBaseAddress;
     if (args.rebuildVisibleExcludedRows)
         args.rebuildVisibleExcludedRows();
+    pollingVisualsFeature_.ClearAllDegraded();
     pollingVisualsFeature_.ClearAllStale();
     pollingVisualsFeature_.ClearAllPreserved();
 
@@ -543,7 +544,27 @@ void PollingOrchestrator::TickActiveRange(const ActiveRangeArgs& args)
                         capabilities,
                         &excludedRows,
                         &statusBarCoordinator,
-                        args.cachePollingRowState
+                        args.cachePollingRowState,
+                        args.redrawPollingRows
+                    });
+                },
+                [this,
+                 &excludedRows,
+                 &statusBarCoordinator,
+                 &args,
+                 activeTable,
+                 activeDeviceCount,
+                 baseAddr](int index) {
+                    pollingResponseOrchestrator_.HandleTransientNoReply({
+                        baseAddr,
+                        index,
+                        activeDeviceCount,
+                        activeTable,
+                        args.workTable,
+                        args.calibrationTable,
+                        &excludedRows,
+                        &statusBarCoordinator,
+                        args.redrawPollingRows
                     });
                 },
                 [this,
@@ -562,26 +583,8 @@ void PollingOrchestrator::TickActiveRange(const ActiveRangeArgs& args)
                         args.calibrationTable,
                         &excludedRows,
                         &statusBarCoordinator,
-                        args.cachePollingRowState
-                    });
-                },
-                [this,
-                 &excludedRows,
-                 &statusBarCoordinator,
-                 &args,
-                 activeTable,
-                 activeDeviceCount,
-                 baseAddr](int index) {
-                    pollingResponseOrchestrator_.HandleNoReply({
-                        baseAddr,
-                        index,
-                        activeDeviceCount,
-                        activeTable,
-                        args.workTable,
-                        args.calibrationTable,
-                        &excludedRows,
-                        &statusBarCoordinator,
-                        args.cachePollingRowState
+                        args.cachePollingRowState,
+                        args.redrawPollingRows
                     });
                 },
                 [this, &args](int) {
@@ -756,6 +759,7 @@ void PollingOrchestrator::ResetForPortStarted()
     pollingSignalFeature_.ResetStats();
     pollingSignalFeature_.ResetScheduling();
     pollingVisualsFeature_.ClearAllNoReply();
+    pollingVisualsFeature_.ClearAllDegraded();
     pollingVisualsFeature_.ClearAllStale();
     pollingVisualsFeature_.ClearAllPreserved();
 }
@@ -769,6 +773,7 @@ void PollingOrchestrator::ResetForPortStopped()
     pollingSignalFeature_.ResetStats();
     pollingSignalFeature_.ResetScheduling();
     pollingVisualsFeature_.ClearAllNoReply();
+    pollingVisualsFeature_.ClearAllDegraded();
     pollingVisualsFeature_.ClearAllStale();
     pollingVisualsFeature_.ClearAllPreserved();
 }

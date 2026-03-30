@@ -8,6 +8,7 @@ namespace app::features
 void PollingVisualsFeature::Initialize(int rowCount)
 {
     noReplyRows_.fill(false, rowCount);
+    degradedSignalLevels_.fill(-1, rowCount);
     staleRows_.fill(false, rowCount);
     preservedRows_.fill(false, rowCount);
     preservedStates_.resize(rowCount);
@@ -32,6 +33,23 @@ void PollingVisualsFeature::SetNoReply(int row, bool noReply)
         noReplyRows_[row] = noReply;
 }
 
+void PollingVisualsFeature::SetDegradedSignalLevel(int row, int signalLevel)
+{
+    if (row >= 0 && row < degradedSignalLevels_.size())
+        degradedSignalLevels_[row] = signalLevel;
+}
+
+void PollingVisualsFeature::ClearRowDegraded(int row)
+{
+    if (row >= 0 && row < degradedSignalLevels_.size())
+        degradedSignalLevels_[row] = -1;
+}
+
+void PollingVisualsFeature::ClearAllDegraded()
+{
+    degradedSignalLevels_.fill(-1);
+}
+
 app::presentation::models::DeviceUiState PollingVisualsFeature::CurrentState(
     int row,
     const QVector<int>& excluded,
@@ -44,6 +62,7 @@ app::presentation::models::DeviceUiState PollingVisualsFeature::CurrentState(
 
     state.excluded = excluded.contains(row);
     state.noReply = (row < noReplyRows_.size()) ? noReplyRows_[row] : false;
+    state.degradedSignalLevel = (row < degradedSignalLevels_.size()) ? degradedSignalLevels_[row] : -1;
     state.stale = (row < staleRows_.size()) ? staleRows_[row] : false;
     if (connectedAt)
         state.connected = connectedAt(row);

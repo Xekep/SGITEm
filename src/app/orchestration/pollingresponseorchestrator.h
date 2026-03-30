@@ -70,6 +70,20 @@ public:
         const QVector<int>* excluded = nullptr;
         app::presentation::controllers::StatusBarCoordinator* statusBarCoordinator = nullptr;
         std::function<void(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol)> cacheRowState;
+        std::function<void(QTableWidget*)> redrawPollingRows;
+    };
+
+    struct TransientNoReplyArgs
+    {
+        int baseAddr = 0;
+        int index = 0;
+        int activePollDeviceCount = 0;
+        QTableWidget* activeTable = nullptr;
+        QTableWidget* workTable = nullptr;
+        QTableWidget* calibrationTable = nullptr;
+        const QVector<int>* excluded = nullptr;
+        app::presentation::controllers::StatusBarCoordinator* statusBarCoordinator = nullptr;
+        std::function<void(QTableWidget*)> redrawPollingRows;
     };
 
     struct NoReplyArgs
@@ -83,6 +97,7 @@ public:
         const QVector<int>* excluded = nullptr;
         app::presentation::controllers::StatusBarCoordinator* statusBarCoordinator = nullptr;
         std::function<void(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol)> cacheRowState;
+        std::function<void(QTableWidget*)> redrawPollingRows;
     };
 
     struct AfterResponseArgs
@@ -92,6 +107,7 @@ public:
     };
 
     void HandleSuccess(const SuccessArgs& context);
+    void HandleTransientNoReply(const TransientNoReplyArgs& context);
     void HandleNoReply(const NoReplyArgs& context);
     void HandleAfterResponse(const AfterResponseArgs& context);
 

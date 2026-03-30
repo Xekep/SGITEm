@@ -19,6 +19,9 @@ public:
     void ClearAllNoReply();
     void ClearNoReplyFrom(int startRow);
     void SetNoReply(int row, bool noReply);
+    void SetDegradedSignalLevel(int row, int signalLevel);
+    void ClearRowDegraded(int row);
+    void ClearAllDegraded();
 
     app::presentation::models::DeviceUiState CurrentState(
         int row,
@@ -58,6 +61,7 @@ public:
 
 private:
     QVector<bool> noReplyRows_;
+    QVector<int> degradedSignalLevels_;
     QVector<bool> staleRows_;
     QVector<bool> preservedRows_;
     QVector<app::presentation::models::DeviceUiState> preservedStates_;

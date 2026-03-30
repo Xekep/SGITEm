@@ -47,6 +47,8 @@ public:
     void MarkSuccess(int absoluteAddr);
     void OnScheduled(int absoluteAddr);
     void ResetForNonPolledAddrs(int baseAddr, int activeDeviceCount, const QVector<int>& excluded);
+    bool ShouldKeepLastDataOnNoReply(int absoluteAddr) const;
+    int TransientNoReplyTintSignalLevel(int absoluteAddr) const;
 
     bool ConsumeTooltipRefreshDue(qint64 nowMs, qint64 intervalMs);
 

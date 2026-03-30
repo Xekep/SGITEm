@@ -8,6 +8,7 @@ struct DeviceUiState
 {
     bool excluded = false;
     bool noReply = false;
+    int degradedSignalLevel = -1;
     bool stale = false;
     bool connected = false;
     bool deprecatedProtocol = false;

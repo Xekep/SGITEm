@@ -65,20 +65,18 @@ void LinkQualityBarWidget::paintEvent(QPaintEvent* event)
     const qreal segH = content.height() - 4.0;
     const qreal top = content.top() + 2.0;
 
+    const QColor activeColor =
+        (level_ <= 0) ? QColor(192, 57, 43) :
+        (level_ <= 2) ? QColor(230, 126, 34) :
+        (level_ == 3) ? QColor(241, 196, 15) :
+                        QColor(39, 174, 96);
+
     auto colorForSegment = [&](int segmentIndex) -> QColor {
         if (!active_ || samples_ <= 0 || level_ < 0)
             return QColor(78, 78, 78);
         if (segmentIndex > level_)
             return QColor(78, 78, 78);
-        if (level_ == 0)
-            return QColor(192, 57, 43);
-        if (level_ == 1)
-            return QColor(230, 126, 34);
-        if (level_ == 2)
-            return QColor(241, 196, 15);
-        if (level_ == 3)
-            return QColor(127, 186, 72);
-        return QColor(39, 174, 96);
+        return activeColor;
     };
 
     for (int i = 0; i < kSegments; ++i)

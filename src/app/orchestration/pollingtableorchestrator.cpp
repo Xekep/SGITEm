@@ -101,6 +101,7 @@ void PollingTableOrchestrator::RestoreRowsForCurrentRange(const RestoreRowsArgs&
         return;
 
     context.visuals->ClearAllNoReply();
+    context.visuals->ClearAllDegraded();
     context.visuals->ClearAllPreserved();
 
     for (int row = 0; row < context.activeCount; ++row)
@@ -128,10 +129,12 @@ void PollingTableOrchestrator::RestoreRowsForCurrentRange(const RestoreRowsArgs&
 
         const bool noReply = cache != nullptr && cache->noReply;
         context.visuals->SetNoReply(row, noReply);
+        context.visuals->SetDegradedSignalLevel(row, -1);
 
         app::presentation::models::DeviceUiState state;
         state.excluded = rowExcluded;
         state.noReply = noReply;
+        state.degradedSignalLevel = -1;
         state.deprecatedProtocol = cache != nullptr && cache->deprecatedProtocol;
         context.visuals->PreserveRowVisualState(row, state);
     }
@@ -139,6 +142,7 @@ void PollingTableOrchestrator::RestoreRowsForCurrentRange(const RestoreRowsArgs&
     for (int row = context.activeCount; row < context.workTable->rowCount(); ++row)
     {
         context.visuals->SetNoReply(row, false);
+        context.visuals->SetDegradedSignalLevel(row, -1);
         context.visuals->ClearPreservedRow(row);
     }
 

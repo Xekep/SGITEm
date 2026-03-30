@@ -31,6 +31,51 @@ const QVector<int>& PollingResponseOrchestrator::EmptyExcluded()
     return kEmpty;
 }
 
+namespace
+{
+void redrawVisiblePollingTables(const std::function<void(QTableWidget*)>& redrawPollingRows,
+                                QTableWidget* workTable,
+                                QTableWidget* calibrationTable)
+{
+    if (!redrawPollingRows)
+        return;
+
+    redrawPollingRows(workTable);
+    if (calibrationTable != nullptr && calibrationTable != workTable)
+        redrawPollingRows(calibrationTable);
+}
+
+void applySoftNoReplyVisuals(app::features::PollingVisualsFeature& visualsFeature,
+                             app::features::PollingSignalFeature& signalFeature,
+                             app::features::PollingStatusFeature& statusFeature,
+                             const QVector<int>& excluded,
+                             int baseAddr,
+                             int index,
+                             int activePollDeviceCount,
+                             QTableWidget* workTable,
+                             QTableWidget* calibrationTable,
+                             app::presentation::controllers::StatusBarCoordinator* statusBarCoordinator,
+                             const std::function<void(QTableWidget*)>& redrawPollingRows)
+{
+    const int absoluteAddr = baseAddr + index;
+
+    visualsFeature.ClearRowStale(index);
+    visualsFeature.ClearPreservedRow(index);
+    visualsFeature.SetNoReply(index, false);
+
+    const bool hasVisibleData = visualsFeature.HasVisibleData(index, workTable, calibrationTable);
+    const int tintSignalLevel =
+        hasVisibleData ? signalFeature.TransientNoReplyTintSignalLevel(absoluteAddr) : -1;
+    visualsFeature.SetDegradedSignalLevel(index, tintSignalLevel);
+
+    signalFeature.UpdateCellsForRow(index, absoluteAddr, activePollDeviceCount, excluded);
+    redrawVisiblePollingTables(redrawPollingRows, workTable, calibrationTable);
+
+    if (statusBarCoordinator != nullptr)
+        statusFeature.SetPollingExchangeResult(*statusBarCoordinator, absoluteAddr, false);
+}
+} // namespace
+
 void PollingResponseOrchestrator::HandleSuccess(const SuccessArgs& context)
 {
     const int absoluteAddr = context.baseAddr + context.index;
@@ -38,6 +83,7 @@ void PollingResponseOrchestrator::HandleSuccess(const SuccessArgs& context)
 
     visualsFeature_.ClearRowStale(context.index);
     visualsFeature_.ClearPreservedRow(context.index);
+    visualsFeature_.ClearRowDegraded(context.index);
     signalFeature_.MarkSuccess(absoluteAddr);
     signalFeature_.RecordSuccess(absoluteAddr);
 
@@ -75,9 +121,31 @@ void PollingResponseOrchestrator::HandleSuccess(const SuccessArgs& context)
         context.cacheRowState(absoluteAddr, context.index, false, context.deprecatedProtocol);
 
     signalFeature_.UpdateCellsForRow(context.index, absoluteAddr, context.activePollDeviceCount, excluded);
+    redrawVisiblePollingTables(context.redrawPollingRows, context.workTable, context.calibrationTable);
 
     if (context.statusBarCoordinator != nullptr)
         statusFeature_.SetPollingExchangeResult(*context.statusBarCoordinator, absoluteAddr, true);
+}
+
+void PollingResponseOrchestrator::HandleTransientNoReply(const TransientNoReplyArgs& context)
+{
+    const int absoluteAddr = context.baseAddr + context.index;
+    const auto& excluded = context.excluded != nullptr ? *context.excluded : EmptyExcluded();
+
+    signalFeature_.MarkNoReply(absoluteAddr);
+    signalFeature_.RecordError(absoluteAddr);
+    applySoftNoReplyVisuals(
+        visualsFeature_,
+        signalFeature_,
+        statusFeature_,
+        excluded,
+        context.baseAddr,
+        context.index,
+        context.activePollDeviceCount,
+        context.workTable,
+        context.calibrationTable,
+        context.statusBarCoordinator,
+        context.redrawPollingRows);
 }
 
 void PollingResponseOrchestrator::HandleNoReply(const NoReplyArgs& context)
@@ -89,6 +157,29 @@ void PollingResponseOrchestrator::HandleNoReply(const NoReplyArgs& context)
     visualsFeature_.ClearPreservedRow(context.index);
     signalFeature_.MarkNoReply(absoluteAddr);
     signalFeature_.RecordError(absoluteAddr);
+
+    const bool shouldKeepLastData =
+        signalFeature_.ShouldKeepLastDataOnNoReply(absoluteAddr) &&
+        visualsFeature_.HasVisibleData(context.index, context.workTable, context.calibrationTable);
+    if (shouldKeepLastData)
+    {
+        applySoftNoReplyVisuals(
+            visualsFeature_,
+            signalFeature_,
+            statusFeature_,
+            excluded,
+            context.baseAddr,
+            context.index,
+            context.activePollDeviceCount,
+            context.workTable,
+            context.calibrationTable,
+            context.statusBarCoordinator,
+            context.redrawPollingRows);
+        return;
+    }
+
+    visualsFeature_.ClearRowDegraded(context.index);
+    visualsFeature_.SetNoReply(context.index, true);
 
     app::presentation::polling::PollViewPresenter::NoReplyContext presenterContext{
         context.baseAddr,
@@ -106,6 +197,7 @@ void PollingResponseOrchestrator::HandleNoReply(const NoReplyArgs& context)
         context.cacheRowState(absoluteAddr, context.index, true, false);
 
     signalFeature_.UpdateCellsForRow(context.index, absoluteAddr, context.activePollDeviceCount, excluded);
+    redrawVisiblePollingTables(context.redrawPollingRows, context.workTable, context.calibrationTable);
 
     if (context.statusBarCoordinator != nullptr)
         statusFeature_.SetPollingExchangeResult(*context.statusBarCoordinator, absoluteAddr, false);

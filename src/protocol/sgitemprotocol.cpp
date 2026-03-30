@@ -93,6 +93,7 @@ void SgitemProtocol::CloseProtocol()
     sessionState.ResetForClose();
     legacyWriteFlow.Reset(legacy);
     ResetFreshReadState();
+    slaveAddr = 0;
 }
 
 bool SgitemProtocol::BeginOperation()
@@ -760,6 +761,16 @@ void SgitemProtocol::SetLegacyFallbackEnabled(bool enabled)
 void SgitemProtocol::GetData()
 {
     if (!BeginOperation()) return;
+    if (!sessionState.Connected() && slaveAddr == 0)
+    {
+        // A disconnected session with no remembered target address must not
+        // fall through into addr=0 legacy reads. That effectively behaves like
+        // a broadcast read and may duplicate one responder across several rows.
+        EndOperation();
+        emit ReadFinished(false);
+        return;
+    }
+
     readCycle.Begin(BuildReadCandidates(),
                     CurrentProtocolHandler(),
                     sessionState.HasFallbackConnection(),
@@ -857,7 +868,6 @@ void SgitemProtocol::Disconnect()
         legacyWriteFlow.Reset(legacy);
         lastWriteResult = domain::DeviceOpResult::Unknown;
         ResetFreshReadState();
-        slaveAddr = 0;
     }
 }
 } // namespace protocol

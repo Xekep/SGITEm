@@ -323,6 +323,26 @@ void PollingSignalFeature::ResetForNonPolledAddrs(int baseAddr,
     pollingProbeScheduler_.ResetForNonPolledAddrs(baseAddr, activeDeviceCount, excluded);
 }
 
+bool PollingSignalFeature::ShouldKeepLastDataOnNoReply(int absoluteAddr) const
+{
+    if (!pollSignalStats_.hasSuccessfulHistoryForAddr(absoluteAddr))
+        return false;
+
+    const int level = pollSignalStats_.signalLevelForAddr(absoluteAddr);
+    return level > 0;
+}
+
+int PollingSignalFeature::TransientNoReplyTintSignalLevel(int absoluteAddr) const
+{
+    if (pollSignalStats_.errorBurstForAddr(absoluteAddr) <= 0)
+        return -1;
+
+    const int level = pollSignalStats_.signalLevelForAddr(absoluteAddr);
+    if (level < 0 || level >= 4)
+        return -1;
+    return level;
+}
+
 bool PollingSignalFeature::ConsumeTooltipRefreshDue(qint64 nowMs, qint64 intervalMs)
 {
     if ((nowMs - tooltipLastRefreshMs_) < intervalMs)

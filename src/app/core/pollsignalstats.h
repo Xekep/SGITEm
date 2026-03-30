@@ -23,6 +23,8 @@ public:
     int signalSamplesForAddr(int absoluteAddr) const;
     int signalLevelForAddr(int absoluteAddr) const;
     QString signalTooltipForAddr(int absoluteAddr) const;
+    bool hasSuccessfulHistoryForAddr(int absoluteAddr) const;
+    int errorBurstForAddr(int absoluteAddr) const;
 
 private:
     void pruneForAddr(int absoluteAddr, qint64 nowMs);

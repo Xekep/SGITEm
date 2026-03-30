@@ -164,6 +164,20 @@ QString PollSignalStats::signalTooltipForAddr(int absoluteAddr) const
         .arg(p95LatencyMs);
 }
 
+bool PollSignalStats::hasSuccessfulHistoryForAddr(int absoluteAddr) const
+{
+    if (!enabled_ || !isAddrValid(absoluteAddr))
+        return false;
+    return !okTimestampsByAddr_[absoluteAddr].isEmpty();
+}
+
+int PollSignalStats::errorBurstForAddr(int absoluteAddr) const
+{
+    if (!enabled_ || !isAddrValid(absoluteAddr))
+        return 0;
+    return errBurstByAddr_[absoluteAddr];
+}
+
 void PollSignalStats::pruneForAddr(int absoluteAddr, qint64 nowMs)
 {
     auto& okTs = okTimestampsByAddr_[absoluteAddr];

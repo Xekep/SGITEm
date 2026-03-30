@@ -16,6 +16,9 @@ inline const QColor kNoReply(180, 35, 24);
 inline const QColor kMuted(102, 112, 133);
 inline const QColor kLegacyMark(250, 214, 165);
 inline const QColor kStaleDataMark(232, 236, 241);
+inline const QColor kSignalDegradedYellowMark(252, 246, 214);
+inline const QColor kSignalDegradedOrangeMark(252, 238, 222);
+inline const QColor kSignalDegradedRedMark(250, 228, 225);
 inline const QColor kTempCompInvalidMark(255, 216, 216);
 
 inline const QColor kSysGroupCalibration(245, 248, 252);
