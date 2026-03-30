@@ -8,17 +8,6 @@ namespace app::presentation::polling
 {
 namespace
 {
-QColor degradedMarkColorForSignalLevel(int signalLevel)
-{
-    if (signalLevel <= 0)
-        return ::ui::theme::kSignalDegradedRedMark;
-    if (signalLevel == 1 || signalLevel == 2)
-        return ::ui::theme::kSignalDegradedOrangeMark;
-    if (signalLevel == 3)
-        return ::ui::theme::kSignalDegradedYellowMark;
-    return ::ui::theme::kNormal;
-}
-
 bool hasRowBackground(QTableWidget* table, int row, const QColor& color)
 {
     if (table == nullptr || row < 0 || row >= table->rowCount())
@@ -94,7 +83,7 @@ void PollRowStylePresenter::RedrawRows(const RedrawContext& context) const
         else if (!state.excluded && state.noReply)
             color = ::ui::theme::kNoReply;
         else if (!state.excluded && state.degradedSignalLevel >= 0)
-            color = degradedMarkColorForSignalLevel(state.degradedSignalLevel);
+            color = ::ui::theme::kStaleDataMark;
         else if (!state.excluded && state.connected && state.deprecatedProtocol)
             color = ::ui::theme::kLegacyMark;
 
