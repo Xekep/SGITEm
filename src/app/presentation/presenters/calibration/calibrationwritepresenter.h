@@ -55,10 +55,12 @@ public:
         std::function<void(int, numeric::fixed, uint)> setGasMix2;
         std::function<void(int, numeric::fixed, uint)> setGasMix3;
         std::function<void(const QString&, bool)> onDataSent;
+        std::function<void(int)> markPollingRowStale;
         std::function<void()> onEndSending;
         std::function<bool(int)> ensureExclusiveWriteWindow;
         std::function<void()> releaseExclusiveWriteWindow;
         std::function<void()> refreshActionButtonsState;
+        std::function<bool()> isBusIdle;
     };
 
     void TickSingle(SingleCalibrationContext& context) const;

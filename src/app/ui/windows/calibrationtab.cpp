@@ -161,36 +161,6 @@ void CalibrationTab::SetupLayout()
     tabLayout->addWidget(calibGroup, 1);
 }
 
-void CalibrationTab::SetActionFeedback(const QString& text, FeedbackTone tone)
-{
-    if (actionFeedbackLabel_ == nullptr)
-        return;
-
-    if (text.trimmed().isEmpty())
-    {
-        actionFeedbackLabel_->clear();
-        actionFeedbackLabel_->setToolTip(QString());
-        actionFeedbackLabel_->hide();
-        return;
-    }
-
-    QString color = "#667085";
-    if (tone == FeedbackTone::Success)
-        color = "#067647";
-    else if (tone == FeedbackTone::Error)
-        color = "#B42318";
-
-    actionFeedbackLabel_->setStyleSheet(QString("color: %1;").arg(color));
-    actionFeedbackLabel_->setText(text);
-    actionFeedbackLabel_->setToolTip(text);
-    actionFeedbackLabel_->show();
-}
-
-void CalibrationTab::ClearActionFeedback()
-{
-    SetActionFeedback(QString(), FeedbackTone::Info);
-}
-
 std::optional<int> CalibrationTab::ResolveContextMenuRow(const QPoint& pos, int maxDeviceCount) const
 {
     auto* table = Table();

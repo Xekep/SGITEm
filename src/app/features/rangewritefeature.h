@@ -28,7 +28,7 @@ public:
     struct Context
     {
         app::workflow::Mode mode = app::workflow::Mode::NOP;
-        int addr = 0;
+        int baseAddr = 0;
         app::workflow::WorkflowController* workflow = nullptr;
         const QVector<int>* excluded = nullptr;
         int deviceCount = 0;
@@ -57,6 +57,7 @@ public:
         std::function<void(int)> resetCalibration;
         std::function<bool()> isBusIdle;
         std::function<void(bool)> verifyData;
+        std::function<void(int)> markPollingRowStale;
         std::function<void()> releaseExclusiveWriteWindow;
         std::function<void()> refreshActionButtons;
         std::function<void(const QString&, bool)> onDataSent;
@@ -82,12 +83,12 @@ private:
 
     void HandleWriteTempData(Context& context,
                              app::presentation::presenters::WriteOperationsPresenter& writeOperationsPresenter,
-                             int addr) const;
+                             int baseAddr) const;
     void HandleWriteCalib(Context& context,
                           app::presentation::presenters::CalibrationWritePresenter& calibrationWritePresenter) const;
     void HandleWriteCalibAll(Context& context,
                              app::presentation::presenters::CalibrationWritePresenter& calibrationWritePresenter,
-                             int addr);
+                             int baseAddr);
     void HandleResetCalibration(Context& context,
                                 app::presentation::presenters::ResetPresenter& resetPresenter) const;
     void HandleResetCounters(Context& context,

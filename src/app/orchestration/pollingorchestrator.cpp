@@ -331,14 +331,13 @@ void PollingOrchestrator::HandleTabChanged(const TabChangeArgs& args, int& lastT
             {
                 args.workflow->resetWaitConnectState();
                 args.deviceSessionManager->DisconnectPollingSessions(args.dedicatedSessionIndex);
+                pollingVisualsFeature_.MarkRowsStaleForActiveRange(
+                    args.activeDeviceCount,
+                    *args.excludedRows,
+                    [this, workTable = args.workTable, calibrationTable = args.calibrationTable](int row) {
+                        return pollingVisualsFeature_.HasVisibleData(row, workTable, calibrationTable);
+                    });
             }
-
-            pollingVisualsFeature_.MarkRowsStaleForActiveRange(
-                args.activeDeviceCount,
-                *args.excludedRows,
-                [this, workTable = args.workTable, calibrationTable = args.calibrationTable](int row) {
-                    return pollingVisualsFeature_.HasVisibleData(row, workTable, calibrationTable);
-                });
 
             const auto refreshVisibleTables = [&]() {
                 if (args.redrawAllPollingTables)
@@ -366,7 +365,7 @@ void PollingOrchestrator::HandleTabChanged(const TabChangeArgs& args, int& lastT
                 QDateTime::currentMSecsSinceEpoch(),
                 idleWaitMs);
         },
-        [this, args](int tabIndex, QTableWidget* table) {
+        [this, args, previousTabIndex](int tabIndex, QTableWidget* table) {
             args.workflow->state.connectProbeBudget = 0;
             args.workflow->state.transientNoReplyBudget = 0;
             pollingSignalFeature_.ResetScheduling();
@@ -374,7 +373,7 @@ void PollingOrchestrator::HandleTabChanged(const TabChangeArgs& args, int& lastT
                 args.redrawPollingRows(table);
             if (args.syncExcludedRowInteractivity)
                 args.syncExcludedRowInteractivity();
-            if (args.applyPolledDeviceCountToTables)
+            if (previousTabIndex == args.settingsTabIndex && args.applyPolledDeviceCountToTables)
                 args.applyPolledDeviceCountToTables();
             if (tabIndex == args.calibrationTabIndex && args.refreshCalibrationSelection)
                 args.refreshCalibrationSelection();

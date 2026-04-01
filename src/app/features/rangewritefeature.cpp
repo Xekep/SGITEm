@@ -35,10 +35,10 @@ void RangeWriteFeature::Tick(Context& context,
     {
     case app::workflow::Mode::ResetDevice:
         if (context.onResetDevice)
-            context.onResetDevice(context.addr);
+            context.onResetDevice(context.baseAddr);
         break;
     case app::workflow::Mode::WriteTempData:
-        HandleWriteTempData(context, writeOperationsPresenter, context.addr);
+        HandleWriteTempData(context, writeOperationsPresenter, context.baseAddr);
         break;
     case app::workflow::Mode::ResetCalibration:
         HandleResetCalibration(context, resetPresenter);
@@ -56,7 +56,7 @@ void RangeWriteFeature::Tick(Context& context,
         HandleWriteCalib(context, calibrationWritePresenter);
         break;
     case app::workflow::Mode::WriteCalibAll:
-        HandleWriteCalibAll(context, calibrationWritePresenter, context.addr);
+        HandleWriteCalibAll(context, calibrationWritePresenter, context.baseAddr);
         break;
     case app::workflow::Mode::ResetAllDevices:
         if (context.onResetAllDevices)
@@ -113,7 +113,7 @@ RangeWriteFeature::MakeSingleDeviceWriteContext(Context& context) const
 
 void RangeWriteFeature::HandleWriteTempData(Context& context,
                                             WriteOperationsPresenter& writeOperationsPresenter,
-                                            int addr) const
+                                            int baseAddr) const
 {
     if (context.workflow == nullptr || context.excluded == nullptr)
         return;
@@ -122,7 +122,7 @@ void RangeWriteFeature::HandleWriteTempData(Context& context,
         *context.workflow,
         *context.excluded,
         context.activePollDeviceCount,
-        addr,
+        baseAddr,
         context.tempValue,
         [getState = context.getState](int index) {
             return getState ? getState(index).Connected : false;
@@ -155,7 +155,7 @@ void RangeWriteFeature::HandleWriteCalib(Context& context,
 
     CalibrationWritePresenter::SingleCalibrationContext presenterContext{
         *context.workflow,
-        context.addr,
+        context.baseAddr,
         context.currentGasMix,
         context.orgId,
         context.getState,
@@ -178,7 +178,7 @@ void RangeWriteFeature::HandleWriteCalib(Context& context,
 
 void RangeWriteFeature::HandleWriteCalibAll(Context& context,
                                             CalibrationWritePresenter& calibrationWritePresenter,
-                                            int addr)
+                                            int baseAddr)
 {
     if (context.workflow == nullptr || context.excluded == nullptr)
         return;
@@ -188,7 +188,7 @@ void RangeWriteFeature::HandleWriteCalibAll(Context& context,
         *context.excluded,
         calibrationTargetRowsInProgress_,
         context.activePollDeviceCount,
-        addr,
+        baseAddr,
         context.currentGasMix,
         context.orgId,
         context.getState,
@@ -200,10 +200,12 @@ void RangeWriteFeature::HandleWriteCalibAll(Context& context,
         context.setGasMix2,
         context.setGasMix3,
         context.onDataSent,
+        context.markPollingRowStale,
         context.onEndSending,
         context.ensureExclusiveWriteWindow,
         context.releaseExclusiveWriteWindow,
-        context.refreshActionButtonsState
+        context.refreshActionButtonsState,
+        context.isBusIdle
     };
     calibrationWritePresenter.TickBatch(presenterContext);
     if (context.workflow->currentMode == app::workflow::Mode::SendRequestData)

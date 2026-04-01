@@ -63,7 +63,6 @@ bool shouldKeepPollingRowStaleAfterOperation(app::workflow::Mode mode)
     case app::workflow::Mode::WriteSettings:
     case app::workflow::Mode::WriteSettings2:
     case app::workflow::Mode::WriteCalib:
-    case app::workflow::Mode::WriteCalibAll:
     case app::workflow::Mode::WriteData:
     case app::workflow::Mode::WriteTempData:
     case app::workflow::Mode::ResetDevice:
@@ -1228,12 +1227,6 @@ void MainWindow::startTemperatureCorrection()
     if (!plan.ShouldStart())
         return;
 
-    if (calibrationTab_ != nullptr)
-    {
-        calibrationTab_->SetActionFeedback(
-            plan.feedbackText,
-            app::ui::tabs::CalibrationTab::FeedbackTone::Info);
-    }
     operationOrchestrator_.EnqueueProgress(
         operationQueue_,
         app::workflow::Mode::WriteTempData,
@@ -1354,11 +1347,11 @@ void MainWindow::redrawAllPollingTables()
     });
 }
 
-void MainWindow::tickRangeWriteOperation(int addr)
+void MainWindow::tickRangeWriteOperation(int baseAddr)
 {
     operationOrchestrator_.TickRangeWrite(
         {
-            addr,
+            baseAddr,
             &workflow_,
             &excludedRows_,
             &deviceSessionManager_,
@@ -1378,6 +1371,7 @@ void MainWindow::tickRangeWriteOperation(int addr)
             },
             [this]() { return isBusIdle(); },
             [this](bool success) { emitVerifyDataForCurrentOperation(success); },
+            [this](int row) { markPollingRowStaleForWrite(row); },
             [this]() { operationOrchestrator_.ReleaseExclusiveWriteWindow(workflow_); },
             [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
             [this]() { emitEndDataSendingForCurrentOperation(); },
@@ -1467,8 +1461,6 @@ void MainWindow::tabChanged(int index)
 
     if (index == Tabs::settingsTab && primarySettingsTab_ != nullptr)
         primarySettingsTab_->ClearActionFeedback();
-    if (index == Tabs::calibrationTab && calibrationTab_ != nullptr)
-        calibrationTab_->ClearActionFeedback();
 
     pollingOrchestrator_.HandleUiTabChanged({
         index,
@@ -1551,15 +1543,7 @@ void MainWindow::startCalibration()
         return;
 
     operationOrchestrator_.ResetRangeWriteBatchState(workflow_);
-    if (plan.useSelectedRowsMode)
-        operationOrchestrator_.CalibrationTargetRows() = plan.targetRows;
-
-    if (calibrationTab_ != nullptr)
-    {
-        calibrationTab_->SetActionFeedback(
-            plan.feedbackText,
-            app::ui::tabs::CalibrationTab::FeedbackTone::Info);
-    }
+    operationOrchestrator_.CalibrationTargetRows() = plan.targetRows;
 
     operationOrchestrator_.EnqueueProgress(
         operationQueue_,
@@ -1592,12 +1576,7 @@ void MainWindow::startWriteOperation()
             const auto selectedRows = ui_->calibrationTableWidget->selectionModel()->selectedRows();
             if (selectedRows.size() > 1)
             {
-                if (calibrationTab_ != nullptr)
-                {
-                    calibrationTab_->SetActionFeedback(
-                        trMain("Для записи выберите один датчик."),
-                        app::ui::tabs::CalibrationTab::FeedbackTone::Error);
-                }
+                showActionResultToast(trMain("Для записи выберите один датчик."), false);
                 return;
             }
             if (selectedRows.size() == 1)
@@ -1610,23 +1589,12 @@ void MainWindow::startWriteOperation()
         if (targetRow < 0 || targetRow >= activePollDeviceCount() || excludedRows_.contains(targetRow) ||
             !canCalibratePollingRow(targetRow))
         {
-            if (calibrationTab_ != nullptr)
-            {
-                calibrationTab_->SetActionFeedback(
-                    trMain("Выберите доступный датчик для записи."),
-                    app::ui::tabs::CalibrationTab::FeedbackTone::Error);
-            }
+            showActionResultToast(trMain("Выберите доступный датчик для записи."), false);
             return;
         }
 
         const int operationId = operationOrchestrator_.AllocateOperationId();
         operationOrchestrator_.ShowLoading(operationId, this);
-        if (calibrationTab_ != nullptr)
-        {
-            calibrationTab_->SetActionFeedback(
-                trMain("Подготовка записи..."),
-                app::ui::tabs::CalibrationTab::FeedbackTone::Info);
-        }
         handleCalibrationTabWrite(operationId, targetRow);
     }
 }
@@ -1809,13 +1777,6 @@ void MainWindow::showActionResultToast(const QString& text, bool success)
             text,
             success ? app::ui::tabs::PrimarySettingsTab::FeedbackTone::Success
                     : app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
-    }
-    else if (ui_->tabWidget->currentIndex() == Tabs::calibrationTab && calibrationTab_ != nullptr)
-    {
-        calibrationTab_->SetActionFeedback(
-            text,
-            success ? app::ui::tabs::CalibrationTab::FeedbackTone::Success
-                    : app::ui::tabs::CalibrationTab::FeedbackTone::Error);
     }
 }
 

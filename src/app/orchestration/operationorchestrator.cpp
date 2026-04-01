@@ -104,7 +104,7 @@ OperationOrchestrator::BuildRangeWriteContext(const RangeWriteArgs& args) const
 {
     app::features::RangeWriteFeature::Context context{};
     context.mode = args.workflow != nullptr ? args.workflow->currentMode : app::workflow::Mode::NOP;
-    context.addr = args.addr;
+    context.baseAddr = args.baseAddr;
     context.workflow = args.workflow;
     context.excluded = args.excluded;
     context.deviceCount = args.deviceSessionManager != nullptr ? args.deviceSessionManager->SessionCount() : 0;
@@ -119,6 +119,7 @@ OperationOrchestrator::BuildRangeWriteContext(const RangeWriteArgs& args) const
     context.ensureExclusiveWriteWindow = args.ensureExclusiveWriteWindow;
     context.isBusIdle = args.isBusIdle;
     context.verifyData = args.verifyData;
+    context.markPollingRowStale = args.markPollingRowStale;
     context.releaseExclusiveWriteWindow = args.releaseExclusiveWriteWindow;
     context.onDataSent = args.onDataSent;
     context.onEndSending = args.onEndSending;

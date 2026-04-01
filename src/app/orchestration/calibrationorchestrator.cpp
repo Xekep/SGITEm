@@ -266,9 +266,8 @@ CalibrationOrchestrator::BuildCalibrationBatchPlan(const QItemSelectionModel* se
         {
             if (canCalibrateRow && canCalibrateRow(row))
                 plan.targetRows.append(row);
-            if (!excludedRows.contains(row))
-                ++plan.progressTotal;
         }
+        plan.progressTotal = plan.targetRows.count();
     }
 
     if (plan.ShouldStart())

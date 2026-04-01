@@ -8,6 +8,7 @@ namespace
 {
 constexpr int kCalibConnectRetryAttempts = 2;
 constexpr int kCalibWriteWaitMaxTicks = 400;
+constexpr int kCalibWriteUnknownGraceTicks = 20;
 
 bool applyCalibrationByGasMix(
     int currentGasMix,
@@ -145,6 +146,8 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
 {
     uint& state = context.workflow.state.writeCalibAllState;
     int& index = context.workflow.state.writeCalibAllCount;
+    const bool hasExplicitTargets = !context.targetRows.isEmpty();
+    const int maxCount = hasExplicitTargets ? context.targetRows.size() : context.calibrationDeviceCount;
     auto finishAll = [&context]() {
         context.workflow.resetWriteCalibAllState();
         context.workflow.resetWaitConnectState();
@@ -155,7 +158,6 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         context.onEndSending();
     };
 
-    const bool hasExplicitTargets = !context.targetRows.isEmpty();
     auto resolveDeviceIndex = [&](int cursor) -> int {
         if (hasExplicitTargets)
         {
@@ -184,14 +186,14 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
             return;
         }
 
-        ++index;
+        if (index < 0)
+            index = 0;
         if (!hasExplicitTargets)
         {
             while (index < context.calibrationDeviceCount && context.excluded.contains(index))
                 ++index;
         }
 
-        const int maxCount = hasExplicitTargets ? context.targetRows.size() : context.calibrationDeviceCount;
         if (index >= maxCount)
         {
             finishAll();
@@ -267,6 +269,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
 
         context.workflow.resetWaitConnectState();
         context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
+        ++index;
         state = 0;
         return;
     }
@@ -280,6 +283,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         if (!deviceState.NoError)
         {
             context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
+            ++index;
             state = 0;
             return;
         }
@@ -288,6 +292,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         if (buffer == nullptr)
         {
             context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
+            ++index;
             state = 0;
             return;
         }
@@ -306,6 +311,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         {
             context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Невозможно градуировать датчик %1 выбранным ПГС")
                 .arg(context.baseAddr + deviceIndex), false);
+            ++index;
             state = 0;
             return;
         }
@@ -314,6 +320,9 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         state = 2;
         return;
     }
+
+    if (context.isBusIdle && !context.isBusIdle())
+        return;
 
     const auto writeState = context.getState(deviceIndex);
     if (writeState.Busy)
@@ -327,12 +336,27 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         return;
     }
 
+    if (writeState.lastWriteResult == domain::DeviceOpResult::Unknown &&
+        context.workflow.state.waitWriteOkTicks < kCalibWriteUnknownGraceTicks)
+    {
+        ++context.workflow.state.waitWriteOkTicks;
+        return;
+    }
+
     context.workflow.resetWaitWriteState();
     if (writeState.lastWriteResult == domain::DeviceOpResult::Success)
+    {
+        if (context.markPollingRowStale)
+            context.markPollingRowStale(deviceIndex);
         context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Отградуирован датчик %1").arg(context.baseAddr + deviceIndex), true);
+    }
     else
         context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Ошибка подтверждения от датчика %1").arg(context.baseAddr + deviceIndex), false);
+    ++index;
     state = 0;
+
+    if (index >= maxCount)
+        finishAll();
 }
 } // namespace app::presentation::presenters
 

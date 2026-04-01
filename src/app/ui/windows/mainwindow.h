@@ -133,7 +133,7 @@ private:
     void refreshCalibrationSelection();
     void cachePollingRowState(int absoluteAddr, int row, bool noReply, bool deprecatedProtocol);
     void restorePollingRowsForCurrentRange();
-    void tickRangeWriteOperation(int addr);
+    void tickRangeWriteOperation(int baseAddr);
     void redrawPollingTableForTab(int tabIndex);
     void redrawPollingRows(QTableWidget* table);
     void redrawAllPollingTables();

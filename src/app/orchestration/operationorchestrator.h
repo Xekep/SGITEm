@@ -55,7 +55,7 @@ public:
     /// @brief Аргументы одного тика batch-записи по диапазону адресов.
     struct RangeWriteArgs
     {
-        int addr = 0;
+        int baseAddr = 0;
         app::workflow::WorkflowController* workflow = nullptr;
         const QVector<int>* excluded = nullptr;
         app::orchestration::DeviceSessionManager* deviceSessionManager = nullptr;
@@ -70,6 +70,7 @@ public:
         std::function<bool(int)> ensureExclusiveWriteWindow;
         std::function<bool()> isBusIdle;
         std::function<void(bool)> verifyData;
+        std::function<void(int)> markPollingRowStale;
         std::function<void()> releaseExclusiveWriteWindow;
         std::function<void(const QString&, bool)> onDataSent;
         std::function<void()> onEndSending;
