@@ -31,6 +31,7 @@ struct WorkflowState
     int uiOperationId = 0;
     int writeTempCount = 0;
     int writeTempState = 0;
+    bool writeTempBroadcastApplied = false;
     uint32_t writeCalibState = 0;
     int writeCalibAllCount = -1;
     uint32_t writeCalibAllState = 0;

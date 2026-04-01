@@ -10,6 +10,12 @@ enum class ActiveProtocol
     Legacy
 };
 
+enum class WriteScope
+{
+    AddressedPerDevice,
+    BroadcastPerBus
+};
+
 struct DeviceCapabilities
 {
     bool supportsTempCompWrite = false;

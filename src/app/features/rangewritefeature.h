@@ -10,6 +10,7 @@
 
 #include "workflow/workflowcontroller.h"
 #include "domain/sgitem.h"
+#include "device/protocolinfo.h"
 #include "protocol/model/sgitempayload.h"
 #include "domain/fixed.h"
 #include "app/presentation/presenters/writeoperationspresenter.h"
@@ -43,6 +44,8 @@ public:
         std::function<bool(int)> ensureExclusiveWriteWindow;
         std::function<domain::DeviceState(int)> getState;
         std::function<int(int)> getGasType;
+        std::function<device::WriteScope(int)> tempCorrWriteScope;
+        std::function<QString(int)> protocolNameAt;
         std::function<void(int, int)> connectDevice;
         std::function<void(int)> requestData;
         std::function<std::unique_ptr<protocol::model::SgitemData>(int)> getResult;

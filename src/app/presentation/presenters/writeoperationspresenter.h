@@ -8,6 +8,7 @@
 #include <QVector>
 #include "workflow/workflowcontroller.h"
 #include "domain/sgitem.h"
+#include "device/protocolinfo.h"
 #include "protocol/model/sgitempayload.h"
 #include "domain/fixed.h"
 
@@ -26,6 +27,8 @@ public:
 
         std::function<bool(int)> isConnected;
         std::function<int(int)> getGasType;
+        std::function<device::WriteScope(int)> tempCorrWriteScope;
+        std::function<QString(int)> protocolNameAt;
         std::function<void(int, int)> connectDevice;
         std::function<domain::DeviceState(int)> getState;
         std::function<void(int)> requestData;

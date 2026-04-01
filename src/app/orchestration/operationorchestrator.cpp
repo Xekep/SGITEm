@@ -120,6 +120,8 @@ OperationOrchestrator::BuildRangeWriteContext(const RangeWriteArgs& args) const
     context.isBusIdle = args.isBusIdle;
     context.verifyData = args.verifyData;
     context.markPollingRowStale = args.markPollingRowStale;
+    context.tempCorrWriteScope = args.tempCorrWriteScope;
+    context.protocolNameAt = args.protocolNameAt;
     context.preservePollingRowVisuals = args.preservePollingRowVisuals;
     context.releaseExclusiveWriteWindow = args.releaseExclusiveWriteWindow;
     context.onDataSent = args.onDataSent;
@@ -130,6 +132,12 @@ OperationOrchestrator::BuildRangeWriteContext(const RangeWriteArgs& args) const
 
     context.getState = [manager = args.deviceSessionManager](int index) { return manager->StateAt(index); };
     context.getGasType = [manager = args.deviceSessionManager](int index) { return manager->GasTypeAt(index); };
+    context.tempCorrWriteScope = [manager = args.deviceSessionManager](int index) {
+        return manager->TempCorrWriteScopeAt(index);
+    };
+    context.protocolNameAt = [manager = args.deviceSessionManager](int index) {
+        return manager->ProtocolNameAt(index);
+    };
     context.connectDevice = [manager = args.deviceSessionManager](int index, int absoluteAddr) {
         if (absoluteAddr < 0 || absoluteAddr > 255)
             return;

@@ -70,6 +70,7 @@ public:
     std::unique_ptr<protocol::model::SgitemData> ResultAt(int index);
     device::DeviceCapabilities CapabilitiesAt(int index);
     bool IsDeprecatedProtocolAt(int index);
+    device::WriteScope TempCorrWriteScopeAt(int index) const;
     int GasTypeAt(int index);
     QString ProtocolNameAt(int index) const;
 

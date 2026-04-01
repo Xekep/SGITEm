@@ -142,6 +142,19 @@ bool DeviceSessionManager::IsDeprecatedProtocolAt(int index)
     return SessionAt(index).IsDeprecatedProtocol();
 }
 
+device::WriteScope DeviceSessionManager::TempCorrWriteScopeAt(int index) const
+{
+    switch (SessionAt(index).Protocol())
+    {
+    case device::ActiveProtocol::Legacy:
+        return device::WriteScope::BroadcastPerBus;
+    case device::ActiveProtocol::Modern:
+    case device::ActiveProtocol::Unknown:
+    default:
+        return device::WriteScope::AddressedPerDevice;
+    }
+}
+
 int DeviceSessionManager::GasTypeAt(int index)
 {
     return SessionAt(index).GetGasType();

@@ -7,6 +7,7 @@ void WorkflowController::resetWriteTempState()
 {
     state.writeTempCount = 0;
     state.writeTempState = 0;
+    state.writeTempBroadcastApplied = false;
 }
 
 void WorkflowController::resetWriteCalibState()

@@ -1372,6 +1372,8 @@ void MainWindow::tickRangeWriteOperation(int baseAddr)
             [this]() { return isBusIdle(); },
             [this](bool success) { emitVerifyDataForCurrentOperation(success); },
             [this](int row) { markPollingRowStaleForWrite(row); },
+            [this](int row) { return deviceSessionManager_.TempCorrWriteScopeAt(row); },
+            [this](int row) { return deviceSessionManager_.ProtocolNameAt(row); },
             [this]() {
                 pollingOrchestrator_.Visuals().PreserveRowsForActiveRange(
                     activePollDeviceCount(),

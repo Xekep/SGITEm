@@ -128,6 +128,8 @@ void RangeWriteFeature::HandleWriteTempData(Context& context,
             return getState ? getState(index).Connected : false;
         },
         context.getGasType,
+        context.tempCorrWriteScope,
+        context.protocolNameAt,
         context.connectDevice,
         context.getState,
         context.requestData,

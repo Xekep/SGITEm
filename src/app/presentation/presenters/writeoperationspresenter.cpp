@@ -8,6 +8,71 @@ namespace
 {
 constexpr int kWaitWriteOkMaxTicks = 400;
 constexpr int kTempConnectRetryAttempts = 1;
+
+device::WriteScope tempCorrWriteScopeAt(const WriteOperationsPresenter::TempWriteContext& context, int index)
+{
+    if (!context.tempCorrWriteScope)
+        return device::WriteScope::AddressedPerDevice;
+    return context.tempCorrWriteScope(index);
+}
+
+QString protocolNameAt(const WriteOperationsPresenter::TempWriteContext& context, int index)
+{
+    if (!context.protocolNameAt)
+        return QStringLiteral("UNKNOWN");
+    const QString name = context.protocolNameAt(index).trimmed();
+    return name.isEmpty() ? QStringLiteral("UNKNOWN") : name;
+}
+
+QString broadcastPrefix(const WriteOperationsPresenter::TempWriteContext& context, int index)
+{
+    return QCoreApplication::translate("WriteOperationsPresenter", "Широковещательная %1")
+        .arg(protocolNameAt(context, index));
+}
+
+QString tempCorrSkippedCoText(int absoluteAddr)
+{
+    return QCoreApplication::translate("WriteOperationsPresenter", "Датчик %1: CO пропущен")
+        .arg(absoluteAddr);
+}
+
+QString tempCorrNotFoundText(int absoluteAddr)
+{
+    return QCoreApplication::translate("WriteOperationsPresenter", "Датчик %1 не найден")
+        .arg(absoluteAddr);
+}
+
+QString tempCorrNoReplyText(int absoluteAddr)
+{
+    return QCoreApplication::translate("WriteOperationsPresenter", "Нет ответа от датчика %1")
+        .arg(absoluteAddr);
+}
+
+QString tempCorrSuccessText(int absoluteAddr)
+{
+    return QCoreApplication::translate("WriteOperationsPresenter", "Внесена датчику %1")
+        .arg(absoluteAddr);
+}
+
+QString tempCorrBroadcastSuccessText(const WriteOperationsPresenter::TempWriteContext& context, int index)
+{
+    return QCoreApplication::translate("WriteOperationsPresenter", "%1: внесена датчику %2")
+        .arg(broadcastPrefix(context, index))
+        .arg(context.baseAddr + index);
+}
+
+QString tempCorrErrorText(int absoluteAddr)
+{
+    return QCoreApplication::translate("WriteOperationsPresenter", "Ошибка внесения датчику %1")
+        .arg(absoluteAddr);
+}
+
+QString tempCorrBroadcastErrorText(const WriteOperationsPresenter::TempWriteContext& context, int index)
+{
+    return QCoreApplication::translate("WriteOperationsPresenter", "%1: ошибка внесения датчику %2")
+        .arg(broadcastPrefix(context, index))
+        .arg(context.baseAddr + index);
+}
 }
 
 void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
@@ -56,9 +121,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
             if (context.getGasType && context.getGasType(index) == FLAG_CO_TYPE)
             {
-                context.onDataSent(QCoreApplication::translate("WriteOperationsPresenter", "CO датчик %1: температурная правка пропущена (запись не выполнялась)")
-                                       .arg(context.baseAddr + index),
-                                   true);
+                context.onDataSent(tempCorrSkippedCoText(context.baseAddr + index), true);
                 ++index;
                 continue;
             }
@@ -78,7 +141,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
                 return;
             }
 
-            context.onDataSent(QCoreApplication::translate("WriteOperationsPresenter", "Датчик %1 не найден").arg(context.baseAddr + index), false);
+            context.onDataSent(tempCorrNotFoundText(context.baseAddr + index), false);
             ++index;
         }
 
@@ -93,7 +156,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
         if (!deviceState.NoError)
         {
-            context.onDataSent(QCoreApplication::translate("WriteOperationsPresenter", "Нет ответа от датчика %1").arg(context.baseAddr + index), false);
+            context.onDataSent(tempCorrNoReplyText(context.baseAddr + index), false);
             state = 0;
             ++index;
             return;
@@ -102,7 +165,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         auto data = context.getResult(index);
         if (data == nullptr)
         {
-            context.onDataSent(QCoreApplication::translate("WriteOperationsPresenter", "Нет данных от датчика %1").arg(context.baseAddr + index), false);
+            context.onDataSent(tempCorrNoReplyText(context.baseAddr + index), false);
             state = 0;
             ++index;
             return;
@@ -110,11 +173,20 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
         if (data->Type.SensorType == FLAG_CO_TYPE)
         {
-            context.onDataSent(QCoreApplication::translate("WriteOperationsPresenter", "CO датчик %1: температурная правка пропущена (запись не выполнялась)")
-                                   .arg(context.baseAddr + index),
-                               true);
+            context.onDataSent(tempCorrSkippedCoText(context.baseAddr + index), true);
             state = 0;
             ++index;
+            return;
+        }
+
+        if (tempCorrWriteScopeAt(context, index) == device::WriteScope::BroadcastPerBus &&
+            context.workflow.state.writeTempBroadcastApplied)
+        {
+            context.onDataSent(tempCorrSuccessText(context.baseAddr + index), true);
+            state = 0;
+            ++index;
+            if (index >= context.calibrationDeviceCount)
+                finishAll();
             return;
         }
 
@@ -128,9 +200,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         if (context.getGasType && context.getGasType(index) == FLAG_CO_TYPE)
         {
             context.workflow.resetWaitConnectState();
-            context.onDataSent(QCoreApplication::translate("WriteOperationsPresenter", "CO датчик %1: температурная правка пропущена (запись не выполнялась)")
-                                   .arg(context.baseAddr + index),
-                               true);
+            context.onDataSent(tempCorrSkippedCoText(context.baseAddr + index), true);
             state = 0;
             ++index;
             return;
@@ -156,7 +226,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         }
 
         context.workflow.resetWaitConnectState();
-        context.onDataSent(QCoreApplication::translate("WriteOperationsPresenter", "Датчик %1 не найден").arg(context.baseAddr + index), false);
+        context.onDataSent(tempCorrNotFoundText(context.baseAddr + index), false);
         state = 0;
         ++index;
         return;
@@ -168,10 +238,23 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         if (deviceState.Busy)
             return;
 
+        const bool broadcastWrite = tempCorrWriteScopeAt(context, index) == device::WriteScope::BroadcastPerBus;
         if (deviceState.lastWriteResult == domain::DeviceOpResult::Success)
-            context.onDataSent(QCoreApplication::translate("WriteOperationsPresenter", "Температурная правка внесена датчику %1").arg(context.baseAddr + index), true);
+        {
+            if (broadcastWrite)
+                context.workflow.state.writeTempBroadcastApplied = true;
+            context.onDataSent(
+                broadcastWrite ? tempCorrBroadcastSuccessText(context, index)
+                               : tempCorrSuccessText(context.baseAddr + index),
+                true);
+        }
         else
-            context.onDataSent(QCoreApplication::translate("WriteOperationsPresenter", "Ошибка внесения температурной правки датчику %1").arg(context.baseAddr + index), false);
+        {
+            context.onDataSent(
+                broadcastWrite ? tempCorrBroadcastErrorText(context, index)
+                               : tempCorrErrorText(context.baseAddr + index),
+                false);
+        }
 
         state = 0;
         ++index;
