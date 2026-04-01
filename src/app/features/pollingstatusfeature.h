@@ -70,6 +70,7 @@ public:
                                bool success);
 
 private:
+    bool IsActivityActive(qint64 lastActivityMs, qint64 nowMs) const;
     void UpdateIoIndicators();
     bool IsInitialized() const;
 
@@ -83,7 +84,9 @@ private:
     QTimer* ioBlinkTimer_ = nullptr;
     qint64 rxLastActivityMs_ = 0;
     qint64 txLastActivityMs_ = 0;
+    int blinkIntervalMs_ = 110;
     int activityWindowMs_ = 420;
+    bool ioBlinkPhaseOn_ = false;
     int pollingStatusCurrentAddr_ = -1;
     int pollingStatusSuccessCount_ = 0;
     int pollingStatusErrCount_ = 0;

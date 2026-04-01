@@ -19,6 +19,7 @@ void PollingStatusFeature::Setup(const SetupContext& context)
     if (context.statusBar == nullptr || IsInitialized())
         return;
 
+    blinkIntervalMs_ = context.blinkIntervalMs;
     activityWindowMs_ = context.activityWindowMs;
 
     queryLabel_ = new QLabel();
@@ -69,6 +70,7 @@ void PollingStatusFeature::Setup(const SetupContext& context)
         ioBlinkTimer_ = new QTimer(context.timerOwner);
         ioBlinkTimer_->setInterval(context.blinkIntervalMs);
         QObject::connect(ioBlinkTimer_, &QTimer::timeout, context.timerOwner, [this]() {
+            ioBlinkPhaseOn_ = !ioBlinkPhaseOn_;
             UpdateIoIndicators();
         });
         ioBlinkTimer_->start();
@@ -100,16 +102,28 @@ void PollingStatusFeature::PulseRx()
 {
     if (rxIndicator_ == nullptr)
         return;
-    rxLastActivityMs_ = QDateTime::currentMSecsSinceEpoch();
-    UpdateIoIndicators();
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+    const bool wasActive = IsActivityActive(rxLastActivityMs_, nowMs);
+    rxLastActivityMs_ = nowMs;
+    if (!wasActive)
+    {
+        ioBlinkPhaseOn_ = true;
+        UpdateIoIndicators();
+    }
 }
 
 void PollingStatusFeature::PulseTx()
 {
     if (txIndicator_ == nullptr)
         return;
-    txLastActivityMs_ = QDateTime::currentMSecsSinceEpoch();
-    UpdateIoIndicators();
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+    const bool wasActive = IsActivityActive(txLastActivityMs_, nowMs);
+    txLastActivityMs_ = nowMs;
+    if (!wasActive)
+    {
+        ioBlinkPhaseOn_ = true;
+        UpdateIoIndicators();
+    }
 }
 
 void PollingStatusFeature::SetOperationPending(app::presentation::controllers::StatusBarCoordinator& coordinator,
@@ -227,6 +241,7 @@ void PollingStatusFeature::ResetIoIndicators()
 {
     rxLastActivityMs_ = 0;
     txLastActivityMs_ = 0;
+    ioBlinkPhaseOn_ = false;
     if (rxIndicator_ != nullptr)
         rxIndicator_->setState(false);
     if (txIndicator_ != nullptr)
@@ -247,6 +262,11 @@ void PollingStatusFeature::ShowActionResultToast(
     QToolTip::showText(owner->mapToGlobal(owner->rect().center()), text, owner, owner->rect(), 1400);
 }
 
+bool PollingStatusFeature::IsActivityActive(qint64 lastActivityMs, qint64 nowMs) const
+{
+    return lastActivityMs > 0 && (nowMs - lastActivityMs) <= activityWindowMs_;
+}
+
 void PollingStatusFeature::UpdateIoIndicators()
 {
     if (rxIndicator_ == nullptr || txIndicator_ == nullptr)
@@ -260,11 +280,14 @@ void PollingStatusFeature::UpdateIoIndicators()
     }
 
     const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
-    const bool rxActive = rxLastActivityMs_ > 0 && (nowMs - rxLastActivityMs_) <= activityWindowMs_;
-    const bool txActive = txLastActivityMs_ > 0 && (nowMs - txLastActivityMs_) <= activityWindowMs_;
+    const bool rxActive = IsActivityActive(rxLastActivityMs_, nowMs);
+    const bool txActive = IsActivityActive(txLastActivityMs_, nowMs);
 
-    rxIndicator_->setState(rxActive);
-    txIndicator_->setState(txActive);
+    if (!rxActive && !txActive)
+        ioBlinkPhaseOn_ = false;
+
+    rxIndicator_->setState(rxActive && ioBlinkPhaseOn_);
+    txIndicator_->setState(txActive && ioBlinkPhaseOn_);
 }
 
 bool PollingStatusFeature::IsInitialized() const
