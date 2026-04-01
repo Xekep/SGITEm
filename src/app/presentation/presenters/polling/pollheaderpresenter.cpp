@@ -16,8 +16,8 @@ void PollHeaderPresenter::Apply(QTableWidget* table,
     if (table == nullptr)
         return;
 
-    const int selectedCount = selectionModel != nullptr ? selectionModel->selectedRows().count() : 0;
-    const bool invertHeaders = selectedCount > 1;
+    const bool highlightSelectedHeaders =
+        selectionModel != nullptr && selectionModel->selectedRows().count() > 0;
     const bool hasActivePollRow =
         activePollRow >= 0 &&
         activePollRow < table->rowCount() &&
@@ -32,7 +32,7 @@ void PollHeaderPresenter::Apply(QTableWidget* table,
         const bool isSelected = selectionModel != nullptr &&
                                 selectionModel->isRowSelected(row, QModelIndex());
         const bool isActivePollRow = hasActivePollRow && row == activePollRow;
-        if (invertHeaders && isSelected)
+        if (highlightSelectedHeaders && isSelected)
         {
             headerItem->setBackground(QBrush(invertedBackground));
             headerItem->setForeground(QBrush(isActivePollRow ? activePollForeground : invertedForeground));

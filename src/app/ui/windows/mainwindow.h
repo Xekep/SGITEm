@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <unordered_map>
 #include <vector>
 #include <QMainWindow>
 #include <QRect>
@@ -161,6 +162,10 @@ private:
     void emitVerifyDataForCurrentOperation(bool success);
     void emitDataSentForCurrentOperation(const QString& text, bool success);
     void emitEndDataSendingForCurrentOperation();
+    void markPollingRowStaleForWrite(int row);
+    bool isLifeCounterWritable() const;
+    void refreshLifeCounterWriteState();
+    bool handleCalibrationHeaderCtrlSelection(QObject* watched, QEvent* event);
     void applyVerticalMaximize();
     void restoreVerticalMaximize();
 
@@ -206,6 +211,12 @@ private:
     QRect verticalMaximizeRestoreGeometry_;
     bool verticalMaximized_ = false;
     bool handlingVerticalMaximize_ = false;
+    bool calibrationHeaderCtrlSelectionActive_ = false;
+    int calibrationHeaderCtrlStartRow_ = -1;
+    int calibrationHeaderCtrlEndRow_ = -1;
+    bool calibrationHeaderCtrlAppliedRange_ = false;
+    bool calibrationHeaderCtrlSelectRange_ = true;
+    std::unordered_map<int, bool> calibrationHeaderCtrlOriginalSelection_;
 };
 } // namespace app::ui
 

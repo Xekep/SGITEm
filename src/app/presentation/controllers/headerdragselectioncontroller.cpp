@@ -6,9 +6,25 @@
 #include <QHeaderView>
 #include <QMouseEvent>
 #include <QObject>
+#include <QWidget>
 
 namespace app::presentation::controllers
 {
+namespace
+{
+int rowAtOrNearest(QHeaderView* header, const QPoint& pos, int maxRows)
+{
+    if (header == nullptr || header->viewport() == nullptr || maxRows <= 0)
+        return -1;
+
+    const int width = std::max(1, header->viewport()->width());
+    const int height = std::max(1, header->viewport()->height());
+    const QPoint probe(width / 2, std::clamp(pos.y(), 0, height - 1));
+    const int row = header->logicalIndexAt(probe);
+    return (row >= 0 && row < maxRows) ? row : -1;
+}
+} // namespace
+
 void HeaderDragSelectionController::ApplyLiveRange(const Context& context, QHeaderView* header, int currentRow)
 {
     if (context.rowStateAt == nullptr || context.onRowStateSet == nullptr)
@@ -49,6 +65,8 @@ bool HeaderDragSelectionController::HandleEvent(QObject* watched, QEvent* event,
     if (header == nullptr)
         return false;
 
+    bool handled = false;
+
     if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick)
     {
         auto* mouseEvent = static_cast<QMouseEvent*>(event);
@@ -62,22 +80,15 @@ bool HeaderDragSelectionController::HandleEvent(QObject* watched, QEvent* event,
                 headerDragStartRow = row;
                 headerDragEndRow = row;
                 headerDragAppliedRange = false;
-                headerSingleTogglePreviewApplied = false;
                 activeHeaderForDrag = header;
                 dragExcludeRange = (mouseEvent->button() == Qt::LeftButton);
                 originalRowStates_.clear();
                 if (context.rowStateAt != nullptr)
                     originalRowStates_.emplace(row, context.rowStateAt(row, header));
+                if (header->viewport() != nullptr)
+                    header->viewport()->grabMouse();
 
-                if (dragExcludeRange &&
-                    context.rowStateAt != nullptr &&
-                    context.onRowStateSet != nullptr)
-                {
-                    context.onRowStateSet(row, header, !originalRowStates_.at(row));
-                    headerSingleTogglePreviewApplied = true;
-                    if (context.onRowsChanged)
-                        context.onRowsChanged(header);
-                }
+                handled = true;
             }
         }
     }
@@ -92,10 +103,14 @@ bool HeaderDragSelectionController::HandleEvent(QObject* watched, QEvent* event,
                 : (pressedButtons & Qt::RightButton);
             if (dragButtonPressed)
             {
-                const int row = header->logicalIndexAt(mouseEvent->position().toPoint());
                 const int maxRows = context.maxRowsForHeader ? context.maxRowsForHeader(header) : 0;
-                if (row >= 0 && row < maxRows)
+                const int row = rowAtOrNearest(header, mouseEvent->position().toPoint(), maxRows);
+                if (row >= 0 && row < maxRows &&
+                    (row != headerDragStartRow || headerDragAppliedRange))
+                {
                     ApplyLiveRange(context, header, row);
+                    handled = true;
+                }
             }
         }
     }
@@ -107,8 +122,8 @@ bool HeaderDragSelectionController::HandleEvent(QObject* watched, QEvent* event,
             : (mouseEvent->button() == Qt::RightButton);
         if (headerDragSelectionActive && activeHeaderForDrag == header && matchingDragButton)
         {
-            const int releaseRow = header->logicalIndexAt(mouseEvent->position().toPoint());
             const int maxRows = context.maxRowsForHeader ? context.maxRowsForHeader(header) : 0;
+            const int releaseRow = rowAtOrNearest(header, mouseEvent->position().toPoint(), maxRows);
             if (releaseRow >= 0 && releaseRow < maxRows && releaseRow != headerDragEndRow)
                 ApplyLiveRange(context, header, releaseRow);
 
@@ -116,23 +131,23 @@ bool HeaderDragSelectionController::HandleEvent(QObject* watched, QEvent* event,
             const int end = std::max(headerDragStartRow, headerDragEndRow);
             headerDragSelectionActive = false;
             activeHeaderForDrag = nullptr;
+            if (header->viewport() != nullptr && header->viewport()->mouseGrabber() == header->viewport())
+                header->viewport()->releaseMouse();
 
             if (start >= 0 && end >= 0 && !headerDragAppliedRange && start == end)
             {
-                if (!headerSingleTogglePreviewApplied &&
-                    dragExcludeRange &&
-                    context.onSingleRowToggled)
+                if (dragExcludeRange && context.onSingleRowToggled)
                 {
                     context.onSingleRowToggled(start, header);
                 }
             }
 
             headerDragAppliedRange = false;
-            headerSingleTogglePreviewApplied = false;
             originalRowStates_.clear();
+            handled = true;
         }
     }
 
-    return header != nullptr;
+    return handled;
 }
 } // namespace app::presentation::controllers

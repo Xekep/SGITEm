@@ -17,6 +17,7 @@
 #include <QFontMetrics>
 #include <QGroupBox>
 #include <QHeaderView>
+#include <QItemSelectionModel>
 #include <QKeyEvent>
 #include <QMessageBox>
 #include <QMouseEvent>
@@ -30,6 +31,7 @@
 #include <QTableWidget>
 #include <QTimer>
 #include <algorithm>
+#include <limits>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -52,6 +54,29 @@ constexpr int kStatusIndicatorLedSizePx = 10;
 constexpr int kStatusIndicatorWidthPx = 14;
 constexpr int kStatusIndicatorOffGray = 78;
 constexpr int kPrimarySpinButtonWidthPx = 24;
+constexpr int kMaxWritableLifeCounter = 43800;
+
+bool shouldKeepPollingRowStaleAfterOperation(app::workflow::Mode mode)
+{
+    switch (mode)
+    {
+    case app::workflow::Mode::WriteSettings:
+    case app::workflow::Mode::WriteSettings2:
+    case app::workflow::Mode::WriteCalib:
+    case app::workflow::Mode::WriteCalibAll:
+    case app::workflow::Mode::WriteData:
+    case app::workflow::Mode::WriteTempData:
+    case app::workflow::Mode::ResetDevice:
+    case app::workflow::Mode::ResetCalibration:
+    case app::workflow::Mode::ResetCounters:
+    case app::workflow::Mode::ResetTempData:
+    case app::workflow::Mode::WaitWriteOk:
+    case app::workflow::Mode::WaitResponse:
+        return true;
+    default:
+        return false;
+    }
+}
 
 #ifdef Q_OS_WIN
 QRect nativeWindowRect(HWND hwnd)
@@ -161,6 +186,11 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
                 refreshCalibrationSelection();
             });
     connect(ui_->defaultLifeButton, SIGNAL(clicked()), SLOT(applyDefaultLifeCounter()));
+    ui_->lifeCounterSpinBox->setMaximum(std::numeric_limits<int>::max());
+    connect(ui_->lifeCounterSpinBox,
+            qOverload<int>(&QSpinBox::valueChanged),
+            this,
+            [this](int) { refreshSettingsWriteAvailability(); });
     connect(ui_->setGasMix1RadioButton, &QRadioButton::clicked, this, [this]() { refreshCalibrationSelection(); });
     connect(ui_->setGasMix2RadioButton, &QRadioButton::clicked, this, [this]() { refreshCalibrationSelection(); });
     connect(ui_->setGasMix3RadioButton, &QRadioButton::clicked, this, [this]() { refreshCalibrationSelection(); });
@@ -294,6 +324,7 @@ void MainWindow::showWorkTableContextMenu(QPoint pos)
         [this](int operationId, const QString& text, bool success) { emit dataSent(operationId, text, success); },
         [this](const QString& accessKey) { return activate_.HasAccess(accessKey); },
         [this](app::workflow::Mode mode, uint32_t index) {
+            markPollingRowStaleForWrite(static_cast<int>(index));
             operationOrchestrator_.EnqueueLoading(operationQueue_, mode, index, this);
         },
         [this](uint addr) { showResetDeviceMenu(addr); }
@@ -327,6 +358,7 @@ void MainWindow::showCalibrationTableContextMenu(QPoint pos)
         [this](int operationId, const QString& text, bool success) { emit dataSent(operationId, text, success); },
         [this](const QString& accessKey) { return activate_.HasAccess(accessKey); },
         [this](app::workflow::Mode mode, uint32_t index) {
+            markPollingRowStaleForWrite(static_cast<int>(index));
             operationOrchestrator_.EnqueueLoading(operationQueue_, mode, index, this);
         },
         [this, targetRow = *row]() {
@@ -334,6 +366,7 @@ void MainWindow::showCalibrationTableContextMenu(QPoint pos)
                 return;
             if (!canCalibratePollingRow(targetRow))
                 return;
+            markPollingRowStaleForWrite(targetRow);
             workflow_.resetWriteCalibState();
             operationOrchestrator_.EnqueueLoading(
                 operationQueue_,
@@ -477,6 +510,207 @@ void MainWindow::cachePollingRowState(int absoluteAddr, int row, bool noReply, b
         ui_->workModeTableWidget,
         ui_->calibrationTableWidget
     });
+}
+
+void MainWindow::markPollingRowStaleForWrite(int row)
+{
+    if (row < 0 || row >= activePollDeviceCount() || row >= deviceSessionManager_.SessionCount())
+        return;
+
+    pollingOrchestrator_.Visuals().ClearPreservedRow(row);
+    pollingOrchestrator_.Visuals().MarkRowStale(
+        row,
+        excludedRows_,
+        [this](int targetRow) {
+            return pollingOrchestrator_.Visuals().HasVisibleData(
+                targetRow,
+                ui_->workModeTableWidget,
+                ui_->calibrationTableWidget);
+        });
+    redrawAllPollingTables();
+}
+
+bool MainWindow::isLifeCounterWritable() const
+{
+    if (ui_ == nullptr || ui_->lifeCounterSpinBox == nullptr)
+        return true;
+
+    if (!activate_.IsRegistered() || !activate_.HasAccess(app::core::access_keys::kLifeCounter))
+        return true;
+
+    const int value = ui_->lifeCounterSpinBox->value();
+    return value >= 0 && value <= kMaxWritableLifeCounter;
+}
+
+void MainWindow::refreshLifeCounterWriteState()
+{
+    if (ui_ == nullptr || ui_->lifeCounterSpinBox == nullptr)
+        return;
+
+    const bool valid = isLifeCounterWritable();
+    if (valid)
+    {
+        ui_->lifeCounterSpinBox->setStyleSheet(QString());
+        ui_->lifeCounterSpinBox->setToolTip(QString());
+    }
+    else
+    {
+        ui_->lifeCounterSpinBox->setStyleSheet(
+            "QSpinBox { background: #FDECEC; color: #B42318; border: 1px solid #F04438; }");
+        ui_->lifeCounterSpinBox->setToolTip(
+            trMain("Значение считано из прибора, но выходит за допустимый диапазон записи."));
+    }
+}
+
+bool MainWindow::handleCalibrationHeaderCtrlSelection(QObject* watched, QEvent* event)
+{
+    if (ui_ == nullptr || ui_->calibrationTableWidget == nullptr || event == nullptr)
+        return false;
+
+    auto* header = ui_->calibrationTableWidget->verticalHeader();
+    if (header == nullptr || watched != header->viewport())
+        return false;
+
+    auto* table = ui_->calibrationTableWidget;
+    auto* selectionModel = table->selectionModel();
+    if (selectionModel == nullptr || table->model() == nullptr)
+        return false;
+
+    auto rowAtOrNearest = [this, header](const QPoint& pos) {
+        if (header == nullptr || header->viewport() == nullptr)
+            return -1;
+
+        const int width = std::max(1, header->viewport()->width());
+        const int height = std::max(1, header->viewport()->height());
+        const QPoint probe(width / 2, std::clamp(pos.y(), 0, height - 1));
+        const int row = header->logicalIndexAt(probe);
+        return (row >= 0 && row < activePollDeviceCount()) ? row : -1;
+    };
+
+    auto applyRange = [this, table, selectionModel](int currentRow) {
+        const int previousStart = std::min(calibrationHeaderCtrlStartRow_, calibrationHeaderCtrlEndRow_);
+        const int previousEnd = std::max(calibrationHeaderCtrlStartRow_, calibrationHeaderCtrlEndRow_);
+        const int currentStart = std::min(calibrationHeaderCtrlStartRow_, currentRow);
+        const int currentEnd = std::max(calibrationHeaderCtrlStartRow_, currentRow);
+        const int unionStart = std::min(previousStart, currentStart);
+        const int unionEnd = std::max(previousEnd, currentEnd);
+
+        for (int targetRow = unionStart; targetRow <= unionEnd; ++targetRow)
+        {
+            if (!calibrationHeaderCtrlOriginalSelection_.contains(targetRow))
+                calibrationHeaderCtrlOriginalSelection_.emplace(
+                    targetRow,
+                    selectionModel->isRowSelected(targetRow, QModelIndex()));
+
+            const bool inCurrentRange = (targetRow >= currentStart && targetRow <= currentEnd);
+            const bool shouldSelect = inCurrentRange
+                ? calibrationHeaderCtrlSelectRange_
+                : calibrationHeaderCtrlOriginalSelection_.at(targetRow);
+
+            const QModelIndex targetIndex = table->model()->index(targetRow, 0);
+            if (!targetIndex.isValid())
+                continue;
+
+            selectionModel->select(
+                targetIndex,
+                (shouldSelect ? QItemSelectionModel::Select : QItemSelectionModel::Deselect) |
+                    QItemSelectionModel::Rows);
+        }
+
+        calibrationHeaderCtrlEndRow_ = currentRow;
+        calibrationHeaderCtrlAppliedRange_ = calibrationHeaderCtrlAppliedRange_ ||
+                                            (currentRow != calibrationHeaderCtrlStartRow_);
+        refreshActionButtonsState();
+        applyCalibrationSelectionHeaderHighlight();
+    };
+
+    if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick)
+    {
+        auto* mouseEvent = static_cast<QMouseEvent*>(event);
+        if (mouseEvent->button() != Qt::LeftButton || !(mouseEvent->modifiers() & Qt::ControlModifier))
+            return false;
+
+        const int row = header->logicalIndexAt(mouseEvent->position().toPoint());
+        if (row < 0 || row >= activePollDeviceCount())
+            return false;
+
+        calibrationHeaderCtrlSelectionActive_ = true;
+        calibrationHeaderCtrlStartRow_ = row;
+        calibrationHeaderCtrlEndRow_ = row;
+        calibrationHeaderCtrlAppliedRange_ = false;
+        calibrationHeaderCtrlOriginalSelection_.clear();
+        const bool originallySelected = selectionModel->isRowSelected(row, QModelIndex());
+        calibrationHeaderCtrlOriginalSelection_.emplace(row, originallySelected);
+        calibrationHeaderCtrlSelectRange_ = !originallySelected;
+        if (header->viewport() != nullptr)
+            header->viewport()->grabMouse();
+
+        if (calibrationHeaderCtrlSelectRange_)
+        {
+            const QModelIndex rowIndex = table->model()->index(row, 0);
+            if (rowIndex.isValid())
+            {
+                selectionModel->select(rowIndex, QItemSelectionModel::Select | QItemSelectionModel::Rows);
+                refreshActionButtonsState();
+                applyCalibrationSelectionHeaderHighlight();
+            }
+        }
+        return true;
+    }
+
+    if (event->type() == QEvent::MouseMove)
+    {
+        if (!calibrationHeaderCtrlSelectionActive_)
+            return false;
+
+        auto* moveEvent = static_cast<QMouseEvent*>(event);
+        if (!(moveEvent->buttons() & Qt::LeftButton))
+            return true;
+
+        const int row = rowAtOrNearest(moveEvent->position().toPoint());
+        if (row >= 0 && row < activePollDeviceCount())
+            applyRange(row);
+        return true;
+    }
+
+    if (event->type() == QEvent::MouseButtonRelease)
+    {
+        if (!calibrationHeaderCtrlSelectionActive_)
+            return false;
+
+        auto* mouseEvent = static_cast<QMouseEvent*>(event);
+        const int row = rowAtOrNearest(mouseEvent->position().toPoint());
+        if (row >= 0 && row < activePollDeviceCount())
+            applyRange(row);
+
+        if (!calibrationHeaderCtrlAppliedRange_)
+        {
+            const QModelIndex rowIndex = table->model()->index(calibrationHeaderCtrlStartRow_, 0);
+            if (rowIndex.isValid())
+            {
+                selectionModel->select(
+                    rowIndex,
+                    (calibrationHeaderCtrlSelectRange_ ? QItemSelectionModel::Select
+                                                      : QItemSelectionModel::Deselect) |
+                        QItemSelectionModel::Rows);
+            }
+        }
+
+        refreshActionButtonsState();
+        applyCalibrationSelectionHeaderHighlight();
+
+        calibrationHeaderCtrlSelectionActive_ = false;
+        calibrationHeaderCtrlStartRow_ = -1;
+        calibrationHeaderCtrlEndRow_ = -1;
+        calibrationHeaderCtrlAppliedRange_ = false;
+        calibrationHeaderCtrlSelectRange_ = true;
+        calibrationHeaderCtrlOriginalSelection_.clear();
+        if (header->viewport() != nullptr && header->viewport()->mouseGrabber() == header->viewport())
+            header->viewport()->releaseMouse();
+        return true;
+    }
+
+    return false;
 }
 
 void MainWindow::restorePollingRowsForCurrentRange()
@@ -976,6 +1210,7 @@ void MainWindow::showResetCalibrationMenu(uint absoluteAddr)
                                   QMessageBox::Ok, QMessageBox::Cancel);
     if(r == QMessageBox::Ok)
     {
+        markPollingRowStaleForWrite(index);
         operationOrchestrator_.EnqueueLoading(
             operationQueue_,
             app::workflow::Mode::ResetCalibration,
@@ -1202,6 +1437,9 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
         primarySettingsTab_->HandleSpinSyncArming(watched, event, kPrimarySpinButtonWidthPx);
     }
 
+    if (handleCalibrationHeaderCtrlSelection(watched, event))
+        return true;
+
     const app::presentation::controllers::HeaderDragSelectionController::Context context{
         ui_->workModeTableWidget->verticalHeader(),
         ui_->calibrationTableWidget->verticalHeader(),
@@ -1216,7 +1454,8 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
             if (tabIndex == Tabs::calibrationTab)
                 refreshCalibrationSelection();
         }};
-    pollingOrchestrator_.HandleHeaderDragEvent(watched, event, context);
+    if (pollingOrchestrator_.HandleHeaderDragEvent(watched, event, context))
+        return true;
 
     return QMainWindow::eventFilter(watched, event);
 }
@@ -1426,8 +1665,20 @@ void MainWindow::handleCalibrationTabWrite(int uiOperationId, int row)
 
 void MainWindow::emitVerifyDataForCurrentOperation(bool success)
 {
+    const auto mode = workflow_.currentMode;
+    const int row = static_cast<int>(workflow_.deviceAddr);
+    const bool keepPollingRowStale =
+        shouldKeepPollingRowStaleAfterOperation(mode) &&
+        row >= 0 &&
+        row < activePollDeviceCount() &&
+        row < deviceSessionManager_.SessionCount();
+
     const int operationId = std::max(0, workflow_.state.uiOperationId);
     emit verifyData(operationId, success);
+
+    if (keepPollingRowStale)
+        markPollingRowStaleForWrite(row);
+
     workflow_.state.uiOperationId = 0;
 }
 
@@ -1587,7 +1838,8 @@ void MainWindow::refreshSettingsWriteAvailability()
 {
     const auto state = primarySettingsOrchestrator_.ValidateSettingsTab(activate_, primarySettingsTab_.get());
     isTempCompTableValid_ = state.tempCompTableOk;
-    isPrimarySettingsTableValid_ = state.settingsTableOk;
+    refreshLifeCounterWriteState();
+    isPrimarySettingsTableValid_ = state.settingsTableOk && isLifeCounterWritable();
     ui_->writeSettingsButton->setEnabled(isPrimarySettingsTableValid_);
 }
 

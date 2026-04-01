@@ -34,7 +34,6 @@ private:
     int headerDragStartRow = -1;
     int headerDragEndRow = -1;
     bool headerDragAppliedRange = false;
-    bool headerSingleTogglePreviewApplied = false;
     QHeaderView* activeHeaderForDrag = nullptr;
     bool dragExcludeRange = true;
     std::unordered_map<int, bool> originalRowStates_;
