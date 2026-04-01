@@ -58,6 +58,7 @@ public:
         std::function<bool()> isBusIdle;
         std::function<void(bool)> verifyData;
         std::function<void(int)> markPollingRowStale;
+        std::function<void()> preservePollingRowVisuals;
         std::function<void()> releaseExclusiveWriteWindow;
         std::function<void()> refreshActionButtons;
         std::function<void(const QString&, bool)> onDataSent;

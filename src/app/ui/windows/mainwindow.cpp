@@ -1372,6 +1372,26 @@ void MainWindow::tickRangeWriteOperation(int baseAddr)
             [this]() { return isBusIdle(); },
             [this](bool success) { emitVerifyDataForCurrentOperation(success); },
             [this](int row) { markPollingRowStaleForWrite(row); },
+            [this]() {
+                pollingOrchestrator_.Visuals().PreserveRowsForActiveRange(
+                    activePollDeviceCount(),
+                    excludedRows_,
+                    [this](int row) {
+                        return pollingOrchestrator_.Visuals().CurrentState(
+                            row,
+                            excludedRows_,
+                            [this](int targetRow) {
+                                return targetRow >= 0 &&
+                                       targetRow < deviceSessionManager_.SessionCount() &&
+                                       deviceSessionManager_.StateAt(targetRow).Connected;
+                            },
+                            [this](int targetRow) {
+                                return targetRow >= 0 &&
+                                       targetRow < deviceSessionManager_.SessionCount() &&
+                                       deviceSessionManager_.IsDeprecatedProtocolAt(targetRow);
+                            });
+                    });
+            },
             [this]() { operationOrchestrator_.ReleaseExclusiveWriteWindow(workflow_); },
             [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
             [this]() { emitEndDataSendingForCurrentOperation(); },
@@ -1541,25 +1561,6 @@ void MainWindow::startCalibration()
         [this](int row) { return canCalibratePollingRow(row); });
     if (!plan.ShouldStart())
         return;
-
-    pollingOrchestrator_.Visuals().PreserveRowsForActiveRange(
-        activePollDeviceCount(),
-        excludedRows_,
-        [this](int row) {
-            return pollingOrchestrator_.Visuals().CurrentState(
-                row,
-                excludedRows_,
-                [this](int targetRow) {
-                    return targetRow >= 0 &&
-                           targetRow < deviceSessionManager_.SessionCount() &&
-                           deviceSessionManager_.StateAt(targetRow).Connected;
-                },
-                [this](int targetRow) {
-                    return targetRow >= 0 &&
-                           targetRow < deviceSessionManager_.SessionCount() &&
-                           deviceSessionManager_.IsDeprecatedProtocolAt(targetRow);
-                });
-        });
 
     operationOrchestrator_.ResetRangeWriteBatchState(workflow_);
     operationOrchestrator_.CalibrationTargetRows() = plan.targetRows;

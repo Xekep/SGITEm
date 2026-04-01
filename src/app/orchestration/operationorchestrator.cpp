@@ -120,6 +120,7 @@ OperationOrchestrator::BuildRangeWriteContext(const RangeWriteArgs& args) const
     context.isBusIdle = args.isBusIdle;
     context.verifyData = args.verifyData;
     context.markPollingRowStale = args.markPollingRowStale;
+    context.preservePollingRowVisuals = args.preservePollingRowVisuals;
     context.releaseExclusiveWriteWindow = args.releaseExclusiveWriteWindow;
     context.onDataSent = args.onDataSent;
     context.onEndSending = args.onEndSending;

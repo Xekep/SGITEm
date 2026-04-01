@@ -183,6 +183,13 @@ void RangeWriteFeature::HandleWriteCalibAll(Context& context,
     if (context.workflow == nullptr || context.excluded == nullptr)
         return;
 
+    if (context.workflow->state.writeCalibAllState == 0 &&
+        context.workflow->state.writeCalibAllCount < 0 &&
+        context.preservePollingRowVisuals)
+    {
+        context.preservePollingRowVisuals();
+    }
+
     CalibrationWritePresenter::BatchCalibrationContext presenterContext{
         *context.workflow,
         *context.excluded,
