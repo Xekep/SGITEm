@@ -1,8 +1,7 @@
-﻿#include "keygensettingsdialog.h"
+#include "keygensettingsdialog.h"
 
 #include <QDialogButtonBox>
 #include <QFileDialog>
-#include <QFontDatabase>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -13,25 +12,11 @@
 
 namespace app::keygen
 {
-namespace
-{
-void applyKeyEditStyle(QPlainTextEdit* edit, int minimumHeight, const QString& placeholder)
-{
-    if (edit == nullptr)
-        return;
-
-    edit->setMinimumHeight(minimumHeight);
-    edit->setPlaceholderText(placeholder);
-    edit->setTabChangesFocus(true);
-    edit->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-}
-} // namespace
-
 KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* parent)
     : QDialog(parent)
 {
     setWindowTitle(QStringLiteral("Параметры генератора ключей"));
-    resize(680, 500);
+    resize(620, 360);
 
     auto* mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(14, 14, 14, 14);
@@ -41,10 +26,9 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
     auto* modeLayout = new QVBoxLayout(modeGroup);
     modeLayout->setSpacing(6);
 
-    apiModeRadioButton_ = new QRadioButton(QStringLiteral("Работа через API"), modeGroup);
-    localModeRadioButton_ = new QRadioButton(QStringLiteral("Локальная генерация"), modeGroup);
-
     auto* modeButtonsLayout = new QHBoxLayout();
+    apiModeRadioButton_ = new QRadioButton(QStringLiteral("Через API"), modeGroup);
+    localModeRadioButton_ = new QRadioButton(QStringLiteral("Ручной ввод"), modeGroup);
     modeButtonsLayout->addWidget(apiModeRadioButton_);
     modeButtonsLayout->addWidget(localModeRadioButton_);
     modeButtonsLayout->addStretch(1);
@@ -54,16 +38,16 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
     modeDescriptionLabel_->setWordWrap(true);
     modeLayout->addWidget(modeDescriptionLabel_);
 
+    localModeHintLabel_ = new QLabel(
+        QStringLiteral("Ключевая пара берётся из файлов проекта src/keygen/keys и в настройках не задаётся."),
+        modeGroup);
+    localModeHintLabel_->setWordWrap(true);
+    localModeHintLabel_->setStyleSheet(QStringLiteral("color: #475467;"));
+    modeLayout->addWidget(localModeHintLabel_);
+
     mainLayout->addWidget(modeGroup);
 
-    modeStack_ = new QStackedWidget(this);
-
-    auto* apiPage = new QWidget(modeStack_);
-    auto* apiPageLayout = new QVBoxLayout(apiPage);
-    apiPageLayout->setContentsMargins(0, 0, 0, 0);
-    apiPageLayout->setSpacing(10);
-
-    auto* apiGroup = new QGroupBox(QStringLiteral("Подключение к API"), apiPage);
+    auto* apiGroup = new QGroupBox(QStringLiteral("Подключение к API"), this);
     auto* apiGroupLayout = new QVBoxLayout(apiGroup);
     apiGroupLayout->setSpacing(6);
 
@@ -97,52 +81,7 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
     testConnectionButton_ = new QPushButton(QStringLiteral("Проверить API"), apiGroup);
     apiGroupLayout->addWidget(testConnectionButton_, 0, Qt::AlignLeft);
 
-    apiPageLayout->addWidget(apiGroup);
-    apiPageLayout->addStretch(1);
-
-    auto* localPage = new QWidget(modeStack_);
-    auto* localPageLayout = new QVBoxLayout(localPage);
-    localPageLayout->setContentsMargins(0, 0, 0, 0);
-    localPageLayout->setSpacing(10);
-
-    auto* localGroup = new QGroupBox(QStringLiteral("Локальная генерация"), localPage);
-    auto* localGroupLayout = new QVBoxLayout(localGroup);
-    localGroupLayout->setSpacing(6);
-
-    auto* privateKeyTitle = new QLabel(QStringLiteral("Приватный ключ"), localGroup);
-    privateKeyTitle->setStyleSheet(QStringLiteral("font-weight: 600;"));
-    localGroupLayout->addWidget(privateKeyTitle);
-
-    privateKeyEdit_ = new QPlainTextEdit(config.privateKey, localGroup);
-    applyKeyEditStyle(privateKeyEdit_, 130, QStringLiteral("Приватный ключ для локальной генерации"));
-    localGroupLayout->addWidget(privateKeyEdit_);
-
-    localModeWarningLabel_ = new QLabel(localGroup);
-    localModeWarningLabel_->setWordWrap(true);
-    localGroupLayout->addWidget(localModeWarningLabel_);
-
-    auto* securityHintLabel = new QLabel(
-        QStringLiteral("Ключ не сохраняется локально."),
-        localGroup);
-    securityHintLabel->setStyleSheet(QStringLiteral("color: #b54708;"));
-    localGroupLayout->addWidget(securityHintLabel);
-
-    localPageLayout->addWidget(localGroup);
-    localPageLayout->addStretch(1);
-
-    modeStack_->addWidget(apiPage);
-    modeStack_->addWidget(localPage);
-    mainLayout->addWidget(modeStack_);
-
-    verifyGroup_ = new QGroupBox(QStringLiteral("Локальная проверка ключей"), this);
-    auto* verifyLayout = new QVBoxLayout(verifyGroup_);
-    verifyLayout->setSpacing(6);
-
-    publicKeyEdit_ = new QPlainTextEdit(config.publicKey, verifyGroup_);
-    applyKeyEditStyle(publicKeyEdit_, 72, QStringLiteral("Публичный ключ для локальной проверки"));
-    verifyLayout->addWidget(publicKeyEdit_);
-
-    mainLayout->addWidget(verifyGroup_);
+    mainLayout->addWidget(apiGroup);
 
     auto* toolsLayout = new QHBoxLayout();
     guideButton_ = new QPushButton(QStringLiteral("Памятка"), this);
@@ -156,8 +95,7 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
 
     statusLabel_ = new QLabel(this);
     statusLabel_->setWordWrap(true);
-    statusLabel_->setMinimumHeight(0);
-    setStatus(QStringLiteral("Импорт и экспорт не сохраняют API-токен и приватный ключ."), true);
+    setStatus(QStringLiteral("Импорт и экспорт не сохраняют API-токен."), true);
     mainLayout->addWidget(statusLabel_);
 
     auto* buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -176,11 +114,10 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
         if (checked)
             updateModeUi();
     });
-    connect(privateKeyEdit_, &QPlainTextEdit::textChanged, this, &KeyGenSettingsDialog::updateModeUi);
     updateModeUi();
 
     connect(testConnectionButton_, &QPushButton::clicked, this, [this]() {
-        const KeyGenConfig cfg = currentConfig();
+        const KeyGenConfig cfg = this->config();
         const QString validationError = cfg.apiValidationError();
         if (!validationError.isEmpty())
         {
@@ -234,8 +171,6 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
         portSpin_->setValue(imported.apiPort);
         httpsCheck_->setChecked(imported.apiUseHttps);
         tokenEdit_->setText(imported.apiToken);
-        publicKeyEdit_->setPlainText(imported.publicKey);
-        privateKeyEdit_->setPlainText(imported.privateKey);
         apiModeRadioButton_->setChecked(!imported.usesLocalGenerationMode());
         localModeRadioButton_->setChecked(imported.usesLocalGenerationMode());
         updateModeUi();
@@ -252,7 +187,7 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
             return;
 
         QString error;
-        if (!currentConfig().SaveToFile(filePath, &error))
+        if (!this->config().SaveToFile(filePath, &error))
         {
             setStatus(error, false);
             return;
@@ -265,12 +200,11 @@ KeyGenSettingsDialog::KeyGenSettingsDialog(const KeyGenConfig& config, QWidget* 
             this,
             QStringLiteral("Развёртывание API"),
             QStringLiteral(
-                "1. Скопируй web/config.local.example.php в web/config.local.php и заполни доступ к БД.\n"
-                "2. Если в API-режиме нужна проверка ключей, задай key_public в config.local.php.\n"
-                "3. Создай базу и выполни schema из web/sgitemkeys.sql.\n"
-                "4. Разверни web/ за nginx или Apache только по HTTPS.\n"
-                "5. Создай первый admin-токен через web/create_admin_token.php.\n"
-                "6. Используй admin-токен для выпуска остальных токенов по ролям."));
+                "1. Настрой web/config.local.php и базу данных.\n"
+                "2. Создай базу и выполни schema из web/sgitemkeys.sql.\n"
+                "3. Разверни web/ за nginx или Apache только по HTTPS.\n"
+                "4. Создай первый admin-токен через web/create_admin_token.php.\n"
+                "5. Ключевая пара приложения лежит в src/keygen/keys и не задаётся в окне настроек."));
     });
 }
 
@@ -286,35 +220,21 @@ void KeyGenSettingsDialog::setStatus(const QString& text, bool success)
 void KeyGenSettingsDialog::updateModeUi()
 {
     const bool localMode = localModeRadioButton_->isChecked();
-    modeStack_->setCurrentIndex(localMode ? 1 : 0);
-    if (verifyGroup_ != nullptr)
-        verifyGroup_->setVisible(localMode);
-
     if (localMode)
     {
         modeDescriptionLabel_->setText(
-            QStringLiteral("Локальный выпуск ключей без списка организаций."));
+            QStringLiteral("Ручной ввод организации и HWID без списка организаций и журнала ключей."));
         modeDescriptionLabel_->setStyleSheet(QStringLiteral("color: #0f766e; font-weight: 600;"));
-
-        const bool hasPrivateKey = !KeyGenConfig::NormalizeKeyMaterial(privateKeyEdit_->toPlainText()).isEmpty();
-        localModeWarningLabel_->setText(
-            hasPrivateKey
-                ? QStringLiteral("Приватный ключ задан. Локальный режим готов к работе.")
-                : QStringLiteral("Чтобы локальный режим работал, задай приватный ключ."));
-        localModeWarningLabel_->setStyleSheet(
-            QStringLiteral("color: %1;")
-                .arg(hasPrivateKey ? QStringLiteral("#475467") : QStringLiteral("#b54708")));
     }
     else
     {
         modeDescriptionLabel_->setText(
-            QStringLiteral("Организации, журнал ключей и проверка работают через API."));
+            QStringLiteral("Работа через API: доступны организации, журнал ключей и администрирование токенов."));
         modeDescriptionLabel_->setStyleSheet(QStringLiteral("color: #1d4ed8; font-weight: 600;"));
-        localModeWarningLabel_->clear();
     }
 }
 
-KeyGenConfig KeyGenSettingsDialog::currentConfig() const
+KeyGenConfig KeyGenSettingsDialog::config() const
 {
     KeyGenConfig result;
     result.apiHost = hostEdit_->text().trimmed();
@@ -322,13 +242,6 @@ KeyGenConfig KeyGenSettingsDialog::currentConfig() const
     result.apiUseHttps = httpsCheck_->isChecked();
     result.localGenerationMode = localModeRadioButton_->isChecked();
     result.apiToken = tokenEdit_->text().trimmed();
-    result.publicKey = KeyGenConfig::NormalizeKeyMaterial(publicKeyEdit_->toPlainText());
-    result.privateKey = KeyGenConfig::NormalizeKeyMaterial(privateKeyEdit_->toPlainText());
     return result;
-}
-
-KeyGenConfig KeyGenSettingsDialog::config() const
-{
-    return currentConfig();
 }
 } // namespace app::keygen

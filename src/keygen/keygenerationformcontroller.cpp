@@ -16,7 +16,6 @@
 #include <QTableWidgetItem>
 
 #include "keygen.h"
-#include "keygenconfig.h"
 
 namespace app::keygen
 {
@@ -92,13 +91,9 @@ void KeyGenerationFormController::applyProfileSelection(int index) const
     widgets_.optionsTable->blockSignals(false);
 }
 
-KeyGenerationFormController::GenerationResult KeyGenerationFormController::generate(const KeyGenConfig& config) const
+KeyGenerationFormController::GenerationResult KeyGenerationFormController::generate() const
 {
     GenerationResult result;
-    result.error = config.generationValidationError();
-    if (!result.error.isEmpty())
-        return result;
-
     result.configValid = true;
     result.inputValid = isInputReady();
     if (!result.inputValid)
@@ -113,7 +108,7 @@ KeyGenerationFormController::GenerationResult KeyGenerationFormController::gener
         widgets_.expireCheckBox->isChecked() ? widgets_.expireDateEdit->date().toString(QStringLiteral("dd-MM-yyyy"))
                                              : QString());
 
-    result.generatedKey = keyGenerator.BuildKey(config, &result.error);
+    result.generatedKey = keyGenerator.BuildKey(&result.error);
     return result;
 }
 
@@ -137,8 +132,7 @@ QString KeyGenerationFormController::extractKeyPayload(const QString& text, QStr
 }
 
 KeyGenerationFormController::ClipboardCheckResult KeyGenerationFormController::checkClipboardKey(
-    const QString& clipboardText,
-    const KeyGenConfig& config) const
+    const QString& clipboardText) const
 {
     ClipboardCheckResult result;
 
@@ -147,7 +141,7 @@ KeyGenerationFormController::ClipboardCheckResult KeyGenerationFormController::c
         return result;
 
     KeyGenerator keyGenerator;
-    if (!keyGenerator.ParseKey(keyPayload, config, &result.error))
+    if (!keyGenerator.ParseKey(keyPayload, &result.error))
         return result;
 
     ParsedKeyDetails details;

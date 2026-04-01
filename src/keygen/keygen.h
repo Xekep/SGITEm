@@ -7,8 +7,6 @@
 
 #include "encrypt.h"
 #include "keycapabilities.h"
-#include "keygenconfig.h"
-
 namespace app::keygen
 {
 class KeyGenerator
@@ -21,8 +19,8 @@ public:
     void SetCapabilitiesMask(KeyCapabilitiesMask value);
 
     KeyCapabilitiesMask GetCapabilitiesMask() const;
-    QString BuildKey(const KeyGenConfig& config, QString* error = nullptr) const;
-    bool ParseKey(const QString& key, const KeyGenConfig& config, QString* error = nullptr);
+    QString BuildKey(QString* error = nullptr) const;
+    bool ParseKey(const QString& key, QString* error = nullptr);
 
     int GetOrganisationID() const;
     QString GetOrganisationName() const;

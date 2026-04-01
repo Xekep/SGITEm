@@ -1,11 +1,20 @@
-﻿#include "encrypt.h"
-#include "keygenconfig.h"
+#include "encrypt.h"
+
+#include <QRegularExpression>
 
 namespace
 {
+QString normalizeKeyMaterial(QString value)
+{
+    value.remove(QRegularExpression("-----BEGIN[^-]+-----"));
+    value.remove(QRegularExpression("-----END[^-]+-----"));
+    value.remove(QRegularExpression("\\s+"));
+    return value.trimmed();
+}
+
 bool decodeKeyMaterial(const QString& keyMaterial, QByteArray* output, QString* error)
 {
-    const QString normalized = app::keygen::KeyGenConfig::NormalizeKeyMaterial(keyMaterial);
+    const QString normalized = normalizeKeyMaterial(keyMaterial);
     if (normalized.isEmpty()) {
         if (error != nullptr)
             *error = QStringLiteral("Ключевой материал не задан");

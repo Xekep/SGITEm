@@ -18,8 +18,6 @@ class QTableWidget;
 
 namespace app::keygen
 {
-class KeyGenConfig;
-
 class KeyGenerationFormController
 {
 public:
@@ -70,8 +68,8 @@ public:
     void initializeFormUi() const;
     void applyProfileSelection(int index) const;
     static QString extractKeyPayload(const QString& text, QString* error = nullptr);
-    GenerationResult generate(const KeyGenConfig& config) const;
-    ClipboardCheckResult checkClipboardKey(const QString& clipboardText, const KeyGenConfig& config) const;
+    GenerationResult generate() const;
+    ClipboardCheckResult checkClipboardKey(const QString& clipboardText) const;
     KeyInfo buildKeyInfo() const;
     void fillFromKey(const KeyInfo& keyInfo) const;
     void copyGeneratedKeyToClipboard() const;

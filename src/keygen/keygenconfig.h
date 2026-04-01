@@ -15,9 +15,6 @@ public:
     void Save() const;
     bool SaveToFile(const QString& filePath, QString* error = nullptr) const;
 
-    static QString DefaultPublicKey();
-    static QString NormalizeKeyMaterial(QString value);
-
     QJsonObject ToJson(bool includeSensitive = false) const;
     static bool FromJson(const QJsonObject& json, KeyGenConfig* config, QString* error = nullptr);
 
@@ -25,12 +22,9 @@ public:
     bool usesLocalGenerationMode() const;
     bool canGenerateKeys() const;
     bool canCheckKeys() const;
-    bool canCheckKeysLocally() const;
-    bool canCheckKeysViaApi() const;
     bool canUseApi() const;
     bool isLocalApiHost() const;
     QString generationValidationError() const;
-    QString checkValidationError() const;
     QString apiValidationError() const;
 
     QString apiHost = "localhost";
@@ -38,8 +32,6 @@ public:
     bool apiUseHttps = true;
     bool localGenerationMode = false;
     QString apiToken;
-    QString publicKey = DefaultPublicKey();
-    QString privateKey;
 };
 } // namespace app::keygen
 

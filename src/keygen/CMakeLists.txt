@@ -87,6 +87,6 @@ target_link_libraries(KeyGen PRIVATE
     Qt6::Network
 )
 
-add_dependencies(KeyGen increment_version)
+add_dependencies(KeyGen increment_version generate_activation_key_headers)
 enable_qt_deploy(KeyGen)
 

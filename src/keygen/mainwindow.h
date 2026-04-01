@@ -56,7 +56,6 @@ private:
     void clearKeyTable();
     void exportVisibleKeysToCsv();
     void fillFormFromKeyRow(int sourceRow);
-    void checkClipboardKeyViaApi(const QString& keyPayload);
     void showCheckedKeyDetails(const KeyGenerationFormController::ParsedKeyDetails& details);
     bool canCheckClipboardKeys() const;
     void updateActionAvailability();
@@ -81,7 +80,6 @@ private:
     QSize localWindowSize_;
     int adminCapabilityRequestId_ = 0;
     bool apiAdminAvailable_ = false;
-    bool apiKeyCheckAvailable_ = false;
     bool localGenerationModeActive_ = false;
 };
 } // namespace app::keygen

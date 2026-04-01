@@ -300,16 +300,7 @@ void MainWindow::handleOptionsChanged()
 
 void MainWindow::generateKey()
 {
-    const auto result = keyGenerationFormController_.generate(config_);
-    if (!result.configValid) {
-        keyGenShellController_.showError(ui_->statusBar, result.error);
-        keyGenerationFormController_.setCopyEnabled(false);
-        keyGenerationFormController_.setAddToDbEnabled(false);
-        keyGenerationFormController_.clearGeneratedKey();
-        keyGenerationFormController_.setCheckEnabled(canCheckClipboardKeys());
-        keyGenerationFormController_.setGenerateEnabled(false);
-        return;
-    }
+    const auto result = keyGenerationFormController_.generate();
 
     keyGenerationFormController_.setGenerateEnabled(true);
 
@@ -351,28 +342,7 @@ void MainWindow::onProfileChanged(int index)
 
 void MainWindow::onCheckClipboardKeyClicked()
 {
-    const QString checkError = config_.checkValidationError();
-    if (!checkError.isEmpty()) {
-        keyGenShellController_.showError(ui_->statusBar, checkError);
-        return;
-    }
-
-    if (!config_.usesLocalGenerationMode())
-    {
-        QString keyPayloadError;
-        const QString keyPayload =
-            KeyGenerationFormController::extractKeyPayload(QApplication::clipboard()->text(), &keyPayloadError);
-        if (keyPayload.isEmpty())
-        {
-            keyGenShellController_.showError(ui_->statusBar, keyPayloadError);
-            return;
-        }
-
-        checkClipboardKeyViaApi(keyPayload);
-        return;
-    }
-
-    const auto result = keyGenerationFormController_.checkClipboardKey(QApplication::clipboard()->text(), config_);
+    const auto result = keyGenerationFormController_.checkClipboardKey(QApplication::clipboard()->text());
     if (!result.success || !result.details.has_value()) {
         keyGenShellController_.showError(ui_->statusBar, result.error);
         return;
@@ -447,7 +417,6 @@ void MainWindow::applyConfig(bool reloadData)
     }
 
     apiAdminAvailable_ = false;
-    apiKeyCheckAvailable_ = false;
     updateManageTokensVisibility();
     refreshApiCapabilities();
     refreshOperatingModeUi();
@@ -472,7 +441,6 @@ void MainWindow::refreshApiCapabilities()
     const int requestId = adminCapabilityRequestId_;
 
     apiAdminAvailable_ = false;
-    apiKeyCheckAvailable_ = false;
     updateManageTokensVisibility();
     updateActionAvailability();
     updateModeBanner();
@@ -501,12 +469,6 @@ void MainWindow::refreshApiCapabilities()
             }
 
             apiAdminAvailable_ = hasAdminScope;
-            apiKeyCheckAvailable_ = obj.value("result")
-                                        .toObject()
-                                        .value("capabilities")
-                                        .toObject()
-                                        .value("checkKey")
-                                        .toBool(false);
             updateManageTokensVisibility();
             updateActionAvailability();
             updateModeBanner();
@@ -517,7 +479,6 @@ void MainWindow::refreshApiCapabilities()
                 return;
 
             apiAdminAvailable_ = false;
-            apiKeyCheckAvailable_ = false;
             updateManageTokensVisibility();
             updateActionAvailability();
             updateModeBanner();
@@ -574,23 +535,16 @@ void MainWindow::updateModeBanner()
     if (localMode)
     {
         hintText = QStringLiteral(
-            "Ключ выпускается локально по приватному ключу. Список организаций и журнал ключей скрыты.");
-        if (!config_.canCheckKeysLocally())
-        {
-            hintText.append(
-                QStringLiteral(" Для локальной проверки ключей задай публичный ключ в настройках."));
-        }
+            "Ручной ввод организации и HWID. Список организаций и журнал ключей скрыты.");
     }
     else
     {
         hintText = QStringLiteral(
-            "Работа через API: можно загружать организации, видеть журнал ключей и использовать серверную проверку.");
-        if (config_.canUseApi() && !apiKeyCheckAvailable_)
-        {
-            hintText.append(
-                QStringLiteral(" Проверка ключей на сервере пока недоступна: задай key_public на web-стороне."));
-        }
+            "Работа через API: можно загружать организации, видеть журнал ключей и управлять токенами.");
     }
+
+    hintText.append(
+        QStringLiteral(" Выпуск и проверка ключей используют встроенную пару из src/keygen/keys."));
 
     ui_->modeBadgeLabel->setText(badgeText);
     ui_->modeBadgeLabel->setStyleSheet(badgeStyle);
@@ -651,54 +605,6 @@ void MainWindow::fillFormFromKeyRow(int sourceRow)
     generateKey();
 }
 
-void MainWindow::checkClipboardKeyViaApi(const QString& keyPayload)
-{
-    if (!config_.canCheckKeysViaApi())
-    {
-        keyGenShellController_.showError(ui_->statusBar, config_.apiValidationError());
-        return;
-    }
-    if (!apiKeyCheckAvailable_)
-    {
-        keyGenShellController_.showError(
-            ui_->statusBar,
-            QStringLiteral("На сервере не настроена проверка ключей. Задай key_public в config.local.php."));
-        return;
-    }
-
-    keyGenerationFormController_.setCheckEnabled(false);
-    ui_->statusBar->showMessage(QStringLiteral("Проверка ключа через API..."), 3000);
-
-    auto* requester = new Requester(this);
-    requester->setConnectionSettings(config_.requesterSettings());
-
-    QVariantMap data;
-    data.insert(QStringLiteral("key"), keyPayload);
-    requester->sendRequest(
-        QStringLiteral("checkkey"),
-        [this, requester](const QJsonObject& obj) {
-            requester->deleteLater();
-
-            const QJsonObject result = obj.value("result").toObject();
-            KeyGenerationFormController::ParsedKeyDetails details;
-            details.organisationName = result.value("organisationName").toString();
-            details.organisationId = result.value("organisationId").toInt();
-            details.hwid = result.value("hwid").toString();
-            details.expireDate = result.value("expireDate").toString();
-            showCheckedKeyDetails(details);
-            updateActionAvailability();
-        },
-        [this, requester](const QJsonObject& obj) {
-            requester->deleteLater();
-            keyGenShellController_.showError(
-                ui_->statusBar,
-                obj.value("reason").toString(QStringLiteral("Не удалось проверить ключ через API")));
-            updateActionAvailability();
-        },
-        Requester::Type::Post,
-        data);
-}
-
 void MainWindow::showCheckedKeyDetails(const KeyGenerationFormController::ParsedKeyDetails& details)
 {
     QString message = QStringLiteral(
@@ -716,10 +622,7 @@ void MainWindow::showCheckedKeyDetails(const KeyGenerationFormController::Parsed
 
 bool MainWindow::canCheckClipboardKeys() const
 {
-    if (config_.usesLocalGenerationMode())
-        return config_.canCheckKeysLocally();
-
-    return config_.canCheckKeysViaApi() && apiKeyCheckAvailable_;
+    return true;
 }
 
 

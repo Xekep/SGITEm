@@ -42,6 +42,11 @@ set(BUILD_NUMBER_FILE "${CMAKE_SOURCE_DIR}/.state/build.txt")
 set(VERSION_HEADER "${APP_OUTPUT_DIR}/generated/build_version.h")
 set(INCREMENT_SCRIPT "${CMAKE_SOURCE_DIR}/tools/increment_build.cmake")
 set(BUILD_NUMBER_OVERRIDE_ARG "")
+set(ACTIVATION_PUBLIC_KEY_FILE "${CMAKE_SOURCE_DIR}/keygen/keys/activation_public.key")
+set(ACTIVATION_PRIVATE_KEY_FILE "${CMAKE_SOURCE_DIR}/keygen/keys/activation_private.key")
+set(ACTIVATION_PUBLIC_HEADER "${APP_OUTPUT_DIR}/generated/activation_public_key.h")
+set(ACTIVATION_KEYPAIR_HEADER "${APP_OUTPUT_DIR}/generated/activation_keypair.h")
+set(EMBED_ACTIVATION_KEYS_SCRIPT "${CMAKE_SOURCE_DIR}/tools/embed_activation_keys.cmake")
 
 if(DEFINED ENV{BUILD_NUMBER_OVERRIDE} AND NOT "$ENV{BUILD_NUMBER_OVERRIDE}" STREQUAL "")
     set(BUILD_NUMBER_OVERRIDE "$ENV{BUILD_NUMBER_OVERRIDE}")
@@ -60,6 +65,15 @@ execute_process(
     -P ${INCREMENT_SCRIPT}
 )
 
+execute_process(
+    COMMAND ${CMAKE_COMMAND}
+    -DINPUT_PUBLIC_KEY_FILE=${ACTIVATION_PUBLIC_KEY_FILE}
+    -DINPUT_PRIVATE_KEY_FILE=${ACTIVATION_PRIVATE_KEY_FILE}
+    -DOUTPUT_PUBLIC_HEADER=${ACTIVATION_PUBLIC_HEADER}
+    -DOUTPUT_KEYPAIR_HEADER=${ACTIVATION_KEYPAIR_HEADER}
+    -P ${EMBED_ACTIVATION_KEYS_SCRIPT}
+)
+
 add_custom_target(increment_version ALL
     COMMAND ${CMAKE_COMMAND}
             -DBUILD_NUMBER_FILE=${BUILD_NUMBER_FILE}
@@ -72,6 +86,23 @@ add_custom_target(increment_version ALL
             -P ${INCREMENT_SCRIPT}
     BYPRODUCTS ${VERSION_HEADER}
     COMMENT "Increment build version"
+    VERBATIM
+)
+
+add_custom_target(generate_activation_key_headers ALL
+    COMMAND ${CMAKE_COMMAND}
+            -DINPUT_PUBLIC_KEY_FILE=${ACTIVATION_PUBLIC_KEY_FILE}
+            -DINPUT_PRIVATE_KEY_FILE=${ACTIVATION_PRIVATE_KEY_FILE}
+            -DOUTPUT_PUBLIC_HEADER=${ACTIVATION_PUBLIC_HEADER}
+            -DOUTPUT_KEYPAIR_HEADER=${ACTIVATION_KEYPAIR_HEADER}
+            -P ${EMBED_ACTIVATION_KEYS_SCRIPT}
+    DEPENDS
+        ${ACTIVATION_PUBLIC_KEY_FILE}
+        ${ACTIVATION_PRIVATE_KEY_FILE}
+    BYPRODUCTS
+        ${ACTIVATION_PUBLIC_HEADER}
+        ${ACTIVATION_KEYPAIR_HEADER}
+    COMMENT "Embedding activation key material"
     VERBATIM
 )
 
@@ -448,7 +479,7 @@ else()
     )
 endif()
 
-add_dependencies(SGITEM increment_version)
+add_dependencies(SGITEM increment_version generate_activation_key_headers)
 enable_qt_deploy(SGITEM)
 
 set(COM_SMOKETEST_SOURCES
@@ -563,6 +594,7 @@ if(BUILD_TESTING)
         ${CMAKE_SOURCE_DIR}
         ${CMAKE_SOURCE_DIR}/crypto
         ${CMAKE_SOURCE_DIR}/keygen
+        ${APP_OUTPUT_DIR}/generated
     )
 
     target_link_libraries(keycaps_smoketest PRIVATE
@@ -570,6 +602,7 @@ if(BUILD_TESTING)
         Qt6::Network
     )
 
+    add_dependencies(keycaps_smoketest generate_activation_key_headers)
     add_test(NAME keycaps_smoketest COMMAND keycaps_smoketest)
 endif()
 

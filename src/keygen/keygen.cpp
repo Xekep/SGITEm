@@ -3,6 +3,8 @@
 #include <QJsonValue>
 #include <QRegularExpression>
 
+#include "activation_keypair.h"
+
 namespace app::keygen
 {
 namespace
@@ -49,14 +51,8 @@ KeyCapabilitiesMask KeyGenerator::GetCapabilitiesMask() const
     return capabilitiesMask;
 }
 
-QString KeyGenerator::BuildKey(const KeyGenConfig& config, QString* error) const
+QString KeyGenerator::BuildKey(QString* error) const
 {
-    if (!config.canGenerateKeys()) {
-        if (error != nullptr)
-            *error = QStringLiteral("Не задан приватный ключ в настройках генератора");
-        return QString();
-    }
-
     QJsonObject json;
     json["version"] = CurrentFormatVersion;
     json["caps"] = static_cast<int>(capabilitiesMask);
@@ -67,7 +63,7 @@ QString KeyGenerator::BuildKey(const KeyGenConfig& config, QString* error) const
 
     QString encoded;
     if (!KeyCryptor::encryptData(QString::fromUtf8(QJsonDocument(json).toJson(QJsonDocument::Compact)),
-                                 config.privateKey,
+                                 QString::fromLatin1(activationkeys::kActivationPrivateKeyBase64),
                                  &encoded,
                                  error)) {
         return QString();
@@ -75,16 +71,13 @@ QString KeyGenerator::BuildKey(const KeyGenConfig& config, QString* error) const
     return encoded;
 }
 
-bool KeyGenerator::ParseKey(const QString& key, const KeyGenConfig& config, QString* error)
+bool KeyGenerator::ParseKey(const QString& key, QString* error)
 {
-    if (!config.canCheckKeysLocally()) {
-        if (error != nullptr)
-            *error = QStringLiteral("Не задан публичный ключ для локальной проверки");
-        return false;
-    }
-
     QString decoded;
-    if (!KeyCryptor::decryptData(key, config.publicKey, &decoded, error))
+    if (!KeyCryptor::decryptData(key,
+                                 QString::fromLatin1(activationkeys::kActivationPublicKeyBase64),
+                                 &decoded,
+                                 error))
         return false;
 
     QJsonParseError parseError;
