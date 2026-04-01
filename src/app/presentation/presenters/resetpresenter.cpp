@@ -64,8 +64,10 @@ void ResetPresenter::TickResetCalibration(ResetCalibrationContext& context) cons
 {
     if (context.workflow.deviceAddr >= static_cast<uint32_t>(context.sessionCount))
     {
-        context.verifyData(false);
-        context.releaseExclusiveWriteWindow();
+        if (context.verifyData)
+            context.verifyData(false);
+        if (context.releaseExclusiveWriteWindow)
+            context.releaseExclusiveWriteWindow();
         context.workflow.resetResetStates();
         context.workflow.resumePollingFromStart();
         return;
@@ -81,11 +83,13 @@ void ResetPresenter::TickResetCalibration(ResetCalibrationContext& context) cons
         {
             if (i == targetIndex)
                 continue;
-            context.disconnectSession(i);
+            if (context.disconnectSession)
+                context.disconnectSession(i);
         }
         resetState = 1;
         waitTicks = 0;
-        context.refreshActionButtons();
+        if (context.refreshActionButtons)
+            context.refreshActionButtons();
         return;
     }
 
@@ -96,20 +100,29 @@ void ResetPresenter::TickResetCalibration(ResetCalibrationContext& context) cons
         {
             if (++waitTicks > context.drainTicks)
             {
-                context.verifyData(false);
-                context.releaseExclusiveWriteWindow();
+                if (context.verifyData)
+                    context.verifyData(false);
+                if (context.releaseExclusiveWriteWindow)
+                    context.releaseExclusiveWriteWindow();
                 context.workflow.resetResetStates();
                 context.workflow.resumePollingFromStart();
             }
-            context.refreshActionButtons();
+            if (context.refreshActionButtons)
+                context.refreshActionButtons();
             return;
         }
 
         resetState = 0;
         waitTicks = 0;
         context.workflow.resetWaitWriteState();
-        context.setPendingStatus(QCoreApplication::translate("ResetPresenter", "Сброс градуировки датчика %1").arg(context.workflow.deviceAddr));
-        context.resetCalibration(targetIndex);
+        if (context.setPendingStatus)
+        {
+            context.setPendingStatus(
+                QCoreApplication::translate("ResetPresenter", "Сброс градуировки датчика %1")
+                    .arg(context.workflow.deviceAddr));
+        }
+        if (context.resetCalibration)
+            context.resetCalibration(targetIndex);
         context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
     }
 }

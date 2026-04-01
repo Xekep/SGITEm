@@ -130,6 +130,7 @@ void PollingOrchestrator::TickUi(const UiTickArgs& args)
                     tickPresenterArgs.statusBarCoordinator = args.statusBarCoordinator;
                     args.primarySettingsOrchestrator->TickPresenter(tickPresenterArgs);
                 },
+                args.emitVerifyDataForCurrentOperation,
                 args.refreshActionButtonsState
             };
 

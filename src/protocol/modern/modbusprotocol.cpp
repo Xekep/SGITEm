@@ -112,8 +112,13 @@ void ModbusProtocol::Timeout()
                      .arg(slaveAddr)
                      .arg(errCode)
                      .arg(toHexPreview(responseBuffer)));
+        const uint failedState = state;
         state = NotConnected;
         emit Connected(false);
+        const bool handshakeFailure = failedState == HandShake1 || failedState == HandShake2;
+        if (handshakeFailure)
+            return;
+
         if (errCode == ReadError)
             emit ReadFinished();
         else if (errCode == WriteError)

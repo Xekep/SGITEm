@@ -41,6 +41,7 @@ public:
         const std::function<bool(int)>& hasVisibleData);
     void ClearRowStale(int row);
     void ClearAllStale();
+    bool IsRowStale(int row) const;
 
     void PreserveRowVisualState(int row, const app::presentation::models::DeviceUiState& state);
     void PreserveRowsForActiveRange(

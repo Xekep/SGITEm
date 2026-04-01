@@ -108,14 +108,6 @@ void CalibrationTab::SetupLayout()
     currentGasMixLabel_->setFont(currentGasMixFont);
     pgsLayout->addWidget(currentGasMixLabel_, 0, Qt::AlignVCenter);
 
-    actionFeedbackLabel_ = new QLabel(pgsPanel);
-    actionFeedbackLabel_->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
-    actionFeedbackLabel_->setMinimumWidth(210);
-    actionFeedbackLabel_->setWordWrap(true);
-    actionFeedbackLabel_->setStyleSheet("color: #667085;");
-    actionFeedbackLabel_->hide();
-    pgsLayout->addWidget(actionFeedbackLabel_, 1, Qt::AlignVCenter);
-
     pgsLayout->addWidget(ui_->calibrateSelectedButton, 0, Qt::AlignVCenter);
     topLayout->addWidget(pgsPanel, 0);
     calibGroupLayout->addWidget(topRow, 0);

@@ -115,6 +115,7 @@ OperationOrchestrator::BuildRangeWriteContext(const RangeWriteArgs& args) const
     context.defaultLife = args.defaultLife;
     context.resetCalibrationDrainTicks = args.resetCalibrationDrainTicks;
     context.refreshActionButtonsState = args.refreshActionButtonsState;
+    context.refreshActionButtons = args.refreshActionButtonsState;
     context.ensureExclusiveWriteWindow = args.ensureExclusiveWriteWindow;
     context.isBusIdle = args.isBusIdle;
     context.verifyData = args.verifyData;

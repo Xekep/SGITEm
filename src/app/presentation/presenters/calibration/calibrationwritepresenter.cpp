@@ -145,6 +145,15 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
 {
     uint& state = context.workflow.state.writeCalibAllState;
     int& index = context.workflow.state.writeCalibAllCount;
+    auto finishAll = [&context]() {
+        context.workflow.resetWriteCalibAllState();
+        context.workflow.resetWaitConnectState();
+        context.workflow.resetWaitWriteState();
+        if (context.releaseExclusiveWriteWindow)
+            context.releaseExclusiveWriteWindow();
+        context.workflow.resumePollingFromStart();
+        context.onEndSending();
+    };
 
     const bool hasExplicitTargets = !context.targetRows.isEmpty();
     auto resolveDeviceIndex = [&](int cursor) -> int {
@@ -171,9 +180,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
     {
         if (!hasExplicitTargets && excludedInCalibrationRange == context.calibrationDeviceCount)
         {
-            context.workflow.resetWriteCalibAllState();
-            context.workflow.resumePollingFromStart();
-            context.onEndSending();
+            finishAll();
             return;
         }
 
@@ -187,9 +194,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         const int maxCount = hasExplicitTargets ? context.targetRows.size() : context.calibrationDeviceCount;
         if (index >= maxCount)
         {
-            context.workflow.resetWriteCalibAllState();
-            context.workflow.resumePollingFromStart();
-            context.onEndSending();
+            finishAll();
             return;
         }
 
@@ -200,6 +205,14 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
             {
                 ++index;
                 continue;
+            }
+
+            if (context.ensureExclusiveWriteWindow &&
+                !context.ensureExclusiveWriteWindow(deviceIndex))
+            {
+                if (context.refreshActionButtonsState)
+                    context.refreshActionButtonsState();
+                return;
             }
 
             if (context.getState(deviceIndex).Connected)

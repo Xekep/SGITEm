@@ -120,8 +120,19 @@ void SettingsPresenter::Tick(Context& context) const
     {
         const auto state = context.session.GetState();
         if (state.Busy)
+        {
+            if (++context.workflow.state.waitConnectTicks > kSettingsConnectWaitTicks)
+            {
+                context.workflow.resetWaitConnectState();
+                context.workflow.state.settingsWritePrepRetries = 0;
+                context.writeTempCompAfterPrimary = false;
+                context.verifyData(false);
+                context.workflow.currentMode = app::workflow::Mode::SendRequestData;
+            }
             return;
+        }
 
+        context.workflow.resetWaitConnectState();
         if (state.Connected && state.NoError)
         {
             context.workflow.state.settingsWritePrepRetries = 0;
@@ -220,8 +231,22 @@ void SettingsPresenter::Tick(Context& context) const
     {
         const auto state = context.session.GetState();
         if (state.Busy)
+        {
+            if (++context.workflow.state.waitConnectTicks > kSettingsConnectWaitTicks)
+            {
+                context.workflow.resetWaitConnectState();
+                context.setResponseNoReply();
+                context.setQueryStatus(makePrimaryExchangeStatusText(
+                    context.addr,
+                    "#b42318",
+                    QCoreApplication::translate("SettingsPresenter", "обрыв")));
+                context.updateProtocolStatus(context.sessionIndex);
+                context.workflow.currentMode = app::workflow::Mode::SendRequestData;
+            }
             return;
+        }
 
+        context.workflow.resetWaitConnectState();
         if (state.NoError)
         {
             context.setResponseOk();

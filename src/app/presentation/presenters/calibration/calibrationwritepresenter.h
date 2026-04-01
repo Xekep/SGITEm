@@ -56,6 +56,9 @@ public:
         std::function<void(int, numeric::fixed, uint)> setGasMix3;
         std::function<void(const QString&, bool)> onDataSent;
         std::function<void()> onEndSending;
+        std::function<bool(int)> ensureExclusiveWriteWindow;
+        std::function<void()> releaseExclusiveWriteWindow;
+        std::function<void()> refreshActionButtonsState;
     };
 
     void TickSingle(SingleCalibrationContext& context) const;

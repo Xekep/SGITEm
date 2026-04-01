@@ -10,8 +10,9 @@ namespace
 constexpr int kLegacyVerifyGraceMs = 120;
 constexpr int kLegacyVerifyMaxAttempts = 4;
 constexpr uint kLegacyVerifyReadTimeoutMs = 300;
-constexpr int kLegacyWriteAllVerifyGraceMs = 250;
-constexpr int kLegacyWriteAllVerifyMaxAttempts = 8;
+constexpr int kLegacyWriteAllVerifyGraceMs = 500;
+constexpr int kLegacyWriteAllVerifyMaxAttempts = 10;
+constexpr uint kLegacyWriteAllVerifyReadTimeoutMs = 500;
 }
 
 void LegacyWriteFlow::VerifyState::Reset()
@@ -89,6 +90,7 @@ void LegacyWriteFlow::ConfigureVerify()
     {
         verify.graceMs = kLegacyWriteAllVerifyGraceMs;
         verify.maxAttempts = kLegacyWriteAllVerifyMaxAttempts;
+        verify.readTimeoutMs = kLegacyWriteAllVerifyReadTimeoutMs;
     }
 }
 

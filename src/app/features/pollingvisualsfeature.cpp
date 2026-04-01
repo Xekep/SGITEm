@@ -129,6 +129,11 @@ void PollingVisualsFeature::ClearAllStale()
     staleRows_.fill(false);
 }
 
+bool PollingVisualsFeature::IsRowStale(int row) const
+{
+    return row >= 0 && row < staleRows_.size() && staleRows_[row];
+}
+
 void PollingVisualsFeature::PreserveRowVisualState(int row, const app::presentation::models::DeviceUiState& state)
 {
     if (row < 0 || row >= preservedRows_.size())

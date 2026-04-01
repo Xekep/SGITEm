@@ -135,6 +135,7 @@ void PollingTableOrchestrator::RestoreRowsForCurrentRange(const RestoreRowsArgs&
         state.excluded = rowExcluded;
         state.noReply = noReply;
         state.degradedSignalLevel = -1;
+        state.stale = context.visuals->IsRowStale(row);
         state.deprecatedProtocol = cache != nullptr && cache->deprecatedProtocol;
         context.visuals->PreserveRowVisualState(row, state);
     }

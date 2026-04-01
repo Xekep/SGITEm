@@ -24,6 +24,7 @@ public:
         std::function<bool(int)> ensureExclusiveWriteWindow;
         std::function<void()> releaseExclusiveWriteWindow;
         std::function<void(int, int)> runSettingsFlow;
+        std::function<void(bool)> verifyData;
         std::function<void()> refreshActionButtons;
     };
 

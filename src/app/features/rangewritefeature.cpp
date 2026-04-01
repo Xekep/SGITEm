@@ -200,7 +200,10 @@ void RangeWriteFeature::HandleWriteCalibAll(Context& context,
         context.setGasMix2,
         context.setGasMix3,
         context.onDataSent,
-        context.onEndSending
+        context.onEndSending,
+        context.ensureExclusiveWriteWindow,
+        context.releaseExclusiveWriteWindow,
+        context.refreshActionButtonsState
     };
     calibrationWritePresenter.TickBatch(presenterContext);
     if (context.workflow->currentMode == app::workflow::Mode::SendRequestData)
