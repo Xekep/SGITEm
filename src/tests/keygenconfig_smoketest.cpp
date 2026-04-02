@@ -46,7 +46,6 @@ int main(int argc, char* argv[])
     savedConfig.apiPort = 9443;
     savedConfig.apiUseHttps = true;
     savedConfig.apiToken = QStringLiteral("saved-token");
-    savedConfig.localGenerationMode = true;
 
     const QString jsonPath =
         QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("keygen-config-smoke.json"));
@@ -66,8 +65,6 @@ int main(int argc, char* argv[])
         return fail("LoadFromFile must restore apiHost");
     if (fileConfig.apiToken != QString())
         return fail("LoadFromFile must not restore apiToken from sanitized export");
-    if (!fileConfig.localGenerationMode)
-        return fail("LoadFromFile must restore localGenerationMode");
 
     KeyGenConfig importedWithSecrets;
     const QJsonObject secretJson{
@@ -75,7 +72,6 @@ int main(int argc, char* argv[])
         {"apiPort", 9443},
         {"apiUseHttps", true},
         {"apiToken", QStringLiteral("imported-token")},
-        {"localGenerationMode", true},
         {"publicKey", QStringLiteral("legacy-public")},
         {"privateKey", QStringLiteral("legacy-private")}
     };
@@ -84,8 +80,6 @@ int main(int argc, char* argv[])
         return fail("FromJson must accept config with explicit apiToken");
     if (importedWithSecrets.apiToken != QStringLiteral("imported-token"))
         return fail("FromJson must restore apiToken when provided explicitly");
-    if (!importedWithSecrets.localGenerationMode)
-        return fail("FromJson must restore localGenerationMode");
 
     KeyGenConfig invalidJsonConfig;
     QString invalidJsonError;

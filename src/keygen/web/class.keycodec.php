@@ -6,6 +6,37 @@ final class KeyCodec
     private const CURRENT_FORMAT_VERSION = 3;
     private const MAX_CAPABILITIES_MASK = 0x1FF;
 
+    public static function buildKey(array $payload, string $privateKeyMaterial): string
+    {
+        if (!function_exists('openssl_pkey_get_private') || !function_exists('openssl_private_encrypt')) {
+            throw new RuntimeException('На сервере недоступно расширение OpenSSL');
+        }
+
+        $normalizedPrivateKey = self::normalizeKeyMaterial($privateKeyMaterial);
+        if ($normalizedPrivateKey === '') {
+            throw new RuntimeException('На сервере не настроен приватный ключ для выпуска ключей');
+        }
+
+        $jsonPayload = self::buildPayload($payload);
+        $privateKey = self::loadPrivateKey($normalizedPrivateKey);
+        if ($privateKey === false) {
+            throw new RuntimeException('Не удалось загрузить приватный ключ сервера');
+        }
+
+        $encoded = '';
+        $success = openssl_private_encrypt(
+            json_encode($jsonPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            $encoded,
+            $privateKey,
+            OPENSSL_PKCS1_PADDING
+        );
+        if (!$success || $encoded === '') {
+            throw new RuntimeException('Не удалось выпустить ключ приватным ключом сервера');
+        }
+
+        return base64_encode($encoded);
+    }
+
     public static function checkKey(string $encodedKey, string $publicKeyMaterial): array
     {
         if (!function_exists('openssl_pkey_get_public') || !function_exists('openssl_public_decrypt')) {
@@ -27,7 +58,7 @@ final class KeyCodec
             throw new RuntimeException('Ключ имеет неверный формат Base64');
         }
 
-        $publicKey = openssl_pkey_get_public(self::wrapPem($normalizedPublicKey, 'PUBLIC KEY'));
+        $publicKey = self::loadPublicKey($normalizedPublicKey);
         if ($publicKey === false) {
             throw new RuntimeException('Не удалось загрузить публичный ключ сервера');
         }
@@ -49,6 +80,21 @@ final class KeyCodec
         }
 
         return self::parsePayload($json);
+    }
+
+    private static function buildPayload(array $payload): array
+    {
+        $jsonPayload = [
+            'version' => self::CURRENT_FORMAT_VERSION,
+            'caps' => self::readRequiredInt($payload, 'caps'),
+            'hwid' => trim(self::readRequiredString($payload, 'hwid')),
+            'orgname' => trim(self::readRequiredString($payload, 'orgname')),
+            'expiredate' => trim(self::readRequiredString($payload, 'expiredate')),
+            'orgid' => self::readRequiredInt($payload, 'orgid'),
+        ];
+
+        self::parsePayload($jsonPayload);
+        return $jsonPayload;
     }
 
     private static function parsePayload(array $json): array
@@ -95,11 +141,11 @@ final class KeyCodec
 
     private static function readRequiredInt(array $json, string $field): int
     {
-        if (!array_key_exists($field, $json) || !is_int($json[$field])) {
+        if (!array_key_exists($field, $json) || !is_int($json[$field]) && !is_numeric($json[$field])) {
             throw new RuntimeException("В ключе отсутствует корректное поле '{$field}'");
         }
 
-        return $json[$field];
+        return (int) $json[$field];
     }
 
     private static function normalizeKeyMaterial(string $keyMaterial): string
@@ -118,5 +164,25 @@ final class KeyCodec
             chunk_split($keyMaterial, 64, "\n"),
             $type
         );
+    }
+
+    private static function loadPublicKey(string $keyMaterial)
+    {
+        $publicKey = openssl_pkey_get_public(self::wrapPem($keyMaterial, 'PUBLIC KEY'));
+        if ($publicKey !== false) {
+            return $publicKey;
+        }
+
+        return openssl_pkey_get_public(self::wrapPem($keyMaterial, 'RSA PUBLIC KEY'));
+    }
+
+    private static function loadPrivateKey(string $keyMaterial)
+    {
+        $privateKey = openssl_pkey_get_private(self::wrapPem($keyMaterial, 'PRIVATE KEY'));
+        if ($privateKey !== false) {
+            return $privateKey;
+        }
+
+        return openssl_pkey_get_private(self::wrapPem($keyMaterial, 'RSA PRIVATE KEY'));
     }
 }

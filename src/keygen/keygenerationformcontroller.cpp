@@ -15,8 +15,6 @@
 #include <QTableWidget>
 #include <QTableWidgetItem>
 
-#include "keygen.h"
-
 namespace app::keygen
 {
 namespace
@@ -73,8 +71,8 @@ void KeyGenerationFormController::initializeFormUi() const
     initializeProfileCombo();
     initializeOptionsTable();
 
-    if (widgets_.expireDateEdit != nullptr && widgets_.expireCheckBox != nullptr)
-        widgets_.expireDateEdit->setEnabled(widgets_.expireCheckBox->isChecked());
+    if (widgets_.expireDateEdit != nullptr)
+        widgets_.expireDateEdit->setEnabled(true);
 }
 
 void KeyGenerationFormController::applyProfileSelection(int index) const
@@ -91,67 +89,40 @@ void KeyGenerationFormController::applyProfileSelection(int index) const
     widgets_.optionsTable->blockSignals(false);
 }
 
-KeyGenerationFormController::GenerationResult KeyGenerationFormController::generate() const
+KeyBuildRequest KeyGenerationFormController::buildRequest() const
 {
-    GenerationResult result;
-    result.configValid = true;
-    result.inputValid = isInputReady();
-    if (!result.inputValid)
-        return result;
-
-    KeyGenerator keyGenerator;
-    keyGenerator.SetCapabilitiesMask(collectCapabilitiesMask());
-    keyGenerator.SetOrganisationName(widgets_.lineOrg->text());
-    keyGenerator.SetHWID(widgets_.lineHwid->text());
-    keyGenerator.SetOrganisationID(widgets_.orgId->text().toInt());
-    keyGenerator.SetExpireDate(
-        widgets_.expireCheckBox->isChecked() ? widgets_.expireDateEdit->date().toString(QStringLiteral("dd-MM-yyyy"))
-                                             : QString());
-
-    result.generatedKey = keyGenerator.BuildKey(&result.error);
-    return result;
+    KeyBuildRequest request;
+    request.organisationName = widgets_.lineOrg == nullptr ? QString() : widgets_.lineOrg->text().trimmed();
+    request.organisationId = widgets_.orgId == nullptr ? 0 : widgets_.orgId->text().toInt();
+    request.hwid = widgets_.lineHwid == nullptr ? QString() : widgets_.lineHwid->text().trimmed();
+    request.expireDate =
+        widgets_.expireCheckBox != nullptr && widgets_.expireDateEdit != nullptr && widgets_.expireCheckBox->isChecked()
+            ? widgets_.expireDateEdit->date().toString(QStringLiteral("dd-MM-yyyy"))
+            : QString();
+    request.capabilitiesMask = collectCapabilitiesMask();
+    return request;
 }
 
-QString KeyGenerationFormController::extractKeyPayload(const QString& text, QString* error)
+QString KeyGenerationFormController::inputValidationError() const
 {
-    QString keyString = text;
-    keyString.replace(QRegularExpression(QStringLiteral("[-]+ (.*) [-]+")), QString());
-    keyString.remove(QLatin1Char('\n'));
+    if (widgets_.lineOrg == nullptr || widgets_.lineOrg->text().trimmed().isEmpty())
+        return QStringLiteral("Не заполнено название организации");
 
-    const QRegularExpression re(
-        QStringLiteral("((?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{4}))"));
-    const QRegularExpressionMatch match = re.match(keyString);
-    if (!match.hasMatch())
-    {
-        if (error != nullptr)
-            *error = QStringLiteral("Ключ в буфере обмена не найден");
-        return QString();
-    }
+    if (widgets_.orgId == nullptr || widgets_.orgId->text().trimmed().isEmpty())
+        return QStringLiteral("Не заполнен ID организации");
 
-    return match.captured(0);
-}
+    const int organisationId = widgets_.orgId == nullptr ? 0 : widgets_.orgId->text().toInt();
+    if (organisationId <= 0)
+        return QStringLiteral("ID организации должен быть положительным");
 
-KeyGenerationFormController::ClipboardCheckResult KeyGenerationFormController::checkClipboardKey(
-    const QString& clipboardText) const
-{
-    ClipboardCheckResult result;
+    if (widgets_.lineHwid == nullptr || widgets_.lineHwid->text().trimmed().isEmpty())
+        return QStringLiteral("Не заполнен HWID");
 
-    const QString keyPayload = extractKeyPayload(clipboardText, &result.error);
-    if (keyPayload.isEmpty())
-        return result;
+    static const QRegularExpression hwidExpression(QStringLiteral("^[0-9a-f]{40}$"));
+    if (!hwidExpression.match(widgets_.lineHwid->text().trimmed()).hasMatch())
+        return QStringLiteral("HWID должен содержать 40 символов в нижнем hex-формате");
 
-    KeyGenerator keyGenerator;
-    if (!keyGenerator.ParseKey(keyPayload, &result.error))
-        return result;
-
-    ParsedKeyDetails details;
-    details.organisationName = keyGenerator.GetOrganisationName();
-    details.organisationId = keyGenerator.GetOrganisationID();
-    details.hwid = keyGenerator.GetHWID();
-    details.expireDate = keyGenerator.GetExpireDate();
-    result.success = true;
-    result.details = details;
-    return result;
+    return QString();
 }
 
 KeyInfo KeyGenerationFormController::buildKeyInfo() const
@@ -228,13 +199,7 @@ bool KeyGenerationFormController::hasGeneratedKey() const
 
 bool KeyGenerationFormController::isInputReady() const
 {
-    const int organisationId = widgets_.orgId == nullptr ? 0 : widgets_.orgId->text().toInt();
-    return widgets_.lineOrg != nullptr &&
-           widgets_.orgId != nullptr &&
-           widgets_.lineHwid != nullptr &&
-           !widgets_.lineOrg->text().trimmed().isEmpty() &&
-           organisationId > 0 &&
-           KeyGenerator::IsValidHwid(widgets_.lineHwid->text());
+    return inputValidationError().isEmpty();
 }
 
 void KeyGenerationFormController::setGenerateEnabled(bool enabled) const
@@ -343,5 +308,24 @@ void KeyGenerationFormController::initializeFieldDecorations() const
         widgets_.checkKeyButton->setToolTip(QStringLiteral("Проверить ключ из буфера обмена"));
     if (widgets_.copyKeyButton != nullptr)
         widgets_.copyKeyButton->setToolTip(QStringLiteral("Копировать ключ в буфер обмена"));
+}
+
+QString KeyGenerationFormController::extractKeyPayload(const QString& text, QString* error)
+{
+    QString keyString = text;
+    keyString.replace(QRegularExpression(QStringLiteral("[-]+ (.*) [-]+")), QString());
+    keyString.remove(QLatin1Char('\n'));
+
+    const QRegularExpression re(
+        QStringLiteral("((?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{4}))"));
+    const QRegularExpressionMatch match = re.match(keyString);
+    if (!match.hasMatch())
+    {
+        if (error != nullptr)
+            *error = QStringLiteral("Ключ в буфере обмена не найден");
+        return QString();
+    }
+
+    return match.captured(0);
 }
 } // namespace app::keygen

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "keycapabilities.h"
+#include "keygendtos.h"
 #include "requester.h"
 
 namespace app::keygen
@@ -40,6 +41,8 @@ public:
     using HandleFunc = std::function<void(const QJsonObject&)>;
     using VoidCallback = std::function<void()>;
     using ErrorCallback = std::function<void(const QString&)>;
+    using BuildKeyCallback = std::function<void(const QString&)>;
+    using CheckKeyCallback = std::function<void(const ParsedKeyDetails&)>;
 
     explicit Database(QObject* parent = nullptr);
 
@@ -55,6 +58,8 @@ public:
     void addOrganisation(const QString& name);
     void readKeys(int orgID);
     void readOrganisations();
+    void buildKey(const KeyBuildRequest& request, const BuildKeyCallback& onSuccess, const ErrorCallback& onError);
+    void checkKey(const QString& encodedKey, const CheckKeyCallback& onSuccess, const ErrorCallback& onError);
 
     const std::vector<OrganisationInfo>& organisations() const { return organisations_; }
     const std::vector<KeyInfo>& keys() const { return keys_; }

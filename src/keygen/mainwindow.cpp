@@ -14,6 +14,10 @@
 #include <QStyle>
 #include <QStyleOptionViewItem>
 
+#include "keygenbuildprofile.h"
+#if defined(SGITEM_KEYGEN_TEST_BUILD)
+#include "keygen.h"
+#endif
 #include "requester.h"
 #include "tokenmanagementdialog.h"
 
@@ -26,6 +30,7 @@ MainWindow::MainWindow(QWidget* parent)
     , database_(this)
 {
     ui_->setupUi(this);
+    setWindowTitle(QString::fromUtf8(buildprofile::kWindowTitle));
     fullWindowSize_ = size();
     localWindowSize_ = QSize(ui_->plainTextEdit->geometry().right() + 12, fullWindowSize_.height());
 
@@ -72,24 +77,33 @@ void MainWindow::setupForm()
     ui_->orgID->setValidator(new QRegularExpressionValidator(re, this));
     ui_->tableView->setToolTip(QStringLiteral("Список организаций"));
     ui_->keyLogTableView->setToolTip(QStringLiteral("Список ключей выбранной организации"));
+
+    if constexpr (buildprofile::kUsesEmbeddedKeys)
+    {
+        ui_->pushButton->setText(QStringLiteral("Сгенерировать"));
+        ui_->addKeyToDbButton->setVisible(false);
+    }
+    else
+    {
+        ui_->pushButton->setText(QStringLiteral("Запросить ключ"));
+    }
 }
 
 void MainWindow::setupConnections()
 {
-    connect(ui_->lineOrg, &QLineEdit::textChanged, this, &MainWindow::generateKey);
-    connect(ui_->orgID, &QLineEdit::textChanged, this, &MainWindow::generateKey);
-    connect(ui_->lineHWID, &QLineEdit::textChanged, this, &MainWindow::generateKey);
+    connect(ui_->lineOrg, &QLineEdit::textChanged, this, &MainWindow::handleInputChanged);
+    connect(ui_->orgID, &QLineEdit::textChanged, this, &MainWindow::handleInputChanged);
+    connect(ui_->lineHWID, &QLineEdit::textChanged, this, &MainWindow::handleInputChanged);
     connect(ui_->lineComment, &QLineEdit::textChanged, this, &MainWindow::updateActionAvailability);
-    connect(ui_->checkBox, &QCheckBox::clicked, this, &MainWindow::generateKey);
-    connect(ui_->dateEdit, &QDateEdit::dateChanged, this, &MainWindow::generateKey);
-    connect(ui_->pushButton, &QPushButton::clicked, this, &MainWindow::generateKey);
+    connect(ui_->checkBox, &QCheckBox::clicked, this, &MainWindow::handleInputChanged);
+    connect(ui_->dateEdit, &QDateEdit::dateChanged, this, &MainWindow::handleInputChanged);
+    connect(ui_->pushButton, &QPushButton::clicked, this, &MainWindow::onGenerateRequested);
     connect(ui_->addKeyToDbButton, &QPushButton::clicked, this, &MainWindow::addCurrentKeyToDatabase);
     connect(ui_->comboBox, qOverload<int>(&QComboBox::currentIndexChanged), this, &MainWindow::onProfileChanged);
     connect(ui_->checkKeyButton, &QPushButton::clicked, this, &MainWindow::onCheckClipboardKeyClicked);
     connect(ui_->copyKeyButton, &QPushButton::clicked, this, &MainWindow::onCopyKeyClicked);
-    connect(ui_->checkBox, &QCheckBox::checkStateChanged, this, [this](Qt::CheckState state) {
-        ui_->dateEdit->setEnabled(state == Qt::Checked);
-        generateKey();
+    connect(ui_->checkBox, &QCheckBox::checkStateChanged, this, [this](Qt::CheckState) {
+        handleInputChanged();
     });
     connect(ui_->tableWidget, &QTableWidget::clicked, this, [this](const QModelIndex& index) {
         auto* item = ui_->tableWidget->item(index.row(), KeyGenerationFormController::kOptionTextColumn);
@@ -164,7 +178,7 @@ void MainWindow::initOrganisationTable()
         ui_->lineOrg->setText(organisation.Name);
         ui_->lineHWID->clear();
         ui_->lineComment->clear();
-        generateKey();
+        handleInputChanged();
     };
     organisationListController_.onAddRequested = [this]() {
         if (!validateApiReady(QStringLiteral("добавления организации")))
@@ -279,11 +293,14 @@ void MainWindow::handleOrganisationsRead()
 
 void MainWindow::addCurrentKeyToDatabase()
 {
+    if constexpr (!buildprofile::kUsesServerApi)
+        return;
+
     if (!validateApiReady(QStringLiteral("\u0434\u043e\u0431\u0430\u0432\u043b\u0435\u043d\u0438\u044f \u043a\u043b\u044e\u0447\u0430 \u0432 \u0431\u0430\u0437\u0443")))
         return;
     if (!validateGenerationReady())
         return;
-    if (!config_.usesLocalGenerationMode() && selectedOrganisationRow() < 0)
+    if (selectedOrganisationRow() < 0)
         return;
 
     database_.addKey(keyGenerationFormController_.buildKeyInfo());
@@ -295,40 +312,131 @@ void MainWindow::handleOptionsChanged()
     ui_->comboBox->blockSignals(true);
     ui_->comboBox->setCurrentIndex(0);
     ui_->comboBox->blockSignals(false);
+    handleInputChanged();
+}
+
+void MainWindow::handleInputChanged()
+{
+    if constexpr (buildprofile::kUsesEmbeddedKeys)
+    {
+        generateKey();
+    }
+    else
+    {
+        keyGenerationFormController_.setCopyEnabled(false);
+        keyGenerationFormController_.setAddToDbEnabled(false);
+        keyGenerationFormController_.clearGeneratedKey();
+        updateActionAvailability();
+    }
+}
+
+void MainWindow::onGenerateRequested()
+{
+    if (!keyGenerationFormController_.isInputReady())
+    {
+        keyGenShellController_.showError(ui_->statusBar, keyGenerationFormController_.inputValidationError());
+        return;
+    }
+
     generateKey();
 }
 
 void MainWindow::generateKey()
 {
-    const auto result = keyGenerationFormController_.generate();
+    if constexpr (buildprofile::kUsesEmbeddedKeys)
+        generateKeyLocally();
+    else
+        generateKeyViaApi();
+}
 
-    keyGenerationFormController_.setGenerateEnabled(true);
-
-    if (!result.inputValid) {
+void MainWindow::generateKeyLocally()
+{
+#if defined(SGITEM_KEYGEN_TEST_BUILD)
+    if (!keyGenerationFormController_.isInputReady())
+    {
         keyGenerationFormController_.setCopyEnabled(false);
         keyGenerationFormController_.setAddToDbEnabled(false);
         keyGenerationFormController_.clearGeneratedKey();
-        keyGenerationFormController_.setCheckEnabled(canCheckClipboardKeys());
         updateActionAvailability();
         return;
     }
 
-    if (result.generatedKey.isEmpty()) {
-        keyGenShellController_.showError(ui_->statusBar, result.error);
+    const KeyBuildRequest request = keyGenerationFormController_.buildRequest();
+    KeyGenerator generator;
+    generator.SetCapabilitiesMask(request.capabilitiesMask);
+    generator.SetOrganisationName(request.organisationName);
+    generator.SetOrganisationID(request.organisationId);
+    generator.SetHWID(request.hwid);
+    generator.SetExpireDate(request.expireDate);
+
+    QString error;
+    const QString generatedKey = generator.BuildKey(&error);
+    if (generatedKey.isEmpty())
+    {
+        keyGenShellController_.showError(ui_->statusBar, error);
         keyGenerationFormController_.setCopyEnabled(false);
-        keyGenerationFormController_.setAddToDbEnabled(false);
         keyGenerationFormController_.clearGeneratedKey();
-        keyGenerationFormController_.setCheckEnabled(canCheckClipboardKeys());
+        updateActionAvailability();
         return;
     }
 
-    keyGenerationFormController_.setGeneratedKey(result.generatedKey);
+    keyGenerationFormController_.setGeneratedKey(generatedKey);
     keyGenerationFormController_.setCheckEnabled(canCheckClipboardKeys());
     keyGenerationFormController_.setCopyEnabled(true);
     keyGenShellController_.showNotice(ui_->statusBar, KeyGenShellController::Notice::KeyReady);
     updateActionAvailability();
+#endif
 }
 
+void MainWindow::generateKeyViaApi()
+{
+    if (!validateApiReady(QStringLiteral("генерации ключа")))
+        return;
+
+    if (!keyGenerationFormController_.isInputReady())
+    {
+        keyGenerationFormController_.setCopyEnabled(false);
+        keyGenerationFormController_.setAddToDbEnabled(false);
+        keyGenerationFormController_.clearGeneratedKey();
+        updateActionAvailability();
+        return;
+    }
+
+    if (!apiBuildKeyAvailable_)
+    {
+        keyGenShellController_.showError(ui_->statusBar, QStringLiteral("Сервер не разрешает выпуск ключей"));
+        return;
+    }
+
+    ++buildKeyRequestId_;
+    const int requestId = buildKeyRequestId_;
+
+    keyGenerationFormController_.setGenerateEnabled(false);
+    keyGenerationFormController_.setCopyEnabled(false);
+    keyGenerationFormController_.setAddToDbEnabled(false);
+
+    database_.buildKey(
+        keyGenerationFormController_.buildRequest(),
+        [this, requestId](const QString& encodedKey) {
+            if (requestId != buildKeyRequestId_)
+                return;
+
+            keyGenerationFormController_.setGeneratedKey(encodedKey);
+            keyGenerationFormController_.setCopyEnabled(true);
+            keyGenShellController_.showNotice(ui_->statusBar, KeyGenShellController::Notice::KeyReady);
+            updateActionAvailability();
+        },
+        [this, requestId](const QString& reason) {
+            if (requestId != buildKeyRequestId_)
+                return;
+
+            keyGenerationFormController_.clearGeneratedKey();
+            keyGenerationFormController_.setCopyEnabled(false);
+            keyGenerationFormController_.setAddToDbEnabled(false);
+            keyGenShellController_.showError(ui_->statusBar, reason);
+            updateActionAvailability();
+        });
+}
 
 void MainWindow::onProfileChanged(int index)
 {
@@ -336,19 +444,69 @@ void MainWindow::onProfileChanged(int index)
         return;
 
     keyGenerationFormController_.applyProfileSelection(index);
-    generateKey();
+    handleInputChanged();
 }
 
 
 void MainWindow::onCheckClipboardKeyClicked()
 {
-    const auto result = keyGenerationFormController_.checkClipboardKey(QApplication::clipboard()->text());
-    if (!result.success || !result.details.has_value()) {
-        keyGenShellController_.showError(ui_->statusBar, result.error);
+    QString error;
+    const QString keyPayload = KeyGenerationFormController::extractKeyPayload(QApplication::clipboard()->text(), &error);
+    if (keyPayload.isEmpty())
+    {
+        keyGenShellController_.showError(ui_->statusBar, error);
         return;
     }
 
-    showCheckedKeyDetails(result.details.value());
+    if constexpr (buildprofile::kUsesEmbeddedKeys)
+    {
+#if defined(SGITEM_KEYGEN_TEST_BUILD)
+        KeyGenerator generator;
+        if (!generator.ParseKey(keyPayload, &error))
+        {
+            keyGenShellController_.showError(ui_->statusBar, error);
+            return;
+        }
+
+        ParsedKeyDetails details;
+        details.organisationName = generator.GetOrganisationName();
+        details.organisationId = generator.GetOrganisationID();
+        details.hwid = generator.GetHWID();
+        details.expireDate = generator.GetExpireDate();
+        details.capabilitiesMask = generator.GetCapabilitiesMask();
+        showCheckedKeyDetails(details);
+#endif
+        return;
+    }
+
+    if (!validateApiReady(QStringLiteral("проверки ключа")))
+        return;
+    if (!apiCheckKeyAvailable_)
+    {
+        keyGenShellController_.showError(ui_->statusBar, QStringLiteral("Сервер не настроен для проверки ключей"));
+        return;
+    }
+
+    ++checkKeyRequestId_;
+    const int requestId = checkKeyRequestId_;
+    keyGenerationFormController_.setCheckEnabled(false);
+
+    database_.checkKey(
+        keyPayload,
+        [this, requestId](const ParsedKeyDetails& details) {
+            if (requestId != checkKeyRequestId_)
+                return;
+
+            showCheckedKeyDetails(details);
+            updateActionAvailability();
+        },
+        [this, requestId](const QString& reason) {
+            if (requestId != checkKeyRequestId_)
+                return;
+
+            keyGenShellController_.showError(ui_->statusBar, reason);
+            updateActionAvailability();
+        });
 }
 
 
@@ -406,31 +564,21 @@ void MainWindow::openTokenManagement()
 
 void MainWindow::applyConfig(bool reloadData)
 {
-    const bool localMode = config_.usesLocalGenerationMode();
-    if (localGenerationModeActive_ && !localMode)
-    {
-        ui_->lineOrg->clear();
-        ui_->orgID->clear();
-        ui_->lineHWID->clear();
-        ui_->lineComment->clear();
-        keyGenerationFormController_.clearGeneratedKey();
-    }
-
     apiAdminAvailable_ = false;
+    apiBuildKeyAvailable_ = buildprofile::kUsesEmbeddedKeys;
+    apiCheckKeyAvailable_ = buildprofile::kUsesEmbeddedKeys;
     updateManageTokensVisibility();
     refreshApiCapabilities();
     refreshOperatingModeUi();
-    localGenerationModeActive_ = localMode;
 
     keyGenShellController_.applyConfig({
         &config_,
         &database_,
         ui_->statusBar,
-        localMode,
         reloadData,
         [this]() { clearOrganisationState(); },
         [this]() { database_.readOrganisations(); },
-        [this]() { generateKey(); },
+        [this]() { handleInputChanged(); },
         [this]() { updateActionAvailability(); }
     });
 }
@@ -441,9 +589,14 @@ void MainWindow::refreshApiCapabilities()
     const int requestId = adminCapabilityRequestId_;
 
     apiAdminAvailable_ = false;
+    apiBuildKeyAvailable_ = buildprofile::kUsesEmbeddedKeys;
+    apiCheckKeyAvailable_ = buildprofile::kUsesEmbeddedKeys;
     updateManageTokensVisibility();
     updateActionAvailability();
     updateModeBanner();
+
+    if constexpr (!buildprofile::kUsesServerApi)
+        return;
 
     if (!config_.canUseApi())
         return;
@@ -458,7 +611,9 @@ void MainWindow::refreshApiCapabilities()
                 return;
 
             bool hasAdminScope = false;
-            const QJsonArray scopes = obj.value("result").toObject().value("actor").toObject().value("scopes").toArray();
+            const QJsonObject result = obj.value("result").toObject();
+            const QJsonArray scopes = result.value("actor").toObject().value("scopes").toArray();
+            const QJsonObject capabilities = result.value("capabilities").toObject();
             for (const QJsonValue& scopeValue : scopes)
             {
                 if (scopeValue.toString() == QStringLiteral("admin"))
@@ -469,6 +624,8 @@ void MainWindow::refreshApiCapabilities()
             }
 
             apiAdminAvailable_ = hasAdminScope;
+            apiBuildKeyAvailable_ = capabilities.value(QStringLiteral("buildKey")).toBool();
+            apiCheckKeyAvailable_ = capabilities.value(QStringLiteral("checkKey")).toBool();
             updateManageTokensVisibility();
             updateActionAvailability();
             updateModeBanner();
@@ -479,6 +636,8 @@ void MainWindow::refreshApiCapabilities()
                 return;
 
             apiAdminAvailable_ = false;
+            apiBuildKeyAvailable_ = false;
+            apiCheckKeyAvailable_ = false;
             updateManageTokensVisibility();
             updateActionAvailability();
             updateModeBanner();
@@ -491,13 +650,14 @@ void MainWindow::updateManageTokensVisibility()
     if (manageTokensAction_ == nullptr)
         return;
 
-    manageTokensAction_->setVisible(apiAdminAvailable_);
-    manageTokensAction_->setEnabled(apiAdminAvailable_);
+    const bool visible = buildprofile::kUsesServerApi && apiAdminAvailable_;
+    manageTokensAction_->setVisible(visible);
+    manageTokensAction_->setEnabled(visible);
 }
 
 void MainWindow::refreshOperatingModeUi()
 {
-    const bool localMode = config_.usesLocalGenerationMode();
+    const bool localMode = buildprofile::kUsesEmbeddedKeys;
 
     ui_->lineOrg->setReadOnly(!localMode);
     ui_->orgID->setReadOnly(!localMode);
@@ -511,6 +671,7 @@ void MainWindow::refreshOperatingModeUi()
 
     ui_->tableView->setVisible(!localMode);
     ui_->keyLogTableView->setVisible(!localMode);
+    ui_->addKeyToDbButton->setVisible(buildprofile::kUsesServerApi);
 
     setFixedSize(localMode ? localWindowSize_ : fullWindowSize_);
     updateModeBanner();
@@ -523,48 +684,30 @@ void MainWindow::updateModeBanner()
     if (ui_ == nullptr)
         return;
 
-    const bool localMode = config_.usesLocalGenerationMode();
-    const QString badgeText = localMode
-        ? QStringLiteral("Локальный режим")
-        : QStringLiteral("API-режим");
-    const QString badgeStyle = localMode
-        ? QStringLiteral("QLabel { background:#FFF3CD; color:#8A5A00; border:1px solid #F2D48A; border-radius:10px; padding:4px 10px; font-weight:600; }")
-        : QStringLiteral("QLabel { background:#E8F1FF; color:#1E4A8D; border:1px solid #BFD5FF; border-radius:10px; padding:4px 10px; font-weight:600; }");
+    const bool localMode = buildprofile::kUsesEmbeddedKeys;
+    ui_->modeBannerFrame->setVisible(localMode);
+    if (!localMode)
+        return;
 
-    QString hintText;
-    if (localMode)
-    {
-        hintText = QStringLiteral(
-            "Ручной ввод организации и HWID. Список организаций и журнал ключей скрыты.");
-    }
-    else
-    {
-        hintText = QStringLiteral(
-            "Работа через API: можно загружать организации, видеть журнал ключей и управлять токенами.");
-    }
-
-    hintText.append(
-        QStringLiteral(" Выпуск и проверка ключей используют встроенную пару из src/keygen/keys."));
-
-    ui_->modeBadgeLabel->setText(badgeText);
-    ui_->modeBadgeLabel->setStyleSheet(badgeStyle);
-    ui_->modeHintLabel->setText(hintText);
+    ui_->modeBadgeLabel->setText(QString::fromUtf8(buildprofile::kModeBadgeText));
+    ui_->modeBadgeLabel->setStyleSheet(
+        QStringLiteral("QLabel { background:#FFF3CD; color:#8A5A00; border:1px solid #F2D48A; border-radius:8px; padding:4px 10px; font-weight:600; }"));
 }
 
 void MainWindow::updateMenuActionsVisibility()
 {
-    const bool localMode = config_.usesLocalGenerationMode();
+    const bool showApiMenus = buildprofile::kUsesServerApi;
 
     if (refreshOrganisationsAction_ != nullptr)
     {
-        refreshOrganisationsAction_->setVisible(!localMode);
-        refreshOrganisationsAction_->setEnabled(!localMode);
+        refreshOrganisationsAction_->setVisible(showApiMenus);
+        refreshOrganisationsAction_->setEnabled(showApiMenus);
     }
 
     if (exportVisibleKeysAction_ != nullptr)
     {
-        exportVisibleKeysAction_->setVisible(!localMode);
-        exportVisibleKeysAction_->setEnabled(!localMode);
+        exportVisibleKeysAction_->setVisible(showApiMenus);
+        exportVisibleKeysAction_->setEnabled(showApiMenus);
     }
 }
 
@@ -602,10 +745,10 @@ void MainWindow::fillFormFromKeyRow(int sourceRow)
         return;
 
     keyGenerationFormController_.fillFromKey(database_.keys().at(sourceRow));
-    generateKey();
+    handleInputChanged();
 }
 
-void MainWindow::showCheckedKeyDetails(const KeyGenerationFormController::ParsedKeyDetails& details)
+void MainWindow::showCheckedKeyDetails(const ParsedKeyDetails& details)
 {
     QString message = QStringLiteral(
                           "\u041e\u0440\u0433\u0430\u043d\u0438\u0437\u0430\u0446\u0438\u044f: %1\r\n"
@@ -622,7 +765,7 @@ void MainWindow::showCheckedKeyDetails(const KeyGenerationFormController::Parsed
 
 bool MainWindow::canCheckClipboardKeys() const
 {
-    return true;
+    return buildprofile::kUsesEmbeddedKeys || (config_.canUseApi() && apiCheckKeyAvailable_);
 }
 
 
@@ -630,10 +773,14 @@ void MainWindow::updateActionAvailability()
 {
     keyGenerationFormController_.setCopyEnabled(keyGenerationFormController_.hasGeneratedKey());
     keyGenerationFormController_.setCheckEnabled(canCheckClipboardKeys());
-    keyGenerationFormController_.setGenerateEnabled(config_.canGenerateKeys());
+    const bool canGenerate = buildprofile::kUsesEmbeddedKeys
+        ? true
+        : config_.canUseApi() && apiBuildKeyAvailable_ && keyGenerationFormController_.isInputReady();
+    keyGenerationFormController_.setGenerateEnabled(canGenerate);
     keyGenerationFormController_.setAddToDbEnabled(
+        buildprofile::kUsesServerApi &&
         database_.isConfigured() &&
-        (config_.usesLocalGenerationMode() || selectedOrganisationRow() >= 0) &&
+        selectedOrganisationRow() >= 0 &&
         keyGenerationFormController_.hasGeneratedKey());
 }
 

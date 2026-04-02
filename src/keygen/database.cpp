@@ -17,7 +17,8 @@ QString extractReason(const QJsonObject& obj)
 
 bool isOkStatus(const QJsonObject& obj)
 {
-    return obj["status"].toInt() == 200;
+    const int status = obj["status"].toInt();
+    return status >= 200 && status < 300;
 }
 
 QString missingConnectionSettingsText()
@@ -56,6 +57,17 @@ KeyInfo parseKeyInfo(const QJsonValue& item)
 OrganisationInfo parseOrganisationInfo(const QJsonValue& item)
 {
     return {item["ID"].toInt(), item["Name"].toString()};
+}
+
+ParsedKeyDetails parseCheckedKeyDetails(const QJsonObject& payload)
+{
+    ParsedKeyDetails details;
+    details.organisationName = payload.value("organisationName").toString();
+    details.organisationId = payload.value("organisationId").toInt();
+    details.hwid = payload.value("hwid").toString();
+    details.expireDate = payload.value("expireDate").toString();
+    details.capabilitiesMask = static_cast<KeyCapabilitiesMask>(payload.value("capabilitiesMask").toInt());
+    return details;
 }
 } // namespace
 
@@ -173,6 +185,74 @@ void Database::readOrganisations()
     };
 
     sendRequest(QStringLiteral("orgslist"), requestSuccess, nullptr, Requester::Type::Get);
+}
+
+void Database::buildKey(const KeyBuildRequest& request,
+                        const BuildKeyCallback& onSuccess,
+                        const ErrorCallback& onError)
+{
+    QVariantMap data;
+    data.insert(QStringLiteral("orgname"), request.organisationName.trimmed());
+    data.insert(QStringLiteral("orgid"), request.organisationId);
+    data.insert(QStringLiteral("hwid"), request.hwid.trimmed());
+    data.insert(QStringLiteral("expiredate"), request.expireDate.trimmed());
+    data.insert(QStringLiteral("caps"), static_cast<int>(request.capabilitiesMask));
+
+    sendRequest(
+        QStringLiteral("buildkey"),
+        [onSuccess, onError](const QJsonObject& obj) {
+            if (!isOkStatus(obj))
+            {
+                if (onError != nullptr)
+                    onError(extractReason(obj));
+                return;
+            }
+
+            const QString encodedKey = obj.value("result").toObject().value("key").toString();
+            if (encodedKey.isEmpty())
+            {
+                if (onError != nullptr)
+                    onError(QStringLiteral("API вернул пустой ключ"));
+                return;
+            }
+
+            if (onSuccess != nullptr)
+                onSuccess(encodedKey);
+        },
+        [onError](const QJsonObject& obj) {
+            if (onError != nullptr)
+                onError(extractReason(obj));
+        },
+        Requester::Type::Post,
+        data);
+}
+
+void Database::checkKey(const QString& encodedKey,
+                        const CheckKeyCallback& onSuccess,
+                        const ErrorCallback& onError)
+{
+    QVariantMap data;
+    data.insert(QStringLiteral("key"), encodedKey.trimmed());
+
+    sendRequest(
+        QStringLiteral("checkkey"),
+        [onSuccess, onError](const QJsonObject& obj) {
+            if (!isOkStatus(obj))
+            {
+                if (onError != nullptr)
+                    onError(extractReason(obj));
+                return;
+            }
+
+            if (onSuccess != nullptr)
+                onSuccess(parseCheckedKeyDetails(obj.value("result").toObject()));
+        },
+        [onError](const QJsonObject& obj) {
+            if (onError != nullptr)
+                onError(extractReason(obj));
+        },
+        Requester::Type::Post,
+        data);
 }
 
 Database::HandleFunc Database::makeMutationHandler(const VoidCallback& onSuccess)

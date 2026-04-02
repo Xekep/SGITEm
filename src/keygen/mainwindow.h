@@ -32,11 +32,15 @@ private:
     void setupConnections();
     void setupDatabaseCallbacks();
     void updateModeBanner();
+    void handleInputChanged();
     void handleOptionsChanged();
     void onProfileChanged(int index);
+    void onGenerateRequested();
     void onCheckClipboardKeyClicked();
     void onCopyKeyClicked();
     void generateKey();
+    void generateKeyLocally();
+    void generateKeyViaApi();
     void handleOrganisationsRead();
     void handleKeysRead();
     void addCurrentKeyToDatabase();
@@ -56,7 +60,7 @@ private:
     void clearKeyTable();
     void exportVisibleKeysToCsv();
     void fillFormFromKeyRow(int sourceRow);
-    void showCheckedKeyDetails(const KeyGenerationFormController::ParsedKeyDetails& details);
+    void showCheckedKeyDetails(const ParsedKeyDetails& details);
     bool canCheckClipboardKeys() const;
     void updateActionAvailability();
     bool validateApiReady(const QString& actionName) const;
@@ -79,8 +83,11 @@ private:
     QSize fullWindowSize_;
     QSize localWindowSize_;
     int adminCapabilityRequestId_ = 0;
+    int buildKeyRequestId_ = 0;
+    int checkKeyRequestId_ = 0;
     bool apiAdminAvailable_ = false;
-    bool localGenerationModeActive_ = false;
+    bool apiBuildKeyAvailable_ = false;
+    bool apiCheckKeyAvailable_ = false;
 };
 } // namespace app::keygen
 

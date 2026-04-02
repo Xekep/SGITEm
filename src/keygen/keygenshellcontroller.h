@@ -6,6 +6,7 @@
 #include <QString>
 
 #include "database.h"
+#include "keygenbuildprofile.h"
 
 class QAction;
 class QMenuBar;
@@ -64,11 +65,10 @@ public:
         const KeyGenConfig* config = nullptr;
         Database* db = nullptr;
         QStatusBar* statusBar = nullptr;
-        bool localGenerationMode = false;
         bool reloadData = false;
         std::function<void()> clearOrganisationState;
         std::function<void()> reloadOrganisations;
-        std::function<void()> generateKey;
+        std::function<void()> refreshKeyPreview;
         std::function<void()> updateActionAvailability;
     };
 

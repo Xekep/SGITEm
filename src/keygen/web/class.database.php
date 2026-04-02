@@ -41,9 +41,19 @@ class database
         return trim((string) ($this->config['key_public'] ?? ''));
     }
 
+    public function privateKey(): string
+    {
+        return trim((string) ($this->config['key_private'] ?? ''));
+    }
+
     public function hasPublicKey(): bool
     {
         return $this->publicKey() !== '';
+    }
+
+    public function hasPrivateKey(): bool
+    {
+        return $this->privateKey() !== '';
     }
 
     public function findToken(string $token): ?array
@@ -443,7 +453,44 @@ class database
             'db_name' => $config['db_name'] ?? getenv('SGITEM_KEYGEN_DB_NAME') ?: 'sgitemkeys',
             'require_https' => $config['require_https'] ?? true,
             'allow_insecure_localhost' => $config['allow_insecure_localhost'] ?? true,
-            'key_public' => trim((string) ($config['key_public'] ?? getenv('SGITEM_KEYGEN_PUBLIC_KEY') ?: '')),
+            'key_public' => $this->resolveKeyMaterial(
+                $config['key_public'] ?? null,
+                'SGITEM_KEYGEN_PUBLIC_KEY',
+                __DIR__ . '/../keys/activation_public.key'
+            ),
+            'key_private' => $this->resolveKeyMaterial(
+                $config['key_private'] ?? null,
+                'SGITEM_KEYGEN_PRIVATE_KEY',
+                __DIR__ . '/../keys/activation_private.key'
+            ),
         ];
+    }
+
+    private function resolveKeyMaterial(mixed $explicitValue, string $envName, string $defaultPath): string
+    {
+        if (is_string($explicitValue) && trim($explicitValue) !== '') {
+            return trim($explicitValue);
+        }
+
+        $envValue = getenv($envName);
+        if (is_string($envValue) && trim($envValue) !== '') {
+            return trim($envValue);
+        }
+
+        return $this->readKeyFile($defaultPath);
+    }
+
+    private function readKeyFile(string $path): string
+    {
+        if (!is_file($path)) {
+            return '';
+        }
+
+        $contents = file_get_contents($path);
+        if ($contents === false) {
+            return '';
+        }
+
+        return preg_replace('/\s+/', '', trim($contents)) ?? '';
     }
 }

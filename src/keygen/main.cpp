@@ -1,4 +1,5 @@
 #include "mainwindow.h"
+#include "keygenbuildprofile.h"
 
 #include <QApplication>
 #include <QFont>
@@ -31,7 +32,7 @@ int main(int argc, char* argv[])
 {
     QApplication app(argc, argv);
     QApplication::setOrganizationName(QStringLiteral("SGITEm"));
-    QApplication::setApplicationName(QStringLiteral("KeyGen"));
+    QApplication::setApplicationName(QString::fromLatin1(app::keygen::buildprofile::kQtApplicationName));
     QApplication::setStyle(QStringLiteral("fusion"));
     applyBundledUiFont(app);
 

@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QString>
 #include "requester.h"
+#include "keygenbuildprofile.h"
 
 namespace app::keygen
 {
@@ -19,7 +20,6 @@ public:
     static bool FromJson(const QJsonObject& json, KeyGenConfig* config, QString* error = nullptr);
 
     RequesterSettings requesterSettings() const;
-    bool usesLocalGenerationMode() const;
     bool canGenerateKeys() const;
     bool canCheckKeys() const;
     bool canUseApi() const;
@@ -30,7 +30,6 @@ public:
     QString apiHost = "localhost";
     int apiPort = 443;
     bool apiUseHttps = true;
-    bool localGenerationMode = false;
     QString apiToken;
 };
 } // namespace app::keygen

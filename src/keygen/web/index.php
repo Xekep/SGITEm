@@ -34,6 +34,7 @@ try {
                 'scopesText' => $db->scopesText($actor),
             ],
             'capabilities' => [
+                'buildKey' => $db->hasPrivateKey(),
                 'checkKey' => $db->hasPublicKey(),
             ],
         ]);
@@ -96,6 +97,17 @@ try {
             ];
         }
         respondOk($result);
+        break;
+
+    case 'buildkey':
+        requireMethod($method, ['POST']);
+        requireScope($db, $actor, 'issue');
+        foreach (['orgname', 'orgid', 'hwid', 'expiredate', 'caps'] as $field) {
+            requireField($data, $field);
+        }
+        respondOk([
+            'key' => KeyCodec::buildKey($data, $db->privateKey()),
+        ]);
         break;
 
     case 'checkkey':

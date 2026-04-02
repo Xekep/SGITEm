@@ -130,14 +130,14 @@ void KeyGenShellController::applyConfig(const ApplyConfigArgs& args) const
 
     args.db->setConnectionSettings(args.config->requesterSettings());
 
-    if (args.localGenerationMode)
+    if constexpr (buildprofile::kUsesEmbeddedKeys)
     {
         if (args.clearOrganisationState)
             args.clearOrganisationState();
         if (args.statusBar != nullptr)
         {
             args.statusBar->showMessage(
-                QStringLiteral("Локальный режим: список организаций скрыт, ключи генерируются по введённым полям"),
+                QStringLiteral("Тестовая сборка: ключи выпускаются локально по встроенной RSA-паре"),
                 8000);
         }
     }
@@ -159,8 +159,8 @@ void KeyGenShellController::applyConfig(const ApplyConfigArgs& args) const
         args.reloadOrganisations();
     }
 
-    if (args.generateKey)
-        args.generateKey();
+    if (args.refreshKeyPreview)
+        args.refreshKeyPreview();
     if (args.updateActionAvailability)
         args.updateActionAvailability();
 }

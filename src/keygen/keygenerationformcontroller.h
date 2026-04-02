@@ -1,12 +1,10 @@
 #ifndef KEYGENERATIONFORMCONTROLLER_H
 #define KEYGENERATIONFORMCONTROLLER_H
 
-#include <optional>
-
 #include <QString>
 
 #include "database.h"
-#include "keygen.h"
+#include "keygendtos.h"
 
 class QCheckBox;
 class QComboBox;
@@ -41,35 +39,12 @@ public:
         QPushButton* addKeyToDbButton = nullptr;
     };
 
-    struct GenerationResult
-    {
-        bool configValid = false;
-        bool inputValid = false;
-        QString generatedKey;
-        QString error;
-    };
-
-    struct ParsedKeyDetails
-    {
-        QString organisationName;
-        int organisationId = 0;
-        QString hwid;
-        QString expireDate;
-    };
-
-    struct ClipboardCheckResult
-    {
-        bool success = false;
-        QString error;
-        std::optional<ParsedKeyDetails> details;
-    };
-
     void bind(const Widgets& widgets);
     void initializeFormUi() const;
     void applyProfileSelection(int index) const;
     static QString extractKeyPayload(const QString& text, QString* error = nullptr);
-    GenerationResult generate() const;
-    ClipboardCheckResult checkClipboardKey(const QString& clipboardText) const;
+    KeyBuildRequest buildRequest() const;
+    QString inputValidationError() const;
     KeyInfo buildKeyInfo() const;
     void fillFromKey(const KeyInfo& keyInfo) const;
     void copyGeneratedKeyToClipboard() const;

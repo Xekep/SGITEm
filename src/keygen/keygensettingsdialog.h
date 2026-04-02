@@ -6,7 +6,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
-#include <QRadioButton>
 #include <QSpinBox>
 
 #include "keygenconfig.h"
@@ -21,13 +20,8 @@ public:
 
 private:
     void setStatus(const QString& text, bool success);
-    void updateModeUi();
 
-    QRadioButton* apiModeRadioButton_ = nullptr;
-    QRadioButton* localModeRadioButton_ = nullptr;
-    QLabel* modeDescriptionLabel_ = nullptr;
-    QLabel* localModeHintLabel_ = nullptr;
-
+    KeyGenConfig initialConfig_;
     QLineEdit* hostEdit_ = nullptr;
     QSpinBox* portSpin_ = nullptr;
     QCheckBox* httpsCheck_ = nullptr;
