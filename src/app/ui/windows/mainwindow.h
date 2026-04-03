@@ -5,7 +5,6 @@
 #include <memory>
 #include <optional>
 #include <unordered_map>
-#include <vector>
 #include <QMainWindow>
 #include <QRect>
 #include <QString>
@@ -30,14 +29,6 @@
 
 enum GasMixTable                { GasMix1 = 0, GasMix2, GasMix3 };
 enum Tabs                       { settingsTab = 0, workModeTab, calibrationTab };
-class QTableWidgetItem;
-template <class T>
-struct TableItem {
-    QTableWidgetItem* item;
-    T value;
-    bool ok;
-};
-
 namespace Ui {
 class MainWindow;
 }
@@ -115,8 +106,6 @@ private:
     std::unique_ptr<app::ui::tabs::CalibrationTab> calibrationTab_;
     std::unique_ptr<app::ui::tabs::WorkModeTab> workModeTab_;
     void loadAppSettings();
-    template<typename T>
-    std::unique_ptr<std::vector<TableItem<T>>> getTableItems(QTableWidget* table, int row = 0);
     void initializeHotkeys();
     void initializeWindowUi();
     void initializeAddressControlPanel();

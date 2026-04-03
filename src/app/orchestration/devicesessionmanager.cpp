@@ -56,16 +56,6 @@ const device::DeviceBackend* DeviceSessionManager::Backend() const
     return impl_->backend.get();
 }
 
-std::vector<std::unique_ptr<device::IDeviceSession>>* DeviceSessionManager::Sessions()
-{
-    return &impl_->sessions;
-}
-
-const std::vector<std::unique_ptr<device::IDeviceSession>>* DeviceSessionManager::Sessions() const
-{
-    return &impl_->sessions;
-}
-
 int DeviceSessionManager::SessionCount() const
 {
     return static_cast<int>(impl_->sessions.size());

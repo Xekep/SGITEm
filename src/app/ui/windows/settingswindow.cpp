@@ -15,16 +15,16 @@ SettingsWindow::SettingsWindow(app::core::Settings* settings, QWidget *parent) :
     windowchrome::applyNoMaximizeButtons(this, false);
     setFixedSize(size());
 
-    QPushButton *_okaylButton = ui->buttonBox->button(QDialogButtonBox::Ok);
-    QPushButton *_cancelButton = ui->buttonBox->button(QDialogButtonBox::Cancel);
+    QPushButton* okayButton = ui->buttonBox->button(QDialogButtonBox::Ok);
+    QPushButton* cancelButton = ui->buttonBox->button(QDialogButtonBox::Cancel);
 
-    connect(_cancelButton, &QPushButton::clicked, this, &SettingsWindow::cancelButton);
-    connect(_okaylButton, &QPushButton::clicked, this, &SettingsWindow::okayButton);
+    connect(cancelButton, &QPushButton::clicked, this, &SettingsWindow::cancelButton);
+    connect(okayButton, &QPushButton::clicked, this, &SettingsWindow::okayButton);
 
     QList<QSerialPortInfo> availablePorts = QSerialPortInfo::availablePorts();
 
     QList<QString> ports;
-    foreach(QSerialPortInfo port, availablePorts)
+    for (const QSerialPortInfo& port : availablePorts)
         ports.append(port.portName());
 
     std::sort(ports.begin(), ports.end());

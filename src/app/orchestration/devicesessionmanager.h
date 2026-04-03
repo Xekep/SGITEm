@@ -2,8 +2,6 @@
 #define APP_ORCHESTRATION_DEVICESESSIONMANAGER_H
 
 #include <memory>
-#include <vector>
-
 #include <QString>
 
 #include "device/protocolinfo.h"
@@ -45,9 +43,6 @@ public:
 
     device::DeviceBackend* Backend();
     const device::DeviceBackend* Backend() const;
-
-    std::vector<std::unique_ptr<device::IDeviceSession>>* Sessions();
-    const std::vector<std::unique_ptr<device::IDeviceSession>>* Sessions() const;
 
     int SessionCount() const;
     device::IDeviceSession& SessionAt(int index);

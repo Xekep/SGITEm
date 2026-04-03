@@ -28,7 +28,7 @@ void pruneNullWindows(QHash<int, QPointer<WindowT>>& windows)
 
 app::ui::trend::TrendWindow* DeviceWindowsController::EnsureTrendWindow(int absoluteAddr, int sensorType)
 {
-    pruneNullWindows(trendWindows_);
+    pruneTrendWindows();
     auto window = trendWindows_.value(absoluteAddr);
     if (window == nullptr)
     {
@@ -44,7 +44,7 @@ app::ui::trend::TrendWindow* DeviceWindowsController::EnsureTrendWindow(int abso
 
 app::ui::trend::TrendWindow* DeviceWindowsController::TrendWindowAt(int absoluteAddr) const
 {
-    pruneNullWindows(const_cast<DeviceWindowsController*>(this)->trendWindows_);
+    pruneTrendWindows();
     return trendWindows_.value(absoluteAddr);
 }
 
@@ -53,7 +53,7 @@ app::ui::systeminfo::SystemInfoWindow* DeviceWindowsController::EnsureSystemInfo
     QWidget* parent,
     const SystemInfoActionHandler& onAction)
 {
-    pruneNullWindows(systemInfoWindows_);
+    pruneSystemInfoWindows();
     auto window = systemInfoWindows_.value(absoluteAddr);
     if (window == nullptr)
     {
@@ -72,19 +72,19 @@ app::ui::systeminfo::SystemInfoWindow* DeviceWindowsController::EnsureSystemInfo
 
 app::ui::systeminfo::SystemInfoWindow* DeviceWindowsController::SystemInfoWindowAt(int absoluteAddr) const
 {
-    pruneNullWindows(const_cast<DeviceWindowsController*>(this)->systemInfoWindows_);
+    pruneSystemInfoWindows();
     return systemInfoWindows_.value(absoluteAddr);
 }
 
 QList<int> DeviceWindowsController::OpenSystemInfoAddresses() const
 {
-    pruneNullWindows(const_cast<DeviceWindowsController*>(this)->systemInfoWindows_);
+    pruneSystemInfoWindows();
     return systemInfoWindows_.keys();
 }
 
 void DeviceWindowsController::CloseAll()
 {
-    pruneNullWindows(trendWindows_);
+    pruneTrendWindows();
     const auto trendList = trendWindows_.values();
     for (const auto& window : trendList)
     {
@@ -93,7 +93,7 @@ void DeviceWindowsController::CloseAll()
     }
     trendWindows_.clear();
 
-    pruneNullWindows(systemInfoWindows_);
+    pruneSystemInfoWindows();
     const auto sysInfoList = systemInfoWindows_.values();
     for (const auto& window : sysInfoList)
     {
@@ -101,5 +101,15 @@ void DeviceWindowsController::CloseAll()
             window->close();
     }
     systemInfoWindows_.clear();
+}
+
+void DeviceWindowsController::pruneTrendWindows() const
+{
+    pruneNullWindows(trendWindows_);
+}
+
+void DeviceWindowsController::pruneSystemInfoWindows() const
+{
+    pruneNullWindows(systemInfoWindows_);
 }
 } // namespace app::presentation::controllers

@@ -33,7 +33,6 @@
 #include <QTimer>
 #include <algorithm>
 #include <limits>
-#include <type_traits>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -1830,48 +1829,6 @@ void MainWindow::refreshSettingsWriteAvailability()
     refreshLifeCounterWriteState();
     isPrimarySettingsTableValid_ = state.settingsTableOk && isLifeCounterWritable();
     ui_->writeSettingsButton->setEnabled(isPrimarySettingsTableValid_);
-}
-
-template <typename T>
-std::unique_ptr<std::vector<TableItem<T>>> MainWindow::getTableItems(QTableWidget* table, int row)
-{
-    int columnCount = table->columnCount();
-    auto items = std::unique_ptr<std::vector<TableItem<T>>>(new std::vector<TableItem<T>>());
-
-    for(int i = 0; i < columnCount; i++ )
-    {
-        QTableWidgetItem* tableItem = table->item(row, i);
-        if (tableItem == nullptr)
-        {
-            tableItem = new QTableWidgetItem();
-            table->setItem(row, i, tableItem);
-        }
-
-        TableItem<T> item;
-        if constexpr (std::is_same_v<T, int>)
-        {
-            int parsedValue = 0;
-            item.ok = app::core::localenumeric::tryParseInt(tableItem->text(), &parsedValue);
-            item.value = parsedValue;
-        }
-        else if constexpr (std::is_same_v<T, numeric::fixed>)
-        {
-            numeric::fixed parsedValue = 0;
-            item.ok = app::core::localenumeric::tryParseFixed(tableItem->text(), &parsedValue);
-            item.value = parsedValue;
-        }
-        else
-        {
-            double parsedValue = 0.0;
-            item.ok = app::core::localenumeric::tryParseDouble(tableItem->text(), &parsedValue);
-            item.value = static_cast<T>(parsedValue);
-        }
-        item.item = tableItem;
-        if (item.ok)
-            item.ok = (item.value >= 0);
-        items->push_back(item);
-    }
-    return items;
 }
 
 void MainWindow::openSettingsWindow()

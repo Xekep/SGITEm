@@ -37,8 +37,11 @@ public:
     void CloseAll();
 
 private:
-    QHash<int, QPointer<app::ui::trend::TrendWindow>> trendWindows_;
-    QHash<int, QPointer<app::ui::systeminfo::SystemInfoWindow>> systemInfoWindows_;
+    void pruneTrendWindows() const;
+    void pruneSystemInfoWindows() const;
+
+    mutable QHash<int, QPointer<app::ui::trend::TrendWindow>> trendWindows_;
+    mutable QHash<int, QPointer<app::ui::systeminfo::SystemInfoWindow>> systemInfoWindows_;
 };
 } // namespace app::presentation::controllers
 
