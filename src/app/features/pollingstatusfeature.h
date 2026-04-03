@@ -67,7 +67,8 @@ public:
     void ShowActionResultToast(QWidget* owner,
                                app::presentation::controllers::StatusBarCoordinator& coordinator,
                                const QString& text,
-                               bool success);
+                               bool success,
+                               bool showTooltip = true);
 
 private:
     bool IsActivityActive(qint64 lastActivityMs, qint64 nowMs) const;

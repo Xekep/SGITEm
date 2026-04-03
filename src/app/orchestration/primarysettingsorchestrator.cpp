@@ -10,6 +10,7 @@
 
 #include "app/core/accesskeys.h"
 #include "app/core/activate.h"
+#include "app/core/localenumeric.h"
 #include "app/core/settings.h"
 #include "app/features/pollingstatusfeature.h"
 #include "app/presentation/controllers/statusbarcoordinator.h"
@@ -282,24 +283,24 @@ void PrimarySettingsOrchestrator::ApplySensorTypeDefaults(
         sensorTypeFromCombo(tab->SensorTypeCombo()) == UiSensorType::CH4;
     if (!methaneSelected)
     {
-        tab->SetValueAt(kPrimaryRowThreshold1, QString::number(settings.Gas().carbonMonoxide.threshold1));
-        tab->SetValueAt(kPrimaryRowThreshold2, QString::number(settings.Gas().carbonMonoxide.threshold2));
-        tab->SetValueAt(kPrimaryRowOverload, QString::number(settings.Gas().carbonMonoxide.overload));
+        tab->SetValueAt(kPrimaryRowThreshold1, app::core::localenumeric::formatDouble(settings.Gas().carbonMonoxide.threshold1));
+        tab->SetValueAt(kPrimaryRowThreshold2, app::core::localenumeric::formatDouble(settings.Gas().carbonMonoxide.threshold2));
+        tab->SetValueAt(kPrimaryRowOverload, app::core::localenumeric::formatDouble(settings.Gas().carbonMonoxide.overload));
     }
     else
     {
-        tab->SetValueAt(kPrimaryRowThreshold1, QString::number(settings.Gas().methane.threshold1));
-        tab->SetValueAt(kPrimaryRowThreshold2, QString::number(settings.Gas().methane.threshold2));
-        tab->SetValueAt(kPrimaryRowOverload, QString::number(settings.Gas().methane.overload));
+        tab->SetValueAt(kPrimaryRowThreshold1, app::core::localenumeric::formatDouble(settings.Gas().methane.threshold1));
+        tab->SetValueAt(kPrimaryRowThreshold2, app::core::localenumeric::formatDouble(settings.Gas().methane.threshold2));
+        tab->SetValueAt(kPrimaryRowOverload, app::core::localenumeric::formatDouble(settings.Gas().methane.overload));
         tab->SetValueAt(kPrimaryRowTempThreshold1, QString::number(40));
         tab->SetValueAt(kPrimaryRowTempThreshold2, QString::number(70));
         tab->SetValueAt(kPrimaryRowTCompTemp1, QString::number(kDefaultTCompTemp1));
         tab->SetValueAt(kPrimaryRowTCompTemp2, QString::number(kDefaultTCompTemp2));
         tab->SetValueAt(kPrimaryRowTCompTemp3, QString::number(kDefaultTCompTemp3));
-        tab->SetValueAt(kPrimaryRowTCompCoeff1, QString::number(kDefaultTCompCoeff1, 'f', 3));
-        tab->SetValueAt(kPrimaryRowTCompCoeff2, QString::number(kDefaultTCompCoeff2, 'f', 3));
-        tab->SetValueAt(kPrimaryRowTCompCoeff3, QString::number(kDefaultTCompCoeff3, 'f', 3));
-        tab->SetValueAt(kPrimaryRowTCompCoeff4, QString::number(kDefaultTCompCoeff4, 'f', 3));
+        tab->SetValueAt(kPrimaryRowTCompCoeff1, app::core::localenumeric::formatDouble(kDefaultTCompCoeff1, 'f', 3));
+        tab->SetValueAt(kPrimaryRowTCompCoeff2, app::core::localenumeric::formatDouble(kDefaultTCompCoeff2, 'f', 3));
+        tab->SetValueAt(kPrimaryRowTCompCoeff3, app::core::localenumeric::formatDouble(kDefaultTCompCoeff3, 'f', 3));
+        tab->SetValueAt(kPrimaryRowTCompCoeff4, app::core::localenumeric::formatDouble(kDefaultTCompCoeff4, 'f', 3));
     }
 
     SyncUnifiedFromLegacy(activate, tab);

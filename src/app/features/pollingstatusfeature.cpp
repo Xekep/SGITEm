@@ -252,14 +252,16 @@ void PollingStatusFeature::ShowActionResultToast(
     QWidget* owner,
     app::presentation::controllers::StatusBarCoordinator& coordinator,
     const QString& text,
-    bool success)
+    bool success,
+    bool showTooltip)
 {
     Q_UNUSED(success);
     if (owner == nullptr || queryLabel_ == nullptr)
         return;
 
     coordinator.SetQuery(text);
-    QToolTip::showText(owner->mapToGlobal(owner->rect().center()), text, owner, owner->rect(), 1400);
+    if (showTooltip)
+        QToolTip::showText(owner->mapToGlobal(owner->rect().center()), text, owner, owner->rect(), 1400);
 }
 
 bool PollingStatusFeature::IsActivityActive(qint64 lastActivityMs, qint64 nowMs) const

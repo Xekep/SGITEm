@@ -1793,7 +1793,8 @@ void MainWindow::refreshCalibrationSelection()
 
 void MainWindow::showActionResultToast(const QString& text, bool success)
 {
-    pollingOrchestrator_.Status().ShowActionResultToast(this, statusBarCoordinator_, text, success);
+    const bool showTooltip = workflow_.currentMode != app::workflow::Mode::ResetDevice;
+    pollingOrchestrator_.Status().ShowActionResultToast(this, statusBarCoordinator_, text, success, showTooltip);
 
     if (ui_->tabWidget->currentIndex() == Tabs::settingsTab && primarySettingsTab_ != nullptr)
     {
