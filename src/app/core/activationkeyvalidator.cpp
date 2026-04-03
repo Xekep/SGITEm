@@ -1,5 +1,7 @@
 #include "app/core/activationkeyvalidator.h"
+#include "app/core/accesskeys.h"
 #include "app/core/settings.h"
+#include "crypto/zlibpayloadcodec.h"
 
 #include <QDate>
 #include <QJsonDocument>
@@ -11,6 +13,36 @@
 
 namespace app::core
 {
+namespace
+{
+constexpr int kSerialNumberBit = 1 << 0;
+constexpr int kThresholdsBit = 1 << 1;
+constexpr int kLifeCounterBit = 1 << 2;
+constexpr int kSensorTypeBit = 1 << 3;
+constexpr int kDeviceClassBit = 1 << 4;
+constexpr int kSystemInfoBit = 1 << 5;
+constexpr int kTempThresholdsBit = 1 << 6;
+constexpr int kTempCompBit = 1 << 7;
+constexpr int kCalibrationBit = 1 << 8;
+
+void applyCapabilitiesMask(QVariantMap* parsedMap)
+{
+    if (parsedMap == nullptr || !parsedMap->contains(QStringLiteral("caps")))
+        return;
+
+    const int caps = parsedMap->value(QStringLiteral("caps")).toInt();
+    parsedMap->insert(access_keys::kSerialNumber, (caps & kSerialNumberBit) != 0);
+    parsedMap->insert(access_keys::kThresholds, (caps & kThresholdsBit) != 0);
+    parsedMap->insert(access_keys::kLifeCounter, (caps & kLifeCounterBit) != 0);
+    parsedMap->insert(access_keys::kSensorType, (caps & kSensorTypeBit) != 0);
+    parsedMap->insert(access_keys::kDeviceClass, (caps & kDeviceClassBit) != 0);
+    parsedMap->insert(access_keys::kSystemInfo, (caps & kSystemInfoBit) != 0);
+    parsedMap->insert(access_keys::kTempThresholds, (caps & kTempThresholdsBit) != 0);
+    parsedMap->insert(access_keys::kTempComp, (caps & kTempCompBit) != 0);
+    parsedMap->insert(access_keys::kCalibration, (caps & kCalibrationBit) != 0);
+}
+} // namespace
+
 bool ActivationKeyValidator::TryParse(const QString& activationKey,
                                       const QByteArray& expectedHardwareId,
                                       ActivationValidationResult* result) const
@@ -36,6 +68,7 @@ bool ActivationKeyValidator::TryParse(const QString& activationKey,
         return false;
 
     QVariantMap parsedMap = doc.object().toVariantMap();
+    applyCapabilitiesMask(&parsedMap);
     const QString hwid = parsedMap["hwid"].toString().trimmed();
     if (hwid.isEmpty())
         return false;
@@ -106,6 +139,14 @@ QString ActivationKeyValidator::Decrypt(const QString& data)
     if (decoded.isEmpty())
         return QString();
 
-    return QString::fromUtf8(decoded);
+    return DecompressPayload(decoded);
+}
+
+QString ActivationKeyValidator::DecompressPayload(const QByteArray& data)
+{
+    QString decoded;
+    if (!app::crypto::zlibpayloadcodec::decompressUtf8(data, &decoded, nullptr))
+        return QString();
+    return decoded;
 }
 } // namespace app::core

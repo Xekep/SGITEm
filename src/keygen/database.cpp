@@ -67,6 +67,7 @@ ParsedKeyDetails parseCheckedKeyDetails(const QJsonObject& payload)
     details.hwid = payload.value("hwid").toString();
     details.expireDate = payload.value("expireDate").toString();
     details.capabilitiesMask = static_cast<KeyCapabilitiesMask>(payload.value("capabilitiesMask").toInt());
+    details.generatedUtc = payload.value("generatedUtc").toVariant().toLongLong();
     return details;
 }
 } // namespace

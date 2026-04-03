@@ -2,6 +2,7 @@
 #define KEYGENDTOS_H
 
 #include <QString>
+#include <QtGlobal>
 
 #include "keycapabilities.h"
 
@@ -23,6 +24,7 @@ struct ParsedKeyDetails
     QString hwid;
     QString expireDate;
     KeyCapabilitiesMask capabilitiesMask = 0;
+    qint64 generatedUtc = 0;
 };
 } // namespace app::keygen
 

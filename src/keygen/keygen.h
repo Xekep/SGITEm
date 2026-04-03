@@ -26,6 +26,7 @@ public:
     QString GetOrganisationName() const;
     QString GetHWID() const;
     QString GetExpireDate() const;
+    qint64 GetGeneratedUtc() const;
 
     static bool IsValidHwid(const QString& hwid);
 
@@ -35,12 +36,14 @@ private:
     bool parseJson(const QJsonObject& json, QString* error);
     static bool readRequiredString(const QJsonObject& json, const QString& key, QString* value, QString* error);
     static bool readRequiredInt(const QJsonObject& json, const QString& key, int* value, QString* error);
+    static bool readOptionalInt64(const QJsonObject& json, const QString& key, qint64* value, QString* error);
 
     QString organisationName;
     QString hwid;
     QString expireDate;
     KeyCapabilitiesMask capabilitiesMask = 0;
     int organisationId = 0;
+    qint64 generatedUtc = 0;
 };
 } // namespace app::keygen
 

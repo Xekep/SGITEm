@@ -2,6 +2,8 @@
 
 #include <QRegularExpression>
 
+#include "crypto/zlibpayloadcodec.h"
+
 namespace
 {
 QString normalizeKeyMaterial(QString value)
@@ -59,9 +61,10 @@ bool KeyCryptor::decryptData(const QString& data,
         return false;
     }
 
-    if (decoded != nullptr)
-        *decoded = QString::fromUtf8(plain);
-    return true;
+    if (decoded == nullptr)
+        return true;
+
+    return app::crypto::zlibpayloadcodec::decompressUtf8(plain, decoded, error);
 }
 
 bool KeyCryptor::encryptData(const QString& data,
@@ -73,8 +76,12 @@ bool KeyCryptor::encryptData(const QString& data,
     if (!decodeKeyMaterial(privateKey, &privateBytes, error))
         return false;
 
+    QByteArray compressed;
+    if (!app::crypto::zlibpayloadcodec::compressUtf8(data, &compressed, error))
+        return false;
+
     QRSAEncryption encryption(QRSAEncryption::Rsa::RSA_1024);
-    const QByteArray cipher = encryption.encode(data.toUtf8(), privateBytes);
+    const QByteArray cipher = encryption.encode(compressed, privateBytes);
     if (cipher.isEmpty()) {
         if (error != nullptr)
             *error = QStringLiteral("Не удалось зашифровать данные приватным ключом");

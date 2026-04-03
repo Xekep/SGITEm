@@ -7,12 +7,14 @@
 #include <QCursor>
 #include <QInputDialog>
 #include <QJsonArray>
+#include <QDateTime>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QRegularExpressionValidator>
 #include <QStyle>
 #include <QStyleOptionViewItem>
+#include <QTimeZone>
 
 #include "keygenbuildprofile.h"
 #if defined(SGITEM_KEYGEN_TEST_BUILD)
@@ -759,6 +761,12 @@ void MainWindow::showCheckedKeyDetails(const ParsedKeyDetails& details)
                           .arg(details.hwid);
     if (!details.expireDate.isEmpty())
         message.append(QStringLiteral("\r\n\u0414\u0430\u0442\u0430 \u0438\u0441\u0442\u0435\u0447\u0435\u043d\u0438\u044f: %1").arg(details.expireDate));
+    if (details.generatedUtc > 0)
+    {
+        const QDateTime generatedAt = QDateTime::fromSecsSinceEpoch(details.generatedUtc, QTimeZone::UTC);
+        message.append(QStringLiteral("\r\n\u0421\u0433\u0435\u043d\u0435\u0440\u0438\u0440\u043e\u0432\u0430\u043d UTC: %1")
+                           .arg(generatedAt.toString(QStringLiteral("dd-MM-yyyy HH:mm:ss"))));
+    }
 
     QMessageBox::information(this, tr("\u0413\u0435\u043d\u0435\u0440\u0430\u0442\u043e\u0440"), message, QMessageBox::Ok);
 }

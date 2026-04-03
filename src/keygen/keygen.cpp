@@ -1,5 +1,6 @@
 ﻿#include "keygen.h"
 
+#include <QDateTime>
 #include <QJsonValue>
 #include <QRegularExpression>
 
@@ -60,6 +61,7 @@ QString KeyGenerator::BuildKey(QString* error) const
     json["orgname"] = organisationName;
     json["expiredate"] = expireDate;
     json["orgid"] = organisationId;
+    json["generatedUtc"] = static_cast<qint64>(QDateTime::currentSecsSinceEpoch());
 
     QString encoded;
     if (!KeyCryptor::encryptData(QString::fromUtf8(QJsonDocument(json).toJson(QJsonDocument::Compact)),
@@ -122,6 +124,11 @@ QString KeyGenerator::GetExpireDate() const
     return expireDate;
 }
 
+qint64 KeyGenerator::GetGeneratedUtc() const
+{
+    return generatedUtc;
+}
+
 bool KeyGenerator::IsValidHwid(const QString& hwid)
 {
     static const QRegularExpression expression(QStringLiteral("^[0-9a-f]{40}$"));
@@ -153,6 +160,8 @@ bool KeyGenerator::parseJson(const QJsonObject& json, QString* error)
     if (!readRequiredString(json, QStringLiteral("expiredate"), &expireDate, error))
         return false;
     if (!readRequiredInt(json, QStringLiteral("orgid"), &organisationId, error))
+        return false;
+    if (!readOptionalInt64(json, QStringLiteral("generatedUtc"), &generatedUtc, error))
         return false;
 
     if (!IsValidHwid(hwid)) {
@@ -188,6 +197,31 @@ bool KeyGenerator::readRequiredInt(const QJsonObject& json, const QString& key, 
         return false;
     }
     *value = json.value(key).toInt();
+    return true;
+}
+
+bool KeyGenerator::readOptionalInt64(const QJsonObject& json, const QString& key, qint64* value, QString* error)
+{
+    if (value == nullptr)
+        return false;
+
+    *value = 0;
+    if (!json.contains(key))
+        return true;
+    if (!json.value(key).isDouble()) {
+        if (error != nullptr)
+            *error = QStringLiteral("В ключе отсутствует корректное поле '%1'").arg(key);
+        return false;
+    }
+
+    const qint64 parsedValue = json.value(key).toVariant().toLongLong();
+    if (parsedValue < 0) {
+        if (error != nullptr)
+            *error = QStringLiteral("Время генерации ключа не может быть отрицательным");
+        return false;
+    }
+
+    *value = parsedValue;
     return true;
 }
 } // namespace app::keygen

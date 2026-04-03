@@ -24,6 +24,7 @@ private:
     static void UpdateClockGuard(bool* expired);
     static QString NormalizeKey(QString key);
     static QString Decrypt(const QString& data);
+    static QString DecompressPayload(const QByteArray& data);
 };
 } // namespace app::core
 

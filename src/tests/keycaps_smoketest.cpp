@@ -53,6 +53,8 @@ int main(int argc, char* argv[])
         return fail("HWID roundtrip failed");
     if (parsed.GetExpireDate() != QStringLiteral("31-12-2028"))
         return fail("expire date roundtrip failed");
+    if (parsed.GetGeneratedUtc() <= 0)
+        return fail("generatedUtc must be present in parsed key");
 
     QJsonObject invalidJson{
         {"version", 3},

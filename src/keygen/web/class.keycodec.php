@@ -24,8 +24,15 @@ final class KeyCodec
         }
 
         $encoded = '';
+        $json = json_encode($jsonPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $compressedPayload = gzcompress($json, 9);
+        if ($compressedPayload === false || $compressedPayload === '') {
+            throw new RuntimeException('Не удалось сжать содержимое ключа');
+        }
+        $compressedPayload = pack('N', strlen($json)) . $compressedPayload;
+
         $success = openssl_private_encrypt(
-            json_encode($jsonPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            $compressedPayload,
             $encoded,
             $privateKey,
             OPENSSL_PKCS1_PADDING
@@ -69,8 +76,21 @@ final class KeyCodec
             throw new RuntimeException('Не удалось проверить ключ публичным ключом сервера');
         }
 
+        if (strlen($plain) < 5) {
+            throw new RuntimeException('Содержимое ключа имеет неверный формат');
+        }
+
+        $expectedLength = unpack('N', substr($plain, 0, 4))[1];
+        $uncompressed = gzuncompress(substr($plain, 4));
+        if ($uncompressed === false || $uncompressed === '') {
+            throw new RuntimeException('Не удалось распаковать содержимое ключа');
+        }
+        if ($expectedLength !== strlen($uncompressed)) {
+            throw new RuntimeException('Содержимое ключа повреждено');
+        }
+
         try {
-            $json = json_decode($plain, true, 512, JSON_THROW_ON_ERROR);
+            $json = json_decode($uncompressed, true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException $exception) {
             throw new RuntimeException('Содержимое ключа не является корректным JSON');
         }
@@ -91,6 +111,7 @@ final class KeyCodec
             'orgname' => trim(self::readRequiredString($payload, 'orgname')),
             'expiredate' => trim(self::readRequiredString($payload, 'expiredate')),
             'orgid' => self::readRequiredInt($payload, 'orgid'),
+            'generatedUtc' => time(),
         ];
 
         self::parsePayload($jsonPayload);
@@ -113,12 +134,16 @@ final class KeyCodec
         $hwid = self::readRequiredString($json, 'hwid');
         $expireDate = self::readRequiredString($json, 'expiredate');
         $organisationId = self::readRequiredInt($json, 'orgid');
+        $generatedUtc = self::readOptionalInt($json, 'generatedUtc', 0);
 
         if (!preg_match('/^[0-9a-f]{40}$/', trim($hwid))) {
             throw new RuntimeException('HWID в ключе имеет неверный формат');
         }
         if ($organisationId <= 0) {
             throw new RuntimeException('ID организации в ключе должен быть положительным');
+        }
+        if ($generatedUtc < 0) {
+            throw new RuntimeException('Время генерации ключа не может быть отрицательным');
         }
 
         return [
@@ -127,6 +152,7 @@ final class KeyCodec
             'hwid' => trim($hwid),
             'expireDate' => $expireDate,
             'capabilitiesMask' => $capabilitiesMask,
+            'generatedUtc' => $generatedUtc,
         ];
     }
 
@@ -142,6 +168,18 @@ final class KeyCodec
     private static function readRequiredInt(array $json, string $field): int
     {
         if (!array_key_exists($field, $json) || !is_int($json[$field]) && !is_numeric($json[$field])) {
+            throw new RuntimeException("В ключе отсутствует корректное поле '{$field}'");
+        }
+
+        return (int) $json[$field];
+    }
+
+    private static function readOptionalInt(array $json, string $field, int $default): int
+    {
+        if (!array_key_exists($field, $json)) {
+            return $default;
+        }
+        if (!is_int($json[$field]) && !is_numeric($json[$field])) {
             throw new RuntimeException("В ключе отсутствует корректное поле '{$field}'");
         }
 
