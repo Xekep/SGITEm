@@ -1,6 +1,7 @@
 ﻿#include "app/ui/windows/mainwindow.h"
 #include "app/core/accesskeys.h"
 #include "app/core/activate.h"
+#include "app/core/localenumeric.h"
 #include "app/core/settings.h"
 #include "app/ui/theme.h"
 #include "app/ui/systeminfo/systeminfowindow.h"
@@ -32,6 +33,7 @@
 #include <QTimer>
 #include <algorithm>
 #include <limits>
+#include <type_traits>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -1842,22 +1844,24 @@ std::unique_ptr<std::vector<TableItem<T>>> MainWindow::getTableItems(QTableWidge
         }
 
         TableItem<T> item;
-        if (typeid(T) == typeid(int))
-            item.value = QLocale::c().toInt(tableItem->text(), &item.ok);
-        else if (typeid(T) == typeid(numeric::fixed))
+        if constexpr (std::is_same_v<T, int>)
         {
-            item.ok = true;
-            try
-            {
-                item.value = numeric::fixed(tableItem->text().trimmed().toStdString());
-            }
-            catch(...)
-            {
-                item.ok = false;
-            }
+            int parsedValue = 0;
+            item.ok = app::core::localenumeric::tryParseInt(tableItem->text(), &parsedValue);
+            item.value = parsedValue;
+        }
+        else if constexpr (std::is_same_v<T, numeric::fixed>)
+        {
+            numeric::fixed parsedValue = 0;
+            item.ok = app::core::localenumeric::tryParseFixed(tableItem->text(), &parsedValue);
+            item.value = parsedValue;
         }
         else
-            item.value = QLocale::c().toFloat(tableItem->text(), &item.ok);
+        {
+            double parsedValue = 0.0;
+            item.ok = app::core::localenumeric::tryParseDouble(tableItem->text(), &parsedValue);
+            item.value = static_cast<T>(parsedValue);
+        }
         item.item = tableItem;
         if (item.ok)
             item.ok = (item.value >= 0);

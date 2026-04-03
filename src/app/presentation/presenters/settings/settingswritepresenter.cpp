@@ -1,6 +1,6 @@
 ﻿#include "app/presentation/presenters/settings/settingswritepresenter.h"
 
-#include <QLocale>
+#include "app/core/localenumeric.h"
 
 namespace app::presentation::settings
 {
@@ -8,8 +8,8 @@ namespace
 {
 int parseIntValue(const SettingsWritePresenter::Context& context, int row, bool* ok = nullptr)
 {
-    bool parseOk = false;
-    const int value = QLocale::c().toInt(context.textAtRow(row), &parseOk);
+    int value = 0;
+    const bool parseOk = app::core::localenumeric::tryParseInt(context.textAtRow(row), &value);
     if (ok != nullptr)
         *ok = parseOk;
     return value;
@@ -17,14 +17,8 @@ int parseIntValue(const SettingsWritePresenter::Context& context, int row, bool*
 
 numeric::fixed parseFixedValue(const SettingsWritePresenter::Context& context, int row)
 {
-    try
-    {
-        return numeric::fixed(context.textAtRow(row).toStdString());
-    }
-    catch(...)
-    {
-        return numeric::fixed(0);
-    }
+    numeric::fixed value = 0;
+    return app::core::localenumeric::tryParseFixed(context.textAtRow(row), &value) ? value : numeric::fixed(0);
 }
 } // namespace
 

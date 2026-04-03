@@ -1,5 +1,7 @@
 ﻿#include "app/ui/windows/primarysettingstab.h"
 
+#include "app/core/localenumeric.h"
+#include "app/ui/delegates/localizeddecimalitemdelegate.h"
 #include "app/ui/theme.h"
 #include "ui_mainwindow.h"
 
@@ -209,6 +211,8 @@ void PrimarySettingsTab::BuildUnifiedTable(QObject* eventFilterTarget)
         table_->setRowCount(kPrimaryRowCount);
         table_->setColumnCount(2);
     }
+    if (table_->itemDelegateForColumn(1) == nullptr)
+        table_->setItemDelegateForColumn(1, new app::ui::delegates::LocalizedDecimalItemDelegate(table_));
     ApplyTableStyle();
     table_->setAlternatingRowColors(true);
     table_->verticalHeader()->setVisible(false);
@@ -432,10 +436,10 @@ void PrimarySettingsTab::BuildUnifiedTable(QObject* eventFilterTarget)
             setPrimary(kPrimaryRowTCompTemp1, QString::number(kDefaultTCompTemp1));
             setPrimary(kPrimaryRowTCompTemp2, QString::number(kDefaultTCompTemp2));
             setPrimary(kPrimaryRowTCompTemp3, QString::number(kDefaultTCompTemp3));
-            setPrimary(kPrimaryRowTCompCoeff1, QString::number(kDefaultTCompCoeff1, 'f', 3));
-            setPrimary(kPrimaryRowTCompCoeff2, QString::number(kDefaultTCompCoeff2, 'f', 3));
-            setPrimary(kPrimaryRowTCompCoeff3, QString::number(kDefaultTCompCoeff3, 'f', 3));
-            setPrimary(kPrimaryRowTCompCoeff4, QString::number(kDefaultTCompCoeff4, 'f', 3));
+            setPrimary(kPrimaryRowTCompCoeff1, app::core::localenumeric::formatDouble(kDefaultTCompCoeff1, 'f', 3));
+            setPrimary(kPrimaryRowTCompCoeff2, app::core::localenumeric::formatDouble(kDefaultTCompCoeff2, 'f', 3));
+            setPrimary(kPrimaryRowTCompCoeff3, app::core::localenumeric::formatDouble(kDefaultTCompCoeff3, 'f', 3));
+            setPrimary(kPrimaryRowTCompCoeff4, app::core::localenumeric::formatDouble(kDefaultTCompCoeff4, 'f', 3));
 
             SyncLegacyFromUnified(kPrimaryRowTCompTemp1);
             SyncLegacyFromUnified(kPrimaryRowTCompTemp2);
@@ -758,15 +762,15 @@ void PrimarySettingsTab::SyncUnifiedFromLegacy(const SyncContext& context)
     setPrimaryIfEmpty(kPrimaryRowTCompTemp1, QString::number(kDefaultTCompTemp1));
     setPrimaryIfEmpty(kPrimaryRowTCompTemp2, QString::number(kDefaultTCompTemp2));
     setPrimaryIfEmpty(kPrimaryRowTCompTemp3, QString::number(kDefaultTCompTemp3));
-    setPrimaryIfEmpty(kPrimaryRowTCompCoeff1, QString::number(kDefaultTCompCoeff1, 'f', 3));
-    setPrimaryIfEmpty(kPrimaryRowTCompCoeff2, QString::number(kDefaultTCompCoeff2, 'f', 3));
-    setPrimaryIfEmpty(kPrimaryRowTCompCoeff3, QString::number(kDefaultTCompCoeff3, 'f', 3));
-    setPrimaryIfEmpty(kPrimaryRowTCompCoeff4, QString::number(kDefaultTCompCoeff4, 'f', 3));
+    setPrimaryIfEmpty(kPrimaryRowTCompCoeff1, app::core::localenumeric::formatDouble(kDefaultTCompCoeff1, 'f', 3));
+    setPrimaryIfEmpty(kPrimaryRowTCompCoeff2, app::core::localenumeric::formatDouble(kDefaultTCompCoeff2, 'f', 3));
+    setPrimaryIfEmpty(kPrimaryRowTCompCoeff3, app::core::localenumeric::formatDouble(kDefaultTCompCoeff3, 'f', 3));
+    setPrimaryIfEmpty(kPrimaryRowTCompCoeff4, app::core::localenumeric::formatDouble(kDefaultTCompCoeff4, 'f', 3));
 
-    bool okAddr = false;
-    const int addrValue = table_->item(kPrimaryRowAddress, 1)->text().toInt(&okAddr);
-    bool okSN = false;
-    const int snValue = table_->item(kPrimaryRowSerial, 1)->text().toInt(&okSN);
+    int addrValue = 0;
+    const bool okAddr = app::core::localenumeric::tryParseInt(table_->item(kPrimaryRowAddress, 1)->text(), &addrValue);
+    int snValue = 0;
+    const bool okSN = app::core::localenumeric::tryParseInt(table_->item(kPrimaryRowSerial, 1)->text(), &snValue);
 
     if (addrSpin_ != nullptr)
     {
@@ -835,8 +839,8 @@ void PrimarySettingsTab::SyncLegacyFromUnified(int row)
     case kPrimaryRowAddress:
         if (addrSpin_ != nullptr)
         {
-            bool ok = false;
-            const int parsed = value.toInt(&ok);
+            int parsed = 0;
+            const bool ok = app::core::localenumeric::tryParseInt(value, &parsed);
             QSignalBlocker spinBlock(addrSpin_);
             addrSpin_->setValue(ok ? parsed : addrSpin_->minimum());
             addrSpinLastValue_ = addrSpin_->value();
@@ -846,8 +850,8 @@ void PrimarySettingsTab::SyncLegacyFromUnified(int row)
     case kPrimaryRowSerial:
         if (serialSpin_ != nullptr)
         {
-            bool ok = false;
-            const int parsed = value.toInt(&ok);
+            int parsed = 0;
+            const bool ok = app::core::localenumeric::tryParseInt(value, &parsed);
             QSignalBlocker spinBlock(serialSpin_);
             serialSpin_->setValue(ok ? parsed : serialSpin_->minimum());
             serialSpinLastValue_ = serialSpin_->value();
@@ -923,10 +927,10 @@ void PrimarySettingsTab::SyncLegacyForVerification()
         setUnifiedIfEmpty(kPrimaryRowTCompTemp1, QString::number(kDefaultTCompTemp1));
         setUnifiedIfEmpty(kPrimaryRowTCompTemp2, QString::number(kDefaultTCompTemp2));
         setUnifiedIfEmpty(kPrimaryRowTCompTemp3, QString::number(kDefaultTCompTemp3));
-        setUnifiedIfEmpty(kPrimaryRowTCompCoeff1, QString::number(kDefaultTCompCoeff1, 'f', 3));
-        setUnifiedIfEmpty(kPrimaryRowTCompCoeff2, QString::number(kDefaultTCompCoeff2, 'f', 3));
-        setUnifiedIfEmpty(kPrimaryRowTCompCoeff3, QString::number(kDefaultTCompCoeff3, 'f', 3));
-        setUnifiedIfEmpty(kPrimaryRowTCompCoeff4, QString::number(kDefaultTCompCoeff4, 'f', 3));
+        setUnifiedIfEmpty(kPrimaryRowTCompCoeff1, app::core::localenumeric::formatDouble(kDefaultTCompCoeff1, 'f', 3));
+        setUnifiedIfEmpty(kPrimaryRowTCompCoeff2, app::core::localenumeric::formatDouble(kDefaultTCompCoeff2, 'f', 3));
+        setUnifiedIfEmpty(kPrimaryRowTCompCoeff3, app::core::localenumeric::formatDouble(kDefaultTCompCoeff3, 'f', 3));
+        setUnifiedIfEmpty(kPrimaryRowTCompCoeff4, app::core::localenumeric::formatDouble(kDefaultTCompCoeff4, 'f', 3));
     }
 }
 

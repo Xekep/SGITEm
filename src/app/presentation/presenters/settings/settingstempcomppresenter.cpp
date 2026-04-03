@@ -1,7 +1,6 @@
 ﻿#include "app/presentation/presenters/settings/settingstempcomppresenter.h"
 
-#include <QLocale>
-
+#include "app/core/localenumeric.h"
 #include "domain/fixed.h"
 
 namespace app::presentation::settings
@@ -14,25 +13,17 @@ SettingsTempCompPresenter::Result SettingsTempCompPresenter::Evaluate(
         return result;
 
     auto parseInt0To127 = [&context](int row, bool* outOk = nullptr) -> int {
-        bool ok = false;
-        const int value = QLocale::c().toInt(context.textAtRow(row), &ok);
+        int value = 0;
+        bool ok = app::core::localenumeric::tryParseInt(context.textAtRow(row), &value);
         ok = ok && value >= 0 && value <= 127;
         if (outOk != nullptr)
             *outOk = ok;
         return value;
     };
     auto parseFixedPositive = [&context](int row, bool* outOk = nullptr) -> numeric::fixed {
-        bool ok = true;
         numeric::fixed value = 0;
-        try
-        {
-            value = numeric::fixed(context.textAtRow(row).trimmed().toStdString());
-            ok = value > numeric::fixed(0);
-        }
-        catch(...)
-        {
-            ok = false;
-        }
+        bool ok = app::core::localenumeric::tryParseFixed(context.textAtRow(row), &value);
+        ok = ok && value > numeric::fixed(0);
         if (outOk != nullptr)
             *outOk = ok;
         return value;

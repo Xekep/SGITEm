@@ -1,5 +1,6 @@
 ﻿#include "app/presentation/presenters/settings/settingsreadpresenter.h"
 
+#include "app/core/localenumeric.h"
 #include "device/devicesession.h"
 #include "protocol/model/sgitempayload.h"
 
@@ -19,7 +20,7 @@ QString fixedWithParseState(const protocol::model::SgitemData& data,
 {
     return data.HasParseError(parseError)
         ? QStringLiteral("NaN")
-        : QString::fromStdString(value.toString(4));
+        : app::core::localenumeric::formatFixed(value, 4);
 }
 } // namespace
 
@@ -39,10 +40,10 @@ SettingsReadPresenter::Result SettingsReadPresenter::BuildNoData(const Context& 
     addValue(result.values, context.rowTCompTemp1, QString::number(context.defaultTCompTemp1));
     addValue(result.values, context.rowTCompTemp2, QString::number(context.defaultTCompTemp2));
     addValue(result.values, context.rowTCompTemp3, QString::number(context.defaultTCompTemp3));
-    addValue(result.values, context.rowTCompCoeff1, QString::number(context.defaultTCompCoeff1, 'f', 3));
-    addValue(result.values, context.rowTCompCoeff2, QString::number(context.defaultTCompCoeff2, 'f', 3));
-    addValue(result.values, context.rowTCompCoeff3, QString::number(context.defaultTCompCoeff3, 'f', 3));
-    addValue(result.values, context.rowTCompCoeff4, QString::number(context.defaultTCompCoeff4, 'f', 3));
+    addValue(result.values, context.rowTCompCoeff1, app::core::localenumeric::formatDouble(context.defaultTCompCoeff1, 'f', 3));
+    addValue(result.values, context.rowTCompCoeff2, app::core::localenumeric::formatDouble(context.defaultTCompCoeff2, 'f', 3));
+    addValue(result.values, context.rowTCompCoeff3, app::core::localenumeric::formatDouble(context.defaultTCompCoeff3, 'f', 3));
+    addValue(result.values, context.rowTCompCoeff4, app::core::localenumeric::formatDouble(context.defaultTCompCoeff4, 'f', 3));
 
     return result;
 }
@@ -95,20 +96,20 @@ SettingsReadPresenter::Result SettingsReadPresenter::BuildFromDevice(
             addValue(result.values, context.rowTCompTemp1, QString::number(data.tcT0));
             addValue(result.values, context.rowTCompTemp2, QString::number(data.tcT1));
             addValue(result.values, context.rowTCompTemp3, QString::number(data.tcT2));
-            addValue(result.values, context.rowTCompCoeff1, QString::fromStdString(data.tcC0.toString(4)));
-            addValue(result.values, context.rowTCompCoeff2, QString::fromStdString(data.tcC1.toString(4)));
-            addValue(result.values, context.rowTCompCoeff3, QString::fromStdString(data.tcC2.toString(4)));
-            addValue(result.values, context.rowTCompCoeff4, QString::fromStdString(data.tcC3.toString(4)));
+            addValue(result.values, context.rowTCompCoeff1, app::core::localenumeric::formatFixed(data.tcC0, 4));
+            addValue(result.values, context.rowTCompCoeff2, app::core::localenumeric::formatFixed(data.tcC1, 4));
+            addValue(result.values, context.rowTCompCoeff3, app::core::localenumeric::formatFixed(data.tcC2, 4));
+            addValue(result.values, context.rowTCompCoeff4, app::core::localenumeric::formatFixed(data.tcC3, 4));
         }
         else
         {
             addValue(result.values, context.rowTCompTemp1, QString::number(context.defaultTCompTemp1));
             addValue(result.values, context.rowTCompTemp2, QString::number(context.defaultTCompTemp2));
             addValue(result.values, context.rowTCompTemp3, QString::number(context.defaultTCompTemp3));
-            addValue(result.values, context.rowTCompCoeff1, QString::number(context.defaultTCompCoeff1, 'f', 3));
-            addValue(result.values, context.rowTCompCoeff2, QString::number(context.defaultTCompCoeff2, 'f', 3));
-            addValue(result.values, context.rowTCompCoeff3, QString::number(context.defaultTCompCoeff3, 'f', 3));
-            addValue(result.values, context.rowTCompCoeff4, QString::number(context.defaultTCompCoeff4, 'f', 3));
+            addValue(result.values, context.rowTCompCoeff1, app::core::localenumeric::formatDouble(context.defaultTCompCoeff1, 'f', 3));
+            addValue(result.values, context.rowTCompCoeff2, app::core::localenumeric::formatDouble(context.defaultTCompCoeff2, 'f', 3));
+            addValue(result.values, context.rowTCompCoeff3, app::core::localenumeric::formatDouble(context.defaultTCompCoeff3, 'f', 3));
+            addValue(result.values, context.rowTCompCoeff4, app::core::localenumeric::formatDouble(context.defaultTCompCoeff4, 'f', 3));
         }
     }
 

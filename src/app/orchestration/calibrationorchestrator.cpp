@@ -10,6 +10,7 @@
 #include <QTableWidget>
 #include <QTableWidgetItem>
 
+#include "app/core/localenumeric.h"
 #include "app/core/settings.h"
 #include "app/ui/theme.h"
 
@@ -43,8 +44,9 @@ std::vector<TableItem<T>> getTableItems(QTableWidget* table, int row = 0)
             table->setItem(row, i, tableItem);
         }
 
-        bool ok = false;
-        const auto value = static_cast<T>(tableItem->text().toDouble(&ok));
+        double parsedValue = 0.0;
+        const bool ok = app::core::localenumeric::tryParseDouble(tableItem->text(), &parsedValue);
+        const auto value = static_cast<T>(parsedValue);
         items.push_back({tableItem, value, ok});
     }
 
@@ -105,17 +107,17 @@ void CalibrationOrchestrator::SetGasMixTableValues(const app::core::Settings& se
                                                    QTableWidget* methaneTable,
                                                    QTableWidget* carbonMonoxideTable) const
 {
-    setGasMixTableItem(methaneTable, GasMixTable::GasMix1, QString::number(settings.Gas().methane.gasMix1));
-    setGasMixTableItem(methaneTable, GasMixTable::GasMix2, QString::number(settings.Gas().methane.gasMix2));
-    setGasMixTableItem(methaneTable, GasMixTable::GasMix3, QString::number(settings.Gas().methane.gasMix3));
+    setGasMixTableItem(methaneTable, GasMixTable::GasMix1, app::core::localenumeric::formatDouble(settings.Gas().methane.gasMix1));
+    setGasMixTableItem(methaneTable, GasMixTable::GasMix2, app::core::localenumeric::formatDouble(settings.Gas().methane.gasMix2));
+    setGasMixTableItem(methaneTable, GasMixTable::GasMix3, app::core::localenumeric::formatDouble(settings.Gas().methane.gasMix3));
     setGasMixTableItem(
         carbonMonoxideTable,
         GasMixTable::GasMix1,
-        QString::number(settings.Gas().carbonMonoxide.gasMix1));
+        app::core::localenumeric::formatDouble(settings.Gas().carbonMonoxide.gasMix1));
     setGasMixTableItem(
         carbonMonoxideTable,
         GasMixTable::GasMix2,
-        QString::number(settings.Gas().carbonMonoxide.gasMix2));
+        app::core::localenumeric::formatDouble(settings.Gas().carbonMonoxide.gasMix2));
 }
 
 void CalibrationOrchestrator::RefreshGasMixSelection(bool gasMix1Checked,

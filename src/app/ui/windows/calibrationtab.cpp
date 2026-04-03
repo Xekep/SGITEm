@@ -1,5 +1,6 @@
 ﻿#include "app/ui/windows/calibrationtab.h"
 
+#include "app/ui/delegates/localizeddecimalitemdelegate.h"
 #include "ui_mainwindow.h"
 
 #include <QCoreApplication>
@@ -131,6 +132,7 @@ void CalibrationTab::SetupLayout()
         table->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
         table->verticalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+        table->setItemDelegate(new app::ui::delegates::LocalizedDecimalItemDelegate(table));
 
         if (group->layout() == nullptr)
         {

@@ -1,7 +1,6 @@
 ﻿#include "app/presentation/presenters/settings/settingsvalidationpresenter.h"
 
-#include <QLocale>
-
+#include "app/core/localenumeric.h"
 #include "domain/fixed.h"
 
 namespace app::presentation::settings
@@ -14,8 +13,8 @@ int parseIntInRange(const SettingsValidationPresenter::Context& context,
                     int max,
                     bool* outOk = nullptr)
 {
-    bool ok = false;
-    const int value = QLocale::c().toInt(context.textAtRow(row), &ok);
+    int value = 0;
+    bool ok = app::core::localenumeric::tryParseInt(context.textAtRow(row), &value);
     ok = ok && value >= min && value <= max;
     context.setRowColor(row, ok ? context.normalColor : context.errorColor);
     if (outOk != nullptr)
@@ -27,17 +26,9 @@ numeric::fixed parseFixedNonNegative(const SettingsValidationPresenter::Context&
                                      int row,
                                      bool* outOk = nullptr)
 {
-    bool ok = true;
     numeric::fixed value = 0;
-    try
-    {
-        value = numeric::fixed(context.textAtRow(row).toStdString());
-        ok = value >= 0;
-    }
-    catch(...)
-    {
-        ok = false;
-    }
+    bool ok = app::core::localenumeric::tryParseFixed(context.textAtRow(row), &value);
+    ok = ok && value >= 0;
     context.setRowColor(row, ok ? context.normalColor : context.errorColor);
     if (outOk != nullptr)
         *outOk = ok;
