@@ -195,6 +195,7 @@ void OperationOrchestrator::QueueResetDevice(const QueueResetDeviceArgs& args)
 
     args.operationQueue->Clear();
     args.workflow->currentMode = app::workflow::Mode::SendRequestData;
+    args.workflow->state.suppressActionResultTooltip = true;
     args.workflow->resetWaitConnectState();
     args.pollCadenceController->Reset();
 
@@ -244,6 +245,7 @@ void OperationOrchestrator::BeginBroadcastResetAll(const BroadcastResetArgs& arg
     }
 
     args.workflow->state.uiOperationId = AllocateOperationId();
+    args.workflow->state.suppressActionResultTooltip = true;
     args.operationQueue->Clear();
     args.pollCadenceController->Reset();
     args.workflow->currentMode = app::workflow::Mode::SendRequestData;

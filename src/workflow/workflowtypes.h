@@ -29,6 +29,7 @@ enum Mode
 struct WorkflowState
 {
     int uiOperationId = 0;
+    bool suppressActionResultTooltip = false;
     int writeTempCount = 0;
     int writeTempState = 0;
     bool writeTempBroadcastApplied = false;

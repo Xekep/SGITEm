@@ -56,6 +56,7 @@ void WorkflowController::primePollingWarmupBudgets(int activeDeviceCount,
 void WorkflowController::resetWorkflowState()
 {
     state.uiOperationId = 0;
+    state.suppressActionResultTooltip = false;
     resetWriteTempState();
     resetWriteCalibState();
     resetWriteCalibAllState();

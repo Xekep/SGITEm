@@ -1685,6 +1685,7 @@ void MainWindow::emitEndDataSendingForCurrentOperation()
     const int operationId = std::max(0, workflow_.state.uiOperationId);
     emit endDataSending(operationId);
     workflow_.state.uiOperationId = 0;
+    workflow_.state.suppressActionResultTooltip = false;
 }
 
 void MainWindow::showTempCompChartForRow(int row)
@@ -1793,7 +1794,9 @@ void MainWindow::refreshCalibrationSelection()
 
 void MainWindow::showActionResultToast(const QString& text, bool success)
 {
-    const bool showTooltip = workflow_.currentMode != app::workflow::Mode::ResetDevice;
+    const bool showTooltip =
+        !workflow_.state.suppressActionResultTooltip &&
+        workflow_.currentMode != app::workflow::Mode::ResetDevice;
     pollingOrchestrator_.Status().ShowActionResultToast(this, statusBarCoordinator_, text, success, showTooltip);
 
     if (ui_->tabWidget->currentIndex() == Tabs::settingsTab && primarySettingsTab_ != nullptr)
