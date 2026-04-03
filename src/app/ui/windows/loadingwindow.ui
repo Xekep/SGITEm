@@ -34,7 +34,7 @@
     <string>Ожидание подтверждения записи ...</string>
    </property>
   </widget>
-  <widget class="QLabel" name="imgLabel">
+  <widget class="QWidget" name="indicatorHost">
    <property name="geometry">
     <rect>
      <x>10</x>
@@ -42,12 +42,6 @@
      <width>50</width>
      <height>50</height>
     </rect>
-   </property>
-   <property name="text">
-    <string/>
-   </property>
-   <property name="scaledContents">
-    <bool>false</bool>
    </property>
   </widget>
   <widget class="QPushButton" name="pushButton">

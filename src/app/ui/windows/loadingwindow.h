@@ -2,7 +2,6 @@
 #define LOADINGWINDOW_H
 
 #include <QDialog>
-#include <QMovie>
 
 namespace Ui {
 class LoadingWindow;
@@ -10,6 +9,11 @@ class LoadingWindow;
 
 namespace app::ui
 {
+namespace widgets
+{
+class LoadingIndicatorWidget;
+}
+
 class LoadingWindow : public QDialog
 {
     Q_OBJECT
@@ -20,7 +24,7 @@ public:
 
 private:
     Ui::LoadingWindow *ui;
-    QMovie* movie;
+    widgets::LoadingIndicatorWidget* indicator_ = nullptr;
     int operationId = 0;
     void reject();
     bool canClose = false;

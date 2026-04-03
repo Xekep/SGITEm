@@ -1,4 +1,5 @@
 ﻿#include "app/ui/windows/loadingwindow.h"
+#include "app/ui/widgets/loadingindicatorwidget.h"
 #include "app/ui/windows/mainwindow.h"
 #include "ui_loadingwindow.h"
 
@@ -17,9 +18,9 @@ LoadingWindow::LoadingWindow(int operationId, QWidget *parent) :
     connect(ui->pushButton, &QPushButton::clicked, this, &LoadingWindow::close);
     setAttribute(Qt::WA_DeleteOnClose);
 
-    movie = new QMovie(":/icons/rolling.gif");
-    ui->imgLabel->setMovie(movie);
-    movie->start();
+    indicator_ = new app::ui::widgets::LoadingIndicatorWidget(ui->indicatorHost);
+    indicator_->setGeometry(ui->indicatorHost->rect());
+    indicator_->show();
 }
 
 void LoadingWindow::reject()
@@ -45,26 +46,26 @@ void LoadingWindow::verifyData(int signalOperationId, bool success)
     canClose = true;
     ui->pushButton->setEnabled(true);
     startTimer(1000);
-    ui->imgLabel->clear();
-    int w = ui->imgLabel->width();
-    int h = ui->imgLabel->height();
+    int w = ui->indicatorHost->width();
+    int h = ui->indicatorHost->height();
     if(success)
     {
         QPixmap pixmapTarget = QPixmap(":/icons/ok.png").scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-        ui->imgLabel->setPixmap(pixmapTarget);
+        if (indicator_ != nullptr)
+            indicator_->showPixmap(pixmapTarget);
         ui->textLabel->setText(tr("Подтверждение пришло"));
     }
     else
     {
         QPixmap pixmapTarget = QPixmap(":/icons/error.png").scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-        ui->imgLabel->setPixmap(pixmapTarget);
+        if (indicator_ != nullptr)
+            indicator_->showPixmap(pixmapTarget);
         ui->textLabel->setText(tr("Ответ так и не пришел!"));
     }
 }
 
 LoadingWindow::~LoadingWindow()
 {
-    delete movie;
     delete ui;
 }
 } // namespace app::ui

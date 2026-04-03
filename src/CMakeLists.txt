@@ -201,6 +201,7 @@ set(SGITEM_APP_SOURCES
     app/ui/windows/loadingwindow.cpp
     app/ui/windows/addresscontrolpanel.cpp
     app/ui/widgets/linkqualitybarwidget.cpp
+    app/ui/widgets/loadingindicatorwidget.cpp
     app/ui/windows/progresswindow.cpp
     app/ui/windows/enteringkeycode.cpp
     app/ui/windows/activatewindow.cpp
@@ -288,6 +289,7 @@ set(SGITEM_APP_HEADERS
     app/ui/windows/loadingwindow.h
     app/ui/windows/addresscontrolpanel.h
     app/ui/widgets/linkqualitybarwidget.h
+    app/ui/widgets/loadingindicatorwidget.h
     app/ui/windows/progresswindow.h
     app/ui/windows/enteringkeycode.h
     app/ui/windows/activatewindow.h
