@@ -1948,6 +1948,16 @@ app::features::AppShutdownFeature::Context MainWindow::makeAppShutdownContext()
     return context;
 }
 
+bool MainWindow::shouldConfirmCloseWhilePolling() const
+{
+    return deviceSessionManager_.IsPortOpen() &&
+           pollTimer_ != nullptr &&
+           pollTimer_->isActive() &&
+           ui_ != nullptr &&
+           ui_->actionStart != nullptr &&
+           ui_->actionStart->isChecked();
+}
+
 MainWindow::~MainWindow()
 {
     delete ui_;
@@ -2091,6 +2101,21 @@ void MainWindow::resizeEvent(QResizeEvent* event)
 
 void MainWindow::closeEvent(QCloseEvent* event)
 {
+    if (shouldConfirmCloseWhilePolling())
+    {
+        const auto result = QMessageBox::question(
+            this,
+            trMain("Закрытие приложения"),
+            trMain("Сейчас выполняется опрос датчиков. Закрыть приложение?"),
+            QMessageBox::Yes | QMessageBox::No,
+            QMessageBox::No);
+        if (result != QMessageBox::Yes)
+        {
+            event->ignore();
+            return;
+        }
+    }
+
     if (appSettings_ != nullptr)
         appSettings_->saveMainWindowState(*this);
 

@@ -142,6 +142,7 @@ private:
     void showActionResultToast(const QString& text, bool success);
     void showTempCompChartForRow(int row);
     bool isBusIdle();
+    bool shouldConfirmCloseWhilePolling() const;
     std::optional<int> activePollingRowForAbsoluteAddr(int absoluteAddr) const;
     bool isAbsoluteAddrInActivePollRange(int absoluteAddr) const;
     app::features::PortLifecycleFeature::Context makePortLifecycleContext(bool startRequested);

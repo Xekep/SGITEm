@@ -576,16 +576,6 @@ protected:
                 p.drawPath(secondaryPath);
             }
 
-            std::optional<QPointF> highlightedSecondaryPoint;
-            if (hoveredSecondaryPoint.has_value())
-                highlightedSecondaryPoint = hoveredSecondaryPoint;
-            if (highlightedSecondaryPoint.has_value() && plot.contains(*highlightedSecondaryPoint))
-            {
-                p.setPen(QPen(QColor(55, 55, 55), 1));
-                p.setBrush(QColor(255, 255, 255, 230));
-                p.drawEllipse(*highlightedSecondaryPoint, 3.5, 3.5);
-            }
-
             for(const auto& point : secondaryPathSeries)
             {
                 const qint64 t = point.first;
