@@ -16,7 +16,7 @@
 ; NOTE: The value of AppId uniquely identifies this application. Do not use the same AppId value in installers for other applications.
 ; (To generate a new GUID, click Tools | Generate GUID inside the IDE.)
 AppMutex=cSGITEM
-AppId={{86E47FFF-9045-4F2E-B96F-A526FB1D12B7}
+AppId={{D9679F7B-2CB6-4B7F-8B43-4C23BAA3F8E1}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppCopyright=(C) {#MyAppPublisher}, {#year}
@@ -25,7 +25,7 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
-DefaultDirName={autopf}\SGITEm
+DefaultDirName={autopf}\SGITEm 4
 DisableDirPage=yes
 AlwaysShowDirOnReadyPage=yes
 DisableProgramGroupPage=yes
