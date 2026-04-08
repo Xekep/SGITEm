@@ -48,7 +48,8 @@ void WorkModeTab::SetupLayout()
         ui_->workRangeHintLabel->setVisible(false);
     }
 
-    topLayout->addWidget(ui_->workToolbarContainer, 1);
+    if (ui_->workToolbarContainer != nullptr)
+        ui_->workToolbarContainer->setVisible(false);
     workGroupLayout->addWidget(topRow, 0);
     workGroupLayout->addWidget(ui_->workModeTableWidget, 1);
     tabLayout->addWidget(workGroup, 1);

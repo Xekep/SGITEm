@@ -197,7 +197,7 @@ void MainWindowBootstrapFeature::InitializeShell(const ShellContext& context) co
     if (context.workModeTableWidget->columnCount() > 7)
     {
         context.workModeTableWidget->horizontalHeader()->setSectionResizeMode(7, QHeaderView::Fixed);
-        context.workModeTableWidget->setColumnWidth(7, 92);
+        context.workModeTableWidget->setColumnWidth(7, 112);
     }
     if (context.calibrationTableWidget->columnCount() >= 6)
     {

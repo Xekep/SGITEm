@@ -252,6 +252,7 @@ set(SGITEM_APP_SOURCES
     app/presentation/controllers/polling/pollenginecontroller.cpp
     app/presentation/controllers/primarysettingscontroller.cpp
     app/presentation/controllers/tabflowcoordinator.cpp
+    app/presentation/controllers/workmodestopwatchcontroller.cpp
     app/presentation/presenters/settings/settingspresenter.cpp
     app/presentation/presenters/polling/pollpresenter.cpp
     app/presentation/presenters/writeoperationspresenter.cpp
@@ -345,6 +346,7 @@ set(SGITEM_APP_HEADERS
     app/presentation/controllers/polling/pollenginecontroller.h
     app/presentation/controllers/primarysettingscontroller.h
     app/presentation/controllers/tabflowcoordinator.h
+    app/presentation/controllers/workmodestopwatchcontroller.h
     app/presentation/presenters/settings/settingspresenter.h
     app/presentation/presenters/polling/pollpresenter.h
     app/presentation/presenters/writeoperationspresenter.h

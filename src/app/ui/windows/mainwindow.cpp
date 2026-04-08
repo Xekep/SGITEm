@@ -1,4 +1,4 @@
-п»ї#include "app/ui/windows/mainwindow.h"
+#include "app/ui/windows/mainwindow.h"
 #include "app/core/accesskeys.h"
 #include "app/core/activate.h"
 #include "app/core/localenumeric.h"
@@ -15,6 +15,7 @@
 #include <QCloseEvent>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QFontDatabase>
 #include <QFontMetrics>
 #include <QGroupBox>
 #include <QHeaderView>
@@ -160,24 +161,24 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
         kSignalColumnWork,
         kSignalColumnCalibration,
         kSignalColumnWidthPx,
-        trMain("РЎРІСЏР·СЊ"),
+        trMain("Связь"),
         QStringList()
-            << trMain("РўРёРї")
-            << trMain("Р—Р°РІРѕРґСЃРєРѕР№ N")
-            << trMain("РќР°РїСЂСЏР¶РµРЅРёРµ")
-            << trMain("РљРѕРЅС†РµРЅС‚СЂР°С†РёСЏ")
-            << trMain("РўРµРјРї.")
-            << trMain("РџРѕСЂРѕРіРё")
-            << trMain("Рў. РїРѕСЂ.")
-            << trMain("Р’СЂРµРјСЏ"),
+            << trMain("Тип")
+            << trMain("Заводской N")
+            << trMain("Напряжение")
+            << trMain("Концентрация")
+            << trMain("Темп.")
+            << trMain("Пороги")
+            << trMain("Т. пор.")
+            << trMain("Время"),
         QStringList()
-            << trMain("РўРёРї")
-            << trMain("Р—Р°РІРѕРґСЃРєРѕР№ N")
-            << trMain("РќР°РїСЂСЏР¶РµРЅРёРµ")
-            << trMain("РљРѕРЅС†РµРЅС‚СЂР°С†РёСЏ")
-            << trMain("РўРµРјРї.")
-            << trMain("РџРѕСЂРѕРіРё")
-            << trMain("РЎРІСЏР·СЊ"),
+            << trMain("Тип")
+            << trMain("Заводской N")
+            << trMain("Напряжение")
+            << trMain("Концентрация")
+            << trMain("Темп.")
+            << trMain("Пороги")
+            << trMain("Связь"),
         [this]() { applyTableTypography(); }
     });
 
@@ -219,7 +220,7 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     connect(ui_->calibrateSelectedButton,  SIGNAL(clicked()), SLOT(startCalibration()));
 
     const QString pollHeaderHint =
-        trMain("РљР»РёРє: РІРєР»СЋС‡РёС‚СЊ/РёСЃРєР»СЋС‡РёС‚СЊ СЃС‚СЂРѕРєСѓ РёР· РѕРїСЂРѕСЃР°. РџСЂРѕС‚СЏР¶РєР° Р›РљРњ: РёСЃРєР»СЋС‡РёС‚СЊ РґРёР°РїР°Р·РѕРЅ. РџСЂРѕС‚СЏР¶РєР° РџРљРњ: РІРєР»СЋС‡РёС‚СЊ РґРёР°РїР°Р·РѕРЅ.");
+        trMain("Клик: включить/исключить строку из опроса. Протяжка ЛКМ: исключить диапазон. Протяжка ПКМ: включить диапазон.");
     auto bindPollingTableSignals = [this, &pollHeaderHint](QTableWidget* table, const char* contextMenuSlot) {
         table->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(table, SIGNAL(customContextMenuRequested(QPoint)), this, contextMenuSlot);
@@ -229,13 +230,17 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
         connect(table->horizontalHeader(),
                 &QHeaderView::sectionDoubleClicked,
                 this,
-                [this](int) { toggleHideExcludedRowsInTables(); });
+                [this, table](int section) {
+                    if (table == ui_->workModeTableWidget && section == kWorkTriggerTimeColumn)
+                        return;
+                    toggleHideExcludedRowsInTables();
+                });
     };
     bindPollingTableSignals(ui_->workModeTableWidget, SLOT(showWorkTableContextMenu(QPoint)));
     bindPollingTableSignals(ui_->calibrationTableWidget, SLOT(showCalibrationTableContextMenu(QPoint)));
 
     const QString hideExcludedHint =
-        trMain("Р”РІРѕР№РЅРѕР№ РєР»РёРє РїРѕ Р·Р°РіРѕР»РѕРІРєСѓ: СЃРєСЂС‹С‚СЊ/РїРѕРєР°Р·Р°С‚СЊ РЅРµРѕРїСЂРѕСЃРЅС‹Рµ СЃС‚СЂРѕРєРё.");
+        trMain("Двойной клик по заголовку: скрыть/показать неопросные строки.");
     ui_->workModeTableWidget->horizontalHeader()->setToolTip(hideExcludedHint);
     ui_->calibrationTableWidget->horizontalHeader()->setToolTip(hideExcludedHint);
 
@@ -255,8 +260,8 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     loadAppSettings();
     applySignalStatsSettings();
     initializeHotkeys();
-    ui_->calibrateSelectedButton->setText(trMain("Р“СЂР°РґСѓРёСЂРѕРІР°С‚СЊ"));
-    ui_->calibrateSelectedButton->setToolTip(trMain("Р“СЂР°РґСѓРёСЂРѕРІР°С‚СЊ РґР°С‚С‡РёРєРё С‚РµРєСѓС‰РёРј РџР“РЎ"));
+    ui_->calibrateSelectedButton->setText(trMain("Градуировать"));
+    ui_->calibrateSelectedButton->setToolTip(trMain("Градуировать датчики текущим ПГС"));
     ui_->calibrateSelectedButton->setStyleSheet(QString());
     ui_->calibrateSelectedButton->setProperty("gas_enabled", false);
     ui_->calibrationTableWidget->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -405,7 +410,7 @@ void MainWindow::initializeWindowUi()
         "";
 #endif
     const QString windowTitle =
-        QString(trMain("РќР°СЃС‚СЂРѕР№РєР° Рё РіСЂР°РґСѓРёСЂРѕРІРєР° РЎР“РРўР­Рј - [Р’РµСЂСЃРёСЏ %1.%2.%3 РЎР±РѕСЂРєР° %4]%5"))
+        QString(trMain("Настройка и градуировка СГИТЭм - [Версия %1.%2.%3 Сборка %4]%5"))
             .arg(VERSION_MAJOR)
             .arg(VERSION_MINOR)
             .arg(VERSION_MICRO)
@@ -440,23 +445,23 @@ void MainWindow::initializeWindowUi()
 
     if (ui_->actionStart != nullptr)
     {
-        ui_->actionStart->setText(trMain("РџСѓСЃРє"));
+        ui_->actionStart->setText(trMain("Пуск"));
     }
     if (ui_->actionSettings != nullptr)
     {
-        ui_->actionSettings->setText(trMain("РќР°СЃС‚СЂРѕР№РєРё"));
+        ui_->actionSettings->setText(trMain("Настройки"));
     }
     if (ui_->actionLicenseKey != nullptr)
     {
-        ui_->actionLicenseKey->setText(trMain("РђРєС‚РёРІР°С†РёСЏ"));
+        ui_->actionLicenseKey->setText(trMain("Активация"));
     }
     if (ui_->actionAbout != nullptr)
     {
-        ui_->actionAbout->setText(trMain("Рћ РїСЂРѕРіСЂР°РјРјРµ"));
+        ui_->actionAbout->setText(trMain("О программе"));
     }
     if (ui_->actionResetDevices != nullptr)
     {
-        ui_->actionResetDevices->setText(trMain("РЎР±СЂРѕСЃ"));
+        ui_->actionResetDevices->setText(trMain("Сброс"));
         ui_->actionResetDevices->setToolTip(QString());
         ui_->actionResetDevices->setStatusTip(QString());
         ui_->actionResetDevices->setWhatsThis(QString());
@@ -575,7 +580,7 @@ void MainWindow::refreshLifeCounterWriteState()
         ui_->lifeCounterSpinBox->setStyleSheet(
             "QSpinBox { background: #FDECEC; color: #B42318; border: 1px solid #F04438; }");
         ui_->lifeCounterSpinBox->setToolTip(
-            trMain("Р—РЅР°С‡РµРЅРёРµ СЃС‡РёС‚Р°РЅРѕ РёР· РїСЂРёР±РѕСЂР°, РЅРѕ РІС‹С…РѕРґРёС‚ Р·Р° РґРѕРїСѓСЃС‚РёРјС‹Р№ РґРёР°РїР°Р·РѕРЅ Р·Р°РїРёСЃРё."));
+            trMain("Значение считано из прибора, но выходит за допустимый диапазон записи."));
     }
 }
 
@@ -766,8 +771,8 @@ void MainWindow::toggleHideExcludedRowsInTables()
 
     statusBarCoordinator_.SetQuery(
         hidden
-            ? trMain("РќРµРѕРїСЂРѕСЃРЅС‹Рµ СЃС‚СЂРѕРєРё СЃРєСЂС‹С‚С‹")
-            : trMain("РќРµРѕРїСЂРѕСЃРЅС‹Рµ СЃС‚СЂРѕРєРё РїРѕРєР°Р·Р°РЅС‹"));
+            ? trMain("Неопросные строки скрыты")
+            : trMain("Неопросные строки показаны"));
 }
 
 void MainWindow::applyPolledDeviceCountToTables()
@@ -847,72 +852,166 @@ void MainWindow::setupWorkModeTabLayout()
         return;
 
     workModeTab_->SetupLayout();
-    setupWorkModeStopwatchButton();
+    setupWorkModeStopwatchHeaderIndicator();
 }
 
-void MainWindow::setupWorkModeStopwatchButton()
+void MainWindow::setupWorkModeStopwatchHeaderIndicator()
 {
-    if (ui_ == nullptr || ui_->workSpinBoxLayout == nullptr || workModeStopwatchButton_ != nullptr)
+    if (workModeStopwatchHeaderIndicator_ != nullptr)
         return;
 
-    workModeStopwatchButton_ = new QToolButton(ui_->workToolbarContainer);
-    workModeStopwatchButton_->setObjectName(QStringLiteral("workModeStopwatchButton"));
-    workModeStopwatchButton_->setIcon(QIcon(QStringLiteral(":/icons/stopwatch.png")));
-    workModeStopwatchButton_->setIconSize(QSize(18, 18));
-    workModeStopwatchButton_->setCheckable(true);
-    connect(workModeStopwatchButton_, &QToolButton::clicked, this, [this]() { toggleWorkModeStopwatch(); });
-    ui_->workSpinBoxLayout->addWidget(workModeStopwatchButton_, 0, Qt::AlignRight);
-    refreshWorkModeStopwatchButton();
+    auto* header = workModeTableHeader();
+    if (header == nullptr || header->viewport() == nullptr)
+        return;
+
+    workModeStopwatchHeaderIndicator_ = new QToolButton(header->viewport());
+    workModeStopwatchHeaderIndicator_->setObjectName(QStringLiteral("workModeStopwatchHeaderIndicator"));
+    workModeStopwatchHeaderIndicator_->setIcon(QIcon(QStringLiteral(":/icons/stopwatch.png")));
+    workModeStopwatchHeaderIndicator_->setIconSize(QSize(16, 16));
+    workModeStopwatchHeaderIndicator_->setCheckable(true);
+    workModeStopwatchHeaderIndicator_->setAutoRaise(true);
+    workModeStopwatchHeaderIndicator_->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    workModeStopwatchHeaderIndicator_->setStyleSheet(
+        QStringLiteral(
+            "QToolButton#workModeStopwatchHeaderIndicator {"
+            " border: none;"
+            " border-radius: 3px;"
+            " padding: 0px;"
+            " background: transparent;"
+            "}"
+            "QToolButton#workModeStopwatchHeaderIndicator:hover,"
+            "QToolButton#workModeStopwatchHeaderIndicator[headerHover=\"true\"] {"
+            " background: rgba(0, 0, 0, 20);"
+            "}"
+            "QToolButton#workModeStopwatchHeaderIndicator:pressed,"
+            "QToolButton#workModeStopwatchHeaderIndicator:checked {"
+            " background: rgba(0, 0, 0, 34);"
+            "}"));
+    header->viewport()->setMouseTracking(true);
+    header->viewport()->installEventFilter(this);
+    connect(header, &QHeaderView::sectionResized, this, [this](int, int, int) {
+        updateWorkModeStopwatchHeaderIndicatorGeometry();
+    });
+    connect(header, &QHeaderView::sectionMoved, this, [this](int, int, int) {
+        updateWorkModeStopwatchHeaderIndicatorGeometry();
+    });
+    connect(header, &QHeaderView::geometriesChanged, this, [this]() {
+        updateWorkModeStopwatchHeaderIndicatorGeometry();
+    });
+    syncWorkModeStopwatchHeaderIndicator();
+    updateWorkModeStopwatchHeaderIndicatorGeometry();
 }
 
 void MainWindow::toggleWorkModeStopwatch()
 {
-    if (workModeStopwatchActive_)
+    if (workModeStopwatchController_.IsActive())
     {
         clearWorkModeStopwatch();
         return;
     }
 
-    workModeStopwatchActive_ = true;
-    workModeStopwatchTriggeredMs_.clear();
-    workModeStopwatchLastRenderBucket_ = -1;
-    workModeStopwatchElapsed_.restart();
-    refreshWorkModeStopwatchButton();
+    workModeStopwatchController_.Start();
+    syncWorkModeStopwatchHeaderIndicator();
     refreshWorkModeStopwatchColumn(true);
 }
 
 void MainWindow::clearWorkModeStopwatch()
 {
-    workModeStopwatchActive_ = false;
-    workModeStopwatchTriggeredMs_.clear();
-    workModeStopwatchLastRenderBucket_ = -1;
-    refreshWorkModeStopwatchButton();
+    workModeStopwatchController_.Clear();
+    syncWorkModeStopwatchHeaderIndicator();
     refreshWorkModeStopwatchColumn(true);
 }
 
-void MainWindow::refreshWorkModeStopwatchButton()
+void MainWindow::syncWorkModeStopwatchHeaderIndicator()
 {
-    if (workModeStopwatchButton_ == nullptr)
+    if (workModeStopwatchHeaderIndicator_ == nullptr)
         return;
 
-    const bool active = workModeStopwatchActive_;
-    workModeStopwatchButton_->blockSignals(true);
-    workModeStopwatchButton_->setChecked(active);
-    workModeStopwatchButton_->blockSignals(false);
-    workModeStopwatchButton_->setToolTip(
+    const bool active = workModeStopwatchController_.IsActive();
+    workModeStopwatchHeaderIndicator_->setChecked(active);
+    workModeStopwatchHeaderIndicator_->setToolTip(
         active
-            ? trMain("РћСЃС‚Р°РЅРѕРІРёС‚СЊ Рё РѕС‡РёСЃС‚РёС‚СЊ РІСЂРµРјСЏ СЃСЂР°Р±Р°С‚С‹РІР°РЅРёСЏ")
-            : trMain("Р—Р°РїСѓСЃС‚РёС‚СЊ РѕС‚СЃС‡С‘С‚ РІСЂРµРјРµРЅРё РґРѕ РІС‚РѕСЂРѕРіРѕ РїРѕСЂРѕРіР°"));
-    workModeStopwatchButton_->setStatusTip(workModeStopwatchButton_->toolTip());
+            ? trMain("Остановить и очистить время срабатывания")
+            : trMain("Запустить отсчёт времени до второго порога"));
+    workModeStopwatchHeaderIndicator_->setStatusTip(workModeStopwatchHeaderIndicator_->toolTip());
+    updateWorkModeStopwatchHeaderIndicatorGeometry();
 }
 
-QString MainWindow::workModeStopwatchTextForElapsed(qint64 elapsedMs) const
+QHeaderView* MainWindow::workModeTableHeader() const
 {
-    return app::core::localenumeric::formatDouble(
-               std::max<qint64>(0, elapsedMs) / 1000.0,
-               'f',
-               1) +
-           trMain(" СЃ");
+    return (ui_ == nullptr || ui_->workModeTableWidget == nullptr) ? nullptr
+                                                                    : ui_->workModeTableWidget->horizontalHeader();
+}
+
+bool MainWindow::shouldShowWorkModeStopwatchHeaderIndicator() const
+{
+    auto* header = workModeTableHeader();
+    return ui_ != nullptr &&
+           ui_->tabWidget != nullptr &&
+           ui_->tabWidget->currentIndex() == Tabs::workModeTab &&
+           header != nullptr &&
+           kWorkTriggerTimeColumn < ui_->workModeTableWidget->columnCount() &&
+           !header->isSectionHidden(kWorkTriggerTimeColumn);
+}
+
+bool MainWindow::isWorkModeStopwatchHeaderSection(const QPoint& pos) const
+{
+    auto* header = workModeTableHeader();
+    return shouldShowWorkModeStopwatchHeaderIndicator() &&
+           header != nullptr &&
+           header->logicalIndexAt(pos) == kWorkTriggerTimeColumn;
+}
+
+void MainWindow::setWorkModeStopwatchHeaderHover(bool hovered)
+{
+    if (workModeStopwatchHeaderIndicator_ == nullptr)
+        return;
+
+    if (workModeStopwatchHeaderIndicator_->property("headerHover").toBool() == hovered)
+        return;
+
+    workModeStopwatchHeaderIndicator_->setProperty("headerHover", hovered);
+    workModeStopwatchHeaderIndicator_->style()->unpolish(workModeStopwatchHeaderIndicator_);
+    workModeStopwatchHeaderIndicator_->style()->polish(workModeStopwatchHeaderIndicator_);
+    workModeStopwatchHeaderIndicator_->update();
+}
+
+QRect MainWindow::workModeStopwatchHeaderIndicatorRect() const
+{
+    auto* header = workModeTableHeader();
+    if (header == nullptr)
+        return {};
+
+    const int sectionX = header->sectionViewportPosition(kWorkTriggerTimeColumn);
+    const int sectionWidth = header->sectionSize(kWorkTriggerTimeColumn);
+    const QSize indicatorSize(20, 20);
+    const int x = sectionX + std::max(2, sectionWidth - indicatorSize.width() - 4);
+    const int y = std::max(0, (header->height() - indicatorSize.height()) / 2);
+    return QRect(QPoint(x, y), indicatorSize);
+}
+
+void MainWindow::updateWorkModeStopwatchHeaderIndicatorGeometry()
+{
+    if (workModeStopwatchHeaderIndicator_ == nullptr)
+        return;
+
+    const bool visible = shouldShowWorkModeStopwatchHeaderIndicator();
+    workModeStopwatchHeaderIndicator_->setVisible(visible);
+    if (!visible)
+    {
+        setWorkModeStopwatchHeaderHover(false);
+        workModeStopwatchHeaderPressArmed_ = false;
+        workModeStopwatchHeaderIndicator_->setDown(false);
+        if (auto* header = workModeTableHeader(); header != nullptr && header->viewport() != nullptr)
+            header->viewport()->unsetCursor();
+    }
+    if (!visible)
+        return;
+
+    const QRect rect = workModeStopwatchHeaderIndicatorRect();
+    workModeStopwatchHeaderIndicator_->setFixedSize(rect.size());
+    workModeStopwatchHeaderIndicator_->move(rect.topLeft());
+    workModeStopwatchHeaderIndicator_->raise();
 }
 
 void MainWindow::refreshWorkModeStopwatchColumn(bool force)
@@ -925,12 +1024,9 @@ void MainWindow::refreshWorkModeStopwatchColumn(bool force)
         return;
 
     const int activeCount = activePollDeviceCount();
-    const qint64 elapsedMs =
-        workModeStopwatchActive_ && workModeStopwatchElapsed_.isValid() ? workModeStopwatchElapsed_.elapsed() : 0;
-    const qint64 renderBucket = elapsedMs / 100;
     bool stateChanged = false;
 
-    if (workModeStopwatchActive_)
+    if (workModeStopwatchController_.IsActive())
     {
         for (int row = 0; row < activeCount && row < deviceSessionManager_.SessionCount(); ++row)
         {
@@ -938,19 +1034,15 @@ void MainWindow::refreshWorkModeStopwatchColumn(bool force)
                 continue;
 
             const int absoluteAddr = pollBaseAddressCurrent_ + row;
-            if (workModeStopwatchTriggeredMs_.contains(absoluteAddr))
-                continue;
-
             const auto data = deviceSessionManager_.ResultAt(row);
-            if (data != nullptr && hasWorkModeStopwatchTrip(*data))
-            {
-                workModeStopwatchTriggeredMs_[absoluteAddr] = elapsedMs;
-                stateChanged = true;
-            }
+            stateChanged = workModeStopwatchController_.RegisterTriggeredIfNeeded(
+                               absoluteAddr,
+                               data != nullptr && hasWorkModeStopwatchTrip(*data)) ||
+                           stateChanged;
         }
     }
 
-    if (!force && !stateChanged && renderBucket == workModeStopwatchLastRenderBucket_)
+    if (workModeStopwatchController_.ShouldSkipRefresh(force, stateChanged))
         return;
 
     for (int row = 0; row < table->rowCount(); ++row)
@@ -963,25 +1055,24 @@ void MainWindow::refreshWorkModeStopwatchColumn(bool force)
             table->setItem(row, kWorkTriggerTimeColumn, item);
         }
 
-        QString text;
-        if (row < activeCount && !excludedRows_.contains(row))
-        {
-            const int absoluteAddr = pollBaseAddressCurrent_ + row;
-            if (const auto it = workModeStopwatchTriggeredMs_.find(absoluteAddr);
-                it != workModeStopwatchTriggeredMs_.end())
-            {
-                text = workModeStopwatchTextForElapsed(it->second);
-            }
-            else if (workModeStopwatchActive_)
-            {
-                text = workModeStopwatchTextForElapsed(elapsedMs);
-            }
-        }
+        const int absoluteAddr = pollBaseAddressCurrent_ + row;
+        const bool connected =
+            row < activeCount &&
+            row < deviceSessionManager_.SessionCount() &&
+            deviceSessionManager_.StateAt(row).Connected;
+        const auto presentation = workModeStopwatchController_.PresentRow(
+            absoluteAddr,
+            connected,
+            excludedRows_.contains(row));
 
-        item->setText(text);
+        item->setText(presentation.text);
+        QFont fixedFont = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+        fixedFont.setPointSize(table->font().pointSize());
+        fixedFont.setBold(presentation.triggered);
+        item->setFont(fixedFont);
     }
 
-    workModeStopwatchLastRenderBucket_ = workModeStopwatchActive_ ? renderBucket : -1;
+    workModeStopwatchController_.MarkRendered();
 }
 
 void MainWindow::setupPrimarySettingsTabLayout()
@@ -1254,7 +1345,7 @@ void MainWindow::resetAllDevices()
 {
     if (!deviceSessionManager_.IsPortOpen())
     {
-        emit dataSent(0, trMain("РћС€РёР±РєР°: COM-РїРѕСЂС‚ Р·Р°РєСЂС‹С‚"), false);
+        emit dataSent(0, trMain("Ошибка: COM-порт закрыт"), false);
         return;
     }
 
@@ -1359,7 +1450,7 @@ void MainWindow::showResetCalibrationMenu(uint absoluteAddr)
 
     if(buff == nullptr) return;
 
-    QString text = trMain("Р’С‹ СѓРІРµСЂРµРЅС‹, С‡С‚Рѕ С…РѕС‚РёС‚Рµ СЃР±СЂРѕСЃРёС‚СЊ РіСЂР°РґСѓРёСЂРѕРІРєСѓ РїСЂРёР±РѕСЂР° в„– %1?");
+    QString text = trMain("Вы уверены, что хотите сбросить градуировку прибора № %1?");
 
     int r = QMessageBox::question(this, nullptr, text.arg(absoluteAddr),
                                   QMessageBox::Ok, QMessageBox::Cancel);
@@ -1387,7 +1478,7 @@ void MainWindow::startTemperatureCorrection()
         operationQueue_,
         app::workflow::Mode::WriteTempData,
         std::nullopt,
-        trMain("РљРѕСЂСЂРµРєС‚РёСЂРѕРІРєР° С‚РµРјРїРµСЂР°С‚СѓСЂС‹"),
+        trMain("Корректировка температуры"),
         plan.progressTotal,
         this);
 }
@@ -1610,6 +1701,9 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
         primarySettingsTab_->HandleSpinSyncArming(watched, event, kPrimarySpinButtonWidthPx);
     }
 
+    if (handleWorkModeStopwatchHeaderEvent(watched, event))
+        return true;
+
     if (handleCalibrationHeaderCtrlSelection(watched, event))
         return true;
 
@@ -1631,6 +1725,65 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
         return true;
 
     return QMainWindow::eventFilter(watched, event);
+}
+
+bool MainWindow::handleWorkModeStopwatchHeaderEvent(QObject* watched, QEvent* event)
+{
+    auto* header = workModeTableHeader();
+    if (header == nullptr || header->viewport() == nullptr || watched != header->viewport())
+        return false;
+
+    switch (event->type())
+    {
+    case QEvent::MouseMove:
+    {
+        auto* mouseEvent = static_cast<QMouseEvent*>(event);
+        const bool overSection = isWorkModeStopwatchHeaderSection(mouseEvent->pos());
+        setWorkModeStopwatchHeaderHover(overSection);
+        header->viewport()->setCursor(overSection ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        if (workModeStopwatchHeaderPressArmed_ && workModeStopwatchHeaderIndicator_ != nullptr)
+            workModeStopwatchHeaderIndicator_->setDown(overSection);
+        return false;
+    }
+    case QEvent::MouseButtonPress:
+    case QEvent::MouseButtonDblClick:
+    {
+        auto* mouseEvent = static_cast<QMouseEvent*>(event);
+        if (mouseEvent->button() != Qt::LeftButton || !isWorkModeStopwatchHeaderSection(mouseEvent->pos()))
+            return false;
+
+        workModeStopwatchHeaderPressArmed_ = true;
+        setWorkModeStopwatchHeaderHover(true);
+        if (workModeStopwatchHeaderIndicator_ != nullptr)
+            workModeStopwatchHeaderIndicator_->setDown(true);
+        return true;
+    }
+    case QEvent::MouseButtonRelease:
+    {
+        auto* mouseEvent = static_cast<QMouseEvent*>(event);
+        if (mouseEvent->button() != Qt::LeftButton || !workModeStopwatchHeaderPressArmed_)
+            return false;
+
+        workModeStopwatchHeaderPressArmed_ = false;
+        const bool overSection = isWorkModeStopwatchHeaderSection(mouseEvent->pos());
+        if (workModeStopwatchHeaderIndicator_ != nullptr)
+            workModeStopwatchHeaderIndicator_->setDown(false);
+        setWorkModeStopwatchHeaderHover(overSection);
+        header->viewport()->setCursor(overSection ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        if (overSection)
+            toggleWorkModeStopwatch();
+        return true;
+    }
+    case QEvent::Leave:
+        workModeStopwatchHeaderPressArmed_ = false;
+        if (workModeStopwatchHeaderIndicator_ != nullptr)
+            workModeStopwatchHeaderIndicator_->setDown(false);
+        setWorkModeStopwatchHeaderHover(false);
+        header->viewport()->unsetCursor();
+        return false;
+    default:
+        return false;
+    }
 }
 
 void MainWindow::tabChanged(int index)
@@ -1665,11 +1818,11 @@ void MainWindow::tabChanged(int index)
 
     if (ui_ != nullptr)
     {
-        if (ui_->workToolbarContainer != nullptr)
-            ui_->workToolbarContainer->setVisible(index == Tabs::workModeTab);
         if (ui_->calibrationToolbarContainer != nullptr)
             ui_->calibrationToolbarContainer->setVisible(index == Tabs::calibrationTab);
     }
+    syncWorkModeStopwatchHeaderIndicator();
+    updateWorkModeStopwatchHeaderIndicatorGeometry();
     if (index == Tabs::workModeTab)
         refreshWorkModeStopwatchColumn(true);
 }
@@ -1738,7 +1891,7 @@ void MainWindow::startCalibration()
         operationQueue_,
         app::workflow::Mode::WriteCalibAll,
         std::nullopt,
-        trMain("Р“СЂР°РґСѓРёСЂРѕРІРєР° РґР°С‚С‡РёРєРѕРІ"),
+        trMain("Градуировка датчиков"),
         plan.progressTotal,
         this);
 }
@@ -1752,7 +1905,7 @@ void MainWindow::startWriteOperation()
         if (primarySettingsTab_ != nullptr)
         {
             primarySettingsTab_->SetActionFeedback(
-                trMain("РџРѕРґРіРѕС‚РѕРІРєР° Р·Р°РїРёСЃРё РЅР°СЃС‚СЂРѕРµРє..."),
+                trMain("Подготовка записи настроек..."),
                 app::ui::tabs::PrimarySettingsTab::FeedbackTone::Info);
         }
         handleSettingsTabWrite(operationId);
@@ -1765,7 +1918,7 @@ void MainWindow::startWriteOperation()
             const auto selectedRows = ui_->calibrationTableWidget->selectionModel()->selectedRows();
             if (selectedRows.size() > 1)
             {
-                showActionResultToast(trMain("Р”Р»СЏ Р·Р°РїРёСЃРё РІС‹Р±РµСЂРёС‚Рµ РѕРґРёРЅ РґР°С‚С‡РёРє."), false);
+                showActionResultToast(trMain("Для записи выберите один датчик."), false);
                 return;
             }
             if (selectedRows.size() == 1)
@@ -1778,7 +1931,7 @@ void MainWindow::startWriteOperation()
         if (targetRow < 0 || targetRow >= activePollDeviceCount() || excludedRows_.contains(targetRow) ||
             !canCalibratePollingRow(targetRow))
         {
-            showActionResultToast(trMain("Р’С‹Р±РµСЂРёС‚Рµ РґРѕСЃС‚СѓРїРЅС‹Р№ РґР°С‚С‡РёРє РґР»СЏ Р·Р°РїРёСЃРё."), false);
+            showActionResultToast(trMain("Выберите доступный датчик для записи."), false);
             return;
         }
 
@@ -2249,6 +2402,7 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
 void MainWindow::moveEvent(QMoveEvent* event)
 {
     QMainWindow::moveEvent(event);
+    updateWorkModeStopwatchHeaderIndicatorGeometry();
     if (!verticalMaximized_ && !handlingVerticalMaximize_)
 #ifdef Q_OS_WIN
         verticalMaximizeRestoreGeometry_ = nativeWindowRect(HWND(winId()));
@@ -2260,6 +2414,7 @@ void MainWindow::moveEvent(QMoveEvent* event)
 void MainWindow::resizeEvent(QResizeEvent* event)
 {
     QMainWindow::resizeEvent(event);
+    updateWorkModeStopwatchHeaderIndicatorGeometry();
     if (!verticalMaximized_ && !handlingVerticalMaximize_)
 #ifdef Q_OS_WIN
         verticalMaximizeRestoreGeometry_ = nativeWindowRect(HWND(winId()));
@@ -2274,8 +2429,8 @@ void MainWindow::closeEvent(QCloseEvent* event)
     {
         const auto result = QMessageBox::question(
             this,
-            trMain("Р—Р°РєСЂС‹С‚РёРµ РїСЂРёР»РѕР¶РµРЅРёСЏ"),
-            trMain("РЎРµР№С‡Р°СЃ РІС‹РїРѕР»РЅСЏРµС‚СЃСЏ РѕРїСЂРѕСЃ РґР°С‚С‡РёРєРѕРІ. Р—Р°РєСЂС‹С‚СЊ РїСЂРёР»РѕР¶РµРЅРёРµ?"),
+            trMain("Закрытие приложения"),
+            trMain("Сейчас выполняется опрос датчиков. Закрыть приложение?"),
             QMessageBox::Yes | QMessageBox::No,
             QMessageBox::No);
         if (result != QMessageBox::Yes)
@@ -2293,4 +2448,9 @@ void MainWindow::closeEvent(QCloseEvent* event)
     QMainWindow::closeEvent(event);
 }
 } // namespace app::ui
+
+
+
+
+
 

@@ -1,11 +1,10 @@
-﻿#ifndef MAINWINDOW_H
+#ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
 #include <functional>
 #include <memory>
 #include <optional>
 #include <unordered_map>
-#include <QElapsedTimer>
 #include <QMainWindow>
 #include <QRect>
 #include <QString>
@@ -22,6 +21,7 @@
 #include "app/features/mainwindowbootstrapfeature.h"
 #include "app/features/polldriverfeature.h"
 #include "app/features/portlifecyclefeature.h"
+#include "app/presentation/controllers/workmodestopwatchcontroller.h"
 #include "app/ui/windows/addresscontrolpanel.h"
 #include "workflow/workflowcontroller.h"
 #include "app/presentation/controllers/operationqueuecontroller.h"
@@ -36,6 +36,7 @@ class MainWindow;
 class QCloseEvent;
 class QComboBox;
 class QEvent;
+class QHeaderView;
 class QLabel;
 class QMoveEvent;
 class QObject;
@@ -145,12 +146,18 @@ private:
     void showTempCompChartForRow(int row);
     bool isBusIdle();
     bool shouldConfirmCloseWhilePolling() const;
-    void setupWorkModeStopwatchButton();
+    void setupWorkModeStopwatchHeaderIndicator();
     void toggleWorkModeStopwatch();
     void clearWorkModeStopwatch();
-    void refreshWorkModeStopwatchButton();
+    void syncWorkModeStopwatchHeaderIndicator();
+    QHeaderView* workModeTableHeader() const;
+    bool shouldShowWorkModeStopwatchHeaderIndicator() const;
+    bool isWorkModeStopwatchHeaderSection(const QPoint& pos) const;
+    void setWorkModeStopwatchHeaderHover(bool hovered);
+    bool handleWorkModeStopwatchHeaderEvent(QObject* watched, QEvent* event);
+    QRect workModeStopwatchHeaderIndicatorRect() const;
+    void updateWorkModeStopwatchHeaderIndicatorGeometry();
     void refreshWorkModeStopwatchColumn(bool force = false);
-    QString workModeStopwatchTextForElapsed(qint64 elapsedMs) const;
     std::optional<int> activePollingRowForAbsoluteAddr(int absoluteAddr) const;
     bool isAbsoluteAddrInActivePollRange(int absoluteAddr) const;
     app::features::PortLifecycleFeature::Context makePortLifecycleContext(bool startRequested);
@@ -215,12 +222,11 @@ private:
     bool calibrationHeaderCtrlAppliedRange_ = false;
     bool calibrationHeaderCtrlSelectRange_ = true;
     std::unordered_map<int, bool> calibrationHeaderCtrlOriginalSelection_;
-    QToolButton* workModeStopwatchButton_ = nullptr;
-    bool workModeStopwatchActive_ = false;
-    QElapsedTimer workModeStopwatchElapsed_;
-    qint64 workModeStopwatchLastRenderBucket_ = -1;
-    std::unordered_map<int, qint64> workModeStopwatchTriggeredMs_;
+    QToolButton* workModeStopwatchHeaderIndicator_ = nullptr;
+    bool workModeStopwatchHeaderPressArmed_ = false;
+    app::presentation::controllers::WorkModeStopwatchController workModeStopwatchController_;
 };
 } // namespace app::ui
 
 #endif // MAINWINDOW_H
+
