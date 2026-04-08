@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <unordered_map>
+#include <QElapsedTimer>
 #include <QMainWindow>
 #include <QRect>
 #include <QString>
@@ -43,6 +44,7 @@ class QResizeEvent;
 class QShortcut;
 class QTableWidget;
 class QTimer;
+class QToolButton;
 class QWidget;
 
 namespace app::core
@@ -143,6 +145,12 @@ private:
     void showTempCompChartForRow(int row);
     bool isBusIdle();
     bool shouldConfirmCloseWhilePolling() const;
+    void setupWorkModeStopwatchButton();
+    void toggleWorkModeStopwatch();
+    void clearWorkModeStopwatch();
+    void refreshWorkModeStopwatchButton();
+    void refreshWorkModeStopwatchColumn(bool force = false);
+    QString workModeStopwatchTextForElapsed(qint64 elapsedMs) const;
     std::optional<int> activePollingRowForAbsoluteAddr(int absoluteAddr) const;
     bool isAbsoluteAddrInActivePollRange(int absoluteAddr) const;
     app::features::PortLifecycleFeature::Context makePortLifecycleContext(bool startRequested);
@@ -207,6 +215,11 @@ private:
     bool calibrationHeaderCtrlAppliedRange_ = false;
     bool calibrationHeaderCtrlSelectRange_ = true;
     std::unordered_map<int, bool> calibrationHeaderCtrlOriginalSelection_;
+    QToolButton* workModeStopwatchButton_ = nullptr;
+    bool workModeStopwatchActive_ = false;
+    QElapsedTimer workModeStopwatchElapsed_;
+    qint64 workModeStopwatchLastRenderBucket_ = -1;
+    std::unordered_map<int, qint64> workModeStopwatchTriggeredMs_;
 };
 } // namespace app::ui
 

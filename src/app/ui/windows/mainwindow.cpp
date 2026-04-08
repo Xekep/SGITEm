@@ -18,6 +18,7 @@
 #include <QFontMetrics>
 #include <QGroupBox>
 #include <QHeaderView>
+#include <QIcon>
 #include <QItemSelectionModel>
 #include <QKeyEvent>
 #include <QMessageBox>
@@ -31,6 +32,7 @@
 #include <QResizeEvent>
 #include <QTableWidget>
 #include <QTimer>
+#include <QToolButton>
 #include <algorithm>
 #include <limits>
 
@@ -46,7 +48,8 @@ QString trMain(const char* sourceText)
     return QCoreApplication::translate("MainWindow", sourceText);
 }
 
-constexpr int kSignalColumnWork = 7;
+constexpr int kWorkTriggerTimeColumn = 7;
+constexpr int kSignalColumnWork = 8;
 constexpr int kSignalColumnCalibration = 6;
 constexpr int kSignalColumnWidthPx = 69;
 constexpr int kStatusIoBlinkIntervalMs = 110;
@@ -76,6 +79,11 @@ bool shouldKeepPollingRowStaleAfterOperation(app::workflow::Mode mode)
     default:
         return false;
     }
+}
+
+bool hasWorkModeStopwatchTrip(const protocol::model::SgitemData& data)
+{
+    return data.iFlags.Threshold2 || data.iFlags.Overload;
 }
 
 #ifdef Q_OS_WIN
@@ -153,6 +161,15 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
         kSignalColumnCalibration,
         kSignalColumnWidthPx,
         trMain("Связь"),
+        QStringList()
+            << trMain("Тип")
+            << trMain("Заводской N")
+            << trMain("Напряжение")
+            << trMain("Концентрация")
+            << trMain("Темп.")
+            << trMain("Пороги")
+            << trMain("Т. пор.")
+            << trMain("Время"),
         QStringList()
             << trMain("Тип")
             << trMain("Заводской N")
@@ -788,6 +805,7 @@ void MainWindow::applyPolledDeviceCountToTables()
         ui_->workModeTableWidget->viewport()->update();
     if (ui_->calibrationTableWidget != nullptr)
         ui_->calibrationTableWidget->viewport()->update();
+    refreshWorkModeStopwatchColumn(true);
 }
 
 void MainWindow::updateAddressControlPanel()
@@ -825,8 +843,145 @@ void MainWindow::updateAddressControlPanel()
 
 void MainWindow::setupWorkModeTabLayout()
 {
-    if (workModeTab_ != nullptr)
-        workModeTab_->SetupLayout();
+    if (workModeTab_ == nullptr)
+        return;
+
+    workModeTab_->SetupLayout();
+    setupWorkModeStopwatchButton();
+}
+
+void MainWindow::setupWorkModeStopwatchButton()
+{
+    if (ui_ == nullptr || ui_->workSpinBoxLayout == nullptr || workModeStopwatchButton_ != nullptr)
+        return;
+
+    workModeStopwatchButton_ = new QToolButton(ui_->workToolbarContainer);
+    workModeStopwatchButton_->setObjectName(QStringLiteral("workModeStopwatchButton"));
+    workModeStopwatchButton_->setIcon(QIcon(QStringLiteral(":/icons/stopwatch.png")));
+    workModeStopwatchButton_->setIconSize(QSize(18, 18));
+    workModeStopwatchButton_->setCheckable(true);
+    connect(workModeStopwatchButton_, &QToolButton::clicked, this, [this]() { toggleWorkModeStopwatch(); });
+    ui_->workSpinBoxLayout->addWidget(workModeStopwatchButton_, 0, Qt::AlignRight);
+    refreshWorkModeStopwatchButton();
+}
+
+void MainWindow::toggleWorkModeStopwatch()
+{
+    if (workModeStopwatchActive_)
+    {
+        clearWorkModeStopwatch();
+        return;
+    }
+
+    workModeStopwatchActive_ = true;
+    workModeStopwatchTriggeredMs_.clear();
+    workModeStopwatchLastRenderBucket_ = -1;
+    workModeStopwatchElapsed_.restart();
+    refreshWorkModeStopwatchButton();
+    refreshWorkModeStopwatchColumn(true);
+}
+
+void MainWindow::clearWorkModeStopwatch()
+{
+    workModeStopwatchActive_ = false;
+    workModeStopwatchTriggeredMs_.clear();
+    workModeStopwatchLastRenderBucket_ = -1;
+    refreshWorkModeStopwatchButton();
+    refreshWorkModeStopwatchColumn(true);
+}
+
+void MainWindow::refreshWorkModeStopwatchButton()
+{
+    if (workModeStopwatchButton_ == nullptr)
+        return;
+
+    const bool active = workModeStopwatchActive_;
+    workModeStopwatchButton_->blockSignals(true);
+    workModeStopwatchButton_->setChecked(active);
+    workModeStopwatchButton_->blockSignals(false);
+    workModeStopwatchButton_->setToolTip(
+        active
+            ? trMain("Остановить и очистить время срабатывания")
+            : trMain("Запустить отсчёт времени до второго порога"));
+    workModeStopwatchButton_->setStatusTip(workModeStopwatchButton_->toolTip());
+}
+
+QString MainWindow::workModeStopwatchTextForElapsed(qint64 elapsedMs) const
+{
+    return app::core::localenumeric::formatDouble(
+               std::max<qint64>(0, elapsedMs) / 1000.0,
+               'f',
+               1) +
+           trMain(" с");
+}
+
+void MainWindow::refreshWorkModeStopwatchColumn(bool force)
+{
+    if (ui_ == nullptr || ui_->workModeTableWidget == nullptr)
+        return;
+
+    auto* table = ui_->workModeTableWidget;
+    if (table->columnCount() <= kWorkTriggerTimeColumn)
+        return;
+
+    const int activeCount = activePollDeviceCount();
+    const qint64 elapsedMs =
+        workModeStopwatchActive_ && workModeStopwatchElapsed_.isValid() ? workModeStopwatchElapsed_.elapsed() : 0;
+    const qint64 renderBucket = elapsedMs / 100;
+    bool stateChanged = false;
+
+    if (workModeStopwatchActive_)
+    {
+        for (int row = 0; row < activeCount && row < deviceSessionManager_.SessionCount(); ++row)
+        {
+            if (excludedRows_.contains(row))
+                continue;
+
+            const int absoluteAddr = pollBaseAddressCurrent_ + row;
+            if (workModeStopwatchTriggeredMs_.contains(absoluteAddr))
+                continue;
+
+            const auto data = deviceSessionManager_.ResultAt(row);
+            if (data != nullptr && hasWorkModeStopwatchTrip(*data))
+            {
+                workModeStopwatchTriggeredMs_[absoluteAddr] = elapsedMs;
+                stateChanged = true;
+            }
+        }
+    }
+
+    if (!force && !stateChanged && renderBucket == workModeStopwatchLastRenderBucket_)
+        return;
+
+    for (int row = 0; row < table->rowCount(); ++row)
+    {
+        auto* item = table->item(row, kWorkTriggerTimeColumn);
+        if (item == nullptr)
+        {
+            item = new QTableWidgetItem();
+            item->setTextAlignment(Qt::AlignCenter);
+            table->setItem(row, kWorkTriggerTimeColumn, item);
+        }
+
+        QString text;
+        if (row < activeCount && !excludedRows_.contains(row))
+        {
+            const int absoluteAddr = pollBaseAddressCurrent_ + row;
+            if (const auto it = workModeStopwatchTriggeredMs_.find(absoluteAddr);
+                it != workModeStopwatchTriggeredMs_.end())
+            {
+                text = workModeStopwatchTextForElapsed(it->second);
+            }
+            else if (workModeStopwatchActive_)
+            {
+                text = workModeStopwatchTextForElapsed(elapsedMs);
+            }
+        }
+
+        item->setText(text);
+    }
+
+    workModeStopwatchLastRenderBucket_ = workModeStopwatchActive_ ? renderBucket : -1;
 }
 
 void MainWindow::setupPrimarySettingsTabLayout()
@@ -1444,6 +1599,7 @@ void MainWindow::togglePollingRowInclusion(int row)
 
     if (tabIndex == Tabs::calibrationTab)
         refreshCalibrationSelection();
+    refreshWorkModeStopwatchColumn(true);
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)
@@ -1506,6 +1662,16 @@ void MainWindow::tabChanged(int index)
         [this]() { updateAddressControlPanel(); },
         [this]() { refreshActionButtonsState(); }
     }, lastTabIndex_);
+
+    if (ui_ != nullptr)
+    {
+        if (ui_->workToolbarContainer != nullptr)
+            ui_->workToolbarContainer->setVisible(index == Tabs::workModeTab);
+        if (ui_->calibrationToolbarContainer != nullptr)
+            ui_->calibrationToolbarContainer->setVisible(index == Tabs::calibrationTab);
+    }
+    if (index == Tabs::workModeTab)
+        refreshWorkModeStopwatchColumn(true);
 }
 
 void MainWindow::resetTableVHeader(QTableWidget* table, bool clear)
@@ -1877,7 +2043,9 @@ app::features::PortLifecycleFeature::Context MainWindow::makePortLifecycleContex
 
 void MainWindow::togglePortConnection()
 {
-    portLifecycleFeature_.HandleStartStop(makePortLifecycleContext(ui_->actionStart->isChecked()));
+    const bool startRequested = ui_ != nullptr && ui_->actionStart != nullptr && ui_->actionStart->isChecked();
+    portLifecycleFeature_.HandleStartStop(makePortLifecycleContext(startRequested));
+    clearWorkModeStopwatch();
 }
 
 void MainWindow::tryAutoReconnectPort()
@@ -1925,6 +2093,7 @@ void MainWindow::timerOverflow()
         [this](const QString& text, bool success) { emitDataSentForCurrentOperation(text, success); },
         [this]() { emitEndDataSendingForCurrentOperation(); }
     });
+    refreshWorkModeStopwatchColumn();
 }
 
 void MainWindow::openAboutWindow()

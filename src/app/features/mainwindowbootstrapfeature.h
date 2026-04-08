@@ -40,6 +40,7 @@ public:
         int signalColumnCalibration = 0;
         int signalColumnWidthPx = 0;
         QString signalColumnLabel;
+        QStringList workHeaders;
         QStringList calibrationHeaders;
         std::function<void()> applyTableTypography;
     };

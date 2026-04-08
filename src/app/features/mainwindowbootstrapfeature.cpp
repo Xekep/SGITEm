@@ -62,6 +62,13 @@ void MainWindowBootstrapFeature::InitializeTables(const TablesContext& context) 
     context.carbonMonoxideTableWidget->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     context.carbonMonoxideTableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
 
+    if (!context.workHeaders.isEmpty() &&
+        context.workModeTableWidget->columnCount() < context.workHeaders.size())
+    {
+        context.workModeTableWidget->setColumnCount(context.workHeaders.size());
+        context.workModeTableWidget->setHorizontalHeaderLabels(context.workHeaders);
+    }
+
     if (context.calibrationTableWidget->columnCount() < context.calibrationHeaders.size())
     {
         context.calibrationTableWidget->setColumnCount(context.calibrationHeaders.size());
@@ -129,7 +136,7 @@ void MainWindowBootstrapFeature::InitializeTables(const TablesContext& context) 
                 item->setTextAlignment(Qt::AlignCenter);
         }
     };
-    const std::array<int, 7> workColumns = {0, 1, 2, 3, 4, 5, 6};
+    const std::array<int, 8> workColumns = {0, 1, 2, 3, 4, 5, 6, 7};
     for (int column : workColumns)
         alignColumnCenter(context.workModeTableWidget, column);
     const std::array<int, 6> calibrationColumns = {0, 1, 2, 3, 4, 5};
@@ -187,6 +194,11 @@ void MainWindowBootstrapFeature::InitializeShell(const ShellContext& context) co
     context.workModeTableWidget->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     context.workModeTableWidget->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     context.workModeTableWidget->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
+    if (context.workModeTableWidget->columnCount() > 7)
+    {
+        context.workModeTableWidget->horizontalHeader()->setSectionResizeMode(7, QHeaderView::Fixed);
+        context.workModeTableWidget->setColumnWidth(7, 92);
+    }
     if (context.calibrationTableWidget->columnCount() >= 6)
     {
         context.calibrationTableWidget->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);

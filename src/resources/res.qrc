@@ -10,5 +10,6 @@
         <file>icons/reset.png</file>
         <file>icons/ok.png</file>
         <file>icons/info.png</file>
+        <file>icons/stopwatch.png</file>
     </qresource>
 </RCC>

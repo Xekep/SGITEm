@@ -51,10 +51,7 @@ void CalibrationTab::SetupLayout()
     topLayout->setSpacing(6);
     if (ui_->calibRangeHintLabel != nullptr)
     {
-        ui_->calibRangeHintLabel->setText(
-            trCalibration("Диапазон опроса задаётся в верхней панели. Выберите ПГС и запустите операцию для опрашиваемых или выделенных датчиков."));
-        ui_->calibRangeHintLabel->setWordWrap(true);
-        ui_->calibRangeHintLabel->setStyleSheet("color: #667085;");
+        ui_->calibRangeHintLabel->setVisible(false);
     }
     topLayout->addWidget(ui_->calibrationToolbarContainer, 1);
 

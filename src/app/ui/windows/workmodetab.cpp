@@ -45,10 +45,7 @@ void WorkModeTab::SetupLayout()
 
     if (ui_->workRangeHintLabel != nullptr)
     {
-        ui_->workRangeHintLabel->setText(
-            trWorkMode("Диапазон опроса задаётся в верхней панели. Двойной клик по строке открывает график, ПКМ показывает действия."));
-        ui_->workRangeHintLabel->setWordWrap(true);
-        ui_->workRangeHintLabel->setStyleSheet("color: #667085;");
+        ui_->workRangeHintLabel->setVisible(false);
     }
 
     topLayout->addWidget(ui_->workToolbarContainer, 1);
