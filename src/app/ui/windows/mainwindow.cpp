@@ -161,24 +161,24 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
         kSignalColumnWork,
         kSignalColumnCalibration,
         kSignalColumnWidthPx,
-        trMain("Связь"),
+        trMain("РЎРІСЏР·СЊ"),
         QStringList()
-            << trMain("Тип")
-            << trMain("Заводской N")
-            << trMain("Напряжение")
-            << trMain("Концентрация")
-            << trMain("Темп.")
-            << trMain("Пороги")
-            << trMain("Т. пор.")
-            << trMain("Время"),
+            << trMain("РўРёРї")
+            << trMain("Р—Р°РІРѕРґСЃРєРѕР№ N")
+            << trMain("РќР°РїСЂСЏР¶РµРЅРёРµ")
+            << trMain("РљРѕРЅС†РµРЅС‚СЂР°С†РёСЏ")
+            << trMain("РўРµРјРї.")
+            << trMain("РџРѕСЂРѕРіРё")
+            << trMain("Рў. РїРѕСЂ.")
+            << trMain("Р’СЂРµРјСЏ"),
         QStringList()
-            << trMain("Тип")
-            << trMain("Заводской N")
-            << trMain("Напряжение")
-            << trMain("Концентрация")
-            << trMain("Темп.")
-            << trMain("Пороги")
-            << trMain("Связь"),
+            << trMain("РўРёРї")
+            << trMain("Р—Р°РІРѕРґСЃРєРѕР№ N")
+            << trMain("РќР°РїСЂСЏР¶РµРЅРёРµ")
+            << trMain("РљРѕРЅС†РµРЅС‚СЂР°С†РёСЏ")
+            << trMain("РўРµРјРї.")
+            << trMain("РџРѕСЂРѕРіРё")
+            << trMain("РЎРІСЏР·СЊ"),
         [this]() { applyTableTypography(); }
     });
 
@@ -220,7 +220,7 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     connect(ui_->calibrateSelectedButton,  SIGNAL(clicked()), SLOT(startCalibration()));
 
     const QString pollHeaderHint =
-        trMain("Клик: включить/исключить строку из опроса. Протяжка ЛКМ: исключить диапазон. Протяжка ПКМ: включить диапазон.");
+        trMain("РљР»РёРє: РІРєР»СЋС‡РёС‚СЊ/РёСЃРєР»СЋС‡РёС‚СЊ СЃС‚СЂРѕРєСѓ РёР· РѕРїСЂРѕСЃР°. РџСЂРѕС‚СЏР¶РєР° Р›РљРњ: РёСЃРєР»СЋС‡РёС‚СЊ РґРёР°РїР°Р·РѕРЅ. РџСЂРѕС‚СЏР¶РєР° РџРљРњ: РІРєР»СЋС‡РёС‚СЊ РґРёР°РїР°Р·РѕРЅ.");
     auto bindPollingTableSignals = [this, &pollHeaderHint](QTableWidget* table, const char* contextMenuSlot) {
         table->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(table, SIGNAL(customContextMenuRequested(QPoint)), this, contextMenuSlot);
@@ -240,7 +240,7 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     bindPollingTableSignals(ui_->calibrationTableWidget, SLOT(showCalibrationTableContextMenu(QPoint)));
 
     const QString hideExcludedHint =
-        trMain("Двойной клик по заголовку: скрыть/показать неопросные строки.");
+        trMain("Р”РІРѕР№РЅРѕР№ РєР»РёРє РїРѕ Р·Р°РіРѕР»РѕРІРєСѓ: СЃРєСЂС‹С‚СЊ/РїРѕРєР°Р·Р°С‚СЊ РЅРµРѕРїСЂРѕСЃРЅС‹Рµ СЃС‚СЂРѕРєРё.");
     ui_->workModeTableWidget->horizontalHeader()->setToolTip(hideExcludedHint);
     ui_->calibrationTableWidget->horizontalHeader()->setToolTip(hideExcludedHint);
 
@@ -260,8 +260,8 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     loadAppSettings();
     applySignalStatsSettings();
     initializeHotkeys();
-    ui_->calibrateSelectedButton->setText(trMain("Градуировать"));
-    ui_->calibrateSelectedButton->setToolTip(trMain("Градуировать датчики текущим ПГС"));
+    ui_->calibrateSelectedButton->setText(trMain("Р“СЂР°РґСѓРёСЂРѕРІР°С‚СЊ"));
+    ui_->calibrateSelectedButton->setToolTip(trMain("Р“СЂР°РґСѓРёСЂРѕРІР°С‚СЊ РґР°С‚С‡РёРєРё С‚РµРєСѓС‰РёРј РџР“РЎ"));
     ui_->calibrateSelectedButton->setStyleSheet(QString());
     ui_->calibrateSelectedButton->setProperty("gas_enabled", false);
     ui_->calibrationTableWidget->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -410,7 +410,7 @@ void MainWindow::initializeWindowUi()
         "";
 #endif
     const QString windowTitle =
-        QString(trMain("Настройка и градуировка СГИТЭм - [Версия %1.%2.%3 Сборка %4]%5"))
+        QString(trMain("РќР°СЃС‚СЂРѕР№РєР° Рё РіСЂР°РґСѓРёСЂРѕРІРєР° РЎР“РРўР­Рј - [Р’РµСЂСЃРёСЏ %1.%2.%3 РЎР±РѕСЂРєР° %4]%5"))
             .arg(VERSION_MAJOR)
             .arg(VERSION_MINOR)
             .arg(VERSION_MICRO)
@@ -445,23 +445,23 @@ void MainWindow::initializeWindowUi()
 
     if (ui_->actionStart != nullptr)
     {
-        ui_->actionStart->setText(trMain("Пуск"));
+        ui_->actionStart->setText(trMain("РџСѓСЃРє"));
     }
     if (ui_->actionSettings != nullptr)
     {
-        ui_->actionSettings->setText(trMain("Настройки"));
+        ui_->actionSettings->setText(trMain("РќР°СЃС‚СЂРѕР№РєРё"));
     }
     if (ui_->actionLicenseKey != nullptr)
     {
-        ui_->actionLicenseKey->setText(trMain("Активация"));
+        ui_->actionLicenseKey->setText(trMain("РђРєС‚РёРІР°С†РёСЏ"));
     }
     if (ui_->actionAbout != nullptr)
     {
-        ui_->actionAbout->setText(trMain("О программе"));
+        ui_->actionAbout->setText(trMain("Рћ РїСЂРѕРіСЂР°РјРјРµ"));
     }
     if (ui_->actionResetDevices != nullptr)
     {
-        ui_->actionResetDevices->setText(trMain("Сброс"));
+        ui_->actionResetDevices->setText(trMain("РЎР±СЂРѕСЃ"));
         ui_->actionResetDevices->setToolTip(QString());
         ui_->actionResetDevices->setStatusTip(QString());
         ui_->actionResetDevices->setWhatsThis(QString());
@@ -580,7 +580,7 @@ void MainWindow::refreshLifeCounterWriteState()
         ui_->lifeCounterSpinBox->setStyleSheet(
             "QSpinBox { background: #FDECEC; color: #B42318; border: 1px solid #F04438; }");
         ui_->lifeCounterSpinBox->setToolTip(
-            trMain("Значение считано из прибора, но выходит за допустимый диапазон записи."));
+            trMain("Р—РЅР°С‡РµРЅРёРµ СЃС‡РёС‚Р°РЅРѕ РёР· РїСЂРёР±РѕСЂР°, РЅРѕ РІС‹С…РѕРґРёС‚ Р·Р° РґРѕРїСѓСЃС‚РёРјС‹Р№ РґРёР°РїР°Р·РѕРЅ Р·Р°РїРёСЃРё."));
     }
 }
 
@@ -771,8 +771,8 @@ void MainWindow::toggleHideExcludedRowsInTables()
 
     statusBarCoordinator_.SetQuery(
         hidden
-            ? trMain("Неопросные строки скрыты")
-            : trMain("Неопросные строки показаны"));
+            ? trMain("РќРµРѕРїСЂРѕСЃРЅС‹Рµ СЃС‚СЂРѕРєРё СЃРєСЂС‹С‚С‹")
+            : trMain("РќРµРѕРїСЂРѕСЃРЅС‹Рµ СЃС‚СЂРѕРєРё РїРѕРєР°Р·Р°РЅС‹"));
 }
 
 void MainWindow::applyPolledDeviceCountToTables()
@@ -931,8 +931,8 @@ void MainWindow::syncWorkModeStopwatchHeaderIndicator()
     workModeStopwatchHeaderIndicator_->setChecked(active);
     workModeStopwatchHeaderIndicator_->setToolTip(
         active
-            ? trMain("Остановить и очистить время срабатывания")
-            : trMain("Запустить отсчёт времени до второго порога"));
+            ? trMain("РћСЃС‚Р°РЅРѕРІРёС‚СЊ Рё РѕС‡РёСЃС‚РёС‚СЊ РІСЂРµРјСЏ СЃСЂР°Р±Р°С‚С‹РІР°РЅРёСЏ")
+            : trMain("Р—Р°РїСѓСЃС‚РёС‚СЊ РѕС‚СЃС‡С‘С‚ РІСЂРµРјРµРЅРё РґРѕ РІС‚РѕСЂРѕРіРѕ РїРѕСЂРѕРіР°"));
     workModeStopwatchHeaderIndicator_->setStatusTip(workModeStopwatchHeaderIndicator_->toolTip());
     updateWorkModeStopwatchHeaderIndicatorGeometry();
 }
@@ -1345,7 +1345,7 @@ void MainWindow::resetAllDevices()
 {
     if (!deviceSessionManager_.IsPortOpen())
     {
-        emit dataSent(0, trMain("Ошибка: COM-порт закрыт"), false);
+        emit dataSent(0, trMain("РћС€РёР±РєР°: COM-РїРѕСЂС‚ Р·Р°РєСЂС‹С‚"), false);
         return;
     }
 
@@ -1450,7 +1450,7 @@ void MainWindow::showResetCalibrationMenu(uint absoluteAddr)
 
     if(buff == nullptr) return;
 
-    QString text = trMain("Вы уверены, что хотите сбросить градуировку прибора № %1?");
+    QString text = trMain("Р’С‹ СѓРІРµСЂРµРЅС‹, С‡С‚Рѕ С…РѕС‚РёС‚Рµ СЃР±СЂРѕСЃРёС‚СЊ РіСЂР°РґСѓРёСЂРѕРІРєСѓ РїСЂРёР±РѕСЂР° в„– %1?");
 
     int r = QMessageBox::question(this, nullptr, text.arg(absoluteAddr),
                                   QMessageBox::Ok, QMessageBox::Cancel);
@@ -1478,7 +1478,7 @@ void MainWindow::startTemperatureCorrection()
         operationQueue_,
         app::workflow::Mode::WriteTempData,
         std::nullopt,
-        trMain("Корректировка температуры"),
+        trMain("РљРѕСЂСЂРµРєС‚РёСЂРѕРІРєР° С‚РµРјРїРµСЂР°С‚СѓСЂС‹"),
         plan.progressTotal,
         this);
 }
@@ -1891,7 +1891,7 @@ void MainWindow::startCalibration()
         operationQueue_,
         app::workflow::Mode::WriteCalibAll,
         std::nullopt,
-        trMain("Градуировка датчиков"),
+        trMain("Р“СЂР°РґСѓРёСЂРѕРІРєР° РґР°С‚С‡РёРєРѕРІ"),
         plan.progressTotal,
         this);
 }
@@ -1905,7 +1905,7 @@ void MainWindow::startWriteOperation()
         if (primarySettingsTab_ != nullptr)
         {
             primarySettingsTab_->SetActionFeedback(
-                trMain("Подготовка записи настроек..."),
+                trMain("РџРѕРґРіРѕС‚РѕРІРєР° Р·Р°РїРёСЃРё РЅР°СЃС‚СЂРѕРµРє..."),
                 app::ui::tabs::PrimarySettingsTab::FeedbackTone::Info);
         }
         handleSettingsTabWrite(operationId);
@@ -1918,7 +1918,7 @@ void MainWindow::startWriteOperation()
             const auto selectedRows = ui_->calibrationTableWidget->selectionModel()->selectedRows();
             if (selectedRows.size() > 1)
             {
-                showActionResultToast(trMain("Для записи выберите один датчик."), false);
+                showActionResultToast(trMain("Р”Р»СЏ Р·Р°РїРёСЃРё РІС‹Р±РµСЂРёС‚Рµ РѕРґРёРЅ РґР°С‚С‡РёРє."), false);
                 return;
             }
             if (selectedRows.size() == 1)
@@ -1931,7 +1931,7 @@ void MainWindow::startWriteOperation()
         if (targetRow < 0 || targetRow >= activePollDeviceCount() || excludedRows_.contains(targetRow) ||
             !canCalibratePollingRow(targetRow))
         {
-            showActionResultToast(trMain("Выберите доступный датчик для записи."), false);
+            showActionResultToast(trMain("Р’С‹Р±РµСЂРёС‚Рµ РґРѕСЃС‚СѓРїРЅС‹Р№ РґР°С‚С‡РёРє РґР»СЏ Р·Р°РїРёСЃРё."), false);
             return;
         }
 
@@ -2429,8 +2429,8 @@ void MainWindow::closeEvent(QCloseEvent* event)
     {
         const auto result = QMessageBox::question(
             this,
-            trMain("Закрытие приложения"),
-            trMain("Сейчас выполняется опрос датчиков. Закрыть приложение?"),
+            trMain("Р—Р°РєСЂС‹С‚РёРµ РїСЂРёР»РѕР¶РµРЅРёСЏ"),
+            trMain("РЎРµР№С‡Р°СЃ РІС‹РїРѕР»РЅСЏРµС‚СЃСЏ РѕРїСЂРѕСЃ РґР°С‚С‡РёРєРѕРІ. Р—Р°РєСЂС‹С‚СЊ РїСЂРёР»РѕР¶РµРЅРёРµ?"),
             QMessageBox::Yes | QMessageBox::No,
             QMessageBox::No);
         if (result != QMessageBox::Yes)
