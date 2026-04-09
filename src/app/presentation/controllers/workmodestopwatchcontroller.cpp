@@ -4,18 +4,25 @@
 
 namespace app::presentation::controllers
 {
+namespace
+{
+constexpr qint64 kTriggerHighlightDurationMs = 450;
+}
+
 void WorkModeStopwatchController::Start()
 {
     active_ = true;
     triggeredMs_.clear();
     lastRenderBucket_ = -1;
     elapsed_.restart();
+    startedAtMonotonicMs_ = elapsed_.msecsSinceReference();
 }
 
 void WorkModeStopwatchController::Clear()
 {
     active_ = false;
     triggeredMs_.clear();
+    startedAtMonotonicMs_ = 0;
     lastRenderBucket_ = -1;
 }
 
@@ -24,14 +31,14 @@ bool WorkModeStopwatchController::IsActive() const
     return active_;
 }
 
-bool WorkModeStopwatchController::RegisterTriggeredIfNeeded(int absoluteAddr, bool triggeredNow)
+bool WorkModeStopwatchController::RegisterTriggeredIfNeeded(int absoluteAddr, qint64 tripStartedMonotonicMs)
 {
-    if (!active_ || !triggeredNow || absoluteAddr < 0)
+    if (!active_ || absoluteAddr < 0 || tripStartedMonotonicMs <= 0)
         return false;
     if (triggeredMs_.contains(absoluteAddr))
         return false;
 
-    triggeredMs_[absoluteAddr] = CurrentElapsedMs();
+    triggeredMs_[absoluteAddr] = std::max<qint64>(0, tripStartedMonotonicMs - startedAtMonotonicMs_);
     return true;
 }
 
@@ -46,6 +53,7 @@ WorkModeStopwatchController::RowPresentation WorkModeStopwatchController::Presen
     {
         presentation.text = FormatElapsed(it->second);
         presentation.triggered = true;
+        presentation.accented = IsRecentlyTriggered(absoluteAddr);
         return presentation;
     }
 
@@ -72,6 +80,18 @@ bool WorkModeStopwatchController::ShouldSkipRefresh(bool force, bool stateChange
 void WorkModeStopwatchController::MarkRendered()
 {
     lastRenderBucket_ = active_ ? CurrentRenderBucket() : -1;
+}
+
+bool WorkModeStopwatchController::IsRecentlyTriggered(int absoluteAddr) const
+{
+    if (!active_)
+        return false;
+
+    const auto it = triggeredMs_.find(absoluteAddr);
+    if (it == triggeredMs_.end())
+        return false;
+
+    return std::max<qint64>(0, CurrentElapsedMs() - it->second) < kTriggerHighlightDurationMs;
 }
 
 QString WorkModeStopwatchController::FormatElapsed(qint64 elapsedMs)

@@ -6,6 +6,7 @@
 #include <QMetaObject>
 #include <QObject>
 #include <QDebug>
+#include <QElapsedTimer>
 #include <QThread>
 #include <QTimer>
 #include "device/serialport.h"
@@ -27,6 +28,39 @@ constexpr int kWorkerShutdownWaitMs = 2000;
 constexpr int kSnapshotRefreshRetryMs = 10;
 
 using ProtocolSession = protocol::SgitemProtocol;
+
+qint64 monotonicNowMs()
+{
+    QElapsedTimer timer;
+    timer.start();
+    return timer.msecsSinceReference();
+}
+
+bool hasThreshold2OrOverload(const DeviceSnapshot& snapshot)
+{
+    return snapshot.data != nullptr &&
+           (snapshot.data->iFlags.Threshold2 || snapshot.data->iFlags.Overload);
+}
+
+void updateTripTiming(DeviceSnapshot& next, const DeviceSnapshot& previous)
+{
+    const bool tripActive = hasThreshold2OrOverload(next);
+    next.threshold2OrOverloadActive = tripActive;
+
+    if (!tripActive)
+    {
+        next.threshold2OrOverloadStartedMonotonicMs = 0;
+        return;
+    }
+
+    if (previous.threshold2OrOverloadActive && previous.threshold2OrOverloadStartedMonotonicMs > 0)
+    {
+        next.threshold2OrOverloadStartedMonotonicMs = previous.threshold2OrOverloadStartedMonotonicMs;
+        return;
+    }
+
+    next.threshold2OrOverloadStartedMonotonicMs = monotonicNowMs();
+}
 
 class DeviceBackendWorker final : public QObject
 {
@@ -568,6 +602,7 @@ void DeviceBackend::RefreshSnapshotFromWorker(int index, uint64_t operationToken
         auto& slot = snapshots[static_cast<size_t>(index)];
         if (slot.operationToken != operationToken)
             return;
+        updateTripTiming(snapshot, slot.snapshot);
         slot.snapshot = std::move(snapshot);
         slot.pendingRefreshToken = 0;
         slot.refreshPending = false;
@@ -590,6 +625,7 @@ void DeviceBackend::ScheduleSnapshotRefresh(int index, uint64_t operationToken, 
             if (slot.operationToken != operationToken)
                 return;
 
+            updateTripTiming(snapshot, slot.snapshot);
             slot.snapshot = std::move(snapshot);
             scheduleRetry = slot.snapshot.state.Busy && remainingAttempts > 0;
             if (scheduleRetry)

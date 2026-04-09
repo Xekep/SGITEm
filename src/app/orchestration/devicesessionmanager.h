@@ -4,6 +4,7 @@
 #include <memory>
 #include <QString>
 
+#include "device/devicesnapshot.h"
 #include "device/protocolinfo.h"
 #include "domain/fixed.h"
 #include "domain/sgitem.h"
@@ -63,6 +64,7 @@ public:
     void ConnectAt(int index, int absoluteAddr);
     void RequestDataAt(int index);
     std::unique_ptr<protocol::model::SgitemData> ResultAt(int index);
+    device::DeviceSnapshot SnapshotAt(int index);
     device::DeviceCapabilities CapabilitiesAt(int index);
     bool IsDeprecatedProtocolAt(int index);
     device::WriteScope TempCorrWriteScopeAt(int index) const;

@@ -155,9 +155,11 @@ private:
     bool isWorkModeStopwatchHeaderSection(const QPoint& pos) const;
     void setWorkModeStopwatchHeaderHover(bool hovered);
     bool handleWorkModeStopwatchHeaderEvent(QObject* watched, QEvent* event);
+    bool handlePollingHeaderBulkExcludeEvent(QObject* watched, QEvent* event);
     QRect workModeStopwatchHeaderIndicatorRect() const;
     void updateWorkModeStopwatchHeaderIndicatorGeometry();
     void refreshWorkModeStopwatchColumn(bool force = false);
+    int excludeDisconnectedPollingRows();
     std::optional<int> activePollingRowForAbsoluteAddr(int absoluteAddr) const;
     bool isAbsoluteAddrInActivePollRange(int absoluteAddr) const;
     app::features::PortLifecycleFeature::Context makePortLifecycleContext(bool startRequested);

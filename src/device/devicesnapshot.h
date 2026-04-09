@@ -2,6 +2,7 @@
 #define DEVICESNAPSHOT_H
 
 #include <memory>
+#include <QtGlobal>
 #include <QString>
 
 #include "domain/sgitem.h"
@@ -18,6 +19,8 @@ struct DeviceSnapshot
     QString protocolName = "UNKNOWN";
     bool isDeprecatedProtocol = false;
     DeviceCapabilities capabilities{};
+    qint64 threshold2OrOverloadStartedMonotonicMs = 0;
+    bool threshold2OrOverloadActive = false;
 };
 } // namespace device
 

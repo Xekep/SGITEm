@@ -15,13 +15,14 @@ public:
     {
         QString text;
         bool triggered = false;
+        bool accented = false;
     };
 
     void Start();
     void Clear();
     bool IsActive() const;
 
-    bool RegisterTriggeredIfNeeded(int absoluteAddr, bool triggeredNow);
+    bool RegisterTriggeredIfNeeded(int absoluteAddr, qint64 tripStartedMonotonicMs);
     RowPresentation PresentRow(int absoluteAddr, bool connected, bool excluded) const;
 
     qint64 CurrentElapsedMs() const;
@@ -31,10 +32,12 @@ public:
 
 private:
     static QString FormatElapsed(qint64 elapsedMs);
+    bool IsRecentlyTriggered(int absoluteAddr) const;
 
 private:
     bool active_ = false;
     QElapsedTimer elapsed_;
+    qint64 startedAtMonotonicMs_ = 0;
     qint64 lastRenderBucket_ = -1;
     std::unordered_map<int, qint64> triggeredMs_;
 };

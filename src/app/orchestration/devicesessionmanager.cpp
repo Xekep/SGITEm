@@ -122,6 +122,11 @@ std::unique_ptr<protocol::model::SgitemData> DeviceSessionManager::ResultAt(int 
     return SessionAt(index).Result();
 }
 
+device::DeviceSnapshot DeviceSessionManager::SnapshotAt(int index)
+{
+    return SessionAt(index).Snapshot();
+}
+
 device::DeviceCapabilities DeviceSessionManager::CapabilitiesAt(int index)
 {
     return SessionAt(index).Capabilities();

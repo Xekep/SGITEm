@@ -57,6 +57,7 @@ public:
     bool IsDeprecatedProtocol(int index);
     DeviceCapabilities Capabilities(int index);
     DeviceSnapshot Snapshot(int index);
+    DeviceSnapshot CachedSnapshot(int index);
     bool IsAnySessionBusy(int sessionCount);
     bool IsTransportIdle(int sessionCount);
 
@@ -77,7 +78,6 @@ private:
     void StartTrackedAsyncOperation(int index, std::function<void()> fn);
     void EnsureSnapshotIndex(int index);
     bool ShouldRunOperation(int index, uint64_t operationToken) const;
-    DeviceSnapshot CachedSnapshot(int index);
     uint64_t MarkBusy(int index);
     void MarkDisconnected(int index);
     void MarkAllDisconnected();
