@@ -10,6 +10,7 @@
 #include "app/ui/windows/activatewindow.h"
 #include "app/ui/windows/enteringkeycode.h"
 #include "app/ui/windows/settingswindow.h"
+#include "app/core/utf8text.h"
 
 namespace app::features
 {
@@ -20,14 +21,14 @@ void ActivationUiFeature::ApplyRegisteredUi(const RegisteredContext& context) co
 
     context.tabWidget->blockSignals(true);
     context.tabWidget->clear();
-    context.tabWidget->insertTab(context.workTabIndex, context.workTab, QObject::tr("Рабочий режим"));
-    context.tabWidget->insertTab(context.settingsTabIndex, context.settingsTab, QObject::tr("Первичные настройки"));
+    context.tabWidget->insertTab(context.workTabIndex, context.workTab, app::core::utf8::u8s(u8"Рабочий режим"));
+    context.tabWidget->insertTab(context.settingsTabIndex, context.settingsTab, app::core::utf8::u8s(u8"Первичные настройки"));
 
     const bool hasCalibration = context.activate.HasAccess(app::core::access_keys::kCalibration);
     QWidget* calibrationWidget = hasCalibration
         ? context.calibrationTab
         : (context.createLockedCalibrationPlaceholder ? context.createLockedCalibrationPlaceholder() : new QWidget());
-    context.tabWidget->insertTab(context.calibrationTabIndex, calibrationWidget, QObject::tr("Градуировка"));
+    context.tabWidget->insertTab(context.calibrationTabIndex, calibrationWidget, app::core::utf8::u8s(u8"Градуировка"));
     context.tabWidget->setTabEnabled(context.calibrationTabIndex, hasCalibration);
 
     const bool registeredUser = context.activate.IsRegistered();

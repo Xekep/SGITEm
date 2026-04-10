@@ -1,21 +1,17 @@
 #include "app/features/pollingtabsfeature.h"
 
 #include "app/core/accesskeys.h"
-#include <QCoreApplication>
 #include "app/ui/trend/trendwindow.h"
 
 #include <QItemSelectionModel>
 #include <QMessageBox>
 #include <QTableWidget>
+#include "app/core/utf8text.h"
 
 namespace app::features
 {
 namespace
 {
-QString trMain(const char* sourceText)
-{
-    return QCoreApplication::translate("MainWindow", sourceText);
-}
 } // namespace
 
 void PollingTabsFeature::ShowWorkContextMenu(const ShowWorkMenuContext& context)
@@ -192,7 +188,7 @@ PollingTabsFeature::MakeSystemInfoActionHandler(const SystemInfoActionHandlerCon
             {
                 context.emitDataSent(
                     0,
-                    trMain("Окно системной информации открыто для датчика вне текущего диапазона опроса"),
+                    app::core::utf8::u8s(u8"Окно системной информации открыто для датчика вне текущего диапазона опроса"),
                     false);
             }
             return;
@@ -208,14 +204,14 @@ PollingTabsFeature::MakeSystemInfoActionHandler(const SystemInfoActionHandlerCon
         auto currentData = context.dataAt == nullptr ? nullptr : context.dataAt(index);
         const uint serial = currentData != nullptr ? currentData->Snum : 0;
         const QString deviceLabel = serial != 0
-            ? QString(trMain("прибора № %1 (SN %2)")).arg(requestedAbsoluteAddr).arg(serial)
-            : QString(trMain("прибора № %1")).arg(requestedAbsoluteAddr);
+            ? QString(app::core::utf8::u8s(u8"прибора № %1 (SN %2)")).arg(requestedAbsoluteAddr).arg(serial)
+            : QString(app::core::utf8::u8s(u8"прибора № %1")).arg(requestedAbsoluteAddr);
 
         if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetCalibration)
         {
             if (context.hasAccess != nullptr && !context.hasAccess(app::core::access_keys::kCalibration))
                 return;
-            if (!askConfirm(trMain("Сбросить градуировку ") + deviceLabel + "?"))
+            if (!askConfirm(app::core::utf8::u8s(u8"Сбросить градуировку ") + deviceLabel + "?"))
                 return;
             if (context.enqueueLoading)
                 context.enqueueLoading(app::workflow::Mode::ResetCalibration, static_cast<uint32_t>(index));
@@ -224,7 +220,7 @@ PollingTabsFeature::MakeSystemInfoActionHandler(const SystemInfoActionHandlerCon
         {
             if (context.hasAccess != nullptr && !context.hasAccess(app::core::access_keys::kLifeCounter))
                 return;
-            if (!askConfirm(trMain("Сбросить счетчики ") + deviceLabel + "?"))
+            if (!askConfirm(app::core::utf8::u8s(u8"Сбросить счетчики ") + deviceLabel + "?"))
                 return;
             if (context.enqueueLoading)
                 context.enqueueLoading(app::workflow::Mode::ResetCounters, static_cast<uint32_t>(index));
@@ -233,7 +229,7 @@ PollingTabsFeature::MakeSystemInfoActionHandler(const SystemInfoActionHandlerCon
         {
             if (context.hasAccess != nullptr && !context.hasAccess(app::core::access_keys::kLifeCounter))
                 return;
-            if (!askConfirm(trMain("Сбросить время жизни ") + deviceLabel + "?"))
+            if (!askConfirm(app::core::utf8::u8s(u8"Сбросить время жизни ") + deviceLabel + "?"))
                 return;
             if (context.enqueueLoading)
                 context.enqueueLoading(app::workflow::Mode::ResetTempData, static_cast<uint32_t>(index));

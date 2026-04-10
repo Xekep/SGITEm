@@ -3,6 +3,7 @@
 #include "protocol/model/sgitempayload.h"
 
 #include <QCoreApplication>
+#include "app/core/utf8text.h"
 
 namespace app::presentation::settings
 {
@@ -14,8 +15,8 @@ constexpr int kSettingsConnectWaitTicks = 80;
 QString makePrimaryExchangeStatusText(int addr, const QString& colorHex, const QString& suffix)
 {
     const QString target = (addr == 0)
-        ? QCoreApplication::translate("SettingsPresenter", "Широковещательный запрос")
-        : QCoreApplication::translate("SettingsPresenter", "Запрос к датчику %1").arg(addr);
+        ? app::core::utf8::u8s(u8"Широковещательный запрос")
+        : app::core::utf8::u8s(u8"Запрос к датчику %1").arg(addr);
     return QString("<span style=\"color:%1; font-weight:600;\">%2: %3</span>")
         .arg(colorHex, target, suffix);
 }
@@ -53,7 +54,7 @@ void SettingsPresenter::Tick(Context& context) const
             context.session.Disconnect();
         context.setResponseNA();
         context.setQueryStatus(
-            QCoreApplication::translate("SettingsPresenter", "<span style=\"color:#6b7280; font-weight:600;\">Выберите сетевой адрес датчика</span>"));
+            app::core::utf8::u8s(u8"<span style=\"color:#6b7280; font-weight:600;\">Выберите сетевой адрес датчика</span>"));
         context.workflow.currentMode = app::workflow::Mode::SendRequestData;
         return;
     }
@@ -68,7 +69,7 @@ void SettingsPresenter::Tick(Context& context) const
         context.setQueryStatus(makePrimaryExchangeStatusText(
             context.addr,
             "#b26a00",
-            QCoreApplication::translate("SettingsPresenter", "подключение")));
+            app::core::utf8::u8s(u8"подключение")));
         context.workflow.currentMode = app::workflow::Mode::WriteSettings2;
     }
     else if (context.workflow.currentMode == app::workflow::Mode::WriteSettings2)
@@ -91,7 +92,7 @@ void SettingsPresenter::Tick(Context& context) const
             context.setQueryStatus(makePrimaryExchangeStatusText(
                 context.addr,
                 "#1b8f3a",
-                QCoreApplication::translate("SettingsPresenter", "подключен")));
+                app::core::utf8::u8s(u8"подключен")));
             if (context.pulseTx)
                 context.pulseTx();
             context.session.GetData();
@@ -105,7 +106,7 @@ void SettingsPresenter::Tick(Context& context) const
             context.setQueryStatus(makePrimaryExchangeStatusText(
                 context.addr,
                 "#b26a00",
-                QCoreApplication::translate("SettingsPresenter", "уточнение протокола")));
+                app::core::utf8::u8s(u8"уточнение протокола")));
             context.session.GetData();
             context.workflow.currentMode = app::workflow::Mode::WriteData;
         }
@@ -197,7 +198,7 @@ void SettingsPresenter::Tick(Context& context) const
                     if (context.pulseTx)
                         context.pulseTx();
                     context.session.SetTempComp(context.newTCompSettings);
-                    context.setQueryStatus(QCoreApplication::translate("SettingsPresenter", "Запись ТК датчику %1").arg(context.addr));
+                    context.setQueryStatus(app::core::utf8::u8s(u8"Запись ТК датчику %1").arg(context.addr));
                     context.setResponseNA();
                     context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
                     return;
@@ -224,7 +225,7 @@ void SettingsPresenter::Tick(Context& context) const
         context.setQueryStatus(makePrimaryExchangeStatusText(
             context.addr,
             "#b26a00",
-            QCoreApplication::translate("SettingsPresenter", "подключение")));
+            app::core::utf8::u8s(u8"подключение")));
         context.setResponseNA();
     }
     else if (context.workflow.currentMode == app::workflow::Mode::WaitResponse)
@@ -239,7 +240,7 @@ void SettingsPresenter::Tick(Context& context) const
                 context.setQueryStatus(makePrimaryExchangeStatusText(
                     context.addr,
                     "#b42318",
-                    QCoreApplication::translate("SettingsPresenter", "обрыв")));
+                    app::core::utf8::u8s(u8"обрыв")));
                 context.updateProtocolStatus(context.sessionIndex);
                 context.workflow.currentMode = app::workflow::Mode::SendRequestData;
             }
@@ -252,12 +253,12 @@ void SettingsPresenter::Tick(Context& context) const
             context.setResponseOk();
             if (context.applyReadResult)
                 context.applyReadResult();
-            context.setQueryStatus(makePrimaryExchangeStatusText(context.addr, "#1b8f3a", QCoreApplication::translate("SettingsPresenter", "подключен")));
+            context.setQueryStatus(makePrimaryExchangeStatusText(context.addr, "#1b8f3a", app::core::utf8::u8s(u8"подключен")));
         }
         else
         {
             context.setResponseNoReply();
-            context.setQueryStatus(makePrimaryExchangeStatusText(context.addr, "#b42318", QCoreApplication::translate("SettingsPresenter", "обрыв")));
+            context.setQueryStatus(makePrimaryExchangeStatusText(context.addr, "#b42318", app::core::utf8::u8s(u8"обрыв")));
         }
         context.updateProtocolStatus(context.sessionIndex);
         context.workflow.currentMode = app::workflow::Mode::SendRequestData;

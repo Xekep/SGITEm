@@ -6,6 +6,7 @@
 #include <QPoint>
 #include <QTableWidget>
 #include <QWidget>
+#include "app/core/utf8text.h"
 
 namespace app::presentation::presenters
 {
@@ -19,18 +20,18 @@ std::optional<DeviceContextMenuPresenter::WorkAction> DeviceContextMenuPresenter
         return std::nullopt;
 
     QMenu menu(parent);
-    QAction* title = menu.addAction(QCoreApplication::translate("DeviceContextMenuPresenter", "Прибор № %1")
+    QAction* title = menu.addAction(app::core::utf8::u8s(u8"Прибор № %1")
                                         .arg(context.serial));
     title->setEnabled(false);
     menu.addSeparator();
 
     QAction* showTempCompChart = nullptr;
     if (context.canShowTempCompChart)
-        showTempCompChart = menu.addAction(QCoreApplication::translate("DeviceContextMenuPresenter", "Характеристика"));
+        showTempCompChart = menu.addAction(app::core::utf8::u8s(u8"Характеристика"));
     QAction* showSystemInfo = nullptr;
     if (context.canShowSystemInfo)
-        showSystemInfo = menu.addAction(QCoreApplication::translate("DeviceContextMenuPresenter", "Системная информация"));
-    QAction* resetDevice = menu.addAction(QCoreApplication::translate("DeviceContextMenuPresenter", "Сброс"));
+        showSystemInfo = menu.addAction(app::core::utf8::u8s(u8"Системная информация"));
+    QAction* resetDevice = menu.addAction(app::core::utf8::u8s(u8"Сброс"));
 
     QAction* selected = menu.exec(table->viewport()->mapToGlobal(localPos));
     if (showTempCompChart != nullptr && selected == showTempCompChart)
@@ -52,23 +53,23 @@ std::optional<DeviceContextMenuPresenter::CalibrationAction> DeviceContextMenuPr
         return std::nullopt;
 
     QMenu menu(parent);
-    QAction* title = menu.addAction(QCoreApplication::translate("DeviceContextMenuPresenter", "Прибор № %1")
+    QAction* title = menu.addAction(app::core::utf8::u8s(u8"Прибор № %1")
                                         .arg(context.serial));
     title->setEnabled(false);
     menu.addSeparator();
 
     QAction* calibrateByPgs = nullptr;
     if (context.showCalibrateByPgs)
-        calibrateByPgs = menu.addAction(QCoreApplication::translate("DeviceContextMenuPresenter", "Градуировать ПГС %1")
+        calibrateByPgs = menu.addAction(app::core::utf8::u8s(u8"Градуировать ПГС %1")
                                             .arg(context.pgsNumber));
     QAction* showTempCompChart = nullptr;
     if (context.canShowTempCompChart)
-        showTempCompChart = menu.addAction(QCoreApplication::translate("DeviceContextMenuPresenter", "Характеристика"));
-    QAction* resetCalibration = menu.addAction(QCoreApplication::translate("DeviceContextMenuPresenter", "Обнулить градуировку"));
+        showTempCompChart = menu.addAction(app::core::utf8::u8s(u8"Характеристика"));
+    QAction* resetCalibration = menu.addAction(app::core::utf8::u8s(u8"Обнулить градуировку"));
     QAction* showSystemInfo = nullptr;
     if (context.canShowSystemInfo)
-        showSystemInfo = menu.addAction(QCoreApplication::translate("DeviceContextMenuPresenter", "Системная информация"));
-    QAction* resetDevice = menu.addAction(QCoreApplication::translate("DeviceContextMenuPresenter", "Сброс"));
+        showSystemInfo = menu.addAction(app::core::utf8::u8s(u8"Системная информация"));
+    QAction* resetDevice = menu.addAction(app::core::utf8::u8s(u8"Сброс"));
 
     QAction* selected = menu.exec(table->viewport()->mapToGlobal(localPos));
     if (showTempCompChart != nullptr && selected == showTempCompChart)

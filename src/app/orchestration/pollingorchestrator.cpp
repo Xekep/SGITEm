@@ -1,7 +1,6 @@
 #include "app/orchestration/pollingorchestrator.h"
 
 #include "app/core/accesskeys.h"
-#include <QCoreApplication>
 #include <QDateTime>
 #include <QTableWidget>
 #include <QTimer>
@@ -14,13 +13,10 @@
 #include "app/presentation/presenters/operationqueuepresenter.h"
 #include "app/ui/windows/primarysettingstab.h"
 #include "workflow/workflowcontroller.h"
+#include "app/core/utf8text.h"
 
 namespace
 {
-QString trMain(const char* sourceText)
-{
-    return QCoreApplication::translate("MainWindow", sourceText);
-}
 } // namespace
 
 namespace app::orchestration
@@ -199,7 +195,7 @@ void PollingOrchestrator::TickUi(const UiTickArgs& args)
             args.workflow->state.transientNoReplyBudget = 0;
             pollingSignalFeature_.ResetStats();
             if (args.emitDataSentForCurrentOperation)
-                args.emitDataSentForCurrentOperation(trMain("Широковещательный сброс всех датчиков"), true);
+                args.emitDataSentForCurrentOperation(app::core::utf8::u8s(u8"Широковещательный сброс всех датчиков"), true);
             if (args.emitEndDataSendingForCurrentOperation)
                 args.emitEndDataSendingForCurrentOperation();
         }
@@ -463,7 +459,7 @@ void PollingOrchestrator::TickActiveRange(const ActiveRangeArgs& args)
                         refresh();
                 },
                 [this, &statusBarCoordinator]() {
-                    pollingStatusFeature_.SetPollingIdle(statusBarCoordinator, trMain("Опрос: ожидание"));
+                    pollingStatusFeature_.SetPollingIdle(statusBarCoordinator, app::core::utf8::u8s(u8"Опрос: ожидание"));
                     pollingStatusFeature_.SetResponseNA();
                 },
                 [this, &excludedRows, &deviceSessionManager](int index) {

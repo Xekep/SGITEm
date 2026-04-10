@@ -1,6 +1,5 @@
 #include "app/orchestration/primarysettingsorchestrator.h"
 
-#include <QCoreApplication>
 #include <QBrush>
 #include <QComboBox>
 #include <QScopedValueRollback>
@@ -17,6 +16,7 @@
 #include "app/ui/theme.h"
 #include "app/ui/windows/primarysettingstab.h"
 #include "workflow/workflowcontroller.h"
+#include "app/core/utf8text.h"
 
 namespace app::orchestration
 {
@@ -106,10 +106,6 @@ constexpr double kDefaultTCompCoeff2 = 0.915;
 constexpr double kDefaultTCompCoeff3 = 0.9;
 constexpr double kDefaultTCompCoeff4 = 1.075;
 
-QString trMain(const char* sourceText)
-{
-    return QCoreApplication::translate("MainWindow", sourceText);
-}
 }
 
 void PrimarySettingsOrchestrator::InitializeTabLayout(app::ui::tabs::PrimarySettingsTab* tab,
@@ -325,8 +321,8 @@ void PrimarySettingsOrchestrator::StartRead(const StartReadArgs& args)
     {
         tab->SetActionFeedback(
             args.targetAddress == 0
-                ? trMain("Чтение широковещательных настроек...")
-                : trMain("Чтение настроек датчика..."),
+                ? app::core::utf8::u8s(u8"Чтение широковещательных настроек...")
+                : app::core::utf8::u8s(u8"Чтение настроек датчика..."),
             app::ui::tabs::PrimarySettingsTab::FeedbackTone::Info);
     }
 
@@ -360,26 +356,26 @@ void PrimarySettingsOrchestrator::StartRead(const StartReadArgs& args)
             if (tab != nullptr)
             {
                 tab->SetActionFeedback(
-                    trMain("Выберите сетевой адрес датчика."),
+                    app::core::utf8::u8s(u8"Выберите сетевой адрес датчика."),
                     app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
             }
             if (statusBarCoordinator != nullptr)
             {
                 statusBarCoordinator->SetQuery(
-                    QString(trMain("<span style=\"color:#b26a00; font-weight:600;\">Выберите сетевой адрес датчика</span>")));
+                    QString(app::core::utf8::u8s(u8"<span style=\"color:#b26a00; font-weight:600;\">Выберите сетевой адрес датчика</span>")));
             }
         },
         [tab, statusBarCoordinator](int addr) {
             if (tab != nullptr)
             {
                 tab->SetActionFeedback(
-                    trMain("Нет ответа на чтение настроек."),
+                    app::core::utf8::u8s(u8"Нет ответа на чтение настроек."),
                     app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
             }
             if (statusBarCoordinator != nullptr)
             {
                 statusBarCoordinator->SetQuery(
-                    QString(trMain("<span style=\"color:#b42318; font-weight:600;\">Запрос к датчику %1: обрыв</span>"))
+                    QString(app::core::utf8::u8s(u8"<span style=\"color:#b42318; font-weight:600;\">Запрос к датчику %1: обрыв</span>"))
                         .arg(addr));
             }
         },
@@ -403,7 +399,7 @@ void PrimarySettingsOrchestrator::StartRead(const StartReadArgs& args)
                 {
                     tab->ApplyReadResult(result);
                     tab->SetActionFeedback(
-                        trMain("Настройки успешно считаны."),
+                        app::core::utf8::u8s(u8"Настройки успешно считаны."),
                         app::ui::tabs::PrimarySettingsTab::FeedbackTone::Success);
                 }
             };
@@ -471,7 +467,7 @@ bool PrimarySettingsOrchestrator::StartWrite(const StartWriteArgs& args)
         return true;
 
     args.tab->SetActionFeedback(
-        trMain("Проверьте заполнение полей перед записью."),
+        app::core::utf8::u8s(u8"Проверьте заполнение полей перед записью."),
         app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
     return false;
 }

@@ -1,6 +1,7 @@
 ﻿#include "app/presentation/presenters/resetpresenter.h"
 
 #include <QCoreApplication>
+#include "app/core/utf8text.h"
 
 namespace app::presentation::presenters
 {
@@ -8,7 +9,7 @@ void ResetPresenter::TickResetDevice(ResetDeviceContext& context) const
 {
     const int index = static_cast<int>(context.workflow.deviceAddr) - context.baseAddr;
     auto failAndFinish = [&]() {
-        context.onDataSent(QCoreApplication::translate("ResetPresenter", "Ошибка сброса датчика %1").arg(context.workflow.deviceAddr), false);
+        context.onDataSent(app::core::utf8::u8s(u8"Ошибка сброса датчика %1").arg(context.workflow.deviceAddr), false);
         context.onEndSending();
         context.workflow.resetResetStates();
         context.workflow.resetWaitConnectState();
@@ -40,7 +41,7 @@ void ResetPresenter::TickResetDevice(ResetDeviceContext& context) const
         context.resetDevice(index);
         resetState = 1;
         waitTicks = 0;
-        context.setPendingStatus(QCoreApplication::translate("ResetPresenter", "Адресный сброс датчика %1").arg(context.workflow.deviceAddr));
+        context.setPendingStatus(app::core::utf8::u8s(u8"Адресный сброс датчика %1").arg(context.workflow.deviceAddr));
         return;
     }
 
@@ -51,7 +52,7 @@ void ResetPresenter::TickResetDevice(ResetDeviceContext& context) const
         return;
     }
 
-    context.onDataSent(QCoreApplication::translate("ResetPresenter", "Сброс датчика %1").arg(context.workflow.deviceAddr), true);
+    context.onDataSent(app::core::utf8::u8s(u8"Сброс датчика %1").arg(context.workflow.deviceAddr), true);
     context.onEndSending();
     context.workflow.resetResetStates();
     context.workflow.resetWaitConnectState();
@@ -118,7 +119,7 @@ void ResetPresenter::TickResetCalibration(ResetCalibrationContext& context) cons
         if (context.setPendingStatus)
         {
             context.setPendingStatus(
-                QCoreApplication::translate("ResetPresenter", "Сброс градуировки датчика %1")
+                app::core::utf8::u8s(u8"Сброс градуировки датчика %1")
                     .arg(context.workflow.deviceAddr));
         }
         if (context.resetCalibration)

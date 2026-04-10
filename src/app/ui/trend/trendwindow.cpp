@@ -1,6 +1,5 @@
 #include "app/ui/trend/trendwindow.h"
 
-#include <QCoreApplication>
 #include <QFileDialog>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -15,13 +14,6 @@
 
 namespace app::ui::trend
 {
-namespace
-{
-QString trTrend(const char* sourceText)
-{
-    return QCoreApplication::translate("TrendWindow", sourceText);
-}
-} // namespace
 
 TrendWindow::TrendWindow(int deviceAddr, std::unique_ptr<TrendWindowAdapter> adapter, QWidget* parent)
     : QDialog(parent)
@@ -35,7 +27,7 @@ TrendWindow::TrendWindow(int deviceAddr, std::unique_ptr<TrendWindowAdapter> ada
     auto* rootLayout = new QVBoxLayout(this);
     rootLayout->setContentsMargins(10, 10, 10, 10);
 
-    auto* hint = new QLabel(trTrend("Данные хранятся только в памяти до закрытия этого окна."), this);
+    auto* hint = new QLabel(QString::fromUtf8("Данные хранятся только в памяти до закрытия этого окна."), this);
     hint->setStyleSheet("color: #5a5a5a;");
     rootLayout->addWidget(hint);
 
@@ -57,13 +49,13 @@ TrendWindow::TrendWindow(int deviceAddr, std::unique_ptr<TrendWindowAdapter> ada
     auto* metricsHelpButton = new QToolButton(this);
     metricsHelpButton->setText("?");
     metricsHelpButton->setAutoRaise(true);
-    metricsHelpButton->setToolTip(trTrend("Короткая справка"));
+    metricsHelpButton->setToolTip(QString::fromUtf8("Короткая справка"));
     metricsHelpButton->setFixedWidth(24);
     metricsHelpButton->setPopupMode(QToolButton::InstantPopup);
     auto* helpMenu = new QMenu(metricsHelpButton);
-    QAction* metricsHelpAction = helpMenu->addAction(trTrend("Метрики окна"));
-    QAction* rulerHelpAction = helpMenu->addAction(trTrend("A/B-линейка"));
-    QAction* navigationHelpAction = helpMenu->addAction(trTrend("Навигация по графику"));
+    QAction* metricsHelpAction = helpMenu->addAction(QString::fromUtf8("Метрики окна"));
+    QAction* rulerHelpAction = helpMenu->addAction(QString::fromUtf8("A/B-линейка"));
+    QAction* navigationHelpAction = helpMenu->addAction(QString::fromUtf8("Навигация по графику"));
     metricsHelpButton->setMenu(helpMenu);
     auto showHelpPopup = [metricsHelpButton](const QString& html) {
         QTimer::singleShot(0, metricsHelpButton, [metricsHelpButton, html]() {
@@ -187,7 +179,7 @@ void TrendWindow::ExportToCsv()
 {
     const QString selectedPath = QFileDialog::getSaveFileName(
         this,
-        trTrend("Экспорт в CSV"),
+        QString::fromUtf8("Экспорт в CSV"),
         ExportCsvDefaultFileName(),
         QStringLiteral("CSV (*.csv)"));
     if (selectedPath.isEmpty())

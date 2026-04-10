@@ -7,6 +7,7 @@
 #include <QMenu>
 #include <QTableWidget>
 #include <QVBoxLayout>
+#include "app/core/utf8text.h"
 
 namespace app::ui::systeminfo
 {
@@ -21,36 +22,36 @@ constexpr int kRowCountersLast = 19;
 QStringList systemInfoRows()
 {
     return {
-        QCoreApplication::translate("SystemInfoWindow", "Версия ПО"),
-        QCoreApplication::translate("SystemInfoWindow", "Газовая смесь № 1"),
-        QCoreApplication::translate("SystemInfoWindow", "Напряжение при ПГС 1"),
-        QCoreApplication::translate("SystemInfoWindow", "Газовая смесь № 2"),
-        QCoreApplication::translate("SystemInfoWindow", "Напряжение при ПГС 2"),
-        QCoreApplication::translate("SystemInfoWindow", "Газовая смесь № 3"),
-        QCoreApplication::translate("SystemInfoWindow", "Напряжение при ПГС 3"),
-        QCoreApplication::translate("SystemInfoWindow", "Коэффициент A1"),
-        QCoreApplication::translate("SystemInfoWindow", "Коэффициент B1"),
-        QCoreApplication::translate("SystemInfoWindow", "Коэффициент A2"),
-        QCoreApplication::translate("SystemInfoWindow", "Коэффициент B2"),
-        QCoreApplication::translate("SystemInfoWindow", "Инф. о градуировке ПГС 1"),
-        QCoreApplication::translate("SystemInfoWindow", "Инф. о градуировке ПГС 2"),
-        QCoreApplication::translate("SystemInfoWindow", "Инф. о градуировке ПГС 3"),
-        QCoreApplication::translate("SystemInfoWindow", "Счётчик жизни"),
-        QCoreApplication::translate("SystemInfoWindow", "Счётчик первых порогов"),
-        QCoreApplication::translate("SystemInfoWindow", "Счётчик вторых порогов"),
-        QCoreApplication::translate("SystemInfoWindow", "Счётчик перегрузок"),
-        QCoreApplication::translate("SystemInfoWindow", "Счётчик 1 темп. порога"),
-        QCoreApplication::translate("SystemInfoWindow", "Счётчик 2 темп. порога"),
-        QCoreApplication::translate("SystemInfoWindow", "Флаги устройства"),
-        QCoreApplication::translate("SystemInfoWindow", "Измеренная температура"),
-        QCoreApplication::translate("SystemInfoWindow", "Температурная поправка"),
-        QCoreApplication::translate("SystemInfoWindow", "Термокомп. коэфф. 1"),
-        QCoreApplication::translate("SystemInfoWindow", "Термокомп. коэфф. 2"),
-        QCoreApplication::translate("SystemInfoWindow", "Термокомп. коэфф. 3"),
-        QCoreApplication::translate("SystemInfoWindow", "Термокомп. коэфф. 4"),
-        QCoreApplication::translate("SystemInfoWindow", "Термокомп. порог 1"),
-        QCoreApplication::translate("SystemInfoWindow", "Термокомп. порог 2"),
-        QCoreApplication::translate("SystemInfoWindow", "Термокомп. порог 3")
+        app::core::utf8::u8s(u8"Версия ПО"),
+        app::core::utf8::u8s(u8"Газовая смесь № 1"),
+        app::core::utf8::u8s(u8"Напряжение при ПГС 1"),
+        app::core::utf8::u8s(u8"Газовая смесь № 2"),
+        app::core::utf8::u8s(u8"Напряжение при ПГС 2"),
+        app::core::utf8::u8s(u8"Газовая смесь № 3"),
+        app::core::utf8::u8s(u8"Напряжение при ПГС 3"),
+        app::core::utf8::u8s(u8"Коэффициент A1"),
+        app::core::utf8::u8s(u8"Коэффициент B1"),
+        app::core::utf8::u8s(u8"Коэффициент A2"),
+        app::core::utf8::u8s(u8"Коэффициент B2"),
+        app::core::utf8::u8s(u8"Инф. о градуировке ПГС 1"),
+        app::core::utf8::u8s(u8"Инф. о градуировке ПГС 2"),
+        app::core::utf8::u8s(u8"Инф. о градуировке ПГС 3"),
+        app::core::utf8::u8s(u8"Счётчик жизни"),
+        app::core::utf8::u8s(u8"Счётчик первых порогов"),
+        app::core::utf8::u8s(u8"Счётчик вторых порогов"),
+        app::core::utf8::u8s(u8"Счётчик перегрузок"),
+        app::core::utf8::u8s(u8"Счётчик 1 темп. порога"),
+        app::core::utf8::u8s(u8"Счётчик 2 темп. порога"),
+        app::core::utf8::u8s(u8"Флаги устройства"),
+        app::core::utf8::u8s(u8"Измеренная температура"),
+        app::core::utf8::u8s(u8"Температурная поправка"),
+        app::core::utf8::u8s(u8"Термокомп. коэфф. 1"),
+        app::core::utf8::u8s(u8"Термокомп. коэфф. 2"),
+        app::core::utf8::u8s(u8"Термокомп. коэфф. 3"),
+        app::core::utf8::u8s(u8"Термокомп. коэфф. 4"),
+        app::core::utf8::u8s(u8"Термокомп. порог 1"),
+        app::core::utf8::u8s(u8"Термокомп. порог 2"),
+        app::core::utf8::u8s(u8"Термокомп. порог 3")
     };
 }
 } // namespace
@@ -61,7 +62,7 @@ SystemInfoWindow::SystemInfoWindow(int absoluteAddrValue, QWidget* parent)
 {
     windowchrome::applyNoMaximizeButtons(this, false);
     setAttribute(Qt::WA_DeleteOnClose);
-    setWindowTitle(tr("Системная информация - датчик %1").arg(absoluteAddr));
+    setWindowTitle(app::core::utf8::u8s(u8"Системная информация - датчик %1").arg(absoluteAddr));
     resize(720, 670);
 
     auto* central = new QWidget(this);
@@ -73,7 +74,7 @@ SystemInfoWindow::SystemInfoWindow(int absoluteAddrValue, QWidget* parent)
 
     tableWidget = new QTableWidget(systemInfoRows().size(), 1, central);
     tableWidget->setObjectName("deviceSystemInfoTableWidget");
-    tableWidget->setHorizontalHeaderLabels(QStringList() << tr("Значение"));
+    tableWidget->setHorizontalHeaderLabels(QStringList() << app::core::utf8::u8s(u8"Значение"));
     tableWidget->setVerticalHeaderLabels(systemInfoRows());
     tableWidget->setAlternatingRowColors(true);
     tableWidget->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -108,7 +109,7 @@ SystemInfoWindow::SystemInfoWindow(int absoluteAddrValue, QWidget* parent)
 
 void SystemInfoWindow::setDeviceSerial(uint serial)
 {
-    setWindowTitle(tr("Системная информация - датчик %1 (SN %2)").arg(absoluteAddr).arg(serial));
+    setWindowTitle(app::core::utf8::u8s(u8"Системная информация - датчик %1 (SN %2)").arg(absoluteAddr).arg(serial));
 }
 
 void SystemInfoWindow::setActionPermissions(bool allowResetCalibration, bool allowResetCounters, bool allowResetLifetime)
@@ -149,7 +150,7 @@ void SystemInfoWindow::showContextMenuForRow(int row, const QPoint& globalPos)
 
     if (row >= kRowCalibrationResetFirst && row <= kRowCalibrationResetLast && allowResetCalibrationAction)
     {
-        auto* action = menu.addAction(tr("Обнулить градуировку"));
+        auto* action = menu.addAction(app::core::utf8::u8s(u8"Обнулить градуировку"));
         connect(action, &QAction::triggered, this, [this]() {
             emit contextActionRequested(absoluteAddr, ContextAction::ResetCalibration);
         });
@@ -158,7 +159,7 @@ void SystemInfoWindow::showContextMenuForRow(int row, const QPoint& globalPos)
 
     if (row >= kRowCountersFirst && row <= kRowCountersLast && allowResetCountersAction)
     {
-        auto* action = menu.addAction(tr("Сбросить счетчики"));
+        auto* action = menu.addAction(app::core::utf8::u8s(u8"Сбросить счетчики"));
         connect(action, &QAction::triggered, this, [this]() {
             emit contextActionRequested(absoluteAddr, ContextAction::ResetCounters);
         });
@@ -167,7 +168,7 @@ void SystemInfoWindow::showContextMenuForRow(int row, const QPoint& globalPos)
 
     if (row == kRowLifeCounter && allowResetLifetimeAction)
     {
-        auto* action = menu.addAction(tr("Сбросить время жизни"));
+        auto* action = menu.addAction(app::core::utf8::u8s(u8"Сбросить время жизни"));
         connect(action, &QAction::triggered, this, [this]() {
             emit contextActionRequested(absoluteAddr, ContextAction::ResetLifetime);
         });

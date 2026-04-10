@@ -1,6 +1,7 @@
 ﻿#include "app/presentation/presenters/calibration/calibrationwritepresenter.h"
 
 #include <QCoreApplication>
+#include "app/core/utf8text.h"
 
 namespace app::presentation::presenters
 {
@@ -233,7 +234,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
             }
 
             if (hasExplicitTargets || !context.excluded.contains(deviceIndex))
-                context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
+                context.onDataSent(app::core::utf8::u8s(u8"Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
             ++index;
         }
         return;
@@ -268,7 +269,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         }
 
         context.workflow.resetWaitConnectState();
-        context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
+        context.onDataSent(app::core::utf8::u8s(u8"Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
         ++index;
         state = 0;
         return;
@@ -282,7 +283,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
 
         if (!deviceState.NoError)
         {
-            context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
+            context.onDataSent(app::core::utf8::u8s(u8"Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
             ++index;
             state = 0;
             return;
@@ -291,7 +292,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         auto buffer = context.getResult(deviceIndex);
         if (buffer == nullptr)
         {
-            context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
+            context.onDataSent(app::core::utf8::u8s(u8"Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
             ++index;
             state = 0;
             return;
@@ -309,7 +310,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
             deviceIndex);
         if (!sent)
         {
-            context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Невозможно градуировать датчик %1 выбранным ПГС")
+            context.onDataSent(app::core::utf8::u8s(u8"Невозможно градуировать датчик %1 выбранным ПГС")
                 .arg(context.baseAddr + deviceIndex), false);
             ++index;
             state = 0;
@@ -330,7 +331,7 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         if (++context.workflow.state.waitWriteOkTicks > kCalibWriteWaitMaxTicks)
         {
             context.workflow.resetWaitWriteState();
-            context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Ошибка подтверждения от датчика %1").arg(context.baseAddr + deviceIndex), false);
+            context.onDataSent(app::core::utf8::u8s(u8"Ошибка подтверждения от датчика %1").arg(context.baseAddr + deviceIndex), false);
             state = 0;
         }
         return;
@@ -348,10 +349,10 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
     {
         if (context.markPollingRowStale)
             context.markPollingRowStale(deviceIndex);
-        context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Отградуирован датчик %1").arg(context.baseAddr + deviceIndex), true);
+        context.onDataSent(app::core::utf8::u8s(u8"Отградуирован датчик %1").arg(context.baseAddr + deviceIndex), true);
     }
     else
-        context.onDataSent(QCoreApplication::translate("CalibrationWritePresenter", "Ошибка подтверждения от датчика %1").arg(context.baseAddr + deviceIndex), false);
+        context.onDataSent(app::core::utf8::u8s(u8"Ошибка подтверждения от датчика %1").arg(context.baseAddr + deviceIndex), false);
     ++index;
     state = 0;
 

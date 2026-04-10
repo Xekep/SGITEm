@@ -1,19 +1,11 @@
 #include "app/ui/trend/sgitemtrendwindowadapter.h"
 
-#include <QCoreApplication>
 
 #include "app/ui/services/trendcsvexporter.h"
 #include "protocol/model/sgitempayload.h"
 
 namespace app::ui::trend
 {
-namespace
-{
-QString trTrend(const char* sourceText)
-{
-    return QCoreApplication::translate("TrendWindow", sourceText);
-}
-} // namespace
 
 SgitemTrendWindowAdapter::SgitemTrendWindowAdapter(int sensorType)
     : sensorType_(sensorType)
@@ -43,8 +35,8 @@ TrendDisplaySpec SgitemTrendWindowAdapter::DisplaySpec() const
 QString SgitemTrendWindowAdapter::BuildWindowTitle(int deviceAddr, uint deviceSerial) const
 {
     if (deviceSerial > 0)
-        return trTrend("Тренд датчика #%1 (SN %2)").arg(deviceAddr).arg(deviceSerial);
-    return trTrend("Тренд датчика #%1").arg(deviceAddr);
+        return QString::fromUtf8("Тренд датчика #%1 (SN %2)").arg(deviceAddr).arg(deviceSerial);
+    return QString::fromUtf8("Тренд датчика #%1").arg(deviceAddr);
 }
 
 QString SgitemTrendWindowAdapter::ExportDefaultFileName(int deviceAddr, uint deviceSerial) const

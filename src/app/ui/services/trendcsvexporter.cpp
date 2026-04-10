@@ -8,6 +8,7 @@
 #include <QTextStream>
 
 #include "protocol/model/sgitempayload.h"
+#include "app/core/utf8text.h"
 
 namespace app::ui::services
 {
@@ -30,11 +31,11 @@ QString TrendCsvExporter::DefaultFileName(int deviceAddr, int sensorType, uint s
 {
     const QString sensorCode = (sensorType == FLAG_CO_TYPE) ? QStringLiteral("CO") : QStringLiteral("CH4");
     const QString fileName = (serial > 0)
-        ? QCoreApplication::translate("TrendCsvExporter", "Тренд датчика %1 %2 (SN %3).csv")
+        ? app::core::utf8::u8s(u8"Тренд датчика %1 %2 (SN %3).csv")
               .arg(sensorCode)
               .arg(deviceAddr)
               .arg(serial)
-        : QCoreApplication::translate("TrendCsvExporter", "Тренд датчика %1 %2 (SN неизвестен).csv")
+        : app::core::utf8::u8s(u8"Тренд датчика %1 %2 (SN неизвестен).csv")
               .arg(sensorCode)
               .arg(deviceAddr);
 

@@ -2,21 +2,17 @@
 
 #include "ui_mainwindow.h"
 
-#include <QCoreApplication>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QTableWidget>
 #include <QVBoxLayout>
 #include <QWidget>
+#include "app/core/utf8text.h"
 
 namespace app::ui::tabs
 {
 namespace
 {
-QString trWorkMode(const char* sourceText)
-{
-    return QCoreApplication::translate("WorkModeTab", sourceText);
-}
 } // namespace
 
 WorkModeTab::WorkModeTab(Ui::MainWindow* ui)

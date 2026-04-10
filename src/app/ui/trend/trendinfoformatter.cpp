@@ -1,6 +1,5 @@
 ﻿#include "app/ui/trend/trendinfoformatter.h"
 
-#include <QCoreApplication>
 
 #include <cmath>
 #include <cstdlib>
@@ -9,10 +8,6 @@ namespace app::ui::trend
 {
 namespace
 {
-QString trTrendInfo(const char* sourceText)
-{
-    return QCoreApplication::translate("TrendWindow", sourceText);
-}
 
 QString MetricBadgeStyle(bool highlighted)
 {
@@ -113,7 +108,7 @@ QString TrendInfoFormatter::BuildMetricsQuickHelpHtml(const TrendDisplaySpec& di
     const QString secondaryLabel = displaySpec.secondary.label.toHtmlEscaped();
     const QString primaryUnits = displaySpec.primary.units.toHtmlEscaped();
     const QString secondaryUnits = displaySpec.secondary.units.toHtmlEscaped();
-    return trTrendInfo(
+    return QString::fromUtf8(
         "<div style='max-width:480px;'>"
         "<b>Метрики окна тренда</b><br/>"
         "Все метрики считаются только по видимой части графика.<br/>"
@@ -164,7 +159,7 @@ QString TrendInfoFormatter::BuildRulerQuickHelpHtml(const TrendDisplaySpec& disp
 {
     const QString primaryLabel = displaySpec.primary.label.toHtmlEscaped();
     const QString secondaryLabel = displaySpec.secondary.label.toHtmlEscaped();
-    return trTrendInfo(
+    return QString::fromUtf8(
         "<div style='max-width:420px;'>"
         "<b>A/B-линейка</b><br/>"
         "Щёлкните по графику два раза, чтобы поставить точки <b>A</b> и <b>B</b>.<br/>"
@@ -190,7 +185,7 @@ QString TrendInfoFormatter::BuildRulerQuickHelpHtml(const TrendDisplaySpec& disp
 
 QString TrendInfoFormatter::BuildNavigationQuickHelpHtml()
 {
-    return trTrendInfo(
+    return QString::fromUtf8(
         "<div style='max-width:340px;'>"
         "<b>Навигация</b><br/>"
         "Левая кнопка — двигать график.<br/>"
@@ -271,7 +266,7 @@ QString TrendInfoFormatter::BuildEmptyStatsHtml(const TrendDisplaySpec& displayS
 
 QString TrendInfoFormatter::BuildRulerHintHtml()
 {
-    return trTrendInfo(
+    return QString::fromUtf8(
         "<span style='color:#4b5563;'>"
         "A/B-линейка: щёлкните по двум точкам графика, затем тяните A или B."
         "</span>");
@@ -290,7 +285,7 @@ QString TrendInfoFormatter::BuildRulerHtml(const QDateTime& timeA,
     const double primaryDelta = primaryValueB - primaryValueA;
     const double secondaryDelta = secondaryValueB - secondaryValueA;
 
-    QString html = trTrendInfo(
+    QString html = QString::fromUtf8(
         "<span style='color:#374151;'><b>A/B</b>: "
         "&Delta;t = <b>%1</b> &nbsp;&nbsp; "
         "&Delta;%2 = <b>%3</b>")
@@ -300,7 +295,7 @@ QString TrendInfoFormatter::BuildRulerHtml(const QDateTime& timeA,
 
     if (showSecondary)
     {
-        html += trTrendInfo(" &nbsp;&nbsp; &Delta;%1 = <b>%2</b>")
+        html += QString::fromUtf8(" &nbsp;&nbsp; &Delta;%1 = <b>%2</b>")
             .arg(displaySpec.secondary.label.toHtmlEscaped())
             .arg(ChannelValueText(displaySpec.secondary, secondaryDelta).toHtmlEscaped());
     }

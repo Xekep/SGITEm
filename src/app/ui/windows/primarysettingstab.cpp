@@ -8,7 +8,6 @@
 #include <QAbstractItemView>
 #include <QBrush>
 #include <QComboBox>
-#include <QCoreApplication>
 #include <QEvent>
 #include <QFont>
 #include <QGroupBox>
@@ -27,16 +26,12 @@
 #include <QWidget>
 
 #include <algorithm>
+#include "app/core/utf8text.h"
 
 namespace app::ui::tabs
 {
 namespace
 {
-QString trPrimary(const char* sourceText)
-{
-    return QCoreApplication::translate("PrimarySettingsTab", sourceText);
-}
-
 QString buildPrimaryTableStyle(const QColor& borderColor)
 {
     return QString(
@@ -92,7 +87,7 @@ UiValveMode valveModeFromCombo(const QComboBox* combo)
 
 QString toLabel(UiDeviceClass value)
 {
-    return value == UiDeviceClass::Industrial ? trPrimary("Промышленный") : trPrimary("Бытовой");
+    return value == UiDeviceClass::Industrial ? app::core::utf8::u8s(u8"Промышленный") : app::core::utf8::u8s(u8"Бытовой");
 }
 
 QString toLabel(UiSensorType value)
@@ -102,7 +97,7 @@ QString toLabel(UiSensorType value)
 
 QString toLabel(UiValveMode value)
 {
-    return value == UiValveMode::WithoutValve ? trPrimary("Без клапана") : trPrimary("С клапаном");
+    return value == UiValveMode::WithoutValve ? app::core::utf8::u8s(u8"Без клапана") : app::core::utf8::u8s(u8"С клапаном");
 }
 
 constexpr int kPrimaryRowVersion = 0;
@@ -177,7 +172,7 @@ void PrimarySettingsTab::SetupLayout(QObject* eventFilterTarget, const Callbacks
     if (ui_->primaryAddressHintLabel != nullptr)
     {
         ui_->primaryAddressHintLabel->setText(
-            trPrimary("Адрес датчика задаётся в верхней панели. Сначала прочитайте настройки, затем редактируйте и записывайте изменения."));
+            app::core::utf8::u8s(u8"Адрес датчика задаётся в верхней панели. Сначала прочитайте настройки, затем редактируйте и записывайте изменения."));
         ui_->primaryAddressHintLabel->setWordWrap(true);
         ui_->primaryAddressHintLabel->setStyleSheet("color: #667085;");
 
@@ -227,27 +222,27 @@ void PrimarySettingsTab::BuildUnifiedTable(QObject* eventFilterTarget)
     table_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     table_->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     table_->verticalHeader()->setDefaultSectionSize(29);
-    table_->setHorizontalHeaderLabels(QStringList() << trPrimary("Параметр") << trPrimary("Значение"));
+    table_->setHorizontalHeaderLabels(QStringList() << app::core::utf8::u8s(u8"Параметр") << app::core::utf8::u8s(u8"Значение"));
 
     const QStringList labels = {
-        trPrimary("Версия ПО"),
-        trPrimary("Сетевой номер"),
-        trPrimary("Заводской номер"),
-        trPrimary("Порог 1"),
-        trPrimary("Порог 2"),
-        trPrimary("Перегрузка"),
-        trPrimary("Класс прибора"),
-        trPrimary("Тип прибора"),
-        trPrimary("Работа с клапаном"),
-        trPrimary("Темп. порог 1"),
-        trPrimary("Темп. порог 2"),
-        trPrimary("ТК темп. 1"),
-        trPrimary("ТК темп. 2"),
-        trPrimary("ТК темп. 3"),
-        trPrimary("ТК коэфф. 1"),
-        trPrimary("ТК коэфф. 2"),
-        trPrimary("ТК коэфф. 3"),
-        trPrimary("ТК коэфф. 4")
+        app::core::utf8::u8s(u8"Версия ПО"),
+        app::core::utf8::u8s(u8"Сетевой номер"),
+        app::core::utf8::u8s(u8"Заводской номер"),
+        app::core::utf8::u8s(u8"Порог 1"),
+        app::core::utf8::u8s(u8"Порог 2"),
+        app::core::utf8::u8s(u8"Перегрузка"),
+        app::core::utf8::u8s(u8"Класс прибора"),
+        app::core::utf8::u8s(u8"Тип прибора"),
+        app::core::utf8::u8s(u8"Работа с клапаном"),
+        app::core::utf8::u8s(u8"Темп. порог 1"),
+        app::core::utf8::u8s(u8"Темп. порог 2"),
+        app::core::utf8::u8s(u8"ТК темп. 1"),
+        app::core::utf8::u8s(u8"ТК темп. 2"),
+        app::core::utf8::u8s(u8"ТК темп. 3"),
+        app::core::utf8::u8s(u8"ТК коэфф. 1"),
+        app::core::utf8::u8s(u8"ТК коэфф. 2"),
+        app::core::utf8::u8s(u8"ТК коэфф. 3"),
+        app::core::utf8::u8s(u8"ТК коэфф. 4")
     };
 
     for (int row = 0; row < labels.size(); ++row)
@@ -351,8 +346,8 @@ void PrimarySettingsTab::BuildUnifiedTable(QObject* eventFilterTarget)
     });
 
     classCombo_ = new QComboBox(table_);
-    classCombo_->addItem(trPrimary("Бытовой"), static_cast<int>(UiDeviceClass::Domestic));
-    classCombo_->addItem(trPrimary("Промышленный"), static_cast<int>(UiDeviceClass::Industrial));
+    classCombo_->addItem(app::core::utf8::u8s(u8"Бытовой"), static_cast<int>(UiDeviceClass::Domestic));
+    classCombo_->addItem(app::core::utf8::u8s(u8"Промышленный"), static_cast<int>(UiDeviceClass::Industrial));
     classCombo_->setMinimumWidth(170);
     table_->setCellWidget(kPrimaryRowDeviceClass, 1, classCombo_);
     QObject::connect(classCombo_, &QComboBox::currentIndexChanged, [this](int) {
@@ -376,8 +371,8 @@ void PrimarySettingsTab::BuildUnifiedTable(QObject* eventFilterTarget)
     });
 
     valveCombo_ = new QComboBox(table_);
-    valveCombo_->addItem(trPrimary("С клапаном"), static_cast<int>(UiValveMode::WithValve));
-    valveCombo_->addItem(trPrimary("Без клапана"), static_cast<int>(UiValveMode::WithoutValve));
+    valveCombo_->addItem(app::core::utf8::u8s(u8"С клапаном"), static_cast<int>(UiValveMode::WithValve));
+    valveCombo_->addItem(app::core::utf8::u8s(u8"Без клапана"), static_cast<int>(UiValveMode::WithoutValve));
     valveCombo_->setMinimumWidth(170);
     table_->setCellWidget(kPrimaryRowValveMode, 1, valveCombo_);
     QObject::connect(valveCombo_, &QComboBox::currentIndexChanged, [this](int) {
@@ -545,10 +540,10 @@ void PrimarySettingsTab::UpdateReadOverlayText()
         return;
 
     static const QStringList kFrames = {
-        trPrimary("Чтение настроек"),
-        trPrimary("Чтение настроек."),
-        trPrimary("Чтение настроек.."),
-        trPrimary("Чтение настроек...")
+        app::core::utf8::u8s(u8"Чтение настроек"),
+        app::core::utf8::u8s(u8"Чтение настроек."),
+        app::core::utf8::u8s(u8"Чтение настроек.."),
+        app::core::utf8::u8s(u8"Чтение настроек...")
     };
     readOverlayLabel_->setText(kFrames.at(readOverlayFrame_ % kFrames.size()));
 }
@@ -563,7 +558,7 @@ void PrimarySettingsTab::SetReadInProgress(bool active)
         if (readButtonText_.isEmpty())
             readButtonText_ = ui_->readSettingsButton->text();
         ui_->readSettingsButton->setEnabled(!active);
-        ui_->readSettingsButton->setText(active ? trPrimary("Чтение...") : readButtonText_);
+        ui_->readSettingsButton->setText(active ? app::core::utf8::u8s(u8"Чтение...") : readButtonText_);
     }
 
     if (readOverlayTimer_ != nullptr)

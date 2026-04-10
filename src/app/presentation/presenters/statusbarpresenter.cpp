@@ -2,6 +2,7 @@
 
 #include <QFont>
 #include <QLabel>
+#include "app/core/utf8text.h"
 
 namespace app::presentation::presenters
 {
@@ -16,7 +17,7 @@ void StatusBarPresenter::SetOk() const
     if (responseStatus == nullptr)
         return;
 
-    responseStatus->setText(QObject::tr("ОК"));
+    responseStatus->setText(app::core::utf8::u8s(u8"ОК"));
     responseStatus->setStyleSheet(QString());
     QFont font = responseStatus->font();
     font.setBold(true);
@@ -28,7 +29,7 @@ void StatusBarPresenter::SetNoReply() const
     if (responseStatus == nullptr)
         return;
 
-    responseStatus->setText(QObject::tr("ОБРЫВ"));
+    responseStatus->setText(app::core::utf8::u8s(u8"ОБРЫВ"));
     responseStatus->setStyleSheet(QString());
     QFont font = responseStatus->font();
     font.setBold(true);

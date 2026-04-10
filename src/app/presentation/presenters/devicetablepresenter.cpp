@@ -7,6 +7,7 @@
 #include "app/presentation/presenters/tablerowstatepresenter.h"
 #include "app/ui/theme.h"
 #include "protocol/model/sgitempayload.h"
+#include "app/core/utf8text.h"
 
 namespace app::presentation::presenters
 {
@@ -70,20 +71,20 @@ void DeviceTablePresenter::ApplyPollingSuccess(QTableWidget* table,
         setItemText(table, row, 4, "-");
 
     if (data.iFlags.Overload)
-        setItemText(table, row, 5, QCoreApplication::translate("DeviceTablePresenter", "Пр."));
+        setItemText(table, row, 5, app::core::utf8::u8s(u8"Пр."));
     else if (data.iFlags.Threshold2)
-        setItemText(table, row, 5, QCoreApplication::translate("DeviceTablePresenter", "П II"));
+        setItemText(table, row, 5, app::core::utf8::u8s(u8"П II"));
     else if (data.iFlags.Threshold1)
-        setItemText(table, row, 5, QCoreApplication::translate("DeviceTablePresenter", "П I"));
+        setItemText(table, row, 5, app::core::utf8::u8s(u8"П I"));
     else
         setItemText(table, row, 5, "");
 
     if (isWorkMode)
     {
         if (data.iFlags.TempThreshold1)
-            setItemText(table, row, 6, QCoreApplication::translate("DeviceTablePresenter", "ТП I"));
+            setItemText(table, row, 6, app::core::utf8::u8s(u8"ТП I"));
         else if (data.iFlags.TempThreshold2)
-            setItemText(table, row, 6, QCoreApplication::translate("DeviceTablePresenter", "ТП II"));
+            setItemText(table, row, 6, app::core::utf8::u8s(u8"ТП II"));
         else
             setItemText(table, row, 6, "");
     }
@@ -104,7 +105,7 @@ void DeviceTablePresenter::ApplyPollingNoReply(QTableWidget* table, int row, int
         return;
 
     app::presentation::presenters::TableRowStatePresenter::ClearRow(table, row);
-    setItemText(table, row, 0, QCoreApplication::translate("DeviceTablePresenter", "ОБРЫВ"));
+    setItemText(table, row, 0, app::core::utf8::u8s(u8"ОБРЫВ"));
 
     auto* headerItem = table->verticalHeaderItem(row);
     if (headerItem != nullptr)

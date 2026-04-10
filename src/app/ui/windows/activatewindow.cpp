@@ -5,6 +5,7 @@
 #include "ui_activatewindow.h"
 #include "build_version.h"
 #include <QMetaObject>
+#include "app/core/utf8text.h"
 
 namespace app::ui
 {
@@ -34,43 +35,43 @@ ActivationWindow::ActivationWindow(app::core::Activate& activate, QWidget *paren
         });
     }
 
-    QString text = tr("Ключ выдан: %1\r\n").arg(activate_.GetOrgName());
+    QString text = app::core::utf8::u8s(u8"Ключ выдан: %1\r\n").arg(activate_.GetOrgName());
 
     QString date = activate_.GetExpireDate();
     if(!date.isEmpty())
-        text.append(tr("Дата истечения срока действия: ") + activate_.GetExpireDate() + "\r\n");
+        text.append(app::core::utf8::u8s(u8"Дата истечения срока действия: ") + activate_.GetExpireDate() + "\r\n");
 
     text.append("\r\n");
 
     if(activate_.IsExpired())
-            text.append(tr("Истек срок действия ключа!\r\n"));
+            text.append(app::core::utf8::u8s(u8"Истек срок действия ключа!\r\n"));
 
     if(activate_.HasAccess(app::core::access_keys::kSerialNumber))
-            text.append(tr("Изменение серийного номера\r\n"));
+            text.append(app::core::utf8::u8s(u8"Изменение серийного номера\r\n"));
 
     if(activate_.HasAccess(app::core::access_keys::kThresholds))
-            text.append(tr("Изменение порогов\r\n"));
+            text.append(app::core::utf8::u8s(u8"Изменение порогов\r\n"));
 
     if(activate_.HasAccess(app::core::access_keys::kLifeCounter))
-            text.append(tr("Изменение срока жизни\r\n"));
+            text.append(app::core::utf8::u8s(u8"Изменение срока жизни\r\n"));
 
     if(activate_.HasAccess(app::core::access_keys::kSensorType))
-            text.append(tr("Изменение типа сенсора\r\n"));
+            text.append(app::core::utf8::u8s(u8"Изменение типа сенсора\r\n"));
 
     if(activate_.HasAccess(app::core::access_keys::kDeviceClass))
-            text.append(tr("Изменение типа датчика\r\n"));
+            text.append(app::core::utf8::u8s(u8"Изменение типа датчика\r\n"));
 
     if(activate_.HasAccess(app::core::access_keys::kSystemInfo))
-            text.append(tr("Системная информация\r\n"));
+            text.append(app::core::utf8::u8s(u8"Системная информация\r\n"));
 
     if(activate_.HasAccess(app::core::access_keys::kCalibration))
-            text.append(tr("Градуировка\r\n"));
+            text.append(app::core::utf8::u8s(u8"Градуировка\r\n"));
 
     if(activate_.HasAccess(app::core::access_keys::kTempComp))
-            text.append(tr("Температурная компенсация\r\n"));
+            text.append(app::core::utf8::u8s(u8"Температурная компенсация\r\n"));
 
     if(activate_.HasAccess(app::core::access_keys::kTempThresholds))
-            text.append(tr("Изменение температурных порогов\r\n"));
+            text.append(app::core::utf8::u8s(u8"Изменение температурных порогов\r\n"));
 
     ui->plainTextEdit->setPlainText(text);
     ui->plainTextEdit->setReadOnly(true);

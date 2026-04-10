@@ -2,6 +2,7 @@
 #include "app/ui/windowchrome.h"
 #include "ui_aboutwindow.h"
 #include "build_version.h"
+#include "app/core/utf8text.h"
 
 namespace app::ui
 {
@@ -17,12 +18,12 @@ AboutWindow::AboutWindow(QWidget *parent) :
     windowchrome::applyNoMaximizeButtons(this, false);
     setFixedSize(fixedAboutSize);
     setAttribute(Qt::WA_DeleteOnClose);
-    setWindowTitle(tr("Информация о программе"));
+    setWindowTitle(app::core::utf8::u8s(u8"Информация о программе"));
     ui->labelInfo->setText(
-        tr("Программа настройки и градуировки SGITEm\n"
-           "Версия: %1.%2.%3 сборка %4\n"
-           "© ООО «СПб Институт Теплоэнергетики».\n"
-           "Все права защищены.")
+        QString::fromUtf8("Программа настройки и градуировки SGITEm\n"
+                          "Версия: %1.%2.%3 сборка %4\n"
+                          "© ООО «СПб Институт Теплоэнергетики».\n"
+                          "Все права защищены.")
             .arg(VERSION_MAJOR)
             .arg(VERSION_MINOR)
             .arg(VERSION_MICRO)
@@ -34,7 +35,6 @@ AboutWindow::~AboutWindow()
     delete ui;
 }
 } // namespace app::ui
-
 
 
 

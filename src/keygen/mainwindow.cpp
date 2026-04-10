@@ -768,7 +768,7 @@ void MainWindow::showCheckedKeyDetails(const ParsedKeyDetails& details)
                            .arg(generatedAt.toString(QStringLiteral("dd-MM-yyyy HH:mm:ss"))));
     }
 
-    QMessageBox::information(this, tr("\u0413\u0435\u043d\u0435\u0440\u0430\u0442\u043e\u0440"), message, QMessageBox::Ok);
+    QMessageBox::information(this, QStringLiteral("\u0413\u0435\u043d\u0435\u0440\u0430\u0442\u043e\u0440"), message, QMessageBox::Ok);
 }
 
 bool MainWindow::canCheckClipboardKeys() const

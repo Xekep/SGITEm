@@ -2,6 +2,7 @@
 #include "app/ui/widgets/loadingindicatorwidget.h"
 #include "app/ui/windows/mainwindow.h"
 #include "ui_loadingwindow.h"
+#include "app/core/utf8text.h"
 
 namespace app::ui
 {
@@ -32,7 +33,7 @@ void LoadingWindow::reject()
 void LoadingWindow::timerEvent(QTimerEvent *e)
 {
     if(--countdown >= 1)
-        ui->pushButton->setText(tr("OK (%1)").arg(countdown));
+        ui->pushButton->setText(app::core::utf8::u8s(u8"OK (%1)").arg(countdown));
     else
         close();
 }
@@ -53,14 +54,14 @@ void LoadingWindow::verifyData(int signalOperationId, bool success)
         QPixmap pixmapTarget = QPixmap(":/icons/ok.png").scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         if (indicator_ != nullptr)
             indicator_->showPixmap(pixmapTarget);
-        ui->textLabel->setText(tr("Подтверждение пришло"));
+        ui->textLabel->setText(app::core::utf8::u8s(u8"Подтверждение пришло"));
     }
     else
     {
         QPixmap pixmapTarget = QPixmap(":/icons/error.png").scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         if (indicator_ != nullptr)
             indicator_->showPixmap(pixmapTarget);
-        ui->textLabel->setText(tr("Ответ так и не пришел!"));
+        ui->textLabel->setText(app::core::utf8::u8s(u8"Ответ так и не пришел!"));
     }
 }
 

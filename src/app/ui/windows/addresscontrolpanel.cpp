@@ -1,6 +1,5 @@
 #include "app/ui/windows/addresscontrolpanel.h"
 
-#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -10,15 +9,12 @@
 #include <QStackedWidget>
 #include <QTabWidget>
 #include <QWidget>
+#include "app/core/utf8text.h"
 
 namespace app::ui
 {
 namespace
 {
-QString trAddressPanel(const char* sourceText)
-{
-    return QCoreApplication::translate("AddressControlPanel", sourceText);
-}
 } // namespace
 
 void AddressControlPanel::Setup(QTabWidget* tabWidgetHost, const Callbacks& callbacks)
@@ -38,7 +34,7 @@ void AddressControlPanel::Setup(QTabWidget* tabWidgetHost, const Callbacks& call
     auto* settingsLayout = new QHBoxLayout(settingsPage);
     settingsLayout->setContentsMargins(0, 0, 0, 0);
     settingsLayout->setSpacing(6);
-    settingsLabel_ = new QLabel(trAddressPanel("Адрес настраиваемого прибора:"), settingsPage);
+    settingsLabel_ = new QLabel(app::core::utf8::u8s(u8"Адрес настраиваемого прибора:"), settingsPage);
     settingsSpin_ = new QSpinBox(settingsPage);
     settingsSpin_->setRange(0, 247);
     settingsSpin_->setMinimumWidth(74);
@@ -50,12 +46,12 @@ void AddressControlPanel::Setup(QTabWidget* tabWidgetHost, const Callbacks& call
     auto* pollLayout = new QHBoxLayout(pollPage);
     pollLayout->setContentsMargins(0, 0, 0, 0);
     pollLayout->setSpacing(6);
-    pollLabel_ = new QLabel(trAddressPanel("Кол-во опрашиваемых:"), pollPage);
+    pollLabel_ = new QLabel(app::core::utf8::u8s(u8"Кол-во опрашиваемых:"), pollPage);
     pollSpin_ = new QSpinBox(pollPage);
     pollSpin_->setRange(1, 247);
     pollSpin_->setMinimumWidth(74);
     pollSpin_->setToolTip(QString());
-    rangeLabel_ = new QLabel(trAddressPanel("Диапазон опроса: 1-1"), pollPage);
+    rangeLabel_ = new QLabel(app::core::utf8::u8s(u8"Диапазон опроса: 1-1"), pollPage);
     leftButton_ = new QPushButton("<", pollPage);
     rightButton_ = new QPushButton(">", pollPage);
     leftButton_->setFixedWidth(28);
@@ -107,9 +103,9 @@ void AddressControlPanel::Refresh(const State& state)
     stack_->setCurrentIndex(settingsMode ? 0 : 1);
 
     if (settingsLabel_ != nullptr)
-        settingsLabel_->setText(trAddressPanel("Адрес настраиваемого прибора:"));
+        settingsLabel_->setText(app::core::utf8::u8s(u8"Адрес настраиваемого прибора:"));
     if (pollLabel_ != nullptr)
-        pollLabel_->setText(trAddressPanel("Кол-во опрашиваемых:"));
+        pollLabel_->setText(app::core::utf8::u8s(u8"Кол-во опрашиваемых:"));
 
     settingsSpin_->setRange(0, 247);
     settingsSpin_->setValue(state.settingsAddress);
@@ -117,10 +113,10 @@ void AddressControlPanel::Refresh(const State& state)
     pollSpin_->setRange(1, state.maxPollCount);
     pollSpin_->setValue(state.pollCount);
 
-    rangeLabel_->setText(QString(trAddressPanel("Диапазон опроса: %1-%2"))
+    rangeLabel_->setText(QString(app::core::utf8::u8s(u8"Диапазон опроса: %1-%2"))
                              .arg(state.pollBase)
                              .arg(state.pollEnd));
-    rangeLabel_->setToolTip(QString(trAddressPanel("Текущий диапазон: %1-%2"))
+    rangeLabel_->setToolTip(QString(app::core::utf8::u8s(u8"Текущий диапазон: %1-%2"))
                                 .arg(state.pollBase)
                                 .arg(state.pollEnd));
 

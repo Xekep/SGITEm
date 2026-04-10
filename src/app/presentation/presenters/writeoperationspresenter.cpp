@@ -1,6 +1,7 @@
 ﻿#include "app/presentation/presenters/writeoperationspresenter.h"
 
 #include <QCoreApplication>
+#include "app/core/utf8text.h"
 
 namespace app::presentation::presenters
 {
@@ -26,50 +27,50 @@ QString protocolNameAt(const WriteOperationsPresenter::TempWriteContext& context
 
 QString broadcastPrefix(const WriteOperationsPresenter::TempWriteContext& context, int index)
 {
-    return QCoreApplication::translate("WriteOperationsPresenter", "Широковещательная %1")
+    return app::core::utf8::u8s(u8"Широковещательная %1")
         .arg(protocolNameAt(context, index));
 }
 
 QString tempCorrSkippedCoText(int absoluteAddr)
 {
-    return QCoreApplication::translate("WriteOperationsPresenter", "Датчик %1: CO пропущен")
+    return app::core::utf8::u8s(u8"Датчик %1: CO пропущен")
         .arg(absoluteAddr);
 }
 
 QString tempCorrNotFoundText(int absoluteAddr)
 {
-    return QCoreApplication::translate("WriteOperationsPresenter", "Датчик %1 не найден")
+    return app::core::utf8::u8s(u8"Датчик %1 не найден")
         .arg(absoluteAddr);
 }
 
 QString tempCorrNoReplyText(int absoluteAddr)
 {
-    return QCoreApplication::translate("WriteOperationsPresenter", "Нет ответа от датчика %1")
+    return app::core::utf8::u8s(u8"Нет ответа от датчика %1")
         .arg(absoluteAddr);
 }
 
 QString tempCorrSuccessText(int absoluteAddr)
 {
-    return QCoreApplication::translate("WriteOperationsPresenter", "Внесена датчику %1")
+    return app::core::utf8::u8s(u8"Внесена датчику %1")
         .arg(absoluteAddr);
 }
 
 QString tempCorrBroadcastSuccessText(const WriteOperationsPresenter::TempWriteContext& context, int index)
 {
-    return QCoreApplication::translate("WriteOperationsPresenter", "%1: внесена датчику %2")
+    return app::core::utf8::u8s(u8"%1: внесена датчику %2")
         .arg(broadcastPrefix(context, index))
         .arg(context.baseAddr + index);
 }
 
 QString tempCorrErrorText(int absoluteAddr)
 {
-    return QCoreApplication::translate("WriteOperationsPresenter", "Ошибка внесения датчику %1")
+    return app::core::utf8::u8s(u8"Ошибка внесения датчику %1")
         .arg(absoluteAddr);
 }
 
 QString tempCorrBroadcastErrorText(const WriteOperationsPresenter::TempWriteContext& context, int index)
 {
-    return QCoreApplication::translate("WriteOperationsPresenter", "%1: ошибка внесения датчику %2")
+    return app::core::utf8::u8s(u8"%1: ошибка внесения датчику %2")
         .arg(broadcastPrefix(context, index))
         .arg(context.baseAddr + index);
 }
@@ -270,7 +271,7 @@ void WriteOperationsPresenter::TickResetCounters(SingleDeviceWriteContext& conte
     if (state.Busy)
         return;
 
-    context.setPendingStatus(QCoreApplication::translate("WriteOperationsPresenter", "Сброс счетчиков датчика %1").arg(context.deviceAddr));
+    context.setPendingStatus(app::core::utf8::u8s(u8"Сброс счетчиков датчика %1").arg(context.deviceAddr));
     context.resetCounters(index);
     context.workflow.resetWaitWriteState();
     context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
@@ -283,7 +284,7 @@ void WriteOperationsPresenter::TickResetLifetime(SingleDeviceWriteContext& conte
     if (state.Busy)
         return;
 
-    context.setPendingStatus(QCoreApplication::translate("WriteOperationsPresenter", "Сброс времени жизни датчика %1").arg(context.deviceAddr));
+    context.setPendingStatus(app::core::utf8::u8s(u8"Сброс времени жизни датчика %1").arg(context.deviceAddr));
     domain::PrimarySettings settings{};
     settings.Livecnt = context.defaultLife;
     settings.flags.LiveCounter = true;

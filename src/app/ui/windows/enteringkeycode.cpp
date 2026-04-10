@@ -7,6 +7,7 @@
 #include <QTimer>
 
 #include "ui_enteringkeycode.h"
+#include "app/core/utf8text.h"
 
 namespace app::ui
 {
@@ -26,11 +27,11 @@ ActivationKeyDialog::ActivationKeyDialog(app::core::Activate& activate, QWidget 
     font.setPixelSize(ui->keyEdit->width()/65*5/3);
 
     ui->keyEdit->setFont(font);
-    ui->keyEdit->setPlaceholderText(tr("Поле для ключа продукта"));
+    ui->keyEdit->setPlaceholderText(app::core::utf8::u8s(u8"Поле для ключа продукта"));
     ui->keyEdit->setToolTip(
-        tr("Если в буфере обмена есть корректный ключ, окно подставит и применит его автоматически."));
+        app::core::utf8::u8s(u8"Если в буфере обмена есть корректный ключ, окно подставит и применит его автоматически."));
 
-    ui->hwidEdit->setToolTip(tr("ID машины"));
+    ui->hwidEdit->setToolTip(app::core::utf8::u8s(u8"ID машины"));
 
     connect(ui->hwidEdit, &QLineEdit::cursorPositionChanged, [this]() {
         ui->hwidEdit->selectAll();
@@ -76,8 +77,8 @@ bool ActivationKeyDialog::tryApplyKey(const QString& keyText, bool showErrors)
         {
             QMessageBox::warning(
                 this,
-                tr("Активация продукта"),
-                tr("Некорректный ключ продукта.\nПожалуйста, свяжитесь с нами по электронной почте pio@ite.spb.ru, для анализа проблемы."),
+                app::core::utf8::u8s(u8"Активация продукта"),
+                app::core::utf8::u8s(u8"Некорректный ключ продукта.\nПожалуйста, свяжитесь с нами по электронной почте pio@ite.spb.ru, для анализа проблемы."),
                 QMessageBox::Ok);
         }
         return false;

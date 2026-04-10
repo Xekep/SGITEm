@@ -1,6 +1,5 @@
 ﻿#include "app/presentation/presenters/systeminfotablepresenter.h"
 
-#include <QCoreApplication>
 #include <QDate>
 #include <QHeaderView>
 #include <QTableWidget>
@@ -9,6 +8,7 @@
 #include "app/ui/theme.h"
 #include "device/devicesession.h"
 #include "protocol/model/sgitempayload.h"
+#include "app/core/utf8text.h"
 
 namespace app::presentation::presenters
 {
@@ -42,9 +42,6 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
     QString str;
     const QColor normalBg = table->palette().base().color();
     const QColor errorBg = ::ui::theme::kError;
-    const auto tr = [](const char* sourceText) {
-        return QCoreApplication::translate("SystemInfoTablePresenter", sourceText);
-    };
 
     const auto setFixedWithParseState = [&](int row,
                                             numeric::fixed value,
@@ -65,7 +62,7 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
         versionText = QString("%1.%2.%3").arg(data.vMaj).arg(data.vMin).arg(data.vBuild);
     else
         versionText = QString("%1.%2 (limited)").arg(data.vMaj).arg(data.vMin);
-    const QString protocolText = tr("Протокол: %1").arg(protocolName);
+    const QString protocolText = app::core::utf8::u8s(u8"Протокол: %1").arg(protocolName);
     table->item(0, 0)->setText(versionText + "\n" + protocolText);
     table->item(0, 0)->setTextAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     table->verticalHeader()->resizeSection(0, 44);
@@ -81,7 +78,7 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
     setFixedWithParseState(9, data.A2, protocol::model::SgitemData::ParseErrorA2);
     setFixedWithParseState(10, data.B2, protocol::model::SgitemData::ParseErrorB2);
 
-    const QString format = tr("орг.: %1, тип: %2");
+    const QString format = app::core::utf8::u8s(u8"орг.: %1, тип: %2");
     QString inf1;
     QString inf2;
     QString inf3;
@@ -96,7 +93,7 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
     {
         if (data.ID0.raw() == 0 && data.D0.raw() == 0)
         {
-            inf1 = tr("Нет данных");
+            inf1 = app::core::utf8::u8s(u8"Нет данных");
         }
         else
         {
@@ -104,13 +101,13 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
             if (data.D0.raw() != 0)
             {
                 const QDate date(data.D0.Year + 2020, data.D0.Month, data.D0.Day);
-                inf1 += tr(", дата: ") + date.toString(QStringLiteral("dd.MM.yyyy"));
+                inf1 += app::core::utf8::u8s(u8", дата: ") + date.toString(QStringLiteral("dd.MM.yyyy"));
             }
         }
 
         if (data.ID1.raw() == 0 && data.D1.raw() == 0)
         {
-            inf2 = tr("Нет данных");
+            inf2 = app::core::utf8::u8s(u8"Нет данных");
         }
         else
         {
@@ -118,13 +115,13 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
             if (data.D1.raw() != 0)
             {
                 const QDate date(data.D1.Year + 2020, data.D1.Month, data.D1.Day);
-                inf2 += tr(", дата: ") + date.toString(QStringLiteral("dd.MM.yyyy"));
+                inf2 += app::core::utf8::u8s(u8", дата: ") + date.toString(QStringLiteral("dd.MM.yyyy"));
             }
         }
 
         if (data.ID2.raw() == 0 && data.D2.raw() == 0)
         {
-            inf3 = tr("Нет данных");
+            inf3 = app::core::utf8::u8s(u8"Нет данных");
         }
         else
         {
@@ -132,7 +129,7 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
             if (data.D2.raw() != 0)
             {
                 const QDate date(data.D2.Year + 2020, data.D2.Month, data.D2.Day);
-                inf3 += tr(", дата: ") + date.toString(QStringLiteral("dd.MM.yyyy"));
+                inf3 += app::core::utf8::u8s(u8", дата: ") + date.toString(QStringLiteral("dd.MM.yyyy"));
             }
         }
     }
@@ -148,18 +145,18 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
     {
         str += QString::number(d);
         if (d % 10 == 1 && d % 100 != 11)
-            str += tr(" день ");
+            str += app::core::utf8::u8s(u8" день ");
         else if (d % 10 >= 2 && d % 10 <= 4 && (d % 100 < 10 || d % 100 >= 20))
-            str += tr(" дня");
+            str += app::core::utf8::u8s(u8" дня");
         else
-            str += tr(" дней");
+            str += app::core::utf8::u8s(u8" дней");
         if (y > 0)
         {
             str += "; >" + QString::number(y);
             if (y == 1)
-                str += tr(" года");
+                str += app::core::utf8::u8s(u8" года");
             else
-                str += tr(" лет");
+                str += app::core::utf8::u8s(u8" лет");
         }
     }
     str += ")";
@@ -174,45 +171,45 @@ void SystemInfoTablePresenter::Populate(QTableWidget* table,
     str = QString::number(data.iFlags.raw());
     if (data.iFlags.raw() == 0)
     {
-        str.append(tr(" (всё в норме)"));
+        str.append(app::core::utf8::u8s(u8" (всё в норме)"));
     }
     else
     {
         QStringList list;
         if (data.iFlags.EndOfLife)
         {
-            list.append(tr("конец жизни"));
+            list.append(app::core::utf8::u8s(u8"конец жизни"));
         }
         else
         {
             if (data.iFlags.SensorBroken)
-                list.append(tr("обрыв сенсора"));
+                list.append(app::core::utf8::u8s(u8"обрыв сенсора"));
             else if (data.iFlags.Overload)
-                list.append(tr("перегрузка"));
+                list.append(app::core::utf8::u8s(u8"перегрузка"));
             else if (data.iFlags.Threshold2)
-                list.append(tr("2 порог"));
+                list.append(app::core::utf8::u8s(u8"2 порог"));
             else if (data.iFlags.Threshold1)
-                list.append(tr("1 порог"));
+                list.append(app::core::utf8::u8s(u8"1 порог"));
 
             if (data.iFlags.EEPROMErr)
-                list.append(tr("ошибка EEPROM"));
+                list.append(app::core::utf8::u8s(u8"ошибка EEPROM"));
 
             if (data.iFlags.ValveBroken)
-                list.append(tr("обрыв клапана"));
+                list.append(app::core::utf8::u8s(u8"обрыв клапана"));
             else
             {
                 if (data.iFlags.ValveOpen)
-                    list.append(tr("клапан открыт"));
+                    list.append(app::core::utf8::u8s(u8"клапан открыт"));
                 if (data.iFlags.ValveClosed)
-                    list.append(tr("клапан закрыт"));
+                    list.append(app::core::utf8::u8s(u8"клапан закрыт"));
             }
 
             if (data.iFlags.TempErr)
-                list.append(tr("ошибка температуры"));
+                list.append(app::core::utf8::u8s(u8"ошибка температуры"));
             else if (data.iFlags.TempThreshold2)
-                list.append(tr("2 темп. порог"));
+                list.append(app::core::utf8::u8s(u8"2 темп. порог"));
             else if (data.iFlags.TempThreshold1)
-                list.append(tr("1 темп. порог"));
+                list.append(app::core::utf8::u8s(u8"1 темп. порог"));
         }
         str.append(" (" + list.join(QStringLiteral(", ")) + ")");
     }

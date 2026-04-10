@@ -12,6 +12,7 @@
 #include "app/presentation/controllers/operationqueuecontroller.h"
 #include "app/presentation/controllers/polling/pollcadencecontroller.h"
 #include "app/presentation/controllers/statusbarcoordinator.h"
+#include "app/core/utf8text.h"
 
 namespace app::orchestration
 {
@@ -206,7 +207,7 @@ void OperationOrchestrator::QueueResetDevice(const QueueResetDeviceArgs& args)
         *args.operationQueue,
         app::workflow::Mode::ResetDevice,
         args.deviceAddr,
-        QCoreApplication::translate("OperationOrchestrator", "Сброс датчиков"),
+        app::core::utf8::u8s(u8"Сброс датчиков"),
         1,
         args.parent);
 }
@@ -251,7 +252,7 @@ void OperationOrchestrator::BeginBroadcastResetAll(const BroadcastResetArgs& arg
     args.workflow->currentMode = app::workflow::Mode::SendRequestData;
     args.workflow->resetWaitConnectState();
     args.statusBarCoordinator->SetQuery(
-        QCoreApplication::translate("OperationOrchestrator", "Широковещательный сброс датчиков"));
+        app::core::utf8::u8s(u8"Широковещательный сброс датчиков"));
 
     if (args.prepareUiForReset)
         args.prepareUiForReset();
