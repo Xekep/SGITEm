@@ -3,27 +3,22 @@
 #include "app/ui/delegates/localizeddecimalitemdelegate.h"
 #include "ui_mainwindow.h"
 
-#include <QCoreApplication>
 #include <QFont>
 #include <QGroupBox>
 #include <QHeaderView>
 #include <QHBoxLayout>
-#include <QLabel>
 #include <QLayoutItem>
 #include <QRadioButton>
 #include <QSizePolicy>
 #include <QTableWidget>
 #include <QVBoxLayout>
 #include <QWidget>
+#include "app/core/utf8text.h"
 
 namespace app::ui::tabs
 {
 namespace
 {
-QString trCalibration(const char* sourceText)
-{
-    return QCoreApplication::translate("CalibrationTab", sourceText);
-}
 } // namespace
 
 CalibrationTab::CalibrationTab(Ui::MainWindow* ui)
@@ -48,17 +43,12 @@ void CalibrationTab::SetupLayout()
     auto* topRow = new QWidget(calibGroup);
     auto* topLayout = new QHBoxLayout(topRow);
     topLayout->setContentsMargins(0, 0, 0, 0);
-    topLayout->setSpacing(6);
-    if (ui_->calibRangeHintLabel != nullptr)
-    {
-        ui_->calibRangeHintLabel->setVisible(false);
-    }
-    topLayout->addWidget(ui_->calibrationToolbarContainer, 1);
+    topLayout->setSpacing(0);
 
     auto* pgsPanel = new QWidget(topRow);
     auto* pgsLayout = new QHBoxLayout(pgsPanel);
     pgsLayout->setContentsMargins(0, 0, 0, 0);
-    pgsLayout->setSpacing(6);
+    pgsLayout->setSpacing(0);
     ui_->calibrationPgsLabel->setVisible(false);
     pgsLayout->addWidget(ui_->calibrationPgsSelectorContainer, 0, Qt::AlignVCenter);
     if (ui_->gasMixButtonsLayout != nullptr)
@@ -72,12 +62,12 @@ void CalibrationTab::SetupLayout()
                 delete item;
             }
         }
-        ui_->gasMixButtonsLayout->setSpacing(4);
+        ui_->gasMixButtonsLayout->setSpacing(3);
     }
 
-    ui_->setGasMix1RadioButton->setText(trCalibration("ПГС 1"));
-    ui_->setGasMix2RadioButton->setText(trCalibration("ПГС 2"));
-    ui_->setGasMix3RadioButton->setText(trCalibration("ПГС 3"));
+    ui_->setGasMix1RadioButton->setText(app::core::utf8::u8s(u8"ПГС 1"));
+    ui_->setGasMix2RadioButton->setText(app::core::utf8::u8s(u8"ПГС 2"));
+    ui_->setGasMix3RadioButton->setText(app::core::utf8::u8s(u8"ПГС 3"));
     ui_->setGasMix1RadioButton->setToolTip(QString());
     ui_->setGasMix2RadioButton->setToolTip(QString());
     ui_->setGasMix3RadioButton->setToolTip(QString());
@@ -88,26 +78,23 @@ void CalibrationTab::SetupLayout()
     ui_->setGasMix2RadioButton->setWhatsThis(QString());
     ui_->setGasMix3RadioButton->setWhatsThis(QString());
     const QString pgsButtonStyle =
-        "QRadioButton { padding: 3px 8px; border: 1px solid #9A9A9A; background: #F3F3F3; border-radius: 3px; }"
+        "QRadioButton { padding: 2px 6px; border: 1px solid #9A9A9A; background: #F3F3F3; border-radius: 3px; }"
         "QRadioButton:hover { background: #FFFFFF; }"
         "QRadioButton:checked { background: #D9E9FF; border-color: #4B7BB7; font-weight: 700; }"
         "QRadioButton::indicator { width: 0px; height: 0px; }";
     ui_->setGasMix1RadioButton->setStyleSheet(pgsButtonStyle);
     ui_->setGasMix2RadioButton->setStyleSheet(pgsButtonStyle);
     ui_->setGasMix3RadioButton->setStyleSheet(pgsButtonStyle);
-    ui_->setGasMix1RadioButton->setMinimumWidth(58);
-    ui_->setGasMix2RadioButton->setMinimumWidth(58);
-    ui_->setGasMix3RadioButton->setMinimumWidth(58);
+    ui_->setGasMix1RadioButton->setMinimumWidth(52);
+    ui_->setGasMix2RadioButton->setMinimumWidth(52);
+    ui_->setGasMix3RadioButton->setMinimumWidth(52);
 
-    currentGasMixLabel_ = new QLabel(trCalibration("Текущий ПГС: ПГС 1"), pgsPanel);
-    currentGasMixLabel_->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
-    QFont currentGasMixFont = currentGasMixLabel_->font();
-    currentGasMixFont.setBold(true);
-    currentGasMixLabel_->setFont(currentGasMixFont);
-    pgsLayout->addWidget(currentGasMixLabel_, 0, Qt::AlignVCenter);
-
+    pgsLayout->addSpacing(14);
+    pgsLayout->addStretch(1);
     pgsLayout->addWidget(ui_->calibrateSelectedButton, 0, Qt::AlignVCenter);
-    topLayout->addWidget(pgsPanel, 0);
+    ui_->calibrateSelectedButton->setMinimumWidth(0);
+    ui_->calibrateSelectedButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    topLayout->addWidget(pgsPanel, 1);
     calibGroupLayout->addWidget(topRow, 0);
 
     auto* dataRow = new QWidget(calibGroup);
@@ -154,7 +141,7 @@ void CalibrationTab::SetupLayout()
     mixLayout->addWidget(ui_->calibrationInfoGroupBox, 1);
 
     if (ui_->tempCorrButton != nullptr)
-        ui_->tempCorrButton->setText(trCalibration("Темп. правка"));
+        ui_->tempCorrButton->setText(app::core::utf8::u8s(u8"Темп. правка"));
 
     calibGroupLayout->addWidget(mixRow, 0);
     tabLayout->addWidget(calibGroup, 1);
@@ -185,10 +172,4 @@ QTableWidget* CalibrationTab::Table() const
 {
     return ui_ == nullptr ? nullptr : ui_->calibrationTableWidget;
 }
-
-QLabel* CalibrationTab::CurrentGasMixLabel() const
-{
-    return currentGasMixLabel_;
-}
 } // namespace app::ui::tabs
-

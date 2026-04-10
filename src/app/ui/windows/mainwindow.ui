@@ -1495,26 +1495,7 @@
          </item>
         </layout>
        </widget>
-       <widget class="QWidget" name="calibrationToolbarContainer">
-        <property name="geometry">
-         <rect>
-          <x>10</x>
-          <y>20</y>
-          <width>376</width>
-          <height>21</height>
-         </rect>
-        </property>
-        <layout class="QHBoxLayout" name="calibSpinBoxLayout">
-         <item>
-          <widget class="QLabel" name="calibRangeHintLabel">
-           <property name="text">
-            <string>Диапазон опроса задается в верхней панели.</string>
-           </property>
-          </widget>
-         </item>
-        </layout>
-       </widget>
-       <widget class="QPushButton" name="calibrateSelectedButton">
+       <widget class="RichTextPushButton" name="calibrateSelectedButton">
         <property name="enabled">
          <bool>true</bool>
         </property>
@@ -1576,7 +1557,6 @@ color: black;
        </widget>
        <zorder>calibrationTableWidget</zorder>
        <zorder>calibrationPgsSelectorContainer</zorder>
-       <zorder>calibrationToolbarContainer</zorder>
        <zorder>methanePgsGroupBox</zorder>
        <zorder>calibrationInfoGroupBox</zorder>
        <zorder>carbonMonoxidePgsGroupBox</zorder>
@@ -1753,6 +1733,13 @@ color: black;
   </action>
  </widget>
  <layoutdefault spacing="6" margin="11"/>
+ <customwidgets>
+  <customwidget>
+   <class>RichTextPushButton</class>
+   <extends>QPushButton</extends>
+   <header>app/ui/widgets/richtextpushbutton.h</header>
+  </customwidget>
+ </customwidgets>
  <resources>
   <include location="../../resources/res.qrc"/>
  </resources>

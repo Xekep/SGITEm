@@ -3,7 +3,6 @@
 
 #include <optional>
 
-class QLabel;
 class QPoint;
 class QTableWidget;
 
@@ -23,11 +22,9 @@ public:
 
     std::optional<int> ResolveContextMenuRow(const QPoint& pos, int maxDeviceCount) const;
     QTableWidget* Table() const;
-    QLabel* CurrentGasMixLabel() const;
 
 private:
     Ui::MainWindow* ui_ = nullptr;
-    QLabel* currentGasMixLabel_ = nullptr;
 };
 } // namespace app::ui::tabs
 

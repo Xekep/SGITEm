@@ -10,7 +10,6 @@
 #include "domain/fixed.h"
 #include "app/presentation/presenters/calibration/calibrationwritepresenter.h"
 
-class QLabel;
 class QItemSelectionModel;
 class QPushButton;
 class QTableWidget;
@@ -61,7 +60,6 @@ public:
 
     app::presentation::presenters::CalibrationWritePresenter& WritePresenter() { return writePresenter_; }
 
-    void BindCurrentGasMixLabel(QLabel* label);
     int CurrentGasMix() const { return currentGasMix_; }
     bool IsTableValid() const { return calibrationTableValid_; }
     QString GasMixLabel(int gasMix) const;
@@ -91,13 +89,13 @@ public:
                                                              const QVector<int>& excludedRows) const;
 
 private:
-    void UpdateCurrentGasMixLabel();
+    QString CalibrationButtonText(bool useSelectedRowsMode) const;
+    QString CalibrationButtonRichText(bool useSelectedRowsMode) const;
     bool VerifyMethaneTable(app::core::Settings& settings, QTableWidget* table) const;
     bool VerifyCarbonMonoxideTable(app::core::Settings& settings, QTableWidget* table) const;
 
     int currentGasMix_ = 0;
     bool calibrationTableValid_ = false;
-    QLabel* currentGasMixLabel_ = nullptr;
     app::presentation::presenters::CalibrationWritePresenter writePresenter_;
 };
 } // namespace app::orchestration

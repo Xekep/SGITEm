@@ -49,7 +49,6 @@ public:
         QAction* actionLicenseKey = nullptr;
         QTabWidget* tabWidget = nullptr;
         QWidget* workToolbarContainer = nullptr;
-        QWidget* calibrationToolbarContainer = nullptr;
 
         app::orchestration::DeviceSessionManager* deviceSessionManager = nullptr;
         app::orchestration::PollingOrchestrator* pollingOrchestrator = nullptr;

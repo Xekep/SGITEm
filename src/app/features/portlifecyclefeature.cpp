@@ -10,6 +10,7 @@
 #include "app/presentation/controllers/operationqueuecontroller.h"
 #include "app/presentation/controllers/statusbarcoordinator.h"
 #include "workflow/workflowcontroller.h"
+#include "app/core/utf8text.h"
 
 namespace app::features
 {
@@ -23,7 +24,7 @@ void PortLifecycleFeature::ResetUiForStartedState(const Context& context) const
 {
     if (context.actionStart != nullptr)
     {
-        context.actionStart->setText(QObject::tr("Стоп"));
+        context.actionStart->setText(app::core::utf8::u8s(u8"Стоп"));
     }
     if (context.actionResetDevices != nullptr)
         context.actionResetDevices->setVisible(true);
@@ -50,8 +51,6 @@ void PortLifecycleFeature::ResetUiForStartedState(const Context& context) const
     }
     if (context.workToolbarContainer != nullptr)
         context.workToolbarContainer->setVisible(false);
-    if (context.calibrationToolbarContainer != nullptr)
-        context.calibrationToolbarContainer->setVisible(false);
 
     if (context.refreshSignalCellsForCurrentRange)
         context.refreshSignalCellsForCurrentRange();
@@ -65,7 +64,7 @@ void PortLifecycleFeature::ResetUiForStoppedState(const Context& context) const
 {
     if (context.actionStart != nullptr)
     {
-        context.actionStart->setText(QObject::tr("Пуск"));
+        context.actionStart->setText(app::core::utf8::u8s(u8"Пуск"));
     }
     if (context.actionResetDevices != nullptr)
         context.actionResetDevices->setVisible(false);
@@ -106,9 +105,9 @@ void PortLifecycleFeature::HandleStartStop(const Context& context)
             if (context.pollingOrchestrator != nullptr)
                 context.pollingOrchestrator->ResetForPortStopped();
             if (context.statusBarCoordinator != nullptr)
-                context.statusBarCoordinator->SetQuery(QObject::tr("Ошибка открытия порта"));
+                context.statusBarCoordinator->SetQuery(app::core::utf8::u8s(u8"Ошибка открытия порта"));
             if (context.showOpenPortError)
-                context.showOpenPortError(QObject::tr("Ошибка открытия порта"));
+                context.showOpenPortError(app::core::utf8::u8s(u8"Ошибка открытия порта"));
             return;
         }
 
@@ -163,7 +162,7 @@ void PortLifecycleFeature::TryAutoReconnect(const Context& context)
     if (!context.deviceSessionManager->OpenPort(context.portName))
     {
         if (context.statusBarCoordinator != nullptr)
-            context.statusBarCoordinator->SetQuery(QObject::tr("Ожидание COM-порта ") + context.portName);
+            context.statusBarCoordinator->SetQuery(app::core::utf8::u8s(u8"Ожидание COM-порта ") + context.portName);
         return;
     }
 
@@ -175,6 +174,6 @@ void PortLifecycleFeature::TryAutoReconnect(const Context& context)
     if (context.pollingOrchestrator != nullptr)
         context.pollingOrchestrator->ResetCadence();
     if (context.statusBarCoordinator != nullptr)
-        context.statusBarCoordinator->SetQuery(QObject::tr("COM-порт восстановлен: ") + context.portName);
+        context.statusBarCoordinator->SetQuery(app::core::utf8::u8s(u8"COM-порт восстановлен: ") + context.portName);
 }
 } // namespace app::features

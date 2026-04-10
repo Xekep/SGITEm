@@ -11,10 +11,10 @@
 #include "app/ui/windows/calibrationtab.h"
 #include "app/ui/windows/primarysettingstab.h"
 #include "app/ui/windows/workmodetab.h"
+#include "app/core/utf8text.h"
 #include "ui_mainwindow.h"
 #include "build_version.h"
 #include <QCloseEvent>
-#include <QCoreApplication>
 #include <QDateTime>
 #include <QFontDatabase>
 #include <QFontMetrics>
@@ -45,23 +45,6 @@
 namespace app::ui{
 namespace
 {
-QString trMain(const char* sourceText)
-{
-    return QCoreApplication::translate("MainWindow", sourceText);
-}
-
-QString u8s(const char* sourceText)
-{
-    return QString::fromUtf8(sourceText);
-}
-
-#if defined(__cpp_char8_t)
-QString u8s(const char8_t* sourceText)
-{
-    return QString::fromUtf8(reinterpret_cast<const char*>(sourceText));
-}
-#endif
-
 constexpr int kWorkTriggerTimeColumn = 7;
 constexpr int kSignalColumnWork = 8;
 constexpr int kSignalColumnCalibration = 6;
@@ -169,24 +152,24 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
         kSignalColumnWork,
         kSignalColumnCalibration,
         kSignalColumnWidthPx,
-        trMain("РЎРІСЏР·СЊ"),
+        app::core::utf8::u8s(u8"Связь"),
         QStringList()
-            << trMain("РўРёРї")
-            << trMain("Р—Р°РІРѕРґСЃРєРѕР№ N")
-            << trMain("РќР°РїСЂСЏР¶РµРЅРёРµ")
-            << trMain("РљРѕРЅС†РµРЅС‚СЂР°С†РёСЏ")
-            << trMain("РўРµРјРї.")
-            << trMain("РџРѕСЂРѕРіРё")
-            << trMain("Рў. РїРѕСЂ.")
-            << trMain("Р’СЂРµРјСЏ"),
+            << app::core::utf8::u8s(u8"Тип")
+            << app::core::utf8::u8s(u8"Заводской N")
+            << app::core::utf8::u8s(u8"Напряжение")
+            << app::core::utf8::u8s(u8"Концентрация")
+            << app::core::utf8::u8s(u8"Темп.")
+            << app::core::utf8::u8s(u8"Пороги")
+            << app::core::utf8::u8s(u8"Т. пор.")
+            << app::core::utf8::u8s(u8"Время"),
         QStringList()
-            << trMain("РўРёРї")
-            << trMain("Р—Р°РІРѕРґСЃРєРѕР№ N")
-            << trMain("РќР°РїСЂСЏР¶РµРЅРёРµ")
-            << trMain("РљРѕРЅС†РµРЅС‚СЂР°С†РёСЏ")
-            << trMain("РўРµРјРї.")
-            << trMain("РџРѕСЂРѕРіРё")
-            << trMain("РЎРІСЏР·СЊ"),
+            << app::core::utf8::u8s(u8"Тип")
+            << app::core::utf8::u8s(u8"Заводской N")
+            << app::core::utf8::u8s(u8"Напряжение")
+            << app::core::utf8::u8s(u8"Концентрация")
+            << app::core::utf8::u8s(u8"Темп.")
+            << app::core::utf8::u8s(u8"Пороги")
+            << app::core::utf8::u8s(u8"Связь"),
         [this]() { applyTableTypography(); }
     });
 
@@ -228,7 +211,7 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     connect(ui_->calibrateSelectedButton,  SIGNAL(clicked()), SLOT(startCalibration()));
 
     const QString pollHeaderHint =
-        trMain("РљР»РёРє: РІРєР»СЋС‡РёС‚СЊ/РёСЃРєР»СЋС‡РёС‚СЊ СЃС‚СЂРѕРєСѓ РёР· РѕРїСЂРѕСЃР°. РџСЂРѕС‚СЏР¶РєР° Р›РљРњ: РёСЃРєР»СЋС‡РёС‚СЊ РґРёР°РїР°Р·РѕРЅ. РџСЂРѕС‚СЏР¶РєР° РџРљРњ: РІРєР»СЋС‡РёС‚СЊ РґРёР°РїР°Р·РѕРЅ.");
+        app::core::utf8::u8s(u8"Клик: включить/исключить строку из опроса. Протяжка ЛКМ: исключить диапазон. Протяжка ПКМ: включить диапазон.");
     auto bindPollingTableSignals = [this, &pollHeaderHint](QTableWidget* table, const char* contextMenuSlot) {
         table->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(table, SIGNAL(customContextMenuRequested(QPoint)), this, contextMenuSlot);
@@ -276,8 +259,10 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     loadAppSettings();
     applySignalStatsSettings();
     initializeHotkeys();
-    ui_->calibrateSelectedButton->setText(trMain("Р“СЂР°РґСѓРёСЂРѕРІР°С‚СЊ"));
-    ui_->calibrateSelectedButton->setToolTip(trMain("Р“СЂР°РґСѓРёСЂРѕРІР°С‚СЊ РґР°С‚С‡РёРєРё С‚РµРєСѓС‰РёРј РџР“РЎ"));
+    ui_->calibrateSelectedButton->setText(app::core::utf8::u8s(u8"Градуировать опрашиваемые ПГС 1"));
+    ui_->calibrateSelectedButton->setRichText(
+        app::core::utf8::u8s(u8"Градуировать опрашиваемые ").toHtmlEscaped() + QStringLiteral("<b>ПГС 1</b>"));
+    ui_->calibrateSelectedButton->setToolTip(app::core::utf8::u8s(u8"Градуировать опрашиваемые ПГС 1"));
     ui_->calibrateSelectedButton->setStyleSheet(QString());
     ui_->calibrateSelectedButton->setProperty("gas_enabled", false);
     ui_->calibrationTableWidget->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -426,7 +411,7 @@ void MainWindow::initializeWindowUi()
         "";
 #endif
     const QString windowTitle =
-        QString(u8s(u8"Настройка и градуировка СГИТЭм - [Версия %1.%2.%3 Сборка %4]%5"))
+        QString(app::core::utf8::u8s(u8"Настройка и градуировка СГИТЭм - [Версия %1.%2.%3 Сборка %4]%5"))
             .arg(VERSION_MAJOR)
             .arg(VERSION_MINOR)
             .arg(VERSION_MICRO)
@@ -459,28 +444,28 @@ void MainWindow::initializeWindowUi()
     if (ui_->toolBar != nullptr)
     {
         ui_->toolBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        ui_->toolBar->setWindowTitle(u8s(u8"Панель инструментов"));
+        ui_->toolBar->setWindowTitle(app::core::utf8::u8s(u8"Панель инструментов"));
     }
 
     if (ui_->actionStart != nullptr)
     {
-        ui_->actionStart->setText(u8s(u8"Пуск"));
+        ui_->actionStart->setText(app::core::utf8::u8s(u8"Пуск"));
     }
     if (ui_->actionSettings != nullptr)
     {
-        ui_->actionSettings->setText(u8s(u8"Настройки"));
+        ui_->actionSettings->setText(app::core::utf8::u8s(u8"Настройки"));
     }
     if (ui_->actionLicenseKey != nullptr)
     {
-        ui_->actionLicenseKey->setText(u8s(u8"Активация"));
+        ui_->actionLicenseKey->setText(app::core::utf8::u8s(u8"Активация"));
     }
     if (ui_->actionAbout != nullptr)
     {
-        ui_->actionAbout->setText(u8s(u8"О программе"));
+        ui_->actionAbout->setText(app::core::utf8::u8s(u8"О программе"));
     }
     if (ui_->actionResetDevices != nullptr)
     {
-        ui_->actionResetDevices->setText(u8s(u8"Сброс"));
+        ui_->actionResetDevices->setText(app::core::utf8::u8s(u8"Сброс"));
         ui_->actionResetDevices->setToolTip(QString());
         ui_->actionResetDevices->setStatusTip(QString());
         ui_->actionResetDevices->setWhatsThis(QString());
@@ -599,7 +584,7 @@ void MainWindow::refreshLifeCounterWriteState()
         ui_->lifeCounterSpinBox->setStyleSheet(
             "QSpinBox { background: #FDECEC; color: #B42318; border: 1px solid #F04438; }");
         ui_->lifeCounterSpinBox->setToolTip(
-            trMain("Р—РЅР°С‡РµРЅРёРµ СЃС‡РёС‚Р°РЅРѕ РёР· РїСЂРёР±РѕСЂР°, РЅРѕ РІС‹С…РѕРґРёС‚ Р·Р° РґРѕРїСѓСЃС‚РёРјС‹Р№ РґРёР°РїР°Р·РѕРЅ Р·Р°РїРёСЃРё."));
+            app::core::utf8::u8s(u8"Значение считано из прибора, но выходит за допустимый диапазон записи."));
     }
 }
 
@@ -790,8 +775,8 @@ void MainWindow::toggleHideExcludedRowsInTables()
 
     statusBarCoordinator_.SetQuery(
         hidden
-            ? trMain("РќРµРѕРїСЂРѕСЃРЅС‹Рµ СЃС‚СЂРѕРєРё СЃРєСЂС‹С‚С‹")
-            : trMain("РќРµРѕРїСЂРѕСЃРЅС‹Рµ СЃС‚СЂРѕРєРё РїРѕРєР°Р·Р°РЅС‹"));
+            ? app::core::utf8::u8s(u8"Неопросные строки скрыты")
+            : app::core::utf8::u8s(u8"Неопросные строки показаны"));
 }
 
 void MainWindow::applyPolledDeviceCountToTables()
@@ -950,8 +935,8 @@ void MainWindow::syncWorkModeStopwatchHeaderIndicator()
     workModeStopwatchHeaderIndicator_->setChecked(active);
     workModeStopwatchHeaderIndicator_->setToolTip(
         active
-            ? trMain("РћСЃС‚Р°РЅРѕРІРёС‚СЊ Рё РѕС‡РёСЃС‚РёС‚СЊ РІСЂРµРјСЏ СЃСЂР°Р±Р°С‚С‹РІР°РЅРёСЏ")
-            : trMain("Р—Р°РїСѓСЃС‚РёС‚СЊ РѕС‚СЃС‡С‘С‚ РІСЂРµРјРµРЅРё РґРѕ РІС‚РѕСЂРѕРіРѕ РїРѕСЂРѕРіР°"));
+            ? app::core::utf8::u8s(u8"Остановить и очистить время срабатывания")
+            : app::core::utf8::u8s(u8"Запустить отсчёт времени до второго порога"));
     workModeStopwatchHeaderIndicator_->setStatusTip(workModeStopwatchHeaderIndicator_->toolTip());
     updateWorkModeStopwatchHeaderIndicatorGeometry();
 }
@@ -1169,7 +1154,6 @@ void MainWindow::setupCalibrationTabLayout()
         return;
 
     calibrationTab_->SetupLayout();
-    calibrationOrchestrator_.BindCurrentGasMixLabel(calibrationTab_->CurrentGasMixLabel());
 }
 
 void MainWindow::applyTableTypography()
@@ -1404,7 +1388,7 @@ void MainWindow::resetAllDevices()
 {
     if (!deviceSessionManager_.IsPortOpen())
     {
-        emit dataSent(0, trMain("РћС€РёР±РєР°: COM-РїРѕСЂС‚ Р·Р°РєСЂС‹С‚"), false);
+        emit dataSent(0, app::core::utf8::u8s(u8"Ошибка: COM-порт закрыт"), false);
         return;
     }
 
@@ -1509,7 +1493,7 @@ void MainWindow::showResetCalibrationMenu(uint absoluteAddr)
 
     if(buff == nullptr) return;
 
-    QString text = trMain("Р’С‹ СѓРІРµСЂРµРЅС‹, С‡С‚Рѕ С…РѕС‚РёС‚Рµ СЃР±СЂРѕСЃРёС‚СЊ РіСЂР°РґСѓРёСЂРѕРІРєСѓ РїСЂРёР±РѕСЂР° в„– %1?");
+    QString text = app::core::utf8::u8s(u8"Вы уверены, что хотите сбросить градуировку прибора № %1?");
 
     int r = QMessageBox::question(this, nullptr, text.arg(absoluteAddr),
                                   QMessageBox::Ok, QMessageBox::Cancel);
@@ -1537,7 +1521,7 @@ void MainWindow::startTemperatureCorrection()
         operationQueue_,
         app::workflow::Mode::WriteTempData,
         std::nullopt,
-        trMain("РљРѕСЂСЂРµРєС‚РёСЂРѕРІРєР° С‚РµРјРїРµСЂР°С‚СѓСЂС‹"),
+        app::core::utf8::u8s(u8"Корректировка температуры"),
         plan.progressTotal,
         this);
 }
@@ -1832,8 +1816,8 @@ bool MainWindow::handlePollingHeaderBulkExcludeEvent(QObject* watched, QEvent* e
 
     const int excludedCount = excludeDisconnectedPollingRows();
     statusBarCoordinator_.SetQuery(
-        excludedCount > 0 ? trMain("РР· РѕРїСЂРѕСЃР° РёСЃРєР»СЋС‡РµРЅС‹ СЃС‚СЂРѕРєРё РІ РѕР±СЂС‹РІРµ: %1").arg(excludedCount)
-                          : trMain("РЎС‚СЂРѕРєРё РІ РѕР±СЂС‹РІРµ РґР»СЏ РёСЃРєР»СЋС‡РµРЅРёСЏ РЅРµ РЅР°Р№РґРµРЅС‹"));
+        excludedCount > 0 ? app::core::utf8::u8s(u8"Из опроса исключены строки в обрыве: %1").arg(excludedCount)
+                          : app::core::utf8::u8s(u8"Строки в обрыве для исключения не найдены"));
     return true;
 }
 
@@ -1926,11 +1910,6 @@ void MainWindow::tabChanged(int index)
         [this]() { refreshActionButtonsState(); }
     }, lastTabIndex_);
 
-    if (ui_ != nullptr)
-    {
-        if (ui_->calibrationToolbarContainer != nullptr)
-            ui_->calibrationToolbarContainer->setVisible(index == Tabs::calibrationTab);
-    }
     syncWorkModeStopwatchHeaderIndicator();
     updateWorkModeStopwatchHeaderIndicatorGeometry();
     if (index == Tabs::workModeTab)
@@ -2001,7 +1980,7 @@ void MainWindow::startCalibration()
         operationQueue_,
         app::workflow::Mode::WriteCalibAll,
         std::nullopt,
-        trMain("Р“СЂР°РґСѓРёСЂРѕРІРєР° РґР°С‚С‡РёРєРѕРІ"),
+        app::core::utf8::u8s(u8"Градуировка датчиков"),
         plan.progressTotal,
         this);
 }
@@ -2015,7 +1994,7 @@ void MainWindow::startWriteOperation()
         if (primarySettingsTab_ != nullptr)
         {
             primarySettingsTab_->SetActionFeedback(
-                trMain("РџРѕРґРіРѕС‚РѕРІРєР° Р·Р°РїРёСЃРё РЅР°СЃС‚СЂРѕРµРє..."),
+                app::core::utf8::u8s(u8"Подготовка записи настроек..."),
                 app::ui::tabs::PrimarySettingsTab::FeedbackTone::Info);
         }
         handleSettingsTabWrite(operationId);
@@ -2028,7 +2007,7 @@ void MainWindow::startWriteOperation()
             const auto selectedRows = ui_->calibrationTableWidget->selectionModel()->selectedRows();
             if (selectedRows.size() > 1)
             {
-                showActionResultToast(trMain("Р”Р»СЏ Р·Р°РїРёСЃРё РІС‹Р±РµСЂРёС‚Рµ РѕРґРёРЅ РґР°С‚С‡РёРє."), false);
+                showActionResultToast(app::core::utf8::u8s(u8"Для записи выберите один датчик."), false);
                 return;
             }
             if (selectedRows.size() == 1)
@@ -2041,7 +2020,7 @@ void MainWindow::startWriteOperation()
         if (targetRow < 0 || targetRow >= activePollDeviceCount() || excludedRows_.contains(targetRow) ||
             !canCalibratePollingRow(targetRow))
         {
-            showActionResultToast(trMain("Р’С‹Р±РµСЂРёС‚Рµ РґРѕСЃС‚СѓРїРЅС‹Р№ РґР°С‚С‡РёРє РґР»СЏ Р·Р°РїРёСЃРё."), false);
+            showActionResultToast(app::core::utf8::u8s(u8"Выберите доступный датчик для записи."), false);
             return;
         }
 
@@ -2282,7 +2261,6 @@ app::features::PortLifecycleFeature::Context MainWindow::makePortLifecycleContex
     context.actionLicenseKey = ui_->actionLicenseKey;
     context.tabWidget = ui_->tabWidget;
     context.workToolbarContainer = ui_->workToolbarContainer;
-    context.calibrationToolbarContainer = ui_->calibrationToolbarContainer;
     context.deviceSessionManager = &deviceSessionManager_;
     context.pollingOrchestrator = &pollingOrchestrator_;
     context.operationQueue = &operationQueue_;
@@ -2539,8 +2517,8 @@ void MainWindow::closeEvent(QCloseEvent* event)
     {
         const auto result = QMessageBox::question(
             this,
-            u8s(u8"Закрытие приложения"),
-            u8s(u8"Сейчас выполняется опрос датчиков. Закрыть приложение?"),
+            app::core::utf8::u8s(u8"Закрытие приложения"),
+            app::core::utf8::u8s(u8"Сейчас выполняется опрос датчиков. Закрыть приложение?"),
             QMessageBox::Yes | QMessageBox::No,
             QMessageBox::No);
         if (result != QMessageBox::Yes)
@@ -2558,9 +2536,4 @@ void MainWindow::closeEvent(QCloseEvent* event)
     QMainWindow::closeEvent(event);
 }
 } // namespace app::ui
-
-
-
-
-
 

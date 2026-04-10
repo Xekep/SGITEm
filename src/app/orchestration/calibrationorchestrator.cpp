@@ -4,7 +4,6 @@
 
 #include <QBrush>
 #include <QItemSelectionModel>
-#include <QLabel>
 #include <QObject>
 #include <QPushButton>
 #include <QTableWidget>
@@ -13,6 +12,8 @@
 #include "app/core/localenumeric.h"
 #include "app/core/settings.h"
 #include "app/ui/theme.h"
+#include "app/core/utf8text.h"
+#include "app/ui/widgets/richtextpushbutton.h"
 
 namespace app::orchestration
 {
@@ -74,12 +75,6 @@ void setGasMixTableItem(QTableWidget* table, int indexColumn, const QString& val
 }
 } // namespace
 
-void CalibrationOrchestrator::BindCurrentGasMixLabel(QLabel* label)
-{
-    currentGasMixLabel_ = label;
-    UpdateCurrentGasMixLabel();
-}
-
 QString CalibrationOrchestrator::GasMixLabel(int gasMix) const
 {
     switch (gasMix)
@@ -95,12 +90,20 @@ QString CalibrationOrchestrator::GasMixLabel(int gasMix) const
     }
 }
 
-void CalibrationOrchestrator::UpdateCurrentGasMixLabel()
+QString CalibrationOrchestrator::CalibrationButtonText(bool useSelectedRowsMode) const
 {
-    if (currentGasMixLabel_ == nullptr)
-        return;
+    const QString prefix = useSelectedRowsMode
+                               ? app::core::utf8::u8s(u8"Градуировать выбранные ")
+                               : app::core::utf8::u8s(u8"Градуировать опрашиваемые ");
+    return prefix + GasMixLabel(currentGasMix_);
+}
 
-    currentGasMixLabel_->setText(QStringLiteral("Текущий ПГС: ") + GasMixLabel(currentGasMix_));
+QString CalibrationOrchestrator::CalibrationButtonRichText(bool useSelectedRowsMode) const
+{
+    const QString prefix = useSelectedRowsMode
+                               ? app::core::utf8::u8s(u8"Градуировать выбранные ")
+                               : app::core::utf8::u8s(u8"Градуировать опрашиваемые ");
+    return prefix.toHtmlEscaped() + QStringLiteral("<b>%1</b>").arg(GasMixLabel(currentGasMix_).toHtmlEscaped());
 }
 
 void CalibrationOrchestrator::SetGasMixTableValues(const app::core::Settings& settings,
@@ -130,7 +133,6 @@ void CalibrationOrchestrator::RefreshGasMixSelection(bool gasMix1Checked,
     {
         if (applyEnabledState)
             applyEnabledState(false);
-        UpdateCurrentGasMixLabel();
         if (onStateChanged)
             onStateChanged();
         return;
@@ -150,7 +152,6 @@ void CalibrationOrchestrator::RefreshGasMixSelection(bool gasMix1Checked,
     currentGasMix_ = selectedGasMix;
     if (applyEnabledState)
         applyEnabledState(true);
-    UpdateCurrentGasMixLabel();
     if (onStateChanged)
         onStateChanged();
 }
@@ -199,9 +200,9 @@ void CalibrationOrchestrator::RefreshActionButtons(const ActionButtonsArgs& args
     }
 
     const bool useSelectedRows = selectedRowsCount > 1;
-    args.calibrateButton->setText(useSelectedRows
-                                      ? QObject::tr("Градуировать выбранные")
-                                      : QObject::tr("Градуировать опрашиваемые"));
+    args.calibrateButton->setText(CalibrationButtonText(useSelectedRows));
+    if (auto* richButton = dynamic_cast<app::ui::widgets::RichTextPushButton*>(args.calibrateButton))
+        richButton->setRichText(CalibrationButtonRichText(useSelectedRows));
 
     const int targetCount = useSelectedRows ? eligibleSelectedCount : polledEligibleCount;
     const bool enabled = calibrationTableValid_ && enabledByGas && targetCount > 0;
@@ -209,19 +210,19 @@ void CalibrationOrchestrator::RefreshActionButtons(const ActionButtonsArgs& args
 
     if (!calibrationTableValid_)
     {
-        args.calibrateButton->setToolTip(QObject::tr("Проверьте значения ПГС в таблицах: есть ошибки ввода."));
+        args.calibrateButton->setToolTip(app::core::utf8::u8s(u8"Проверьте значения ПГС в таблицах: есть ошибки ввода."));
     }
     else if (!args.hasConnectedPolledDevice)
     {
-        args.calibrateButton->setToolTip(QObject::tr("Нет опрашиваемых датчиков для градуировки."));
+        args.calibrateButton->setToolTip(app::core::utf8::u8s(u8"Нет опрашиваемых датчиков для градуировки."));
     }
     else
     {
         const QString pgs = GasMixLabel(currentGasMix_);
         args.calibrateButton->setToolTip(
             useSelectedRows
-                ? QObject::tr("Градуировать выбранные датчики ") + pgs
-                : QObject::tr("Градуировать опрашиваемые датчики ") + pgs);
+                ? app::core::utf8::u8s(u8"Градуировать выбранные ") + pgs
+                : app::core::utf8::u8s(u8"Градуировать опрашиваемые ") + pgs);
     }
 }
 
@@ -275,8 +276,8 @@ CalibrationOrchestrator::BuildCalibrationBatchPlan(const QItemSelectionModel* se
     if (plan.ShouldStart())
     {
         plan.feedbackText = plan.useSelectedRowsMode
-                                ? QObject::tr("Градуировка выбранных датчиков запущена...")
-                                : QObject::tr("Градуировка диапазона запущена...");
+                                ? app::core::utf8::u8s(u8"Градуировка выбранных датчиков запущена...")
+                                : app::core::utf8::u8s(u8"Градуировка диапазона запущена...");
     }
     return plan;
 }
@@ -295,7 +296,7 @@ CalibrationOrchestrator::BuildTemperatureCorrectionPlan(int calibrationDeviceCou
 
     plan.progressTotal = calibrationDeviceCount - excludedInCalibrationRange;
     if (plan.ShouldStart())
-        plan.feedbackText = QObject::tr("Температурная правка запущена...");
+        plan.feedbackText = app::core::utf8::u8s(u8"Температурная правка запущена...");
     return plan;
 }
 
