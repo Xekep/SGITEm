@@ -90,6 +90,9 @@ private:
     void EnsureFeedbackFlashTimer();
     void ApplyTableStyle(qreal flashStrength = 0.0);
     void StartFeedbackFlash(const QColor& color);
+    void ShowCenteredFeedbackOverlay(const QString& text, const QColor& color);
+    void HideCenteredFeedbackOverlay();
+    void ApplyReadOverlayLabelStyle(const QColor& textColor, const QColor& borderColor);
     void ApplySensorVisuals();
     void NotifySettingsChanged() const;
     void NotifySensorTypeChanged() const;

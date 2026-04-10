@@ -491,14 +491,7 @@ void PrimarySettingsTab::EnsureReadOverlay()
         overlayFont.setBold(true);
         overlayFont.setPointSize(std::max(overlayFont.pointSize(), 11));
         readOverlayLabel_->setFont(overlayFont);
-        readOverlayLabel_->setStyleSheet(
-            "QLabel {"
-            " color: rgb(52, 64, 84);"
-            " background-color: rgba(255, 255, 255, 232);"
-            " border: 1px solid rgba(52, 64, 84, 48);"
-            " border-radius: 8px;"
-            " padding: 10px 18px;"
-            "}");
+        ApplyReadOverlayLabelStyle(QColor(52, 64, 84), QColor(52, 64, 84, 48));
         readOverlayLabel_->setMinimumWidth(230);
         layout->addWidget(readOverlayLabel_, 0, Qt::AlignCenter);
         layout->addStretch(1);
@@ -573,7 +566,9 @@ void PrimarySettingsTab::SetReadInProgress(bool active)
     {
         if (active)
         {
+            readOverlay_->setCursor(Qt::BusyCursor);
             readOverlayFrame_ = 0;
+            ApplyReadOverlayLabelStyle(QColor(52, 64, 84), QColor(52, 64, 84, 48));
             UpdateReadOverlayGeometry();
             UpdateReadOverlayText();
             readOverlay_->show();
@@ -603,7 +598,10 @@ void PrimarySettingsTab::EnsureFeedbackFlashTimer()
         const qreal strength = std::max(0.0, 1.0 - (feedbackFlashStep_ / 10.0));
         ApplyTableStyle(strength);
         if (strength <= 0.0)
+        {
             feedbackFlashTimer_->stop();
+            HideCenteredFeedbackOverlay();
+        }
     });
 }
 
@@ -643,15 +641,22 @@ void PrimarySettingsTab::StartFeedbackFlash(const QColor& color)
 
 void PrimarySettingsTab::SetActionFeedback(const QString& text, FeedbackTone tone)
 {
-    Q_UNUSED(text)
-
     if (tone == FeedbackTone::Info)
         return;
 
     if (tone == FeedbackTone::Success)
+    {
         StartFeedbackFlash(QColor(6, 118, 71));
+    }
     else if (tone == FeedbackTone::Error)
+    {
         StartFeedbackFlash(QColor(180, 35, 24));
+        const QString normalized = text.trimmed();
+        if (normalized == app::core::utf8::u8s(u8"Ошибка чтения"))
+            ShowCenteredFeedbackOverlay(normalized, QColor(180, 35, 24));
+        else
+            HideCenteredFeedbackOverlay();
+    }
 }
 
 void PrimarySettingsTab::ClearActionFeedback()
@@ -661,6 +666,50 @@ void PrimarySettingsTab::ClearActionFeedback()
     feedbackFlashColor_ = QColor();
     feedbackFlashStep_ = 0;
     ApplyTableStyle();
+    HideCenteredFeedbackOverlay();
+}
+
+void PrimarySettingsTab::ShowCenteredFeedbackOverlay(const QString& text, const QColor& color)
+{
+    EnsureReadOverlay();
+    if (readOverlay_ == nullptr || readOverlayLabel_ == nullptr)
+        return;
+
+    if (readOverlayTimer_ != nullptr)
+        readOverlayTimer_->stop();
+
+    readOverlay_->setCursor(Qt::ArrowCursor);
+    ApplyReadOverlayLabelStyle(color, color);
+    readOverlayLabel_->setText(text);
+    UpdateReadOverlayGeometry();
+    readOverlay_->show();
+    readOverlay_->raise();
+}
+
+void PrimarySettingsTab::HideCenteredFeedbackOverlay()
+{
+    if (readInProgress_)
+        return;
+
+    if (readOverlay_ != nullptr)
+        readOverlay_->hide();
+}
+
+void PrimarySettingsTab::ApplyReadOverlayLabelStyle(const QColor& textColor, const QColor& borderColor)
+{
+    if (readOverlayLabel_ == nullptr)
+        return;
+
+    readOverlayLabel_->setStyleSheet(
+        QStringLiteral(
+            "QLabel {"
+            " color: %1;"
+            " background-color: rgba(255, 255, 255, 232);"
+            " border: 1px solid %2;"
+            " border-radius: 8px;"
+            " padding: 10px 18px;"
+            "}")
+            .arg(textColor.name(), borderColor.name(QColor::HexArgb)));
 }
 
 void PrimarySettingsTab::ApplySensorVisuals()
@@ -1057,4 +1106,3 @@ void PrimarySettingsTab::NotifyTempCompChanged() const
         callbacks_.onTempCompChanged();
 }
 } // namespace app::ui::tabs
-

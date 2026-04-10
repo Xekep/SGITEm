@@ -356,7 +356,7 @@ void PrimarySettingsOrchestrator::StartRead(const StartReadArgs& args)
             if (tab != nullptr)
             {
                 tab->SetActionFeedback(
-                    app::core::utf8::u8s(u8"Выберите сетевой адрес датчика."),
+                    app::core::utf8::u8s(u8"Ошибка чтения"),
                     app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
             }
             if (statusBarCoordinator != nullptr)
@@ -369,7 +369,7 @@ void PrimarySettingsOrchestrator::StartRead(const StartReadArgs& args)
             if (tab != nullptr)
             {
                 tab->SetActionFeedback(
-                    app::core::utf8::u8s(u8"Нет ответа на чтение настроек."),
+                    app::core::utf8::u8s(u8"Ошибка чтения"),
                     app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
             }
             if (statusBarCoordinator != nullptr)
