@@ -175,6 +175,10 @@ void PollingStatusFeature::SetPollingExchangePending(
                 static_cast<double>(spanMs);
         }
     }
+    else
+    {
+        pollingStatusLastSuccessHz_ = 0.0;
+    }
 
     coordinator.SetQuery(
         QStringLiteral("\u041E\u043F\u0440\u043E\u0441: %1 \u0413\u0446").arg(pollingStatusLastSuccessHz_, 0, 'f', 1));
