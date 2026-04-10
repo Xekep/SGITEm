@@ -87,8 +87,11 @@ public:
 private:
     void BuildUnifiedTable(QObject* eventFilterTarget);
     void EnsureReadOverlay();
+    void EnsureFeedbackFrame();
     void EnsureFeedbackFlashTimer();
-    void ApplyTableStyle(qreal flashStrength = 0.0);
+    void ApplyBaseTableStyle();
+    void UpdateFeedbackFrameGeometry();
+    void ApplyFeedbackFrameStyle(qreal flashStrength = 0.0);
     void StartFeedbackFlash(const QColor& color);
     void ShowCenteredFeedbackOverlay(const QString& text, const QColor& color);
     void HideCenteredFeedbackOverlay();
@@ -102,6 +105,7 @@ private:
     Callbacks callbacks_;
     QTableWidget* table_ = nullptr;
     QWidget* readOverlay_ = nullptr;
+    QWidget* feedbackFrame_ = nullptr;
     QLabel* readOverlayLabel_ = nullptr;
     QTimer* readOverlayTimer_ = nullptr;
     QTimer* feedbackFlashTimer_ = nullptr;

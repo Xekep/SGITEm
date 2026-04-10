@@ -83,6 +83,7 @@ private:
     void MarkAllDisconnected();
     void RefreshSnapshotFromWorker(int index, uint64_t operationToken);
     void ScheduleSnapshotRefresh(int index, uint64_t operationToken, int remainingAttempts = 8);
+    bool HasBusySnapshot(int sessionCount);
 
     mutable std::mutex snapshotMutex;
     std::vector<SnapshotSlot> snapshots;
@@ -91,6 +92,7 @@ private:
     QThread workerThread;
     QObject* worker = nullptr;
     std::atomic<int> pendingAsyncOps{0};
+    std::atomic_bool writeBarrierActiveHint{false};
     std::atomic_bool shutdownStarted{false};
 };
 } // namespace device

@@ -46,6 +46,17 @@ QString buildPrimaryTableStyle(const QColor& borderColor)
         .arg(borderColor.name(QColor::HexArgb));
 }
 
+QString buildFeedbackFrameStyle(const QColor& borderColor)
+{
+    return QStringLiteral(
+               "QWidget#primaryFeedbackFrame {"
+               " background: transparent;"
+               " border: 2px solid %1;"
+               " border-radius: 6px;"
+               "}")
+        .arg(borderColor.name(QColor::HexArgb));
+}
+
 enum class UiDeviceClass : int
 {
     Domestic = 0,
@@ -206,9 +217,14 @@ void PrimarySettingsTab::BuildUnifiedTable(QObject* eventFilterTarget)
         table_->setRowCount(kPrimaryRowCount);
         table_->setColumnCount(2);
     }
+    if (eventFilterTarget != nullptr)
+    {
+        table_->installEventFilter(eventFilterTarget);
+        table_->viewport()->installEventFilter(eventFilterTarget);
+    }
     if (table_->itemDelegateForColumn(1) == nullptr)
         table_->setItemDelegateForColumn(1, new app::ui::delegates::LocalizedDecimalItemDelegate(table_));
-    ApplyTableStyle();
+    ApplyBaseTableStyle();
     table_->setAlternatingRowColors(true);
     table_->verticalHeader()->setVisible(false);
     table_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
@@ -463,6 +479,7 @@ void PrimarySettingsTab::BuildUnifiedTable(QObject* eventFilterTarget)
 
     table_->setMinimumHeight(0);
     EnsureReadOverlay();
+    EnsureFeedbackFrame();
 }
 
 void PrimarySettingsTab::EnsureReadOverlay()
@@ -541,6 +558,23 @@ void PrimarySettingsTab::UpdateReadOverlayText()
     readOverlayLabel_->setText(kFrames.at(readOverlayFrame_ % kFrames.size()));
 }
 
+void PrimarySettingsTab::EnsureFeedbackFrame()
+{
+    if (table_ == nullptr)
+        return;
+
+    if (feedbackFrame_ == nullptr)
+    {
+        feedbackFrame_ = new QWidget(table_);
+        feedbackFrame_->setObjectName("primaryFeedbackFrame");
+        feedbackFrame_->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        feedbackFrame_->setStyleSheet(buildFeedbackFrameStyle(QColor(0, 0, 0, 0)));
+        feedbackFrame_->hide();
+    }
+
+    UpdateFeedbackFrameGeometry();
+}
+
 void PrimarySettingsTab::SetReadInProgress(bool active)
 {
     EnsureReadOverlay();
@@ -596,23 +630,48 @@ void PrimarySettingsTab::EnsureFeedbackFlashTimer()
     QObject::connect(feedbackFlashTimer_, &QTimer::timeout, [this]() {
         ++feedbackFlashStep_;
         const qreal strength = std::max(0.0, 1.0 - (feedbackFlashStep_ / 10.0));
-        ApplyTableStyle(strength);
+        ApplyFeedbackFrameStyle(strength);
         if (strength <= 0.0)
         {
             feedbackFlashTimer_->stop();
+            ApplyFeedbackFrameStyle();
             HideCenteredFeedbackOverlay();
         }
     });
 }
 
-void PrimarySettingsTab::ApplyTableStyle(qreal flashStrength)
+void PrimarySettingsTab::ApplyBaseTableStyle()
 {
     if (table_ == nullptr)
         return;
 
     const QColor baseBorder(208, 213, 221, 180);
+    table_->setStyleSheet(buildPrimaryTableStyle(baseBorder));
+}
+
+void PrimarySettingsTab::UpdateFeedbackFrameGeometry()
+{
+    if (feedbackFrame_ == nullptr || table_ == nullptr)
+        return;
+
+    feedbackFrame_->setGeometry(table_->rect());
+    feedbackFrame_->raise();
+}
+
+void PrimarySettingsTab::ApplyFeedbackFrameStyle(qreal flashStrength)
+{
+    if (feedbackFrame_ == nullptr)
+        return;
+
+    if (flashStrength <= 0.0 || !feedbackFlashColor_.isValid())
+    {
+        feedbackFrame_->hide();
+        return;
+    }
+
+    const QColor baseBorder(208, 213, 221, 0);
     QColor borderColor = baseBorder;
-    if (flashStrength > 0.0 && feedbackFlashColor_.isValid())
+    if (feedbackFlashColor_.isValid())
     {
         const auto mixChannel = [flashStrength](int base, int flash) {
             return base + static_cast<int>((flash - base) * flashStrength);
@@ -623,7 +682,9 @@ void PrimarySettingsTab::ApplyTableStyle(qreal flashStrength)
         borderColor.setAlpha(mixChannel(baseBorder.alpha(), 255));
     }
 
-    table_->setStyleSheet(buildPrimaryTableStyle(borderColor));
+    UpdateFeedbackFrameGeometry();
+    feedbackFrame_->setStyleSheet(buildFeedbackFrameStyle(borderColor));
+    feedbackFrame_->show();
 }
 
 void PrimarySettingsTab::StartFeedbackFlash(const QColor& color)
@@ -632,9 +693,10 @@ void PrimarySettingsTab::StartFeedbackFlash(const QColor& color)
         return;
 
     EnsureFeedbackFlashTimer();
+    EnsureFeedbackFrame();
     feedbackFlashColor_ = color;
     feedbackFlashStep_ = 0;
-    ApplyTableStyle(1.0);
+    ApplyFeedbackFrameStyle(1.0);
     if (feedbackFlashTimer_ != nullptr)
         feedbackFlashTimer_->start();
 }
@@ -665,7 +727,7 @@ void PrimarySettingsTab::ClearActionFeedback()
         feedbackFlashTimer_->stop();
     feedbackFlashColor_ = QColor();
     feedbackFlashStep_ = 0;
-    ApplyTableStyle();
+    ApplyFeedbackFrameStyle();
     HideCenteredFeedbackOverlay();
 }
 
@@ -1038,11 +1100,13 @@ bool& PrimarySettingsTab::SyncInProgressRef()
 void PrimarySettingsTab::HandleViewportEvent(QObject* watched, QEvent* event)
 {
     if (table_ != nullptr &&
-        watched == table_->viewport() &&
         event != nullptr &&
         (event->type() == QEvent::Resize || event->type() == QEvent::Show))
     {
-        UpdateReadOverlayGeometry();
+        if (watched == table_->viewport())
+            UpdateReadOverlayGeometry();
+        if (watched == table_)
+            UpdateFeedbackFrameGeometry();
     }
 }
 

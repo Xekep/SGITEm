@@ -1,5 +1,7 @@
 #include "app/orchestration/singleinstanceservice.h"
 
+#include <algorithm>
+
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -13,6 +15,14 @@
 
 namespace app::orchestration
 {
+namespace
+{
+constexpr int kActivationRequestAttempts = 3;
+constexpr int kActivationConnectTimeoutMs = 80;
+constexpr int kActivationWriteTimeoutMs = 80;
+constexpr int kActivationRetryDelayMs = 40;
+}
+
 SingleInstanceService::SingleInstanceService() = default;
 
 SingleInstanceService::~SingleInstanceService() = default;
@@ -30,7 +40,7 @@ SingleInstanceService::StartupResult SingleInstanceService::Initialize(QWidget* 
 
     if (!lockFile_->tryLock())
     {
-        if (RequestRunningInstanceActivation(10))
+        if (RequestRunningInstanceActivation(kActivationRequestAttempts))
             return StartupResult::ExistingInstanceHandled;
 
         const bool recovered = lockFile_->removeStaleLockFile() && lockFile_->tryLock();
@@ -64,21 +74,22 @@ QString SingleInstanceService::MakeInstanceKey()
 
 bool SingleInstanceService::RequestRunningInstanceActivation(int attempts) const
 {
-    for (int attempt = 0; attempt < attempts; ++attempt)
+    const int boundedAttempts = std::max(1, attempts);
+    for (int attempt = 0; attempt < boundedAttempts; ++attempt)
     {
         QLocalSocket socket;
         socket.connectToServer(activationServerName_);
-        if (socket.waitForConnected(150))
+        if (socket.waitForConnected(kActivationConnectTimeoutMs))
         {
             socket.write("activate");
             socket.flush();
-            socket.waitForBytesWritten(150);
+            socket.waitForBytesWritten(kActivationWriteTimeoutMs);
             socket.disconnectFromServer();
             return true;
         }
 
-        if (attempt + 1 < attempts)
-            QThread::msleep(100);
+        if (attempt + 1 < boundedAttempts)
+            QThread::msleep(kActivationRetryDelayMs);
     }
 
     return false;
