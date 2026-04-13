@@ -5,6 +5,37 @@
 
 namespace protocol::writeplanner
 {
+namespace
+{
+bool tryRecomputeSegment1(protocol::model::SgitemData& data)
+{
+    try
+    {
+        data.A1 = (data.PGS1 - data.PGS0)/(data.uPGS1 - data.uPGS0);
+        data.B1 = data.PGS0 - (data.uPGS0 * data.A1);
+        return true;
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
+
+bool tryRecomputeSegment2(protocol::model::SgitemData& data)
+{
+    try
+    {
+        data.A2 = (data.PGS2 - data.PGS1)/(data.uPGS2 - data.uPGS1);
+        data.B2 = data.PGS1 - (data.uPGS1 * data.A2);
+        return true;
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
+} // namespace
+
 RegisterWriteCommand MakeResetCalibrationCommand()
 {
     RegisterWriteCommand command;
@@ -64,15 +95,7 @@ bool ApplyGasMixSettings1(protocol::model::SgitemData& data, numeric::fixed gasM
     data.D0.Year = date.year() - 2020;
     data.PGS0 = gasMix;
     data.uPGS0 = data.U;
-    try
-    {
-        data.A1 = (data.PGS1 - data.PGS0)/(data.uPGS1 - data.uPGS0);
-        data.B1 = data.PGS0 - (data.uPGS0 * data.A1);
-    }
-    catch (...)
-    {
-        return false;
-    }
+    tryRecomputeSegment1(data);
     return true;
 }
 
@@ -93,20 +116,9 @@ bool ApplyGasMixSettings2(protocol::model::SgitemData& data, numeric::fixed gasM
     data.D1.Year = date.year() - 2020;
     data.PGS1 = gasMix;
     data.uPGS1 = data.U;
-    try
-    {
-        data.A1 = (data.PGS1 - data.PGS0)/(data.uPGS1 - data.uPGS0);
-        data.B1 = data.PGS0 - (data.uPGS0 * data.A1);
-        if (data.Type.SensorType == FLAG_CH4_TYPE)
-        {
-            data.A2 = (data.PGS2 - data.PGS1)/(data.uPGS2 - data.uPGS1);
-            data.B2 = data.PGS1 - (data.uPGS1 * data.A2);
-        }
-    }
-    catch (...)
-    {
-        return false;
-    }
+    tryRecomputeSegment1(data);
+    if (data.Type.SensorType == FLAG_CH4_TYPE)
+        tryRecomputeSegment2(data);
     return true;
 }
 
@@ -129,15 +141,7 @@ bool ApplyGasMixSettings3(protocol::model::SgitemData& data, numeric::fixed gasM
     data.D2.Year = date.year() - 2020;
     data.PGS2 = gasMix;
     data.uPGS2 = data.U;
-    try
-    {
-        data.A2 = (data.PGS2 - data.PGS1)/(data.uPGS2 - data.uPGS1);
-        data.B2 = data.PGS1 - (data.uPGS1 * data.A2);
-    }
-    catch (...)
-    {
-        return false;
-    }
+    tryRecomputeSegment2(data);
     return true;
 }
 
