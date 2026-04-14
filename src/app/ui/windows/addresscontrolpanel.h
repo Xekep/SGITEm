@@ -5,6 +5,7 @@
 
 class QLabel;
 class QPushButton;
+class QShortcut;
 class QSpinBox;
 class QStackedWidget;
 class QTabWidget;
@@ -42,6 +43,8 @@ public:
     void Refresh(const State& state);
 
 private:
+    void StepSettingsAddress(int delta);
+
     QWidget* panel_ = nullptr;
     QStackedWidget* stack_ = nullptr;
     QLabel* settingsLabel_ = nullptr;
@@ -51,7 +54,10 @@ private:
     QLabel* rangeLabel_ = nullptr;
     QPushButton* leftButton_ = nullptr;
     QPushButton* rightButton_ = nullptr;
+    QShortcut* previousSettingsAddressShortcut_ = nullptr;
+    QShortcut* nextSettingsAddressShortcut_ = nullptr;
     bool syncInProgress_ = false;
+    bool settingsModeActive_ = false;
 };
 } // namespace app::ui
 

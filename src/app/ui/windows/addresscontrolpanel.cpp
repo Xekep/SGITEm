@@ -4,6 +4,7 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QScopedValueRollback>
+#include <QShortcut>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStackedWidget>
@@ -108,6 +109,18 @@ void AddressControlPanel::Setup(QTabWidget* tabWidgetHost, const Callbacks& call
         if (callbacks.onShiftRight)
             callbacks.onShiftRight();
     });
+
+    previousSettingsAddressShortcut_ = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Left), tabWidgetHost);
+    previousSettingsAddressShortcut_->setContext(Qt::WidgetWithChildrenShortcut);
+    QObject::connect(previousSettingsAddressShortcut_, &QShortcut::activated, tabWidgetHost, [this]() {
+        StepSettingsAddress(-1);
+    });
+
+    nextSettingsAddressShortcut_ = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Right), tabWidgetHost);
+    nextSettingsAddressShortcut_->setContext(Qt::WidgetWithChildrenShortcut);
+    QObject::connect(nextSettingsAddressShortcut_, &QShortcut::activated, tabWidgetHost, [this]() {
+        StepSettingsAddress(1);
+    });
 }
 
 void AddressControlPanel::Refresh(const State& state)
@@ -120,6 +133,7 @@ void AddressControlPanel::Refresh(const State& state)
     QScopedValueRollback<bool> guard(syncInProgress_, true);
 
     const bool settingsMode = state.currentTabIndex == state.settingsTabIndex;
+    settingsModeActive_ = settingsMode;
     stack_->setCurrentIndex(settingsMode ? 0 : 1);
 
     if (settingsLabel_ != nullptr)
@@ -142,5 +156,17 @@ void AddressControlPanel::Refresh(const State& state)
         leftButton_->setEnabled(pollMode && state.canShiftLeft);
     if (rightButton_ != nullptr)
         rightButton_->setEnabled(pollMode && state.canShiftRight);
+}
+
+void AddressControlPanel::StepSettingsAddress(int delta)
+{
+    if (!settingsModeActive_ || delta == 0 || settingsSpin_ == nullptr)
+        return;
+
+    const int bounded = std::clamp(settingsSpin_->value() + delta, settingsSpin_->minimum(), settingsSpin_->maximum());
+    if (bounded == settingsSpin_->value())
+        return;
+
+    settingsSpin_->setValue(bounded);
 }
 } // namespace app::ui
