@@ -6,6 +6,21 @@
 
 namespace app::ui
 {
+namespace
+{
+QString loadingResultText(bool success)
+{
+    return success ? app::core::utf8::u8s(u8"Подтверждение пришло")
+                   : app::core::utf8::u8s(u8"Ответ так и не пришел!");
+}
+
+QString loadingResultIconPath(bool success)
+{
+    return success ? QStringLiteral(":/icons/ok.png")
+                   : QStringLiteral(":/icons/error.png");
+}
+} // namespace
+
 LoadingWindow::LoadingWindow(int operationId, QWidget *parent) :
     QDialog(parent, Qt::Window | Qt::WindowTitleHint | Qt::CustomizeWindowHint | Qt::WindowCloseButtonHint),
     ui(new Ui::LoadingWindow)
@@ -49,20 +64,10 @@ void LoadingWindow::verifyData(int signalOperationId, bool success)
     startTimer(1000);
     int w = ui->indicatorHost->width();
     int h = ui->indicatorHost->height();
-    if(success)
-    {
-        QPixmap pixmapTarget = QPixmap(":/icons/ok.png").scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-        if (indicator_ != nullptr)
-            indicator_->showPixmap(pixmapTarget);
-        ui->textLabel->setText(app::core::utf8::u8s(u8"Подтверждение пришло"));
-    }
-    else
-    {
-        QPixmap pixmapTarget = QPixmap(":/icons/error.png").scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-        if (indicator_ != nullptr)
-            indicator_->showPixmap(pixmapTarget);
-        ui->textLabel->setText(app::core::utf8::u8s(u8"Ответ так и не пришел!"));
-    }
+    QPixmap pixmapTarget = QPixmap(loadingResultIconPath(success)).scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    if (indicator_ != nullptr)
+        indicator_->showPixmap(pixmapTarget);
+    ui->textLabel->setText(loadingResultText(success));
 }
 
 LoadingWindow::~LoadingWindow()

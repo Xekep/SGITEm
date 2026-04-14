@@ -137,6 +137,22 @@ constexpr double kDefaultTCompCoeff1 = 1.0;
 constexpr double kDefaultTCompCoeff2 = 0.915;
 constexpr double kDefaultTCompCoeff3 = 0.9;
 constexpr double kDefaultTCompCoeff4 = 1.075;
+
+const QStringList& readOverlayFrames()
+{
+    static const QStringList kFrames = {
+        app::core::utf8::u8s(u8"Чтение настроек"),
+        app::core::utf8::u8s(u8"Чтение настроек."),
+        app::core::utf8::u8s(u8"Чтение настроек.."),
+        app::core::utf8::u8s(u8"Чтение настроек...")
+    };
+    return kFrames;
+}
+
+bool isReadErrorMessage(const QString& text)
+{
+    return text.trimmed() == app::core::utf8::u8s(u8"Ошибка чтения");
+}
 } // namespace
 
 PrimarySettingsTab::PrimarySettingsTab(Ui::MainWindow* ui)
@@ -549,13 +565,8 @@ void PrimarySettingsTab::UpdateReadOverlayText()
     if (readOverlayLabel_ == nullptr)
         return;
 
-    static const QStringList kFrames = {
-        app::core::utf8::u8s(u8"Чтение настроек"),
-        app::core::utf8::u8s(u8"Чтение настроек."),
-        app::core::utf8::u8s(u8"Чтение настроек.."),
-        app::core::utf8::u8s(u8"Чтение настроек...")
-    };
-    readOverlayLabel_->setText(kFrames.at(readOverlayFrame_ % kFrames.size()));
+    const QStringList& frames = readOverlayFrames();
+    readOverlayLabel_->setText(frames.at(readOverlayFrame_ % frames.size()));
 }
 
 void PrimarySettingsTab::EnsureFeedbackFrame()
@@ -713,9 +724,8 @@ void PrimarySettingsTab::SetActionFeedback(const QString& text, FeedbackTone ton
     else if (tone == FeedbackTone::Error)
     {
         StartFeedbackFlash(QColor(180, 35, 24));
-        const QString normalized = text.trimmed();
-        if (normalized == app::core::utf8::u8s(u8"Ошибка чтения"))
-            ShowCenteredFeedbackOverlay(normalized, QColor(180, 35, 24));
+        if (isReadErrorMessage(text))
+            ShowCenteredFeedbackOverlay(text.trimmed(), QColor(180, 35, 24));
         else
             HideCenteredFeedbackOverlay();
     }

@@ -2,11 +2,11 @@
 #include "app/ui/windowchrome.h"
 
 #include <QAction>
-#include <QCoreApplication>
 #include <QHeaderView>
 #include <QMenu>
 #include <QTableWidget>
 #include <QVBoxLayout>
+
 #include "app/core/utf8text.h"
 
 namespace app::ui::systeminfo
@@ -18,6 +18,16 @@ constexpr int kRowCalibrationResetLast = 13;
 constexpr int kRowLifeCounter = 14;
 constexpr int kRowCountersFirst = 15;
 constexpr int kRowCountersLast = 19;
+
+QString systemInfoWindowTitle(int absoluteAddr)
+{
+    return app::core::utf8::u8s(u8"Системная информация - датчик %1").arg(absoluteAddr);
+}
+
+QString systemInfoWindowTitle(int absoluteAddr, uint serial)
+{
+    return app::core::utf8::u8s(u8"Системная информация - датчик %1 (SN %2)").arg(absoluteAddr).arg(serial);
+}
 
 QStringList systemInfoRows()
 {
@@ -62,7 +72,7 @@ SystemInfoWindow::SystemInfoWindow(int absoluteAddrValue, QWidget* parent)
 {
     windowchrome::applyNoMaximizeButtons(this, false);
     setAttribute(Qt::WA_DeleteOnClose);
-    setWindowTitle(app::core::utf8::u8s(u8"Системная информация - датчик %1").arg(absoluteAddr));
+    setWindowTitle(systemInfoWindowTitle(absoluteAddr));
     resize(720, 670);
 
     auto* central = new QWidget(this);
@@ -109,7 +119,7 @@ SystemInfoWindow::SystemInfoWindow(int absoluteAddrValue, QWidget* parent)
 
 void SystemInfoWindow::setDeviceSerial(uint serial)
 {
-    setWindowTitle(app::core::utf8::u8s(u8"Системная информация - датчик %1 (SN %2)").arg(absoluteAddr).arg(serial));
+    setWindowTitle(systemInfoWindowTitle(absoluteAddr, serial));
 }
 
 void SystemInfoWindow::setActionPermissions(bool allowResetCalibration, bool allowResetCounters, bool allowResetLifetime)

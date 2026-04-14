@@ -11,6 +11,15 @@
 
 namespace app::ui
 {
+namespace
+{
+QString invalidActivationKeyMessage()
+{
+    return app::core::utf8::u8s(
+        u8"Некорректный ключ продукта.\nПожалуйста, свяжитесь с нами по электронной почте pio@ite.spb.ru, для анализа проблемы.");
+}
+} // namespace
+
 ActivationKeyDialog::ActivationKeyDialog(app::core::Activate& activate, QWidget *parent) :
     QDialog(parent, Qt::Window | Qt::WindowTitleHint | Qt::CustomizeWindowHint | Qt::WindowCloseButtonHint),
     ui(new Ui::EnteringKeyCode),
@@ -78,7 +87,7 @@ bool ActivationKeyDialog::tryApplyKey(const QString& keyText, bool showErrors)
             QMessageBox::warning(
                 this,
                 app::core::utf8::u8s(u8"Активация продукта"),
-                app::core::utf8::u8s(u8"Некорректный ключ продукта.\nПожалуйста, свяжитесь с нами по электронной почте pio@ite.spb.ru, для анализа проблемы."),
+                invalidActivationKeyMessage(),
                 QMessageBox::Ok);
         }
         return false;
