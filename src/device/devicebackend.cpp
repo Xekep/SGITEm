@@ -1,6 +1,5 @@
 ﻿#include "device/devicebackend.h"
 
-#include <algorithm>
 #include <optional>
 #include <type_traits>
 #include <utility>
@@ -26,7 +25,6 @@ constexpr int kBroadcastResetRepeats = 3;
 constexpr int kBroadcastResetGapMs = 40;
 constexpr int kBroadcastWriteFlushMs = 120;
 constexpr int kWorkerShutdownWaitMs = 2000;
-constexpr int kWorkerTerminateWaitMs = 800;
 constexpr int kSnapshotRefreshRetryMs = 10;
 
 using ProtocolSession = protocol::SgitemProtocol;
@@ -67,11 +65,6 @@ void updateTripTiming(DeviceSnapshot& next, const DeviceSnapshot& previous)
 class DeviceBackendWorker final : public QObject
 {
 public:
-    explicit DeviceBackendWorker(std::function<void(bool)> writeBarrierStateChanged = {})
-        : writeBarrierStateChanged_(std::move(writeBarrierStateChanged))
-    {
-    }
-
     void RequestStop()
     {
         stopRequested.store(true, std::memory_order_release);
@@ -250,6 +243,23 @@ public:
         });
     }
 
+    bool IsAnySessionBusy(int sessionCount)
+    {
+        UpdateWriteBarrier();
+        if (writeBarrierActive)
+            return true;
+
+        EnsureInitialized(sessionCount);
+        const int count = std::min(sessionCount, static_cast<int>(sessions.size()));
+        for (int i = 0; i < count; ++i)
+        {
+            if (sessions[static_cast<size_t>(i)] != nullptr &&
+                sessions[static_cast<size_t>(i)]->GetState().Busy)
+                return true;
+        }
+        return false;
+    }
+
     void ResetDeviceBroadcast()
     {
         UpdateWriteBarrier();
@@ -290,7 +300,6 @@ public:
         writeBarrierActive = false;
         writeBarrierOwner = -1;
         writeBarrierIdleChecks = 0;
-        ReportWriteBarrierState(false);
 
         for (auto& session : sessions)
             session->CloseProtocol();
@@ -402,7 +411,6 @@ private:
         writeBarrierActive = true;
         writeBarrierOwner = ownerIndex;
         writeBarrierIdleChecks = 0;
-        ReportWriteBarrierState(true);
 
         for (int i = 0; i < static_cast<int>(sessions.size()); ++i)
         {
@@ -427,7 +435,6 @@ private:
             writeBarrierActive = false;
             writeBarrierOwner = -1;
             writeBarrierIdleChecks = 0;
-            ReportWriteBarrierState(false);
             return;
         }
 
@@ -437,7 +444,6 @@ private:
             writeBarrierActive = false;
             writeBarrierOwner = -1;
             writeBarrierIdleChecks = 0;
-            ReportWriteBarrierState(false);
             return;
         }
 
@@ -455,7 +461,6 @@ private:
         writeBarrierActive = false;
         writeBarrierOwner = -1;
         writeBarrierIdleChecks = 0;
-        ReportWriteBarrierState(false);
     }
 
     ProtocolSession* SessionAt(int index)
@@ -469,21 +474,9 @@ private:
     std::unique_ptr<SerialPort> serial;
     std::vector<std::unique_ptr<ProtocolSession>> sessions;
     bool writeBarrierActive = false;
-    bool reportedWriteBarrierActive = false;
     int writeBarrierOwner = -1;
     int writeBarrierIdleChecks = 0;
     std::atomic_bool stopRequested{false};
-    std::function<void(bool)> writeBarrierStateChanged_;
-
-    void ReportWriteBarrierState(bool active)
-    {
-        if (reportedWriteBarrierActive == active)
-            return;
-
-        reportedWriteBarrierActive = active;
-        if (writeBarrierStateChanged_ != nullptr)
-            writeBarrierStateChanged_(active);
-    }
 };
 
 DeviceBackendWorker* Impl(QObject* worker)
@@ -495,9 +488,7 @@ DeviceBackendWorker* Impl(QObject* worker)
 DeviceBackend::DeviceBackend(QObject* parent)
     : QObject(parent)
 {
-    worker = new DeviceBackendWorker([this](bool active) {
-        writeBarrierActiveHint.store(active, std::memory_order_release);
-    });
+    worker = new DeviceBackendWorker();
     worker->moveToThread(&workerThread);
     connect(&workerThread, &QThread::finished, worker, &QObject::deleteLater);
     workerThread.start();
@@ -616,17 +607,6 @@ void DeviceBackend::RefreshSnapshotFromWorker(int index, uint64_t operationToken
         slot.pendingRefreshToken = 0;
         slot.refreshPending = false;
     }
-}
-
-bool DeviceBackend::HasBusySnapshot(int sessionCount)
-{
-    const int count = std::max(0, sessionCount);
-    for (int i = 0; i < count; ++i)
-    {
-        if (CachedSnapshot(i).state.Busy)
-            return true;
-    }
-    return false;
 }
 
 void DeviceBackend::ScheduleSnapshotRefresh(int index, uint64_t operationToken, int remainingAttempts)
@@ -763,8 +743,7 @@ void DeviceBackend::ClosePort()
     if (shutdownStarted.load(std::memory_order_acquire))
         return;
     MarkAllDisconnected();
-    writeBarrierActiveHint.store(false, std::memory_order_release);
-    InvokeAsync([this]() { Impl(worker)->ClosePort(); });
+    Invoke([this]() { Impl(worker)->ClosePort(); });
 }
 
 void DeviceBackend::Shutdown()
@@ -773,36 +752,18 @@ void DeviceBackend::Shutdown()
         return;
 
     MarkAllDisconnected();
-    writeBarrierActiveHint.store(false, std::memory_order_release);
 
-    if (worker == nullptr)
-        return;
-
-    Impl(worker)->RequestStop();
-
-    if (!workerThread.isRunning())
-        return;
-
-    const bool shutdownQueued = QMetaObject::invokeMethod(worker, [this]() {
-        Impl(worker)->Shutdown();
-    }, Qt::QueuedConnection);
-    if (!shutdownQueued)
-        qWarning() << "DeviceBackend failed to queue worker shutdown";
+    if (worker != nullptr && workerThread.isRunning())
+        Invoke([this]() { Impl(worker)->Shutdown(); });
 
     workerThread.quit();
-    if (workerThread.wait(kWorkerShutdownWaitMs))
-        return;
-
-    qWarning() << "DeviceBackend worker did not stop in time; forcing shutdown";
-    Impl(worker)->RequestStop();
-    workerThread.requestInterruption();
-    workerThread.quit();
-    if (workerThread.wait(kWorkerTerminateWaitMs))
-        return;
-
-    workerThread.terminate();
-    if (!workerThread.wait(kWorkerTerminateWaitMs))
-        qWarning() << "DeviceBackend worker termination timed out";
+    if (!workerThread.wait(kWorkerShutdownWaitMs))
+    {
+        qWarning() << "DeviceBackend worker did not stop in time; waiting for orderly shutdown";
+        workerThread.requestInterruption();
+        workerThread.quit();
+        workerThread.wait();
+    }
 }
 
 bool DeviceBackend::OpenProtocol(int index, bool autoReconnect)
@@ -958,16 +919,14 @@ DeviceSnapshot DeviceBackend::Snapshot(int index)
 
 bool DeviceBackend::IsAnySessionBusy(int sessionCount)
 {
-    return HasBusySnapshot(sessionCount);
+    return Invoke([this, sessionCount]() { return Impl(worker)->IsAnySessionBusy(sessionCount); });
 }
 
 bool DeviceBackend::IsTransportIdle(int sessionCount)
 {
     if (pendingAsyncOps.load(std::memory_order_acquire) != 0)
         return false;
-    if (writeBarrierActiveHint.load(std::memory_order_acquire))
-        return false;
-    return !HasBusySnapshot(sessionCount);
+    return !IsAnySessionBusy(sessionCount);
 }
 
 void DeviceBackend::ResetDeviceBroadcast()
