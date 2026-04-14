@@ -44,6 +44,7 @@ public:
 
 private:
     void StepSettingsAddress(int delta);
+    void StepPollCount(int delta);
 
     QWidget* panel_ = nullptr;
     QStackedWidget* stack_ = nullptr;
@@ -51,6 +52,10 @@ private:
     QLabel* pollLabel_ = nullptr;
     QSpinBox* settingsSpin_ = nullptr;
     QSpinBox* pollSpin_ = nullptr;
+    QPushButton* settingsLeftButton_ = nullptr;
+    QPushButton* settingsRightButton_ = nullptr;
+    QPushButton* pollCountLeftButton_ = nullptr;
+    QPushButton* pollCountRightButton_ = nullptr;
     QLabel* rangeLabel_ = nullptr;
     QPushButton* leftButton_ = nullptr;
     QPushButton* rightButton_ = nullptr;

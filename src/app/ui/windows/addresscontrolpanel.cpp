@@ -10,6 +10,7 @@
 #include <QStackedWidget>
 #include <QTabWidget>
 #include <QWidget>
+#include <QFontMetrics>
 
 #include "app/core/utf8text.h"
 
@@ -17,6 +18,28 @@ namespace app::ui
 {
 namespace
 {
+void configureStepButton(QPushButton* button)
+{
+    if (button == nullptr)
+        return;
+    button->setFixedWidth(28);
+    button->setAutoDefault(false);
+    button->setDefault(false);
+}
+
+void configureThreeDigitSpin(QSpinBox* spin, const QPushButton* referenceButton)
+{
+    if (spin == nullptr)
+        return;
+
+    spin->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    spin->setAlignment(Qt::AlignCenter);
+    const int threeDigitsWidth = QFontMetrics(spin->font()).horizontalAdvance(QStringLiteral("999"));
+    spin->setFixedWidth(std::max(58, threeDigitsWidth + 24));
+    if (referenceButton != nullptr)
+        spin->setFixedHeight(referenceButton->sizeHint().height());
+}
+
 QString settingsAddressText()
 {
     return app::core::utf8::u8s(u8"Адрес настраиваемого прибора:");
@@ -58,9 +81,15 @@ void AddressControlPanel::Setup(QTabWidget* tabWidgetHost, const Callbacks& call
     settingsLabel_ = new QLabel(settingsAddressText(), settingsPage);
     settingsSpin_ = new QSpinBox(settingsPage);
     settingsSpin_->setRange(0, 247);
-    settingsSpin_->setMinimumWidth(74);
+    settingsLeftButton_ = new QPushButton("<", settingsPage);
+    settingsRightButton_ = new QPushButton(">", settingsPage);
+    configureStepButton(settingsLeftButton_);
+    configureStepButton(settingsRightButton_);
+    configureThreeDigitSpin(settingsSpin_, settingsLeftButton_);
     settingsLayout->addWidget(settingsLabel_);
+    settingsLayout->addWidget(settingsLeftButton_);
     settingsLayout->addWidget(settingsSpin_);
+    settingsLayout->addWidget(settingsRightButton_);
     stack_->addWidget(settingsPage);
 
     auto* pollPage = new QWidget(stack_);
@@ -70,15 +99,22 @@ void AddressControlPanel::Setup(QTabWidget* tabWidgetHost, const Callbacks& call
     pollLabel_ = new QLabel(pollCountText(), pollPage);
     pollSpin_ = new QSpinBox(pollPage);
     pollSpin_->setRange(1, 247);
-    pollSpin_->setMinimumWidth(74);
     pollSpin_->setToolTip(QString());
+    pollCountLeftButton_ = new QPushButton("<", pollPage);
+    pollCountRightButton_ = new QPushButton(">", pollPage);
+    configureStepButton(pollCountLeftButton_);
+    configureStepButton(pollCountRightButton_);
+    configureThreeDigitSpin(pollSpin_, pollCountLeftButton_);
     rangeLabel_ = new QLabel(pollRangeText(1, 1), pollPage);
     leftButton_ = new QPushButton("<", pollPage);
     rightButton_ = new QPushButton(">", pollPage);
-    leftButton_->setFixedWidth(28);
-    rightButton_->setFixedWidth(28);
+    configureStepButton(leftButton_);
+    configureStepButton(rightButton_);
     pollLayout->addWidget(pollLabel_);
+    pollLayout->addWidget(pollCountLeftButton_);
     pollLayout->addWidget(pollSpin_);
+    pollLayout->addWidget(pollCountRightButton_);
+    pollLayout->addSpacing(8);
     pollLayout->addWidget(rangeLabel_);
     pollLayout->addWidget(leftButton_);
     pollLayout->addWidget(rightButton_);
@@ -98,6 +134,22 @@ void AddressControlPanel::Setup(QTabWidget* tabWidgetHost, const Callbacks& call
             return;
         if (callbacks.onPollCountChanged)
             callbacks.onPollCountChanged(value);
+    });
+
+    QObject::connect(settingsLeftButton_, &QPushButton::clicked, tabWidgetHost, [this]() {
+        StepSettingsAddress(-1);
+    });
+
+    QObject::connect(settingsRightButton_, &QPushButton::clicked, tabWidgetHost, [this]() {
+        StepSettingsAddress(1);
+    });
+
+    QObject::connect(pollCountLeftButton_, &QPushButton::clicked, tabWidgetHost, [this]() {
+        StepPollCount(-1);
+    });
+
+    QObject::connect(pollCountRightButton_, &QPushButton::clicked, tabWidgetHost, [this]() {
+        StepPollCount(1);
     });
 
     QObject::connect(leftButton_, &QPushButton::clicked, tabWidgetHost, [callbacks]() {
@@ -168,5 +220,17 @@ void AddressControlPanel::StepSettingsAddress(int delta)
         return;
 
     settingsSpin_->setValue(bounded);
+}
+
+void AddressControlPanel::StepPollCount(int delta)
+{
+    if (settingsModeActive_ || delta == 0 || pollSpin_ == nullptr)
+        return;
+
+    const int bounded = std::clamp(pollSpin_->value() + delta, pollSpin_->minimum(), pollSpin_->maximum());
+    if (bounded == pollSpin_->value())
+        return;
+
+    pollSpin_->setValue(bounded);
 }
 } // namespace app::ui
