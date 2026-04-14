@@ -65,7 +65,7 @@ private:
     QByteArray request;
     QTimer timer;
     uint timerCounter = 0;
-    const uint timerTimeout = 100;
+    const uint timerTimeout = 25;
     uint currentTimeout = 0;
     uint readTimeoutMs = kDefaultReadTimeoutMs;
     uint writeTimeoutMs = kDefaultWriteTimeoutMs;
@@ -82,6 +82,8 @@ private:
     void Handshake2();
     void GenSharedKey();
     QByteArray& ArrayTrimEnd(QByteArray& arr);
+    bool TryPrepareCurrentFrame(QByteArray& buff);
+    bool TryFinalizeSuccessfulResponse();
 
 private slots:
     void ReadyRead();

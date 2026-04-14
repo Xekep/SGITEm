@@ -296,7 +296,16 @@ void WriteOperationsPresenter::TickResetLifetime(SingleDeviceWriteContext& conte
 void WriteOperationsPresenter::TickWaitWriteOk(SingleDeviceWriteContext& context) const
 {
     if (context.isBusIdle && !context.isBusIdle())
+    {
+        if (++context.workflow.state.waitWriteOkTicks > kWaitWriteOkMaxTicks)
+        {
+            context.verifyData(false);
+            context.releaseExclusiveWriteWindow();
+            context.workflow.resetWaitWriteState();
+            context.workflow.resumePollingFromStart();
+        }
         return;
+    }
 
     const int index = static_cast<int>(context.deviceAddr);
     const auto state = context.getState(index);

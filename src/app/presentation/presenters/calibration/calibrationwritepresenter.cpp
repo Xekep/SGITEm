@@ -323,7 +323,19 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
     }
 
     if (context.isBusIdle && !context.isBusIdle())
+    {
+        if (++context.workflow.state.waitWriteOkTicks > kCalibWriteWaitMaxTicks)
+        {
+            context.workflow.resetWaitWriteState();
+            context.onDataSent(app::core::utf8::u8s(u8"Ошибка подтверждения от датчика %1").arg(context.baseAddr + deviceIndex), false);
+            ++index;
+            state = 0;
+
+            if (index >= maxCount)
+                finishAll();
+        }
         return;
+    }
 
     const auto writeState = context.getState(deviceIndex);
     if (writeState.Busy)

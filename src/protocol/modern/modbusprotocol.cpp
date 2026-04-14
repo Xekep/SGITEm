@@ -93,6 +93,9 @@ void ModbusProtocol::SetWriteTimeout(uint newTimeout)
 
 void ModbusProtocol::Timeout()
 {
+    if (TryFinalizeSuccessfulResponse())
+        return;
+
     auto retryOrFail = [this]() {
         if (timerCounter < currentTimeout)
         {
@@ -409,7 +412,113 @@ void ModbusProtocol::ReadyRead()
             state = NotConnected;
             emit Connected(false);
         }
+
+        TryFinalizeSuccessfulResponse();
     }
+}
+
+bool ModbusProtocol::TryPrepareCurrentFrame(QByteArray& buff)
+{
+    buff = responseBuffer;
+    if (buff.length() < kModbusMinFrameSize)
+        return false;
+
+    if (state == NowConnected)
+    {
+        buff.remove(0, 1);
+        buff = encrypt.decrypt(buff);
+        ArrayTrimEnd(buff);
+        if (buff.length() < kModbusMinFrameSize)
+            return false;
+    }
+
+    const uint func = static_cast<uint8_t>(buff.at(1));
+    int expectedLength = 0;
+    if (func == kReadHoldingRegisters)
+    {
+        if (buff.length() < 3)
+            return false;
+        expectedLength = (static_cast<uint8_t>(buff.at(2)) & 0xFF) + 5;
+    }
+    else if (func == kWriteMultipleHoldingRegisters || func == kWriteSingleHoldingRegister)
+    {
+        expectedLength = 8;
+    }
+    else if (func & kException)
+    {
+        expectedLength = 5;
+    }
+    else
+    {
+        return false;
+    }
+
+    if (buff.length() < expectedLength)
+        return false;
+
+    if (buff.length() > expectedLength)
+        buff.truncate(expectedLength);
+
+    return true;
+}
+
+bool ModbusProtocol::TryFinalizeSuccessfulResponse()
+{
+    QByteArray buff;
+    if (!TryPrepareCurrentFrame(buff))
+        return false;
+
+    const uint8_t slave = static_cast<uint8_t>(buff.at(0));
+    if (slave != slaveAddr)
+        return false;
+
+    if (Crc16::Calculate(buff) != 0)
+        return false;
+
+    const uint func = static_cast<uint8_t>(buff.at(1));
+    if (func == kWriteMultipleHoldingRegisters || func == kWriteSingleHoldingRegister)
+    {
+        errCode = NoError;
+        traceLog(QString("write ok state=%1 slave=%2 func=%3 rx=%4")
+                     .arg(state)
+                     .arg(slaveAddr)
+                     .arg(func)
+                     .arg(toHexPreview(buff)));
+        if (state == HandShake1)
+        {
+            state = HandShake2;
+            Handshake2();
+            return true;
+        }
+        timer.stop();
+        emit WriteFinished();
+        return true;
+    }
+
+    if (func == kReadHoldingRegisters)
+    {
+        errCode = NoError;
+        resultBuffer = buff.remove(buff.size() - 2, 2).remove(0, 3);
+        traceLog(QString("read ok state=%1 slave=%2 bytes=%3 rx=%4")
+                     .arg(state)
+                     .arg(slaveAddr)
+                     .arg(resultBuffer.size())
+                     .arg(toHexPreview(resultBuffer)));
+        if (state == HandShake2)
+        {
+            state = NowConnected;
+            GenSharedKey();
+            emit Connected(true);
+        }
+        else
+        {
+            emit ReadFinished();
+        }
+        timer.stop();
+        return true;
+    }
+
+    return false;
 }
 
 QByteArray& ModbusProtocol::ArrayTrimEnd(QByteArray& arr)
