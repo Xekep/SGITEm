@@ -16,6 +16,7 @@
 #include <QStyleOptionViewItem>
 #include <QTimeZone>
 
+#include "app/core/utf8text.h"
 #include "keygenbuildprofile.h"
 #if defined(SGITEM_KEYGEN_TEST_BUILD)
 #include "keygen.h"
@@ -25,6 +26,38 @@
 
 namespace app::keygen
 {
+namespace
+{
+QString windowTitleText()
+{
+    return app::core::utf8::u8s(buildprofile::kWindowTitle);
+}
+
+QString modeBadgeText()
+{
+    return app::core::utf8::u8s(buildprofile::kModeBadgeText);
+}
+
+QString checkedKeyMessage(const ParsedKeyDetails& details)
+{
+    QString message = app::core::utf8::u8s(
+                          u8"Организация: %1\r\n"
+                          u8"ID организации: %2\r\n"
+                          u8"ID машины: %3")
+                          .arg(details.organisationName)
+                          .arg(details.organisationId)
+                          .arg(details.hwid);
+    if (!details.expireDate.isEmpty())
+        message.append(app::core::utf8::u8s(u8"\r\nДата истечения: %1").arg(details.expireDate));
+    if (details.generatedUtc > 0)
+    {
+        const QDateTime generatedAt = QDateTime::fromSecsSinceEpoch(details.generatedUtc, QTimeZone::UTC);
+        message.append(
+            app::core::utf8::u8s(u8"\r\nСгенерирован UTC: %1").arg(generatedAt.toString(QStringLiteral("dd-MM-yyyy HH:mm:ss"))));
+    }
+    return message;
+}
+} // namespace
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
@@ -32,7 +65,7 @@ MainWindow::MainWindow(QWidget* parent)
     , database_(this)
 {
     ui_->setupUi(this);
-    setWindowTitle(QString::fromUtf8(buildprofile::kWindowTitle));
+    setWindowTitle(windowTitleText());
     fullWindowSize_ = size();
     localWindowSize_ = QSize(ui_->plainTextEdit->geometry().right() + 12, fullWindowSize_.height());
 
@@ -691,7 +724,7 @@ void MainWindow::updateModeBanner()
     if (!localMode)
         return;
 
-    ui_->modeBadgeLabel->setText(QString::fromUtf8(buildprofile::kModeBadgeText));
+    ui_->modeBadgeLabel->setText(modeBadgeText());
     ui_->modeBadgeLabel->setStyleSheet(
         QStringLiteral("QLabel { background:#FFF3CD; color:#8A5A00; border:1px solid #F2D48A; border-radius:8px; padding:4px 10px; font-weight:600; }"));
 }
@@ -752,23 +785,11 @@ void MainWindow::fillFormFromKeyRow(int sourceRow)
 
 void MainWindow::showCheckedKeyDetails(const ParsedKeyDetails& details)
 {
-    QString message = QStringLiteral(
-                          "\u041e\u0440\u0433\u0430\u043d\u0438\u0437\u0430\u0446\u0438\u044f: %1\r\n"
-                          "ID \u043e\u0440\u0433\u0430\u043d\u0438\u0437\u0430\u0446\u0438\u0438: %2\r\n"
-                          "ID \u043c\u0430\u0448\u0438\u043d\u044b: %3")
-                          .arg(details.organisationName)
-                          .arg(details.organisationId)
-                          .arg(details.hwid);
-    if (!details.expireDate.isEmpty())
-        message.append(QStringLiteral("\r\n\u0414\u0430\u0442\u0430 \u0438\u0441\u0442\u0435\u0447\u0435\u043d\u0438\u044f: %1").arg(details.expireDate));
-    if (details.generatedUtc > 0)
-    {
-        const QDateTime generatedAt = QDateTime::fromSecsSinceEpoch(details.generatedUtc, QTimeZone::UTC);
-        message.append(QStringLiteral("\r\n\u0421\u0433\u0435\u043d\u0435\u0440\u0438\u0440\u043e\u0432\u0430\u043d UTC: %1")
-                           .arg(generatedAt.toString(QStringLiteral("dd-MM-yyyy HH:mm:ss"))));
-    }
-
-    QMessageBox::information(this, QStringLiteral("\u0413\u0435\u043d\u0435\u0440\u0430\u0442\u043e\u0440"), message, QMessageBox::Ok);
+    QMessageBox::information(
+        this,
+        app::core::utf8::u8s(u8"Генератор"),
+        checkedKeyMessage(details),
+        QMessageBox::Ok);
 }
 
 bool MainWindow::canCheckClipboardKeys() const

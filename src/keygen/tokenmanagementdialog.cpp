@@ -1,8 +1,9 @@
-#include "tokenmanagementdialog.h"
+﻿#include "tokenmanagementdialog.h"
 
 #include <QApplication>
 #include <QCheckBox>
 #include <QClipboard>
+#include <QColor>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QGroupBox>
@@ -16,18 +17,31 @@
 #include <QTableWidgetItem>
 #include <QVBoxLayout>
 
+#include "app/core/utf8text.h"
+
 namespace app::keygen
 {
 namespace
 {
 QString displayDate(const QString& value)
 {
-    return value.isEmpty() ? QStringLiteral("—") : value;
+    return value.isEmpty() ? app::core::utf8::u8s(u8"—") : value;
 }
 
 QString displayText(const QString& value)
 {
-    return value.trimmed().isEmpty() ? QStringLiteral("—") : value.trimmed();
+    return value.trimmed().isEmpty() ? app::core::utf8::u8s(u8"—") : value.trimmed();
+}
+
+QString createdTokenMessage(const CreatedTokenInfo& token)
+{
+    return app::core::utf8::u8s(
+               u8"Новый токен создан и скопирован в буфер обмена.\n\n"
+               u8"Метка: %1\n"
+               u8"Права: %2\n\n"
+               u8"Сохрани токен сейчас. Повторно его значение не показывается.\n\n"
+               u8"%3")
+        .arg(token.label, token.scopes, token.plainToken);
 }
 } // namespace
 
@@ -35,23 +49,23 @@ TokenManagementDialog::TokenManagementDialog(const RequesterSettings& settings, 
     : QDialog(parent)
     , client_(settings, this)
 {
-    setWindowTitle(QStringLiteral("Токены API"));
+    setWindowTitle(app::core::utf8::u8s(u8"Токены API"));
     resize(920, 620);
 
     auto* mainLayout = new QVBoxLayout(this);
 
-    auto* tableGroup = new QGroupBox(QStringLiteral("Выданные токены"), this);
+    auto* tableGroup = new QGroupBox(app::core::utf8::u8s(u8"Выданные токены"), this);
     auto* tableLayout = new QVBoxLayout(tableGroup);
     tokensTable_ = new QTableWidget(tableGroup);
     tokensTable_->setColumnCount(7);
     tokensTable_->setHorizontalHeaderLabels(QStringList()
-                                            << QStringLiteral("Метка")
-                                            << QStringLiteral("Права")
-                                            << QStringLiteral("Статус")
-                                            << QStringLiteral("Создан")
-                                            << QStringLiteral("Последнее использование")
-                                            << QStringLiteral("Кем создан")
-                                            << QStringLiteral("Комментарий"));
+                                            << app::core::utf8::u8s(u8"Метка")
+                                            << app::core::utf8::u8s(u8"Права")
+                                            << app::core::utf8::u8s(u8"Статус")
+                                            << app::core::utf8::u8s(u8"Создан")
+                                            << app::core::utf8::u8s(u8"Последнее использование")
+                                            << app::core::utf8::u8s(u8"Кем создан")
+                                            << app::core::utf8::u8s(u8"Комментарий"));
     tokensTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     tokensTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
     tokensTable_->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -61,8 +75,8 @@ TokenManagementDialog::TokenManagementDialog(const RequesterSettings& settings, 
     tokensTable_->verticalHeader()->setVisible(false);
 
     auto* tableButtonsLayout = new QHBoxLayout();
-    refreshButton_ = new QPushButton(QStringLiteral("Обновить"), tableGroup);
-    toggleActiveButton_ = new QPushButton(QStringLiteral("Отключить"), tableGroup);
+    refreshButton_ = new QPushButton(app::core::utf8::u8s(u8"Обновить"), tableGroup);
+    toggleActiveButton_ = new QPushButton(app::core::utf8::u8s(u8"Отключить"), tableGroup);
     tableButtonsLayout->addWidget(refreshButton_);
     tableButtonsLayout->addWidget(toggleActiveButton_);
     tableButtonsLayout->addStretch(1);
@@ -70,7 +84,7 @@ TokenManagementDialog::TokenManagementDialog(const RequesterSettings& settings, 
     tableLayout->addWidget(tokensTable_);
     tableLayout->addLayout(tableButtonsLayout);
 
-    auto* createGroup = new QGroupBox(QStringLiteral("Выпуск нового токена"), this);
+    auto* createGroup = new QGroupBox(app::core::utf8::u8s(u8"Выпуск нового токена"), this);
     auto* createLayout = new QFormLayout(createGroup);
     labelEdit_ = new QLineEdit(createGroup);
     commentEdit_ = new QLineEdit(createGroup);
@@ -89,11 +103,11 @@ TokenManagementDialog::TokenManagementDialog(const RequesterSettings& settings, 
     scopesLayout->addWidget(adminScopeCheck_);
     scopesLayout->addStretch(1);
 
-    createTokenButton_ = new QPushButton(QStringLiteral("Выпустить токен"), createGroup);
+    createTokenButton_ = new QPushButton(app::core::utf8::u8s(u8"Выпустить токен"), createGroup);
 
-    createLayout->addRow(QStringLiteral("Метка"), labelEdit_);
-    createLayout->addRow(QStringLiteral("Комментарий"), commentEdit_);
-    createLayout->addRow(QStringLiteral("Права"), scopesLayout);
+    createLayout->addRow(app::core::utf8::u8s(u8"Метка"), labelEdit_);
+    createLayout->addRow(app::core::utf8::u8s(u8"Комментарий"), commentEdit_);
+    createLayout->addRow(app::core::utf8::u8s(u8"Права"), scopesLayout);
     createLayout->addRow(QString(), createTokenButton_);
 
     statusLabel_ = new QLabel(this);
@@ -120,13 +134,13 @@ void TokenManagementDialog::loadTokens()
 {
     refreshButton_->setEnabled(false);
     toggleActiveButton_->setEnabled(false);
-    setStatus(QStringLiteral("Загрузка списка токенов..."), true);
+    setStatus(app::core::utf8::u8s(u8"Загрузка списка токенов..."), true);
 
     client_.readTokens(
         [this](const TokenListResult& result) {
             populateTable(result);
             refreshButton_->setEnabled(true);
-            setStatus(QStringLiteral("Список токенов обновлён"), true);
+            setStatus(app::core::utf8::u8s(u8"Список токенов обновлён"), true);
         },
         [this](const QString& error) {
             refreshButton_->setEnabled(true);
@@ -144,9 +158,13 @@ void TokenManagementDialog::populateTable(const TokenListResult& result)
     {
         const ApiTokenInfo& token = tokens_[row];
 
-        const QString status = token.active ? QStringLiteral("Активен") : QStringLiteral("Отключён");
+        const QString status = token.active
+            ? app::core::utf8::u8s(u8"Активен")
+            : app::core::utf8::u8s(u8"Отключён");
         const QString createdBy = token.createdBy.isEmpty()
-            ? (token.id == currentActorId_ ? QStringLiteral("Текущий токен") : QStringLiteral("—"))
+            ? (token.id == currentActorId_
+                   ? app::core::utf8::u8s(u8"Текущий токен")
+                   : app::core::utf8::u8s(u8"—"))
             : token.createdBy;
 
         const QStringList columns = {
@@ -181,7 +199,7 @@ void TokenManagementDialog::updateSelectionState()
     if (index < 0 || index >= static_cast<int>(tokens_.size()))
     {
         toggleActiveButton_->setEnabled(false);
-        toggleActiveButton_->setText(QStringLiteral("Отключить"));
+        toggleActiveButton_->setText(app::core::utf8::u8s(u8"Отключить"));
         return;
     }
 
@@ -189,12 +207,14 @@ void TokenManagementDialog::updateSelectionState()
     if (token.id == currentActorId_)
     {
         toggleActiveButton_->setEnabled(false);
-        toggleActiveButton_->setText(QStringLiteral("Нельзя отключить текущий токен"));
+        toggleActiveButton_->setText(app::core::utf8::u8s(u8"Нельзя отключить текущий токен"));
         return;
     }
 
     toggleActiveButton_->setEnabled(true);
-    toggleActiveButton_->setText(token.active ? QStringLiteral("Отключить") : QStringLiteral("Включить"));
+    toggleActiveButton_->setText(token.active
+                                     ? app::core::utf8::u8s(u8"Отключить")
+                                     : app::core::utf8::u8s(u8"Включить"));
 }
 
 void TokenManagementDialog::createToken()
@@ -205,17 +225,17 @@ void TokenManagementDialog::createToken()
 
     if (label.isEmpty())
     {
-        setStatus(QStringLiteral("Метка токена не может быть пустой"), false);
+        setStatus(app::core::utf8::u8s(u8"Метка токена не может быть пустой"), false);
         return;
     }
     if (scopes.isEmpty())
     {
-        setStatus(QStringLiteral("Выбери хотя бы одно право для нового токена"), false);
+        setStatus(app::core::utf8::u8s(u8"Выбери хотя бы одно право для нового токена"), false);
         return;
     }
 
     createTokenButton_->setEnabled(false);
-    setStatus(QStringLiteral("Выпуск токена..."), true);
+    setStatus(app::core::utf8::u8s(u8"Выпуск токена..."), true);
 
     client_.createToken(
         label,
@@ -228,16 +248,10 @@ void TokenManagementDialog::createToken()
             QApplication::clipboard()->setText(token.plainToken);
             QMessageBox::information(
                 this,
-                QStringLiteral("Токен создан"),
-                QStringLiteral(
-                    "Новый токен создан и скопирован в буфер обмена.\n\n"
-                    "Метка: %1\n"
-                    "Права: %2\n\n"
-                    "Сохрани токен сейчас. Повторно его значение не показывается.\n\n"
-                    "%3")
-                    .arg(token.label, token.scopes, token.plainToken),
+                app::core::utf8::u8s(u8"Токен создан"),
+                createdTokenMessage(token),
                 QMessageBox::Ok);
-            setStatus(QStringLiteral("Новый токен выпущен"), true);
+            setStatus(app::core::utf8::u8s(u8"Новый токен выпущен"), true);
             loadTokens();
         },
         [this](const QString& error) {
@@ -255,19 +269,27 @@ void TokenManagementDialog::toggleSelectedToken()
     const ApiTokenInfo& token = tokens_[index];
     if (token.id == currentActorId_)
     {
-        setStatus(QStringLiteral("Нельзя отключить текущий admin-токен"), false);
+        setStatus(app::core::utf8::u8s(u8"Нельзя отключить текущий admin-токен"), false);
         return;
     }
 
     const bool newActiveState = !token.active;
     toggleActiveButton_->setEnabled(false);
-    setStatus(newActiveState ? QStringLiteral("Включение токена...") : QStringLiteral("Отключение токена..."), true);
+    setStatus(
+        newActiveState
+            ? app::core::utf8::u8s(u8"Включение токена...")
+            : app::core::utf8::u8s(u8"Отключение токена..."),
+        true);
 
     client_.setTokenActive(
         token.id,
         newActiveState,
         [this, newActiveState]() {
-            setStatus(newActiveState ? QStringLiteral("Токен включён") : QStringLiteral("Токен отключён"), true);
+            setStatus(
+                newActiveState
+                    ? app::core::utf8::u8s(u8"Токен включён")
+                    : app::core::utf8::u8s(u8"Токен отключён"),
+                true);
             loadTokens();
         },
         [this](const QString& error) {

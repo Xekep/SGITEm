@@ -15,6 +15,16 @@
 
 namespace app::keygen
 {
+namespace
+{
+void showStatusMessage(QStatusBar* statusBar, const QString& text, int timeoutMs)
+{
+    if (statusBar == nullptr)
+        return;
+    statusBar->showMessage(text, timeoutMs);
+}
+} // namespace
+
 QString KeyGenShellController::safeFileStem(QString value)
 {
     value.replace(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|]+")), QStringLiteral("_"));
@@ -134,23 +144,19 @@ void KeyGenShellController::applyConfig(const ApplyConfigArgs& args) const
     {
         if (args.clearOrganisationState)
             args.clearOrganisationState();
-        if (args.statusBar != nullptr)
-        {
-            args.statusBar->showMessage(
-                QStringLiteral("Тестовая сборка: ключи выпускаются локально по встроенной RSA-паре"),
-                8000);
-        }
+        showStatusMessage(
+            args.statusBar,
+            QStringLiteral("Тестовая сборка: ключи выпускаются локально по встроенной RSA-паре"),
+            8000);
     }
     else if (!args.config->canUseApi())
     {
         if (args.clearOrganisationState)
             args.clearOrganisationState();
-        if (args.statusBar != nullptr)
-        {
-            args.statusBar->showMessage(
-                QStringLiteral("API недоступен: %1").arg(args.config->apiValidationError()),
-                10000);
-        }
+        showStatusMessage(
+            args.statusBar,
+            QStringLiteral("API недоступен: %1").arg(args.config->apiValidationError()),
+            10000);
     }
     else if (args.reloadData && args.reloadOrganisations)
     {
@@ -217,8 +223,7 @@ bool KeyGenShellController::exportVisibleKeysToCsv(const ExportArgs& args) const
     QString error;
     if (!KeyCsvExporter::Export(filePath, *args.keys, sourceRows, &error))
     {
-        if (args.statusBar != nullptr)
-            args.statusBar->showMessage(error, 10000);
+        showStatusMessage(args.statusBar, error, 10000);
         return false;
     }
 
@@ -234,8 +239,7 @@ bool KeyGenShellController::validateApiReady(const QString& actionName,
     if (error.isEmpty())
         return true;
 
-    if (statusBar != nullptr)
-        statusBar->showMessage(QStringLiteral("Невозможно выполнить %1: %2").arg(actionName, error), 10000);
+    showStatusMessage(statusBar, QStringLiteral("Невозможно выполнить %1: %2").arg(actionName, error), 10000);
     return false;
 }
 
@@ -245,23 +249,18 @@ bool KeyGenShellController::validateGenerationReady(const KeyGenConfig& config, 
     if (error.isEmpty())
         return true;
 
-    if (statusBar != nullptr)
-        statusBar->showMessage(QStringLiteral("Невозможно сгенерировать ключ: %1").arg(error), 10000);
+    showStatusMessage(statusBar, QStringLiteral("Невозможно сгенерировать ключ: %1").arg(error), 10000);
     return false;
 }
 
 void KeyGenShellController::showNotice(QStatusBar* statusBar, Notice notice) const
 {
-    if (statusBar == nullptr)
-        return;
-    statusBar->showMessage(noticeText(notice), noticeTimeoutMs(notice));
+    showStatusMessage(statusBar, noticeText(notice), noticeTimeoutMs(notice));
 }
 
 void KeyGenShellController::showError(QStatusBar* statusBar, const QString& reason) const
 {
-    if (statusBar == nullptr)
-        return;
-    statusBar->showMessage(QStringLiteral("Ошибка: %1").arg(reason), 10000);
+    showStatusMessage(statusBar, QStringLiteral("Ошибка: %1").arg(reason), 10000);
 }
 } // namespace app::keygen
 
