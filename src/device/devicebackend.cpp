@@ -18,8 +18,8 @@ namespace
 {
 constexpr int kWriteBarrierReleaseIdleChecks = 3;
 constexpr int kWriteBarrierDrainStepMs = 20;
-constexpr int kWriteBarrierQuietWindowMs = 120;
-constexpr int kWriteBarrierDrainMaxMs = 1200;
+constexpr int kWriteBarrierQuietWindowMs = 80;
+constexpr int kWriteBarrierDrainMaxMs = 600;
 constexpr int kWriteBarrierFinalDrainMaxReads = 8;
 constexpr int kBroadcastResetRepeats = 3;
 constexpr int kBroadcastResetGapMs = 40;
@@ -40,6 +40,17 @@ bool hasThreshold2OrOverload(const DeviceSnapshot& snapshot)
 {
     return snapshot.data != nullptr &&
            (snapshot.data->iFlags.Threshold2 || snapshot.data->iFlags.Overload);
+}
+
+void updateSuccessfulReadTiming(DeviceSnapshot& next, const DeviceSnapshot& previous)
+{
+    if (next.state.NoError && next.data != nullptr && !next.state.Busy)
+    {
+        next.lastSuccessfulReadMonotonicMs = monotonicNowMs();
+        return;
+    }
+
+    next.lastSuccessfulReadMonotonicMs = previous.lastSuccessfulReadMonotonicMs;
 }
 
 void updateTripTiming(DeviceSnapshot& next, const DeviceSnapshot& previous)
@@ -602,6 +613,7 @@ void DeviceBackend::RefreshSnapshotFromWorker(int index, uint64_t operationToken
         auto& slot = snapshots[static_cast<size_t>(index)];
         if (slot.operationToken != operationToken)
             return;
+        updateSuccessfulReadTiming(snapshot, slot.snapshot);
         updateTripTiming(snapshot, slot.snapshot);
         slot.snapshot = std::move(snapshot);
         slot.pendingRefreshToken = 0;
@@ -625,6 +637,7 @@ void DeviceBackend::ScheduleSnapshotRefresh(int index, uint64_t operationToken, 
             if (slot.operationToken != operationToken)
                 return;
 
+            updateSuccessfulReadTiming(snapshot, slot.snapshot);
             updateTripTiming(snapshot, slot.snapshot);
             slot.snapshot = std::move(snapshot);
             scheduleRetry = slot.snapshot.state.Busy && remainingAttempts > 0;

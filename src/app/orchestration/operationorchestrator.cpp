@@ -146,6 +146,7 @@ OperationOrchestrator::BuildRangeWriteContext(const RangeWriteArgs& args) const
     };
     context.requestData = [manager = args.deviceSessionManager](int index) { manager->RequestDataAt(index); };
     context.getResult = [manager = args.deviceSessionManager](int index) { return manager->ResultAt(index); };
+    context.getSnapshot = [manager = args.deviceSessionManager](int index) { return manager->SnapshotAt(index); };
     context.setTempCorr = [manager = args.deviceSessionManager](int index, int8_t temp) {
         manager->SetTempCorrAt(index, temp);
     };

@@ -3,6 +3,7 @@
 #include "protocol/model/sgitempayload.h"
 
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include "app/core/utf8text.h"
 
 namespace app::presentation::settings
@@ -11,6 +12,25 @@ namespace
 {
 constexpr int kWaitWriteOkMaxTicks = 400;
 constexpr int kSettingsConnectWaitTicks = 80;
+constexpr qint64 kFreshSettingsSnapshotMaxAgeMs = 150;
+
+qint64 monotonicNowMs()
+{
+    QElapsedTimer timer;
+    timer.start();
+    return timer.msecsSinceReference();
+}
+
+bool isFreshSettingsSnapshot(const device::DeviceSnapshot& snapshot, int targetAddr, qint64 nowMs)
+{
+    if (!snapshot.state.Connected || snapshot.state.Busy || !snapshot.state.NoError || snapshot.data == nullptr)
+        return false;
+    if (snapshot.lastSuccessfulReadMonotonicMs <= 0)
+        return false;
+    if (targetAddr <= 0 || snapshot.data->Nnum != targetAddr)
+        return false;
+    return (nowMs - snapshot.lastSuccessfulReadMonotonicMs) <= kFreshSettingsSnapshotMaxAgeMs;
+}
 
 QString makePrimaryExchangeStatusText(int addr, const QString& colorHex, const QString& suffix)
 {
@@ -89,6 +109,18 @@ void SettingsPresenter::Tick(Context& context) const
         context.workflow.resetWaitConnectState();
         if (state.Connected)
         {
+            const auto snapshot = context.session.Snapshot();
+            if (isFreshSettingsSnapshot(snapshot, context.addr, monotonicNowMs()))
+            {
+                context.workflow.state.settingsWritePrepRetries = 0;
+                context.workflow.resetWaitWriteState();
+                if (context.pulseTx)
+                    context.pulseTx();
+                context.session.SetPrimarySettings(context.newSettings);
+                context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+                return;
+            }
+
             context.setQueryStatus(makePrimaryExchangeStatusText(
                 context.addr,
                 "#1b8f3a",

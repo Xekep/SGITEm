@@ -19,6 +19,7 @@ struct DeviceSnapshot
     QString protocolName = "UNKNOWN";
     bool isDeprecatedProtocol = false;
     DeviceCapabilities capabilities{};
+    qint64 lastSuccessfulReadMonotonicMs = 0;
     qint64 threshold2OrOverloadStartedMonotonicMs = 0;
     bool threshold2OrOverloadActive = false;
 };

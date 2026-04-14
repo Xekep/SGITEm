@@ -10,6 +10,7 @@
 
 #include "workflow/workflowcontroller.h"
 #include "domain/sgitem.h"
+#include "device/devicesnapshot.h"
 #include "device/protocolinfo.h"
 #include "protocol/model/sgitempayload.h"
 #include "domain/fixed.h"
@@ -49,6 +50,7 @@ public:
         std::function<void(int, int)> connectDevice;
         std::function<void(int)> requestData;
         std::function<std::unique_ptr<protocol::model::SgitemData>(int)> getResult;
+        std::function<device::DeviceSnapshot(int)> getSnapshot;
         std::function<void(int, int8_t)> setTempCorr;
         std::function<std::vector<numeric::fixed>(int)> gasMixValuesForSensor;
         std::function<void(int, numeric::fixed, uint)> setGasMix1;

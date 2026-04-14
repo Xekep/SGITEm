@@ -1,6 +1,7 @@
 ﻿#include "app/presentation/presenters/calibration/calibrationwritepresenter.h"
 
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include "app/core/utf8text.h"
 
 namespace app::presentation::presenters
@@ -10,6 +11,23 @@ namespace
 constexpr int kCalibConnectRetryAttempts = 2;
 constexpr int kCalibWriteWaitMaxTicks = 400;
 constexpr int kCalibWriteUnknownGraceTicks = 20;
+constexpr qint64 kFreshCalibrationSnapshotMaxAgeMs = 150;
+
+qint64 monotonicNowMs()
+{
+    QElapsedTimer timer;
+    timer.start();
+    return timer.msecsSinceReference();
+}
+
+bool isFreshCalibrationSnapshot(const device::DeviceSnapshot& snapshot, qint64 nowMs)
+{
+    if (!snapshot.state.Connected || snapshot.state.Busy || !snapshot.state.NoError || snapshot.data == nullptr)
+        return false;
+    if (snapshot.lastSuccessfulReadMonotonicMs <= 0)
+        return false;
+    return (nowMs - snapshot.lastSuccessfulReadMonotonicMs) <= kFreshCalibrationSnapshotMaxAgeMs;
+}
 
 bool applyCalibrationByGasMix(
     int currentGasMix,
@@ -44,6 +62,31 @@ bool applyCalibrationByGasMix(
     }
     return false;
 }
+
+bool tryApplyCalibrationFromSnapshot(
+    const device::DeviceSnapshot& snapshot,
+    int currentGasMix,
+    uint orgId,
+    const std::function<std::vector<numeric::fixed>(int)>& gasMixValuesForSensor,
+    const std::function<void(int, numeric::fixed, uint)>& setGasMix1,
+    const std::function<void(int, numeric::fixed, uint)>& setGasMix2,
+    const std::function<void(int, numeric::fixed, uint)>& setGasMix3,
+    int deviceIndex)
+{
+    if (snapshot.data == nullptr)
+        return false;
+
+    const auto gasMixValues = gasMixValuesForSensor(snapshot.data->Type.SensorType);
+    return applyCalibrationByGasMix(
+        currentGasMix,
+        snapshot.data->Type.SensorType,
+        gasMixValues,
+        orgId,
+        setGasMix1,
+        setGasMix2,
+        setGasMix3,
+        deviceIndex);
+}
 } // namespace
 
 void CalibrationWritePresenter::TickSingle(SingleCalibrationContext& context) const
@@ -51,11 +94,44 @@ void CalibrationWritePresenter::TickSingle(SingleCalibrationContext& context) co
     uint& state = context.workflow.state.writeCalibState;
     const int deviceIndex = static_cast<int>(context.workflow.deviceAddr);
     const auto currentState = context.getState(deviceIndex);
+    const auto trySendFromFreshSnapshot = [&]() -> bool {
+        if (!context.getSnapshot)
+            return false;
+
+        const auto snapshot = context.getSnapshot(deviceIndex);
+        if (!isFreshCalibrationSnapshot(snapshot, monotonicNowMs()))
+            return false;
+
+        context.workflow.resetWriteCalibState();
+        context.workflow.resetWaitConnectState();
+        const bool sent = tryApplyCalibrationFromSnapshot(
+            snapshot,
+            context.currentGasMix,
+            context.orgId,
+            context.gasMixValuesForSensor,
+            context.setGasMix1,
+            context.setGasMix2,
+            context.setGasMix3,
+            deviceIndex);
+        if (sent)
+        {
+            context.workflow.state.waitWriteOkTicks = 0;
+            context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+        }
+        else
+        {
+            context.verifyData(false);
+            context.workflow.resumePollingFromStart();
+        }
+        return true;
+    };
 
     if (state == 0)
     {
         if (currentState.Connected)
         {
+            if (trySendFromFreshSnapshot())
+                return;
             context.requestData(deviceIndex);
             state = 1;
             return;
@@ -83,6 +159,8 @@ void CalibrationWritePresenter::TickSingle(SingleCalibrationContext& context) co
 
         if (currentState.Connected)
         {
+            if (trySendFromFreshSnapshot())
+                return;
             context.workflow.resetWaitConnectState();
             context.requestData(deviceIndex);
             state = 1;
@@ -168,6 +246,36 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         }
         return cursor;
     };
+    auto tryStartWriteFromFreshSnapshot = [&](int deviceIndex) -> bool {
+        if (!context.getSnapshot)
+            return false;
+
+        const auto snapshot = context.getSnapshot(deviceIndex);
+        if (!isFreshCalibrationSnapshot(snapshot, monotonicNowMs()))
+            return false;
+
+        const bool sent = tryApplyCalibrationFromSnapshot(
+            snapshot,
+            context.currentGasMix,
+            context.orgId,
+            context.gasMixValuesForSensor,
+            context.setGasMix1,
+            context.setGasMix2,
+            context.setGasMix3,
+            deviceIndex);
+        if (!sent)
+        {
+            context.onDataSent(app::core::utf8::u8s(u8"Невозможно градуировать датчик %1 выбранным ПГС")
+                .arg(context.baseAddr + deviceIndex), false);
+            ++index;
+            return true;
+        }
+
+        context.workflow.resetWaitConnectState();
+        context.workflow.resetWaitWriteState();
+        state = 2;
+        return true;
+    };
 
     int excludedInCalibrationRange = 0;
     if (!hasExplicitTargets)
@@ -220,6 +328,8 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
 
             if (context.getState(deviceIndex).Connected)
             {
+                if (tryStartWriteFromFreshSnapshot(deviceIndex))
+                    return;
                 context.requestData(deviceIndex);
                 state = 1;
                 return;
@@ -256,6 +366,8 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         if (currentDeviceState.Connected)
         {
             context.workflow.resetWaitConnectState();
+            if (tryStartWriteFromFreshSnapshot(deviceIndex))
+                return;
             context.requestData(deviceIndex);
             state = 1;
             return;
