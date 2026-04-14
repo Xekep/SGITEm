@@ -15,6 +15,7 @@
 #include "ui_mainwindow.h"
 #include "build_version.h"
 #include <QCloseEvent>
+#include <QAction>
 #include <QDateTime>
 #include <QFontDatabase>
 #include <QFontMetrics>
@@ -30,6 +31,7 @@
 #include <QShortcut>
 #include <QStackedWidget>
 #include <QStyle>
+#include <QTabWidget>
 #include <QMoveEvent>
 #include <QResizeEvent>
 #include <QTableWidget>
@@ -173,13 +175,7 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
         [this]() { applyTableTypography(); }
     });
 
-    connect(pollTimer_, SIGNAL(timeout()), SLOT(timerOverflow()));
-
-    connect(ui_->actionAbout, SIGNAL(triggered()), SLOT(openAboutWindow()));
-    connect(ui_->actionResetDevices, SIGNAL(triggered()), SLOT(resetAllDevices()));
-    connect(ui_->actionSettings, SIGNAL(triggered()), SLOT(openSettingsWindow()));
-    connect(ui_->actionStart, SIGNAL(triggered()), SLOT(togglePortConnection()));
-    connect(ui_->actionLicenseKey, SIGNAL(triggered()), SLOT(openActivationWindow()));
+    initializeUiConnections();
     connect(ui_->carbonMonoxideTableWidget,
             &QTableWidget::itemChanged,
             this,
@@ -194,7 +190,6 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
                 calibrationOrchestrator_.VerifyTables(*appSettings_, ui_->methaneTableWidget, ui_->carbonMonoxideTableWidget);
                 refreshCalibrationSelection();
             });
-    connect(ui_->defaultLifeButton, SIGNAL(clicked()), SLOT(applyDefaultLifeCounter()));
     ui_->lifeCounterSpinBox->setMaximum(std::numeric_limits<int>::max());
     connect(ui_->lifeCounterSpinBox,
             qOverload<int>(&QSpinBox::valueChanged),
@@ -203,43 +198,11 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     connect(ui_->setGasMix1RadioButton, &QRadioButton::clicked, this, [this]() { refreshCalibrationSelection(); });
     connect(ui_->setGasMix2RadioButton, &QRadioButton::clicked, this, [this]() { refreshCalibrationSelection(); });
     connect(ui_->setGasMix3RadioButton, &QRadioButton::clicked, this, [this]() { refreshCalibrationSelection(); });
-    connect(ui_->readSettingsButton, SIGNAL(clicked()), SLOT(startPrimarySettingsRead()));
-    connect(ui_->writeSettingsButton, SIGNAL(clicked()), SLOT(startWriteOperation()));
-    connect(ui_->tabWidget, SIGNAL(currentChanged(int)), SLOT(tabChanged(int)));
-    connect(ui_->tempCorrButton, SIGNAL(clicked()), SLOT(startTemperatureCorrection()));
+    bindPollingTableSignals(ui_->workModeTableWidget, &MainWindow::showWorkTableContextMenu);
+    bindPollingTableSignals(ui_->calibrationTableWidget, &MainWindow::showCalibrationTableContextMenu);
 
-    connect(ui_->calibrateSelectedButton,  SIGNAL(clicked()), SLOT(startCalibration()));
-
-    const QString pollHeaderHint =
-        app::core::utf8::u8s(u8"Клик: включить/исключить строку из опроса. Протяжка ЛКМ: исключить диапазон. Протяжка ПКМ: включить диапазон.");
-    auto bindPollingTableSignals = [this, &pollHeaderHint](QTableWidget* table, const char* contextMenuSlot) {
-        table->setContextMenuPolicy(Qt::CustomContextMenu);
-        connect(table, SIGNAL(customContextMenuRequested(QPoint)), this, contextMenuSlot);
-        table->verticalHeader()->viewport()->installEventFilter(this);
-        table->horizontalHeader()->viewport()->installEventFilter(this);
-        table->verticalHeader()->setToolTip(pollHeaderHint);
-        connect(table, SIGNAL(cellDoubleClicked(int,int)), SLOT(openTrendWindowForPollingRow(int,int)));
-        connect(table->horizontalHeader(),
-                &QHeaderView::sectionDoubleClicked,
-                this,
-                [this, table](int section) {
-                    if (table == ui_->workModeTableWidget && section == kWorkTriggerTimeColumn)
-                        return;
-                    toggleHideExcludedRowsInTables();
-                });
-    };
-    bindPollingTableSignals(ui_->workModeTableWidget, SLOT(showWorkTableContextMenu(QPoint)));
-    bindPollingTableSignals(ui_->calibrationTableWidget, SLOT(showCalibrationTableContextMenu(QPoint)));
-
-    const QString hideExcludedHint =
-        QString::fromUtf8(
-            u8"\u0414\u0432\u043e\u0439\u043d\u043e\u0439 \u043a\u043b\u0438\u043a \u041b\u041a\u041c \u043f\u043e "
-            u8"\u0437\u0430\u0433\u043e\u043b\u043e\u0432\u043a\u0443: \u0441\u043a\u0440\u044b\u0442\u044c/\u043f\u043e"
-            u8"\u043a\u0430\u0437\u0430\u0442\u044c \u043d\u0435\u043e\u043f\u0440\u0430\u0448\u0438\u0432\u0430\u0435"
-            u8"\u043c\u044b\u0435 \u0441\u0442\u0440\u043e\u043a\u0438. \u0414\u0432\u043e\u0439\u043d\u043e\u0439 "
-            u8"\u043a\u043b\u0438\u043a \u041f\u041a\u041c: \u0438\u0441\u043a\u043b\u044e\u0447\u0438\u0442\u044c "
-            u8"\u0438\u0437 \u043e\u043f\u0440\u043e\u0441\u0430 \u0441\u0442\u0440\u043e\u043a\u0438 \u0432 "
-            u8"\u043e\u0431\u0440\u044b\u0432\u0435.");
+    const QString hideExcludedHint = app::core::utf8::u8s(
+        u8"Двойной клик ЛКМ по заголовку: скрыть/показать неопросные строки. Двойной клик ПКМ: исключить из опроса строки в обрыве.");
     ui_->workModeTableWidget->horizontalHeader()->setToolTip(hideExcludedHint);
     ui_->calibrationTableWidget->horizontalHeader()->setToolTip(hideExcludedHint);
 
@@ -2165,7 +2128,47 @@ void MainWindow::initializeHotkeys()
 {
     nextTabShortcut_ = new QShortcut(this);
     nextTabShortcut_->setKey(Qt::CTRL | Qt::Key_Tab);
-    connect(nextTabShortcut_, SIGNAL(activated()), SLOT(switchToNextTab()));
+    connect(nextTabShortcut_, &QShortcut::activated, this, &MainWindow::switchToNextTab);
+}
+
+void MainWindow::initializeUiConnections()
+{
+    connect(pollTimer_, &QTimer::timeout, this, &MainWindow::timerOverflow);
+    connect(ui_->actionAbout, &QAction::triggered, this, &MainWindow::openAboutWindow);
+    connect(ui_->actionResetDevices, &QAction::triggered, this, &MainWindow::resetAllDevices);
+    connect(ui_->actionSettings, &QAction::triggered, this, &MainWindow::openSettingsWindow);
+    connect(ui_->actionStart, &QAction::triggered, this, &MainWindow::togglePortConnection);
+    connect(ui_->actionLicenseKey, &QAction::triggered, this, &MainWindow::openActivationWindow);
+    connect(ui_->defaultLifeButton, &QPushButton::clicked, this, &MainWindow::applyDefaultLifeCounter);
+    connect(ui_->readSettingsButton, &QPushButton::clicked, this, &MainWindow::startPrimarySettingsRead);
+    connect(ui_->writeSettingsButton, &QPushButton::clicked, this, &MainWindow::startWriteOperation);
+    connect(ui_->tabWidget, &QTabWidget::currentChanged, this, &MainWindow::tabChanged);
+    connect(ui_->tempCorrButton, &QPushButton::clicked, this, &MainWindow::startTemperatureCorrection);
+    connect(ui_->calibrateSelectedButton, &QPushButton::clicked, this, &MainWindow::startCalibration);
+}
+
+void MainWindow::bindPollingTableSignals(QTableWidget* table, void (MainWindow::*contextMenuSlot)(QPoint))
+{
+    if (table == nullptr)
+        return;
+
+    const QString pollHeaderHint =
+        app::core::utf8::u8s(u8"Клик: включить/исключить строку из опроса. Протяжка ЛКМ: исключить диапазон. Протяжка ПКМ: включить диапазон.");
+
+    table->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(table, &QTableWidget::customContextMenuRequested, this, contextMenuSlot);
+    table->verticalHeader()->viewport()->installEventFilter(this);
+    table->horizontalHeader()->viewport()->installEventFilter(this);
+    table->verticalHeader()->setToolTip(pollHeaderHint);
+    connect(table, &QTableWidget::cellDoubleClicked, this, &MainWindow::openTrendWindowForPollingRow);
+    connect(table->horizontalHeader(),
+            &QHeaderView::sectionDoubleClicked,
+            this,
+            [this, table](int section) {
+                if (table == ui_->workModeTableWidget && section == kWorkTriggerTimeColumn)
+                    return;
+                toggleHideExcludedRowsInTables();
+            });
 }
 
 void MainWindow::switchToNextTab()

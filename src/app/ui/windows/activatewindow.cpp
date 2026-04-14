@@ -9,6 +9,58 @@
 
 namespace app::ui
 {
+namespace
+{
+void appendActivationLine(QString& text, const QString& line)
+{
+    text.append(line);
+    text.append(QStringLiteral("\r\n"));
+}
+
+QString buildActivationSummary(app::core::Activate& activate)
+{
+    QString text = app::core::utf8::u8s(u8"Ключ выдан: %1\r\n").arg(activate.GetOrgName());
+
+    const QString date = activate.GetExpireDate();
+    if (!date.isEmpty())
+        appendActivationLine(text, app::core::utf8::u8s(u8"Дата истечения срока действия: %1").arg(date));
+
+    text.append(QStringLiteral("\r\n"));
+
+    if (activate.IsExpired())
+        appendActivationLine(text, app::core::utf8::u8s(u8"Истек срок действия ключа!"));
+
+    if (activate.HasAccess(app::core::access_keys::kSerialNumber))
+        appendActivationLine(text, app::core::utf8::u8s(u8"Изменение серийного номера"));
+
+    if (activate.HasAccess(app::core::access_keys::kThresholds))
+        appendActivationLine(text, app::core::utf8::u8s(u8"Изменение порогов"));
+
+    if (activate.HasAccess(app::core::access_keys::kLifeCounter))
+        appendActivationLine(text, app::core::utf8::u8s(u8"Изменение срока жизни"));
+
+    if (activate.HasAccess(app::core::access_keys::kSensorType))
+        appendActivationLine(text, app::core::utf8::u8s(u8"Изменение типа сенсора"));
+
+    if (activate.HasAccess(app::core::access_keys::kDeviceClass))
+        appendActivationLine(text, app::core::utf8::u8s(u8"Изменение типа датчика"));
+
+    if (activate.HasAccess(app::core::access_keys::kSystemInfo))
+        appendActivationLine(text, app::core::utf8::u8s(u8"Системная информация"));
+
+    if (activate.HasAccess(app::core::access_keys::kCalibration))
+        appendActivationLine(text, app::core::utf8::u8s(u8"Градуировка"));
+
+    if (activate.HasAccess(app::core::access_keys::kTempComp))
+        appendActivationLine(text, app::core::utf8::u8s(u8"Температурная компенсация"));
+
+    if (activate.HasAccess(app::core::access_keys::kTempThresholds))
+        appendActivationLine(text, app::core::utf8::u8s(u8"Изменение температурных порогов"));
+
+    return text;
+}
+} // namespace
+
 ActivationWindow::ActivationWindow(app::core::Activate& activate, QWidget *parent) :
     QMainWindow(parent),
     ui(new Ui::LicenseWindow),
@@ -35,45 +87,7 @@ ActivationWindow::ActivationWindow(app::core::Activate& activate, QWidget *paren
         });
     }
 
-    QString text = app::core::utf8::u8s(u8"Ключ выдан: %1\r\n").arg(activate_.GetOrgName());
-
-    QString date = activate_.GetExpireDate();
-    if(!date.isEmpty())
-        text.append(app::core::utf8::u8s(u8"Дата истечения срока действия: ") + activate_.GetExpireDate() + "\r\n");
-
-    text.append("\r\n");
-
-    if(activate_.IsExpired())
-            text.append(app::core::utf8::u8s(u8"Истек срок действия ключа!\r\n"));
-
-    if(activate_.HasAccess(app::core::access_keys::kSerialNumber))
-            text.append(app::core::utf8::u8s(u8"Изменение серийного номера\r\n"));
-
-    if(activate_.HasAccess(app::core::access_keys::kThresholds))
-            text.append(app::core::utf8::u8s(u8"Изменение порогов\r\n"));
-
-    if(activate_.HasAccess(app::core::access_keys::kLifeCounter))
-            text.append(app::core::utf8::u8s(u8"Изменение срока жизни\r\n"));
-
-    if(activate_.HasAccess(app::core::access_keys::kSensorType))
-            text.append(app::core::utf8::u8s(u8"Изменение типа сенсора\r\n"));
-
-    if(activate_.HasAccess(app::core::access_keys::kDeviceClass))
-            text.append(app::core::utf8::u8s(u8"Изменение типа датчика\r\n"));
-
-    if(activate_.HasAccess(app::core::access_keys::kSystemInfo))
-            text.append(app::core::utf8::u8s(u8"Системная информация\r\n"));
-
-    if(activate_.HasAccess(app::core::access_keys::kCalibration))
-            text.append(app::core::utf8::u8s(u8"Градуировка\r\n"));
-
-    if(activate_.HasAccess(app::core::access_keys::kTempComp))
-            text.append(app::core::utf8::u8s(u8"Температурная компенсация\r\n"));
-
-    if(activate_.HasAccess(app::core::access_keys::kTempThresholds))
-            text.append(app::core::utf8::u8s(u8"Изменение температурных порогов\r\n"));
-
-    ui->plainTextEdit->setPlainText(text);
+    ui->plainTextEdit->setPlainText(buildActivationSummary(activate_));
     ui->plainTextEdit->setReadOnly(true);
 }
 
@@ -89,7 +103,6 @@ ActivationWindow::~ActivationWindow()
     delete ui;
 }
 } // namespace app::ui
-
 
 
 

@@ -1,4 +1,4 @@
-#include "app/ui/trend/trendplotwidget.h"
+﻿#include "app/ui/trend/trendplotwidget.h"
 
 #include <QColor>
 #include <QContextMenuEvent>
@@ -18,6 +18,7 @@
 #include <functional>
 #include <iterator>
 #include <limits>
+#include "app/core/utf8text.h"
 #include <optional>
 
 #include "app/ui/trend/trendinfoformatter.h"
@@ -67,14 +68,14 @@ bool IsGasThresholdRemovalEvent(const TrendEventPoint& eventPoint)
 {
     if(eventPoint.category != TrendEventCategory::GasThreshold)
         return false;
-    return eventPoint.text.contains(QString::fromUtf8("снят"), Qt::CaseInsensitive);
+    return eventPoint.text.contains(app::core::utf8::u8s(u8"снят"), Qt::CaseInsensitive);
 }
 
 bool IsOverloadEvent(const TrendEventPoint& eventPoint)
 {
     if(eventPoint.category != TrendEventCategory::GasThreshold)
         return false;
-    return eventPoint.text.contains(QString::fromUtf8("перегруз"), Qt::CaseInsensitive);
+    return eventPoint.text.contains(app::core::utf8::u8s(u8"перегруз"), Qt::CaseInsensitive);
 }
 
 bool ShouldSnapEventToThreshold(const TrendEventPoint& eventPoint)
@@ -298,8 +299,8 @@ private:
     QString SecondaryChannelToggleTooltip() const
     {
         return showSecondaryChannel
-            ? QString::fromUtf8("Двойной щелчок: скрыть дополнительный канал")
-            : QString::fromUtf8("Двойной щелчок: показать дополнительный канал");
+            ? app::core::utf8::u8s(u8"Двойной щелчок: скрыть дополнительный канал")
+            : app::core::utf8::u8s(u8"Двойной щелчок: показать дополнительный канал");
     }
 
 protected:
@@ -331,7 +332,7 @@ protected:
             hoveredSecondaryY.reset();
             hoveredSecondaryValue.reset();
             p.setPen(QPen(QColor(Qt::darkGray)));
-            p.drawText(plot, Qt::AlignCenter, QString::fromUtf8("Нет данных для тренда"));
+            p.drawText(plot, Qt::AlignCenter, app::core::utf8::u8s(u8"Нет данных для тренда"));
             return;
         }
 
@@ -351,7 +352,7 @@ protected:
         };
         auto formatTimeInfo = [&](const QDateTime& ts) -> QString {
             const double fromStartSec = static_cast<double>(ts.toMSecsSinceEpoch() - dataMinTime) / 1000.0;
-            return QString::fromUtf8("Время: %1\nОт старта: %2 с")
+            return app::core::utf8::u8s(u8"Время: %1\nОт старта: %2 с")
                 .arg(ts.toString("dd.MM.yyyy HH:mm:ss"))
                 .arg(fromStartSec, 0, 'f', 1);
         };
@@ -436,9 +437,9 @@ protected:
                        QString("%1: %2").arg(name).arg(value, 0, 'f', 3));
         };
         if(threshold1.has_value())
-            drawThreshold(*threshold1, QColor(200, 120, 20), QString::fromUtf8("Порог 1"));
+            drawThreshold(*threshold1, QColor(200, 120, 20), app::core::utf8::u8s(u8"Порог 1"));
         if(threshold2.has_value())
-            drawThreshold(*threshold2, QColor(200, 40, 40), QString::fromUtf8("Порог 2"));
+            drawThreshold(*threshold2, QColor(200, 40, 40), app::core::utf8::u8s(u8"Порог 2"));
         p.setPen(QPen(QColor(40, 120, 220), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.drawPath(path);
 
@@ -728,7 +729,7 @@ protected:
                 if(plot.contains(anchor))
                 {
                     markerTooltipAnchors.push_back(
-                        {anchor, QString::fromUtf8("Событие: %1\n%2")
+                        {anchor, app::core::utf8::u8s(u8"Событие: %1\n%2")
                                      .arg(eventPoint.text)
                                      .arg(formatTimeInfo(eventPoint.time))});
                 }
@@ -744,7 +745,7 @@ protected:
                         << QPointF(pt.x() - 5.0, pt.y());
                 p.drawPolygon(diamond);
                 markerTooltipAnchors.push_back(
-                    {pt, QString::fromUtf8("Событие: %1\n%2")
+                    {pt, app::core::utf8::u8s(u8"Событие: %1\n%2")
                              .arg(eventPoint.text)
                              .arg(formatTimeInfo(eventPoint.time))});
             }
@@ -905,7 +906,7 @@ protected:
 
         const double leftSec = static_cast<double>(viewMinTime - dataMinTime) / 1000.0;
         const double rightSec = static_cast<double>(viewMaxTime - dataMinTime) / 1000.0;
-        const QString modeText = followLatest ? QString::fromUtf8("РЕАЛЬНОЕ ВРЕМЯ") : QString::fromUtf8("ИСТОРИЯ");
+        const QString modeText = followLatest ? app::core::utf8::u8s(u8"РЕАЛЬНОЕ ВРЕМЯ") : app::core::utf8::u8s(u8"ИСТОРИЯ");
         p.drawText(QRectF(plot.left(), 2, plot.width() - 240, 16), Qt::AlignLeft,
                    QString("%1  [%2 с .. %3 с]").arg(modeText)
                         .arg(leftSec, 0, 'f', 1)
@@ -1219,18 +1220,18 @@ protected:
         bool hasRulerActions = false;
         if (clickedPoint.has_value())
         {
-            setAAction = menu.addAction(QString::fromUtf8("Поставить A здесь"));
-            setBAction = menu.addAction(QString::fromUtf8("Поставить B здесь"));
+            setAAction = menu.addAction(app::core::utf8::u8s(u8"Поставить A здесь"));
+            setBAction = menu.addAction(app::core::utf8::u8s(u8"Поставить B здесь"));
             hasRulerActions = true;
         }
         if (rulerA.has_value() || rulerB.has_value())
         {
-            clearRulerAction = menu.addAction(QString::fromUtf8("Сбросить A/B"));
+            clearRulerAction = menu.addAction(app::core::utf8::u8s(u8"Сбросить A/B"));
             hasRulerActions = true;
         }
         if (hasRulerActions)
             menu.addSeparator();
-        QAction* exportAction = menu.addAction(QString::fromUtf8("Экспорт в CSV"));
+        QAction* exportAction = menu.addAction(app::core::utf8::u8s(u8"Экспорт в CSV"));
         QAction* selected = menu.exec(event->globalPos());
         if (selected == setAAction && clickedPoint.has_value())
             SetRulerPointA(*clickedPoint);
@@ -1434,7 +1435,7 @@ private:
 
         if (!rulerA.has_value() || !rulerB.has_value())
         {
-            rulerCallback(QString::fromUtf8("<span style='color:#4b5563;'>A/B-линейка: выберите вторую точку.</span>"));
+            rulerCallback(app::core::utf8::u8s(u8"<span style='color:#4b5563;'>A/B-линейка: выберите вторую точку.</span>"));
             return;
         }
 
@@ -1990,4 +1991,5 @@ TrendPlotWidget* TrendPlotWidget::Create(QWidget* parent)
 }
 
 } // namespace app::ui::trend
+
 

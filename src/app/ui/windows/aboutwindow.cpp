@@ -20,10 +20,11 @@ AboutWindow::AboutWindow(QWidget *parent) :
     setAttribute(Qt::WA_DeleteOnClose);
     setWindowTitle(app::core::utf8::u8s(u8"Информация о программе"));
     ui->labelInfo->setText(
-        QString::fromUtf8("Программа настройки и градуировки SGITEm\n"
-                          "Версия: %1.%2.%3 сборка %4\n"
-                          "© ООО «СПб Институт Теплоэнергетики».\n"
-                          "Все права защищены.")
+        app::core::utf8::u8s(
+            u8"Программа настройки и градуировки SGITEm\n"
+            u8"Версия: %1.%2.%3 сборка %4\n"
+            u8"© ООО «СПб Институт Теплоэнергетики».\n"
+            u8"Все права защищены.")
             .arg(VERSION_MAJOR)
             .arg(VERSION_MINOR)
             .arg(VERSION_MICRO)
@@ -35,7 +36,6 @@ AboutWindow::~AboutWindow()
     delete ui;
 }
 } // namespace app::ui
-
 
 
 

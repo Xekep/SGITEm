@@ -110,6 +110,8 @@ private:
     std::unique_ptr<app::ui::tabs::WorkModeTab> workModeTab_;
     void loadAppSettings();
     void initializeHotkeys();
+    void initializeUiConnections();
+    void bindPollingTableSignals(QTableWidget* table, void (MainWindow::*contextMenuSlot)(QPoint));
     void initializeWindowUi();
     void initializeAddressControlPanel();
     void updateAddressControlPanel();

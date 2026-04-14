@@ -71,6 +71,21 @@
   - targeted smoke/manual regression on affected flow
 - Keep commits scoped by behavior, not by file type.
 
+## Safe Refactor Scope
+- Safe by default:
+  - UI layout tweaks
+  - typed `connect` in UI code
+  - small helper extraction without behavior changes
+  - string/codepage cleanup
+  - docs and runbook updates
+  - snapshot-based UI optimizations that do not alter protocol semantics
+- Higher-risk and should be changed only with hardware validation:
+  - `devicebackend.cpp`
+  - `protocol/modern/*`
+  - `protocol/legacy/*`
+  - write confirmation / idle / barrier logic
+  - broad `workflow` state-machine refactors
+
 ## What to Avoid
 - Broad "cleanup" passes in serial/protocol/write code without hardware validation.
 - Refactors that increase lifecycle complexity around:

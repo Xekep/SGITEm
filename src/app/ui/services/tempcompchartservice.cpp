@@ -9,6 +9,7 @@
 #include <algorithm>
 
 #include "app/core/chart.h"
+#include "app/core/utf8text.h"
 #include "app/ui/windowchrome.h"
 #include "domain/sgitem.h"
 
@@ -19,6 +20,56 @@ namespace
 QString fixedToString(const numeric::fixed& value, int precision = 4)
 {
     return QString::fromStdString(value.toString(precision));
+}
+
+QString modelLineName(bool isCh4)
+{
+    return isCh4 ? app::core::utf8::u8s(u8"Модель CH4") : app::core::utf8::u8s(u8"Модель CO");
+}
+
+QString chartWindowTitle(const protocol::model::SgitemData& data)
+{
+    return app::core::utf8::u8s(u8"Характеристика - датчик %1 (SN %2)").arg(data.Nnum).arg(data.Snum);
+}
+
+QString chartTitle(bool isCh4)
+{
+    return isCh4 ? app::core::utf8::u8s(u8"Характеристика CH4") : app::core::utf8::u8s(u8"Характеристика CO");
+}
+
+QString legendHtml(bool isCh4)
+{
+    if (isCh4)
+    {
+        return app::core::utf8::u8s(
+            u8"<span style='color:#1f618d;'>■ Модель C(U)</span>   <span style='color:#d63031;'>■ Термокомпенсация K(T)</span>");
+    }
+    return app::core::utf8::u8s(u8"<span style='color:#1f618d;'>■ Модель C(U)</span>");
+}
+
+QString modelCoefficientsText(const protocol::model::SgitemData& data, bool isCh4)
+{
+    return isCh4
+        ? app::core::utf8::u8s(u8"Коэффициенты модели: A1=%1, B1=%2, A2=%3, B2=%4")
+              .arg(fixedToString(data.A1))
+              .arg(fixedToString(data.B1))
+              .arg(fixedToString(data.A2))
+              .arg(fixedToString(data.B2))
+        : app::core::utf8::u8s(u8"Коэффициенты модели: A1=%1, B1=%2")
+              .arg(fixedToString(data.A1))
+              .arg(fixedToString(data.B1));
+}
+
+QString tempCompCoefficientsText(const protocol::model::SgitemData& data)
+{
+    return app::core::utf8::u8s(u8"Коэффициенты термокомпенсации: C0=%1, C1=%2, C2=%3, C3=%4; T0=%5, T1=%6, T2=%7")
+        .arg(fixedToString(data.tcC0))
+        .arg(fixedToString(data.tcC1))
+        .arg(fixedToString(data.tcC2))
+        .arg(fixedToString(data.tcC3))
+        .arg(data.tcT0)
+        .arg(data.tcT1)
+        .arg(data.tcT2);
 }
 
 struct PlotRange
@@ -84,7 +135,7 @@ app::core::points_arr buildCoModelLine(const protocol::model::SgitemData& data)
 {
     app::core::points_arr points;
     points.color = QColor(31, 97, 141);
-    points.name = QString::fromUtf8("Модель CO");
+    points.name = modelLineName(false);
     const double cAtZeroU = static_cast<float>(data.B1);
     points.points << QPointF(0.0, cAtZeroU)
                  << QPointF(data.uPGS0, data.PGS0)
@@ -99,7 +150,7 @@ app::core::points_arr buildCh4ModelLine(const protocol::model::SgitemData& data)
 {
     app::core::points_arr points;
     points.color = QColor(31, 97, 141);
-    points.name = QString::fromUtf8("Модель CH4");
+    points.name = modelLineName(true);
     const double cAtZeroU = static_cast<float>(data.B1);
     points.points << QPointF(0.0, cAtZeroU)
                  << QPointF(data.uPGS0, data.PGS0)
@@ -124,7 +175,7 @@ app::core::points_arr buildCh4TempCompLineRaw(const protocol::model::SgitemData&
 
     app::core::points_arr points;
     points.color = QColor(214, 48, 49);
-    points.name = QString::fromUtf8("Термокомпенсация");
+    points.name = app::core::utf8::u8s(u8"Термокомпенсация");
     points.useSecondaryAxes = true;
     // Step law:
     // K4 for T < T1; K1 for T >= T1; K2 for T >= T2; K3 for T >= T3.
@@ -195,7 +246,7 @@ TempCompChartService::WindowState* TempCompChartService::ensureWindow(const Cont
     layout->setContentsMargins(8, 8, 8, 8);
     layout->setSpacing(6);
 
-    state.title = new QLabel(isCh4 ? QString::fromUtf8("Характеристика CH4") : QString::fromUtf8("Характеристика CO"), state.dialog);
+    state.title = new QLabel(chartTitle(isCh4), state.dialog);
     layout->addWidget(state.title);
 
     state.legend = new QLabel(state.dialog);
@@ -228,62 +279,31 @@ void TempCompChartService::rebuildChart(WindowState& windowState,
     if (windowState.dialog == nullptr || windowState.chart == nullptr)
         return;
 
-    windowState.dialog->setWindowTitle(
-        QString::fromUtf8("Характеристика - датчик %1 (SN %2)")
-            .arg(data.Nnum)
-            .arg(data.Snum));
+    windowState.dialog->setWindowTitle(chartWindowTitle(data));
 
     if (windowState.title != nullptr)
-        windowState.title->setText(isCh4 ? QString::fromUtf8("Характеристика CH4") : QString::fromUtf8("Характеристика CO"));
+        windowState.title->setText(chartTitle(isCh4));
 
     if (windowState.legend != nullptr)
-    {
-        if (isCh4)
-        {
-            windowState.legend->setText(
-                QString::fromUtf8("<span style='color:#1f618d;'>■ Модель C(U)</span>   <span style='color:#d63031;'>■ Термокомпенсация K(T)</span>"));
-        }
-        else
-        {
-            windowState.legend->setText(QString::fromUtf8("<span style='color:#1f618d;'>■ Модель C(U)</span>"));
-        }
-    }
+        windowState.legend->setText(legendHtml(isCh4));
 
     if (windowState.modelCoeff != nullptr)
-    {
-        windowState.modelCoeff->setText(
-            isCh4 ? QString::fromUtf8("Коэффициенты модели: A1=%1, B1=%2, A2=%3, B2=%4")
-                         .arg(fixedToString(data.A1))
-                         .arg(fixedToString(data.B1))
-                         .arg(fixedToString(data.A2))
-                         .arg(fixedToString(data.B2))
-                  : QString::fromUtf8("Коэффициенты модели: A1=%1, B1=%2")
-                        .arg(fixedToString(data.A1))
-                        .arg(fixedToString(data.B1)));
-    }
+        windowState.modelCoeff->setText(modelCoefficientsText(data, isCh4));
 
     if (windowState.tempCoeff != nullptr)
     {
         windowState.tempCoeff->setVisible(isCh4);
         if (isCh4)
-        {
-            windowState.tempCoeff->setText(
-                QString::fromUtf8("Коэффициенты термокомпенсации: C0=%1, C1=%2, C2=%3, C3=%4; T0=%5, T1=%6, T2=%7")
-                    .arg(fixedToString(data.tcC0))
-                    .arg(fixedToString(data.tcC1))
-                    .arg(fixedToString(data.tcC2))
-                    .arg(fixedToString(data.tcC3))
-                    .arg(data.tcT0)
-                    .arg(data.tcT1)
-                    .arg(data.tcT2));
-        }
+            windowState.tempCoeff->setText(tempCompCoefficientsText(data));
     }
 
     app::core::points_arr modelLine = isCh4 ? buildCh4ModelLine(data) : buildCoModelLine(data);
 
     windowState.chart->Clear();
     windowState.chart->SetAxesOnMax(false);
-    windowState.chart->SetAxisLabels(QString::fromUtf8("U, В"), isCh4 ? QString::fromUtf8("C, об.%") : QString::fromUtf8("C, ppm"));
+    windowState.chart->SetAxisLabels(
+        app::core::utf8::u8s(u8"U, В"),
+        isCh4 ? app::core::utf8::u8s(u8"C, об.%") : app::core::utf8::u8s(u8"C, ppm"));
     windowState.chart->SetShowPointLabels(true);
     windowState.chart->SetSecondaryAxes(false, "", "", 0.0, 1.0, 0.0, 1.0);
     windowState.chart->AddLine(modelLine);
@@ -296,12 +316,20 @@ void TempCompChartService::rebuildChart(WindowState& windowState,
         const app::core::points_arr tempMapped = mapSecondaryLineToPrimary(tempRaw, tempRange, modelRange);
 
         windowState.chart->AddLine(tempMapped);
-        windowState.chart->SetSecondaryAxes(true, QString::fromUtf8("T, °C"), QStringLiteral("K"), tempRange.minX, tempRange.maxX, tempRange.minY, tempRange.maxY);
-        windowState.chart->SetToolTip(QString::fromUtf8("Синий: модель C(U). Красный: термокомпенсация K(T). Оси K(T): справа/сверху."));
+        windowState.chart->SetSecondaryAxes(
+            true,
+            app::core::utf8::u8s(u8"T, °C"),
+            QStringLiteral("K"),
+            tempRange.minX,
+            tempRange.maxX,
+            tempRange.minY,
+            tempRange.maxY);
+        windowState.chart->SetToolTip(
+            app::core::utf8::u8s(u8"Синий: модель C(U). Красный: термокомпенсация K(T). Оси K(T): справа/сверху."));
     }
     else
     {
-        windowState.chart->SetToolTip(QString::fromUtf8("Модельная характеристика CO: C(U)"));
+        windowState.chart->SetToolTip(app::core::utf8::u8s(u8"Модельная характеристика CO: C(U)"));
     }
 
     windowState.chart->SetVisible(true);
@@ -312,14 +340,14 @@ void TempCompChartService::ShowFromContext(const Context& context)
     if (!context.portOpen)
     {
         if (context.createIfMissing)
-            QMessageBox::information(context.parent, nullptr, QString::fromUtf8("Порт не открыт. Запустите опрос."));
+            QMessageBox::information(context.parent, nullptr, app::core::utf8::u8s(u8"Порт не открыт. Запустите опрос."));
         return;
     }
     if (!context.connected || context.data == nullptr)
     {
         if (context.createIfMissing)
             QMessageBox::information(context.parent, nullptr,
-                                     QString::fromUtf8("Нет данных для построения характеристики. Сначала прочитайте настройки."));
+                                     app::core::utf8::u8s(u8"Нет данных для построения характеристики. Сначала прочитайте настройки."));
         return;
     }
 
@@ -329,7 +357,7 @@ void TempCompChartService::ShowFromContext(const Context& context)
     if (!hasModel)
     {
         if (context.createIfMissing)
-            QMessageBox::information(context.parent, nullptr, QString::fromUtf8("Недостаточно данных для построения характеристики."));
+            QMessageBox::information(context.parent, nullptr, app::core::utf8::u8s(u8"Недостаточно данных для построения характеристики."));
         return;
     }
 
