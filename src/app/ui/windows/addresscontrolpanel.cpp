@@ -163,13 +163,13 @@ void AddressControlPanel::Setup(QTabWidget* tabWidgetHost, const Callbacks& call
     });
 
     previousSettingsAddressShortcut_ = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Left), tabWidgetHost);
-    previousSettingsAddressShortcut_->setContext(Qt::WidgetWithChildrenShortcut);
+    previousSettingsAddressShortcut_->setContext(Qt::ApplicationShortcut);
     QObject::connect(previousSettingsAddressShortcut_, &QShortcut::activated, tabWidgetHost, [this]() {
         StepSettingsAddress(-1);
     });
 
     nextSettingsAddressShortcut_ = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Right), tabWidgetHost);
-    nextSettingsAddressShortcut_->setContext(Qt::WidgetWithChildrenShortcut);
+    nextSettingsAddressShortcut_->setContext(Qt::ApplicationShortcut);
     QObject::connect(nextSettingsAddressShortcut_, &QShortcut::activated, tabWidgetHost, [this]() {
         StepSettingsAddress(1);
     });
@@ -208,6 +208,11 @@ void AddressControlPanel::Refresh(const State& state)
         leftButton_->setEnabled(pollMode && state.canShiftLeft);
     if (rightButton_ != nullptr)
         rightButton_->setEnabled(pollMode && state.canShiftRight);
+}
+
+void AddressControlPanel::StepSettingsAddressByShortcut(int delta)
+{
+    StepSettingsAddress(delta);
 }
 
 void AddressControlPanel::StepSettingsAddress(int delta)

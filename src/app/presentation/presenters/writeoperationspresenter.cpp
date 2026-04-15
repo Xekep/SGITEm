@@ -57,9 +57,8 @@ QString tempCorrSuccessText(int absoluteAddr)
 
 QString tempCorrBroadcastSuccessText(const WriteOperationsPresenter::TempWriteContext& context, int index)
 {
-    return app::core::utf8::u8s(u8"%1: внесена датчику %2")
-        .arg(broadcastPrefix(context, index))
-        .arg(context.baseAddr + index);
+    return app::core::utf8::u8s(u8"%1: отправлен запрос температурной правки")
+        .arg(broadcastPrefix(context, index));
 }
 
 QString tempCorrErrorText(int absoluteAddr)
@@ -70,9 +69,8 @@ QString tempCorrErrorText(int absoluteAddr)
 
 QString tempCorrBroadcastErrorText(const WriteOperationsPresenter::TempWriteContext& context, int index)
 {
-    return app::core::utf8::u8s(u8"%1: ошибка внесения датчику %2")
-        .arg(broadcastPrefix(context, index))
-        .arg(context.baseAddr + index);
+    return app::core::utf8::u8s(u8"%1: ошибка отправки запроса температурной правки")
+        .arg(broadcastPrefix(context, index));
 }
 }
 
@@ -120,9 +118,17 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
                 continue;
             }
 
+            const bool broadcastWrite = tempCorrWriteScopeAt(context, index) == device::WriteScope::BroadcastPerBus;
+            if (broadcastWrite && context.workflow.state.writeTempBroadcastHandled)
+            {
+                ++index;
+                continue;
+            }
+
             if (context.getGasType && context.getGasType(index) == FLAG_CO_TYPE)
             {
-                context.onDataSent(tempCorrSkippedCoText(context.baseAddr + index), true);
+                if (!broadcastWrite)
+                    context.onDataSent(tempCorrSkippedCoText(context.baseAddr + index), true);
                 ++index;
                 continue;
             }
@@ -142,7 +148,8 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
                 return;
             }
 
-            context.onDataSent(tempCorrNotFoundText(context.baseAddr + index), false);
+            if (!broadcastWrite)
+                context.onDataSent(tempCorrNotFoundText(context.baseAddr + index), false);
             ++index;
         }
 
@@ -157,7 +164,8 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
         if (!deviceState.NoError)
         {
-            context.onDataSent(tempCorrNoReplyText(context.baseAddr + index), false);
+            if (tempCorrWriteScopeAt(context, index) != device::WriteScope::BroadcastPerBus)
+                context.onDataSent(tempCorrNoReplyText(context.baseAddr + index), false);
             state = 0;
             ++index;
             return;
@@ -166,7 +174,8 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         auto data = context.getResult(index);
         if (data == nullptr)
         {
-            context.onDataSent(tempCorrNoReplyText(context.baseAddr + index), false);
+            if (tempCorrWriteScopeAt(context, index) != device::WriteScope::BroadcastPerBus)
+                context.onDataSent(tempCorrNoReplyText(context.baseAddr + index), false);
             state = 0;
             ++index;
             return;
@@ -183,7 +192,6 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         if (tempCorrWriteScopeAt(context, index) == device::WriteScope::BroadcastPerBus &&
             context.workflow.state.writeTempBroadcastApplied)
         {
-            context.onDataSent(tempCorrSuccessText(context.baseAddr + index), true);
             state = 0;
             ++index;
             if (index >= context.calibrationDeviceCount)
@@ -227,7 +235,8 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         }
 
         context.workflow.resetWaitConnectState();
-        context.onDataSent(tempCorrNotFoundText(context.baseAddr + index), false);
+        if (tempCorrWriteScopeAt(context, index) != device::WriteScope::BroadcastPerBus)
+            context.onDataSent(tempCorrNotFoundText(context.baseAddr + index), false);
         state = 0;
         ++index;
         return;
@@ -243,7 +252,10 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         if (deviceState.lastWriteResult == domain::DeviceOpResult::Success)
         {
             if (broadcastWrite)
+            {
                 context.workflow.state.writeTempBroadcastApplied = true;
+                context.workflow.state.writeTempBroadcastHandled = true;
+            }
             context.onDataSent(
                 broadcastWrite ? tempCorrBroadcastSuccessText(context, index)
                                : tempCorrSuccessText(context.baseAddr + index),
@@ -251,6 +263,8 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         }
         else
         {
+            if (broadcastWrite)
+                context.workflow.state.writeTempBroadcastHandled = true;
             context.onDataSent(
                 broadcastWrite ? tempCorrBroadcastErrorText(context, index)
                                : tempCorrErrorText(context.baseAddr + index),

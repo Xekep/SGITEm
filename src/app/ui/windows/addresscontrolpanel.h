@@ -41,6 +41,7 @@ public:
 
     void Setup(QTabWidget* tabWidgetHost, const Callbacks& callbacks);
     void Refresh(const State& state);
+    void StepSettingsAddressByShortcut(int delta);
 
 private:
     void StepSettingsAddress(int delta);

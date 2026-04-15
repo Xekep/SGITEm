@@ -16,6 +16,7 @@
 #include "build_version.h"
 #include <QCloseEvent>
 #include <QAction>
+#include <QApplication>
 #include <QDateTime>
 #include <QFontDatabase>
 #include <QFontMetrics>
@@ -131,6 +132,7 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     activate_(activate)
 {
     ui_->setupUi(this);
+    qApp->installEventFilter(this);
     primarySettingsTab_ = std::make_unique<app::ui::tabs::PrimarySettingsTab>(ui_);
     calibrationTab_ = std::make_unique<app::ui::tabs::CalibrationTab>(ui_);
     workModeTab_ = std::make_unique<app::ui::tabs::WorkModeTab>(ui_);
@@ -1701,6 +1703,22 @@ void MainWindow::togglePollingRowInclusion(int row)
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 {
+    if (event != nullptr &&
+        event->type() == QEvent::KeyPress &&
+        isActiveWindow() &&
+        ui_ != nullptr &&
+        ui_->tabWidget != nullptr &&
+        ui_->tabWidget->currentIndex() == Tabs::settingsTab)
+    {
+        auto* keyEvent = static_cast<QKeyEvent*>(event);
+        if ((keyEvent->modifiers() & Qt::ControlModifier) != 0 &&
+            (keyEvent->key() == Qt::Key_Left || keyEvent->key() == Qt::Key_Right))
+        {
+            addressControlPanel_.StepSettingsAddressByShortcut(keyEvent->key() == Qt::Key_Left ? -1 : 1);
+            return true;
+        }
+    }
+
     if (primarySettingsTab_ != nullptr)
     {
         primarySettingsTab_->HandleViewportEvent(watched, event);
