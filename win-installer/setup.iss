@@ -15,7 +15,6 @@
 [Setup]
 ; NOTE: The value of AppId uniquely identifies this application. Do not use the same AppId value in installers for other applications.
 ; (To generate a new GUID, click Tools | Generate GUID inside the IDE.)
-AppMutex=cSGITEM
 AppId={{D9679F7B-2CB6-4B7F-8B43-4C23BAA3F8E1}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
@@ -40,6 +39,8 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 DirExistsWarning=no
 VersionInfoVersion={#MyAppVersion}
 WizardImageFile=WizardImage.bmp
+CloseApplications=yes
+RestartApplications=no
 
 [UninstallDelete]
 Type: files; Name: "{app}\keyfile"
@@ -80,8 +81,8 @@ Name: "{autodesktop}\Руководство программы SGITEm"; Filename
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppRun, '&', '&&')}}"; Flags: nowait postinstall skipifsilent; 
-Filename: "{app}\{#MyAppManualName}"; Description: "{#MyAppManual}"; Flags: shellexec runasoriginaluser nowait postinstall skipifsilent
-Filename: "https://ite.spb.ru"; Description: "Перейти на сайт ite.spb.ru"; Flags: nowait postinstall skipifsilent shellexec
+Filename: "{app}\{#MyAppManualName}"; Description: "{#MyAppManual}"; Flags: shellexec runasoriginaluser nowait postinstall skipifsilent unchecked
+Filename: "https://ite.spb.ru"; Description: "Перейти на сайт ite.spb.ru"; Flags: nowait postinstall skipifsilent shellexec unchecked
 
 [Code]
 var
