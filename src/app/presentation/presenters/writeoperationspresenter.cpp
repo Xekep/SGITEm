@@ -30,6 +30,29 @@ bool isFreshTempSnapshot(const device::DeviceSnapshot& snapshot, int targetAddr,
     return (nowMs - snapshot.lastSuccessfulReadMonotonicMs) <= kFreshTempSnapshotMaxAgeMs;
 }
 
+bool hasUsableTempSnapshot(const device::DeviceSnapshot& snapshot, int targetAddr)
+{
+    if (!snapshot.state.Connected || snapshot.state.Busy || !snapshot.state.NoError || snapshot.data == nullptr)
+        return false;
+    if (targetAddr <= 0 || snapshot.data->Nnum != targetAddr)
+        return false;
+    return true;
+}
+
+bool canDispatchAddressedTempWrite(const WriteOperationsPresenter::TempWriteContext& context, int index)
+{
+    if (!context.getState)
+        return true;
+
+    const auto state = context.getState(index);
+    return state.Connected && state.NoError && !state.Busy;
+}
+
+bool isCoSnapshot(const device::DeviceSnapshot& snapshot)
+{
+    return snapshot.data != nullptr && snapshot.data->Type.SensorType == FLAG_CO_TYPE;
+}
+
 device::WriteScope tempCorrWriteScopeAt(const WriteOperationsPresenter::TempWriteContext& context, int index)
 {
     if (!context.tempCorrWriteScope)
@@ -166,21 +189,35 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
                 continue;
             }
 
-            if (context.getGasType && context.getGasType(index) == FLAG_CO_TYPE)
-            {
-                if (!broadcastWrite)
-                    context.onDataSent(tempCorrSkippedCoText(context.baseAddr + index), true);
-                ++index;
-                continue;
-            }
-
             if (context.isConnected(index))
             {
                 if (context.getSnapshot)
                 {
                     const auto snapshot = context.getSnapshot(index);
-                    if (isFreshTempSnapshot(snapshot, context.baseAddr + index, monotonicNowMs()))
+                    if (isCoSnapshot(snapshot))
                     {
+                        if (!broadcastWrite)
+                            context.onDataSent(tempCorrSkippedCoText(context.baseAddr + index), true);
+                        ++index;
+                        continue;
+                    }
+
+                    const int absoluteAddr = context.baseAddr + index;
+                    if (isFreshTempSnapshot(snapshot, absoluteAddr, monotonicNowMs()) ||
+                        (tempCorrWriteScopeAt(context, index) == device::WriteScope::AddressedPerDevice &&
+                         hasUsableTempSnapshot(snapshot, absoluteAddr)))
+                    {
+                        if (tempCorrWriteScopeAt(context, index) == device::WriteScope::AddressedPerDevice &&
+                            !canDispatchAddressedTempWrite(context, index))
+                        {
+                            if (context.connectDevice)
+                            {
+                                context.workflow.resetWaitConnectState();
+                                context.connectDevice(index, absoluteAddr);
+                                state = 3;
+                                return;
+                            }
+                        }
                         context.workflow.resetWaitConnectState();
                         context.setTempCorr(index, static_cast<int8_t>(context.tempValue));
                         state = 2;
@@ -218,6 +255,19 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
         if (!deviceState.NoError)
         {
+            if (!broadcastWrite && context.getSnapshot)
+            {
+                const auto snapshot = context.getSnapshot(index);
+                if (hasUsableTempSnapshot(snapshot, context.baseAddr + index) &&
+                    canDispatchAddressedTempWrite(context, index))
+                {
+                    context.workflow.resetWaitConnectState();
+                    context.setTempCorr(index, static_cast<int8_t>(context.tempValue));
+                    state = 2;
+                    return;
+                }
+            }
+
             if (!broadcastWrite &&
                 context.connectDevice &&
                 context.workflow.state.waitConnectTicks < kTempConnectRetryAttempts)
@@ -239,6 +289,19 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         auto data = context.getResult(index);
         if (data == nullptr)
         {
+            if (!broadcastWrite && context.getSnapshot)
+            {
+                const auto snapshot = context.getSnapshot(index);
+                if (hasUsableTempSnapshot(snapshot, context.baseAddr + index) &&
+                    canDispatchAddressedTempWrite(context, index))
+                {
+                    context.workflow.resetWaitConnectState();
+                    context.setTempCorr(index, static_cast<int8_t>(context.tempValue));
+                    state = 2;
+                    return;
+                }
+            }
+
             if (!broadcastWrite &&
                 context.connectDevice &&
                 context.workflow.state.waitConnectTicks < kTempConnectRetryAttempts)
@@ -284,15 +347,6 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
     if (state == 3)
     {
-        if (context.getGasType && context.getGasType(index) == FLAG_CO_TYPE)
-        {
-            context.workflow.resetWaitConnectState();
-            context.onDataSent(tempCorrSkippedCoText(context.baseAddr + index), true);
-            state = 0;
-            ++index;
-            return;
-        }
-
         const auto deviceState = context.getState(index);
         if (deviceState.Busy)
             return;
@@ -344,6 +398,16 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         }
         else
         {
+            if (!broadcastWrite &&
+                context.connectDevice &&
+                context.workflow.state.waitConnectTicks < kTempConnectRetryAttempts &&
+                (!deviceState.Connected || !deviceState.NoError))
+            {
+                ++context.workflow.state.waitConnectTicks;
+                context.connectDevice(index, context.baseAddr + index);
+                state = 3;
+                return;
+            }
             context.onDataSent(
                 tempCorrErrorText(context.baseAddr + index),
                 false);
