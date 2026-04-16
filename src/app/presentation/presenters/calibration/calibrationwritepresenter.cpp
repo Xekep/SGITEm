@@ -29,6 +29,11 @@ bool isFreshCalibrationSnapshot(const device::DeviceSnapshot& snapshot, qint64 n
     return (nowMs - snapshot.lastSuccessfulReadMonotonicMs) <= kFreshCalibrationSnapshotMaxAgeMs;
 }
 
+bool isKnownLegacySnapshot(const device::DeviceSnapshot& snapshot)
+{
+    return snapshot.protocol == device::ActiveProtocol::Legacy || snapshot.isDeprecatedProtocol;
+}
+
 bool applyCalibrationByGasMix(
     int currentGasMix,
     int sensorType,
@@ -94,6 +99,19 @@ void CalibrationWritePresenter::TickSingle(SingleCalibrationContext& context) co
     uint& state = context.workflow.state.writeCalibState;
     const int deviceIndex = static_cast<int>(context.workflow.deviceAddr);
     const auto currentState = context.getState(deviceIndex);
+    const auto tryReadKnownLegacySession = [&]() -> bool {
+        if (!context.getSnapshot)
+            return false;
+
+        const auto snapshot = context.getSnapshot(deviceIndex);
+        if (!isKnownLegacySnapshot(snapshot))
+            return false;
+
+        context.workflow.resetWaitConnectState();
+        context.requestData(deviceIndex);
+        state = 1;
+        return true;
+    };
     const auto trySendFromFreshSnapshot = [&]() -> bool {
         if (!context.getSnapshot)
             return false;
@@ -136,6 +154,9 @@ void CalibrationWritePresenter::TickSingle(SingleCalibrationContext& context) co
             state = 1;
             return;
         }
+
+        if (tryReadKnownLegacySession())
+            return;
 
         if (context.connectDevice)
         {
@@ -276,6 +297,19 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
         state = 2;
         return true;
     };
+    auto tryReadKnownLegacySession = [&](int deviceIndex) -> bool {
+        if (!context.getSnapshot)
+            return false;
+
+        const auto snapshot = context.getSnapshot(deviceIndex);
+        if (!isKnownLegacySnapshot(snapshot))
+            return false;
+
+        context.workflow.resetWaitConnectState();
+        context.requestData(deviceIndex);
+        state = 1;
+        return true;
+    };
 
     int excludedInCalibrationRange = 0;
     if (!hasExplicitTargets)
@@ -334,6 +368,9 @@ void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) cons
                 state = 1;
                 return;
             }
+
+            if (tryReadKnownLegacySession(deviceIndex))
+                return;
 
             if (context.connectDevice)
             {
