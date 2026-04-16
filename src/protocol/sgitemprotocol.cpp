@@ -79,6 +79,8 @@ bool SgitemProtocol::OpenProtocol(device::Port* port, bool autoReconnect)
     sessionState.ResetForOpen();
     legacyWriteFlow.Reset(legacy);
     ResetFreshReadState();
+    modbus.SetAlternateWriteResponseSlaveAddr(std::nullopt);
+    ClearPendingPostWriteSlaveAddr();
     codec = &modernCodec;
     return true;
 }
@@ -94,6 +96,8 @@ void SgitemProtocol::CloseProtocol()
     legacyWriteFlow.Reset(legacy);
     ResetFreshReadState();
     slaveAddr = 0;
+    modbus.SetAlternateWriteResponseSlaveAddr(std::nullopt);
+    ClearPendingPostWriteSlaveAddr();
 }
 
 bool SgitemProtocol::BeginOperation()
@@ -325,9 +329,28 @@ bool SgitemProtocol::DispatchConfigWrite(const writeplanner::RegisterWriteComman
 
 void SgitemProtocol::EmitWriteFailure()
 {
+    modbus.SetAlternateWriteResponseSlaveAddr(std::nullopt);
+    ClearPendingPostWriteSlaveAddr();
     lastWriteResult = domain::DeviceOpResult::Unsupported;
     EndOperation();
     emit WriteFinished(false);
+}
+
+uint8_t SgitemProtocol::EffectiveLegacyReadAddr() const
+{
+    return pendingPostWriteSlaveAddr.value_or(slaveAddr);
+}
+
+void SgitemProtocol::CommitPendingPostWriteSlaveAddr()
+{
+    if (pendingPostWriteSlaveAddr.has_value())
+        slaveAddr = *pendingPostWriteSlaveAddr;
+    pendingPostWriteSlaveAddr.reset();
+}
+
+void SgitemProtocol::ClearPendingPostWriteSlaveAddr()
+{
+    pendingPostWriteSlaveAddr.reset();
 }
 
 QByteArray SgitemProtocol::BuildLegacyPayload(std::optional<uint8_t> forcedNetAddr) const
@@ -373,12 +396,13 @@ void SgitemProtocol::ModbusReadFinished()
 
 void SgitemProtocol::LegacyReadFinished()
 {
+    const uint8_t legacyReadAddr = EffectiveLegacyReadAddr();
     ProtocolReadResult readResult;
     {
         std::lock_guard<std::mutex> lock(dataMutex);
         const auto* handler = FallbackProtocolHandler();
         if (handler != nullptr)
-            readResult = handler->FinishRead(slaveAddr, data);
+            readResult = handler->FinishRead(legacyReadAddr, data);
 
         if (readResult.decoded && !readResult.rawPayload.isEmpty())
         {
@@ -393,9 +417,10 @@ void SgitemProtocol::LegacyReadFinished()
     }
     const bool decoded = readResult.decoded;
 
-    switch (legacyWriteFlow.HandleVerifyReadResult(decoded, legacy, this, slaveAddr))
+    switch (legacyWriteFlow.HandleVerifyReadResult(decoded, legacy, this, legacyReadAddr))
     {
     case LegacyWriteFlow::VerifyResult::Succeeded:
+        CommitPendingPostWriteSlaveAddr();
         MarkLegacyReadSuccess();
         lastWriteResult = domain::DeviceOpResult::Success;
         EndOperation();
@@ -404,6 +429,7 @@ void SgitemProtocol::LegacyReadFinished()
     case LegacyWriteFlow::VerifyResult::RetryScheduled:
         return;
     case LegacyWriteFlow::VerifyResult::Failed:
+        ClearPendingPostWriteSlaveAddr();
         lastWriteResult = mapLegacyWriteResult(legacy.Error(), false);
         EndOperation();
         emit WriteFinished(false);
@@ -456,11 +482,16 @@ void SgitemProtocol::LegacyWriteFinished(bool success)
 {
     if (!success && legacy.Error() == LegacyTimeoutError && !legacyWriteFlow.VerifyPending())
     {
-        legacyWriteFlow.StartVerify(legacy, this, slaveAddr);
+        legacyWriteFlow.StartVerify(legacy, this, EffectiveLegacyReadAddr());
         return;
     }
 
     legacyWriteFlow.Reset(legacy);
+    modbus.SetAlternateWriteResponseSlaveAddr(std::nullopt);
+    if (success)
+        CommitPendingPostWriteSlaveAddr();
+    else
+        ClearPendingPostWriteSlaveAddr();
     lastWriteResult = mapLegacyWriteResult(legacy.Error(), success);
     EndOperation();
     emit WriteFinished(success);
@@ -468,6 +499,11 @@ void SgitemProtocol::LegacyWriteFinished(bool success)
 
 void SgitemProtocol::ModbusWriteFinished(bool success)
 {
+    modbus.SetAlternateWriteResponseSlaveAddr(std::nullopt);
+    if (success && modbus.Error() == NoError)
+        CommitPendingPostWriteSlaveAddr();
+    else
+        ClearPendingPostWriteSlaveAddr();
     lastWriteResult = mapModbusWriteResult(modbus.Error(), success);
     EndOperation();
     emit WriteFinished(modbus.Error() == NoError && success);
@@ -479,6 +515,8 @@ void SgitemProtocol::ModbusConnected(bool isConnected)
     {
         if (isBusy && !sessionState.ConnectInProgress() && !readCycle.InProgress())
         {
+            modbus.SetAlternateWriteResponseSlaveAddr(std::nullopt);
+            ClearPendingPostWriteSlaveAddr();
             lastWriteResult = mapModbusWriteResult(modbus.Error(), false);
             EndOperation();
             emit WriteFinished(false);
@@ -743,9 +781,16 @@ void SgitemProtocol::SetPrimarySettings(const domain::PrimarySettings& settings)
     if (!EnsureConnectedForWrite())
         return;
 
+    if (settings.Nnum != 0 && settings.Nnum != slaveAddr)
+        pendingPostWriteSlaveAddr = settings.Nnum;
+    else
+        ClearPendingPostWriteSlaveAddr();
+
+    modbus.SetAlternateWriteResponseSlaveAddr(pendingPostWriteSlaveAddr);
+
     writeplanner::ApplyPrimarySettings(data, settings);
     const auto command = writeplanner::MakePrimarySettingsCommand(data, settings);
-    DispatchConfigWrite(command, std::nullopt);
+    DispatchConfigWrite(command, pendingPostWriteSlaveAddr);
 }
 
 void SgitemProtocol::Connect(uint8_t slaveAddr)
@@ -753,6 +798,8 @@ void SgitemProtocol::Connect(uint8_t slaveAddr)
     if (!BeginOperation()) return;
 
     this->slaveAddr = slaveAddr;
+    modbus.SetAlternateWriteResponseSlaveAddr(std::nullopt);
+    ClearPendingPostWriteSlaveAddr();
     sessionState.StartConnect();
     legacyWriteFlow.Reset(legacy);
     ResetFreshReadState();
@@ -874,6 +921,8 @@ void SgitemProtocol::Disconnect()
         legacyWriteFlow.Reset(legacy);
         lastWriteResult = domain::DeviceOpResult::Unknown;
         ResetFreshReadState();
+        modbus.SetAlternateWriteResponseSlaveAddr(std::nullopt);
+        ClearPendingPostWriteSlaveAddr();
     }
 }
 } // namespace protocol

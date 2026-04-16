@@ -32,6 +32,13 @@ bool isFreshSettingsSnapshot(const device::DeviceSnapshot& snapshot, int targetA
     return (nowMs - snapshot.lastSuccessfulReadMonotonicMs) <= kFreshSettingsSnapshotMaxAgeMs;
 }
 
+bool networkAddrChanged(const domain::PrimarySettings& settings, int currentAddr)
+{
+    return currentAddr > 0 &&
+           settings.Nnum != 0 &&
+           settings.Nnum != currentAddr;
+}
+
 QString makePrimaryExchangeStatusText(int addr, const QString& colorHex, const QString& suffix)
 {
     const QString target = (addr == 0)
@@ -192,6 +199,7 @@ void SettingsPresenter::Tick(Context& context) const
     else if (context.workflow.currentMode == app::workflow::Mode::WaitWriteOk)
     {
         const auto state = context.session.GetState();
+        const bool netAddrChanged = networkAddrChanged(context.newSettings, context.addr);
         if (state.Busy)
         {
             if (++context.workflow.state.waitWriteOkTicks > kWaitWriteOkMaxTicks)
@@ -215,6 +223,12 @@ void SettingsPresenter::Tick(Context& context) const
         context.workflow.state.settingsWritePrepRetries = 0;
         if (state.lastWriteResult == domain::DeviceOpResult::Success)
         {
+            if (netAddrChanged)
+            {
+                context.writeTempCompAfterPrimary = false;
+                context.session.Disconnect();
+            }
+
             if (context.writeTempCompAfterPrimary)
             {
                 const auto snapshot = context.session.Snapshot();

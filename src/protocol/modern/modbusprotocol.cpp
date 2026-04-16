@@ -13,6 +13,13 @@ inline bool hasFlag(RequestFlags flags, RequestFlag flag)
     return (flags & static_cast<RequestFlags>(flag)) != 0;
 }
 
+bool matchesExpectedWriteSlave(uint8_t actual,
+                               uint8_t expected,
+                               const std::optional<uint8_t>& alternate)
+{
+    return actual == expected || (alternate.has_value() && actual == *alternate);
+}
+
 QString toHex(const QByteArray& data)
 {
     return utils::TraceLogger::ToHex(data);
@@ -65,6 +72,7 @@ void ModbusProtocol::CloseProtocol()
     timerConnection = QMetaObject::Connection{};
 
     state = NotConnected;
+    alternateWriteResponseSlaveAddr.reset();
     emit StateChanged(false);
 }
 
@@ -79,6 +87,7 @@ void ModbusProtocol::Abort()
     currentTimeout = 0;
     errCode = NoError;
     state = NotConnected;
+    alternateWriteResponseSlaveAddr.reset();
 }
 
 void ModbusProtocol::SetReadTimeout(uint newTimeout)
@@ -170,20 +179,23 @@ void ModbusProtocol::Timeout()
         }
     }
 
+    const uint func = static_cast<uint8_t>(buff.at(1));
     const uint8_t slave = static_cast<uint8_t>(buff.at(0));
-    if (slave != slaveAddr)
+    const bool writeResponse = (func == kWriteMultipleHoldingRegisters || func == kWriteSingleHoldingRegister);
+    if ((writeResponse && !matchesExpectedWriteSlave(slave, slaveAddr, alternateWriteResponseSlaveAddr)) ||
+        (!writeResponse && slave != slaveAddr))
     {
         errCode = TimeoutError;
-        traceLog(QString("timeout slave mismatch expected=%1 actual=%2 rx=%3")
+        traceLog(QString("timeout slave mismatch expected=%1 actual=%2 alt=%3 rx=%4")
                      .arg(slaveAddr)
                      .arg(slave)
+                     .arg(alternateWriteResponseSlaveAddr.has_value() ? QString::number(*alternateWriteResponseSlaveAddr) : QStringLiteral("-"))
                      .arg(toHexPreview(buff)));
         responseBuffer.clear();
         retryOrFail();
         return;
     }
 
-    const uint func = static_cast<uint8_t>(buff.at(1));
     const bool checkCRC = Crc16::Calculate(buff) == 0;
     if (!checkCRC)
     {
@@ -225,10 +237,12 @@ void ModbusProtocol::Timeout()
         if (state == HandShake1)
         {
             state = HandShake2;
+            alternateWriteResponseSlaveAddr.reset();
             Handshake2();
             return;
         }
         timer.stop();
+        alternateWriteResponseSlaveAddr.reset();
         emit WriteFinished();
         return;
     }
@@ -245,6 +259,7 @@ void ModbusProtocol::Timeout()
         if (state == HandShake2)
         {
             state = NowConnected;
+            alternateWriteResponseSlaveAddr.reset();
             GenSharedKey();
             emit Connected(true);
         }
@@ -481,14 +496,16 @@ bool ModbusProtocol::TryFinalizeSuccessfulResponse()
     if (!TryPrepareCurrentFrame(buff))
         return false;
 
+    const uint func = static_cast<uint8_t>(buff.at(1));
     const uint8_t slave = static_cast<uint8_t>(buff.at(0));
-    if (slave != slaveAddr)
+    const bool writeResponse = (func == kWriteMultipleHoldingRegisters || func == kWriteSingleHoldingRegister);
+    if ((writeResponse && !matchesExpectedWriteSlave(slave, slaveAddr, alternateWriteResponseSlaveAddr)) ||
+        (!writeResponse && slave != slaveAddr))
         return false;
 
     if (Crc16::Calculate(buff) != 0)
         return false;
 
-    const uint func = static_cast<uint8_t>(buff.at(1));
     if (func == kWriteMultipleHoldingRegisters || func == kWriteSingleHoldingRegister)
     {
         errCode = NoError;
@@ -500,10 +517,12 @@ bool ModbusProtocol::TryFinalizeSuccessfulResponse()
         if (state == HandShake1)
         {
             state = HandShake2;
+            alternateWriteResponseSlaveAddr.reset();
             Handshake2();
             return true;
         }
         timer.stop();
+        alternateWriteResponseSlaveAddr.reset();
         emit WriteFinished();
         return true;
     }
@@ -520,6 +539,7 @@ bool ModbusProtocol::TryFinalizeSuccessfulResponse()
         if (state == HandShake2)
         {
             state = NowConnected;
+            alternateWriteResponseSlaveAddr.reset();
             GenSharedKey();
             emit Connected(true);
         }

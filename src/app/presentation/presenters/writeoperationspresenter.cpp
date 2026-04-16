@@ -1,6 +1,7 @@
 ﻿#include "app/presentation/presenters/writeoperationspresenter.h"
 
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include "app/core/utf8text.h"
 
 namespace app::presentation::presenters
@@ -9,6 +10,25 @@ namespace
 {
 constexpr int kWaitWriteOkMaxTicks = 400;
 constexpr int kTempConnectRetryAttempts = 1;
+constexpr qint64 kFreshTempSnapshotMaxAgeMs = 150;
+
+qint64 monotonicNowMs()
+{
+    QElapsedTimer timer;
+    timer.start();
+    return timer.msecsSinceReference();
+}
+
+bool isFreshTempSnapshot(const device::DeviceSnapshot& snapshot, int targetAddr, qint64 nowMs)
+{
+    if (!snapshot.state.Connected || snapshot.state.Busy || !snapshot.state.NoError || snapshot.data == nullptr)
+        return false;
+    if (snapshot.lastSuccessfulReadMonotonicMs <= 0)
+        return false;
+    if (targetAddr <= 0 || snapshot.data->Nnum != targetAddr)
+        return false;
+    return (nowMs - snapshot.lastSuccessfulReadMonotonicMs) <= kFreshTempSnapshotMaxAgeMs;
+}
 
 device::WriteScope tempCorrWriteScopeAt(const WriteOperationsPresenter::TempWriteContext& context, int index)
 {
@@ -156,6 +176,18 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
             if (context.isConnected(index))
             {
+                if (context.getSnapshot)
+                {
+                    const auto snapshot = context.getSnapshot(index);
+                    if (isFreshTempSnapshot(snapshot, context.baseAddr + index, monotonicNowMs()))
+                    {
+                        context.workflow.resetWaitConnectState();
+                        context.setTempCorr(index, static_cast<int8_t>(context.tempValue));
+                        state = 2;
+                        return;
+                    }
+                }
+
                 context.requestData(index);
                 state = 1;
                 return;

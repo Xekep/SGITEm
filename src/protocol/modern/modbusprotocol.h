@@ -6,6 +6,7 @@
 #include <QTimer>
 #include <QIODevice>
 #include <QDebug>
+#include <optional>
 #include <sstream>
 #include <iomanip>
 #include <QtEndian>
@@ -57,6 +58,7 @@ public:
     QByteArray Result() { return resultBuffer; };
     void Handshake(uint8_t slaveAddr);
     void SetSlaveAddr(uint8_t slaveAddr) { this->slaveAddr = slaveAddr; }
+    void SetAlternateWriteResponseSlaveAddr(std::optional<uint8_t> addr) { alternateWriteResponseSlaveAddr = addr; }
 
 private:
     device::Port* port = nullptr;
@@ -75,6 +77,7 @@ private:
     ModbusEncrypt encrypt;
     uint state = NotConnected;
     uint8_t slaveAddr = 0;
+    std::optional<uint8_t> alternateWriteResponseSlaveAddr;
     QMetaObject::Connection readyReadConnection;
     QMetaObject::Connection timerConnection;
     void SendRequest(RequestFlags flags = 0);

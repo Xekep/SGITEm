@@ -90,6 +90,7 @@ private:
     LegacyProtocolCodec legacyCodec;
     const IProtocolCodec* codec = &modernCodec;
     std::vector<std::unique_ptr<IProtocolHandler>> protocolHandlers;
+    std::optional<uint8_t> pendingPostWriteSlaveAddr;
 
     bool BeginOperation();
     void EndOperation();
@@ -114,6 +115,9 @@ private:
     bool DispatchConfigWrite(const writeplanner::RegisterWriteCommand& command,
                              std::optional<uint8_t> forcedNetAddr);
     void EmitWriteFailure();
+    uint8_t EffectiveLegacyReadAddr() const;
+    void CommitPendingPostWriteSlaveAddr();
+    void ClearPendingPostWriteSlaveAddr();
 
 private slots:
     void ModbusReadFinished();
