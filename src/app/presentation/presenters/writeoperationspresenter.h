@@ -34,6 +34,7 @@ public:
         std::function<void(int)> requestData;
         std::function<std::unique_ptr<protocol::model::SgitemData>(int)> getResult;
         std::function<void(int, int8_t)> setTempCorr;
+        std::function<void(int)> disconnectSession;
         std::function<void(const QString&, bool)> onDataSent;
         std::function<void()> onEndSending;
     };

@@ -348,8 +348,14 @@ void SgitemProtocol::ModbusReadFinished()
             readResult = handler->FinishRead(slaveAddr, data);
     }
     const bool noerr = readResult.decoded;
+    const bool preservePrimarySession =
+        !noerr &&
+        readCycle.InProgress() &&
+        IsActiveReadProbeModern() &&
+        sessionState.HasPrimaryConnection() &&
+        modbus.Error() != NoError;
 
-    if (!noerr && readCycle.InProgress() && IsActiveReadProbeModern())
+    if (!noerr && readCycle.InProgress() && IsActiveReadProbeModern() && !preservePrimarySession)
     {
         sessionState.MarkPrimaryReadFailure();
         if (StartReadCandidate(readCycle.StartNext()))

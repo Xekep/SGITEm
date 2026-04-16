@@ -72,6 +72,27 @@ QString tempCorrBroadcastErrorText(const WriteOperationsPresenter::TempWriteCont
     return app::core::utf8::u8s(u8"%1: ошибка отправки запроса температурной правки")
         .arg(broadcastPrefix(context, index));
 }
+
+void invalidateAddressedSessionsAfterBroadcast(const WriteOperationsPresenter::TempWriteContext& context, int broadcastIndex)
+{
+    if (!context.disconnectSession)
+        return;
+
+    for (int i = 0; i < context.calibrationDeviceCount; ++i)
+    {
+        if (i == broadcastIndex || context.excluded.contains(i))
+            continue;
+
+        if (tempCorrWriteScopeAt(context, i) != device::WriteScope::AddressedPerDevice)
+            continue;
+
+        const auto state = context.getState ? context.getState(i) : domain::DeviceState{};
+        if (!state.Connected)
+            continue;
+
+        context.disconnectSession(i);
+    }
+}
 }
 
 void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
@@ -159,12 +180,24 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
     if (state == 1)
     {
         const auto deviceState = context.getState(index);
+        const bool broadcastWrite = tempCorrWriteScopeAt(context, index) == device::WriteScope::BroadcastPerBus;
         if (deviceState.Busy)
             return;
 
         if (!deviceState.NoError)
         {
-            if (tempCorrWriteScopeAt(context, index) != device::WriteScope::BroadcastPerBus)
+            if (!broadcastWrite &&
+                context.connectDevice &&
+                context.workflow.state.waitConnectTicks < kTempConnectRetryAttempts)
+            {
+                ++context.workflow.state.waitConnectTicks;
+                context.connectDevice(index, context.baseAddr + index);
+                state = 3;
+                return;
+            }
+
+            context.workflow.resetWaitConnectState();
+            if (!broadcastWrite)
                 context.onDataSent(tempCorrNoReplyText(context.baseAddr + index), false);
             state = 0;
             ++index;
@@ -174,7 +207,18 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         auto data = context.getResult(index);
         if (data == nullptr)
         {
-            if (tempCorrWriteScopeAt(context, index) != device::WriteScope::BroadcastPerBus)
+            if (!broadcastWrite &&
+                context.connectDevice &&
+                context.workflow.state.waitConnectTicks < kTempConnectRetryAttempts)
+            {
+                ++context.workflow.state.waitConnectTicks;
+                context.connectDevice(index, context.baseAddr + index);
+                state = 3;
+                return;
+            }
+
+            context.workflow.resetWaitConnectState();
+            if (!broadcastWrite)
                 context.onDataSent(tempCorrNoReplyText(context.baseAddr + index), false);
             state = 0;
             ++index;
@@ -183,6 +227,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
         if (data->Type.SensorType == FLAG_CO_TYPE)
         {
+            context.workflow.resetWaitConnectState();
             context.onDataSent(tempCorrSkippedCoText(context.baseAddr + index), true);
             state = 0;
             ++index;
@@ -199,6 +244,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
             return;
         }
 
+        context.workflow.resetWaitConnectState();
         context.setTempCorr(index, static_cast<int8_t>(context.tempValue));
         state = 2;
         return;
@@ -249,25 +295,25 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
             return;
 
         const bool broadcastWrite = tempCorrWriteScopeAt(context, index) == device::WriteScope::BroadcastPerBus;
-        if (deviceState.lastWriteResult == domain::DeviceOpResult::Success)
+        if (broadcastWrite)
         {
-            if (broadcastWrite)
-            {
-                context.workflow.state.writeTempBroadcastApplied = true;
-                context.workflow.state.writeTempBroadcastHandled = true;
-            }
+            context.workflow.state.writeTempBroadcastApplied = true;
+            context.workflow.state.writeTempBroadcastHandled = true;
+            invalidateAddressedSessionsAfterBroadcast(context, index);
             context.onDataSent(
-                broadcastWrite ? tempCorrBroadcastSuccessText(context, index)
-                               : tempCorrSuccessText(context.baseAddr + index),
+                tempCorrBroadcastSuccessText(context, index),
+                true);
+        }
+        else if (deviceState.lastWriteResult == domain::DeviceOpResult::Success)
+        {
+            context.onDataSent(
+                tempCorrSuccessText(context.baseAddr + index),
                 true);
         }
         else
         {
-            if (broadcastWrite)
-                context.workflow.state.writeTempBroadcastHandled = true;
             context.onDataSent(
-                broadcastWrite ? tempCorrBroadcastErrorText(context, index)
-                               : tempCorrErrorText(context.baseAddr + index),
+                tempCorrErrorText(context.baseAddr + index),
                 false);
         }
 

@@ -45,6 +45,8 @@ struct WorkflowState
     int waitConnectProbeState = 0;
     int connectProbeBudget = 0;
     int transientNoReplyBudget = 0;
+    int interModernGuardTicks = 0;
+    int lastSuccessfulModernPollIndex = -1;
     int waitWriteOkTicks = 0;
     int settingsWritePrepRetries = 0;
 };

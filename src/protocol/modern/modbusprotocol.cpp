@@ -116,11 +116,24 @@ void ModbusProtocol::Timeout()
                      .arg(errCode)
                      .arg(toHexPreview(responseBuffer)));
         const uint failedState = state;
-        state = NotConnected;
-        emit Connected(false);
         const bool handshakeFailure = failedState == HandShake1 || failedState == HandShake2;
         if (handshakeFailure)
+        {
+            state = NotConnected;
+            emit Connected(false);
             return;
+        }
+
+        // A transient read miss on an already established encrypted session
+        // must not drop the session and force a new handshake/key exchange.
+        if (failedState == NowConnected && errCode != WriteError)
+        {
+            emit ReadFinished();
+            return;
+        }
+
+        state = NotConnected;
+        emit Connected(false);
 
         if (errCode == ReadError)
             emit ReadFinished();

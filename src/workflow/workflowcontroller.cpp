@@ -66,6 +66,8 @@ void WorkflowController::resetWorkflowState()
     resetWaitConnectState();
     state.connectProbeBudget = 0;
     state.transientNoReplyBudget = 0;
+    state.interModernGuardTicks = 0;
+    state.lastSuccessfulModernPollIndex = -1;
 }
 
 void WorkflowController::advancePollIndex(const QVector<int>& excluded, int maxIndex)

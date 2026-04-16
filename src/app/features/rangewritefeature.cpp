@@ -135,6 +135,7 @@ void RangeWriteFeature::HandleWriteTempData(Context& context,
         context.requestData,
         context.getResult,
         context.setTempCorr,
+        context.disconnectSession,
         context.onDataSent,
         context.onEndSending
     };

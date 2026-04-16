@@ -8,6 +8,7 @@ namespace
 // Keep enough time for protocol carousel connect (modern->legacy fallback)
 // to settle, but keep strict no-reply behavior after a data request.
 constexpr int kWaitConnectGraceTicks = 8;
+constexpr int kInterModernGuardTicks = 1;
 
 void dispatchNoReply(PollPresenter::Context& context, int index)
 {
@@ -21,6 +22,11 @@ bool consumeWarmupBudget(int& budget)
 
     --budget;
     return true;
+}
+
+bool isModernRow(const PollPresenter::Context& context, int row)
+{
+    return !(context.isDeprecatedProtocol && context.isDeprecatedProtocol(row));
 }
 
 void tracePolling(const QString& line)
@@ -163,6 +169,22 @@ void PollPresenter::HandleSendRequestData(Context& context) const
     const auto state = context.getState(context.workflow.pollIndex);
     const bool staleRow =
         context.isStaleRow && context.isStaleRow(context.workflow.pollIndex);
+    const bool currentRowModern = isModernRow(context, context.workflow.pollIndex);
+    const bool lastSuccessfulModernIsDifferent =
+        context.workflow.state.lastSuccessfulModernPollIndex >= 0 &&
+        context.workflow.state.lastSuccessfulModernPollIndex != context.workflow.pollIndex;
+    if (currentRowModern &&
+        lastSuccessfulModernIsDifferent &&
+        context.workflow.state.interModernGuardTicks > 0)
+    {
+        --context.workflow.state.interModernGuardTicks;
+        tracePolling(QString("send-deferred row=%1 addr=%2 reason=inter-modern-guard remaining=%3")
+                         .arg(context.workflow.pollIndex)
+                         .arg(absoluteAddr)
+                         .arg(context.workflow.state.interModernGuardTicks));
+        return;
+    }
+
     const bool legacyPreferred =
         staleRow && context.isDeprecatedProtocol &&
         context.isDeprecatedProtocol(context.workflow.pollIndex);
@@ -245,6 +267,11 @@ void PollPresenter::HandleWaitResponse(Context& context) const
                 consumeWarmupBudget(context.workflow.state.transientNoReplyBudget);
                 const auto capabilities = context.getCapabilities(context.workflow.pollIndex);
                 const bool deprecated = context.isDeprecatedProtocol(context.workflow.pollIndex);
+                if (!deprecated)
+                {
+                    context.workflow.state.lastSuccessfulModernPollIndex = context.workflow.pollIndex;
+                    context.workflow.state.interModernGuardTicks = kInterModernGuardTicks;
+                }
                 tracePolling(QString("wait-response-success row=%1 addr=%2 stale=%3 deprecated=%4")
                                  .arg(context.workflow.pollIndex)
                                  .arg(absoluteAddr)
