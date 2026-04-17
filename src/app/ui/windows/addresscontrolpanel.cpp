@@ -42,7 +42,7 @@ void configureThreeDigitSpin(QSpinBox* spin, const QPushButton* referenceButton)
 
 QString settingsAddressText()
 {
-    return app::core::utf8::u8s(u8"Адрес настраиваемого прибора:");
+    return app::core::utf8::u8s(u8"Адрес прибора:");
 }
 
 QString pollCountText()
@@ -59,7 +59,24 @@ QString currentRangeToolTip(int pollBase, int pollEnd)
 {
     return app::core::utf8::u8s(u8"Текущий диапазон: %1-%2").arg(pollBase).arg(pollEnd);
 }
+
+int unifiedLabelWidth(const QFont& font)
+{
+    const QFontMetrics metrics(font);
+    return std::max(metrics.horizontalAdvance(settingsAddressText()),
+                    metrics.horizontalAdvance(pollCountText()));
+}
 } // namespace
+
+void AddressControlPanel::UpdateSettingsPlaceholderWidth()
+{
+    if (settingsTrailingPlaceholder_ == nullptr || pollRangeGroup_ == nullptr)
+    {
+        return;
+    }
+
+    settingsTrailingPlaceholder_->setFixedWidth(pollRangeGroup_->sizeHint().width());
+}
 
 void AddressControlPanel::Setup(QTabWidget* tabWidgetHost, const Callbacks& callbacks)
 {
@@ -75,9 +92,9 @@ void AddressControlPanel::Setup(QTabWidget* tabWidgetHost, const Callbacks& call
     rootLayout->addWidget(stack_);
 
     auto* settingsPage = new QWidget(stack_);
-    auto* settingsLayout = new QHBoxLayout(settingsPage);
-    settingsLayout->setContentsMargins(0, 0, 0, 0);
-    settingsLayout->setSpacing(6);
+    settingsLayout_ = new QHBoxLayout(settingsPage);
+    settingsLayout_->setContentsMargins(0, 0, 0, 0);
+    settingsLayout_->setSpacing(6);
     settingsLabel_ = new QLabel(settingsAddressText(), settingsPage);
     settingsSpin_ = new QSpinBox(settingsPage);
     settingsSpin_->setRange(0, 247);
@@ -86,10 +103,13 @@ void AddressControlPanel::Setup(QTabWidget* tabWidgetHost, const Callbacks& call
     configureStepButton(settingsLeftButton_);
     configureStepButton(settingsRightButton_);
     configureThreeDigitSpin(settingsSpin_, settingsLeftButton_);
-    settingsLayout->addWidget(settingsLabel_);
-    settingsLayout->addWidget(settingsLeftButton_);
-    settingsLayout->addWidget(settingsSpin_);
-    settingsLayout->addWidget(settingsRightButton_);
+    settingsTrailingPlaceholder_ = new QWidget(settingsPage);
+    settingsTrailingPlaceholder_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+    settingsLayout_->addWidget(settingsLabel_);
+    settingsLayout_->addWidget(settingsLeftButton_);
+    settingsLayout_->addWidget(settingsSpin_);
+    settingsLayout_->addWidget(settingsRightButton_);
+    settingsLayout_->addWidget(settingsTrailingPlaceholder_);
     stack_->addWidget(settingsPage);
 
     auto* pollPage = new QWidget(stack_);
@@ -105,19 +125,28 @@ void AddressControlPanel::Setup(QTabWidget* tabWidgetHost, const Callbacks& call
     configureStepButton(pollCountLeftButton_);
     configureStepButton(pollCountRightButton_);
     configureThreeDigitSpin(pollSpin_, pollCountLeftButton_);
-    rangeLabel_ = new QLabel(pollRangeText(1, 1), pollPage);
-    leftButton_ = new QPushButton("<", pollPage);
-    rightButton_ = new QPushButton(">", pollPage);
+    pollRangeGroup_ = new QWidget(pollPage);
+    auto* pollRangeLayout = new QHBoxLayout(pollRangeGroup_);
+    pollRangeLayout->setContentsMargins(0, 0, 0, 0);
+    pollRangeLayout->setSpacing(6);
+    rangeLabel_ = new QLabel(pollRangeText(1, 1), pollRangeGroup_);
+    leftButton_ = new QPushButton("<", pollRangeGroup_);
+    rightButton_ = new QPushButton(">", pollRangeGroup_);
     configureStepButton(leftButton_);
     configureStepButton(rightButton_);
+    pollRangeLayout->addWidget(rangeLabel_);
+    pollRangeLayout->addWidget(leftButton_);
+    pollRangeLayout->addWidget(rightButton_);
+    const int labelWidth = unifiedLabelWidth(settingsLabel_->font());
+    settingsLabel_->setFixedWidth(labelWidth);
+    pollLabel_->setFixedWidth(labelWidth);
+    UpdateSettingsPlaceholderWidth();
     pollLayout->addWidget(pollLabel_);
     pollLayout->addWidget(pollCountLeftButton_);
     pollLayout->addWidget(pollSpin_);
     pollLayout->addWidget(pollCountRightButton_);
-    pollLayout->addSpacing(8);
-    pollLayout->addWidget(rangeLabel_);
-    pollLayout->addWidget(leftButton_);
-    pollLayout->addWidget(rightButton_);
+    pollLayout->addStretch(1);
+    pollLayout->addWidget(pollRangeGroup_);
     stack_->addWidget(pollPage);
 
     tabWidgetHost->setCornerWidget(panel_, Qt::TopRightCorner);
@@ -201,6 +230,7 @@ void AddressControlPanel::Refresh(const State& state)
 
     rangeLabel_->setText(pollRangeText(state.pollBase, state.pollEnd));
     rangeLabel_->setToolTip(currentRangeToolTip(state.pollBase, state.pollEnd));
+    UpdateSettingsPlaceholderWidth();
 
     const bool pollMode =
         state.currentTabIndex == state.workTabIndex || state.currentTabIndex == state.calibrationTabIndex;

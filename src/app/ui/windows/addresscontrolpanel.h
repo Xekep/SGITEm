@@ -10,6 +10,7 @@ class QSpinBox;
 class QStackedWidget;
 class QTabWidget;
 class QWidget;
+class QHBoxLayout;
 
 namespace app::ui
 {
@@ -44,11 +45,13 @@ public:
     void StepSettingsAddressByShortcut(int delta);
 
 private:
+    void UpdateSettingsPlaceholderWidth();
     void StepSettingsAddress(int delta);
     void StepPollCount(int delta);
 
     QWidget* panel_ = nullptr;
     QStackedWidget* stack_ = nullptr;
+    QHBoxLayout* settingsLayout_ = nullptr;
     QLabel* settingsLabel_ = nullptr;
     QLabel* pollLabel_ = nullptr;
     QSpinBox* settingsSpin_ = nullptr;
@@ -57,6 +60,8 @@ private:
     QPushButton* settingsRightButton_ = nullptr;
     QPushButton* pollCountLeftButton_ = nullptr;
     QPushButton* pollCountRightButton_ = nullptr;
+    QWidget* settingsTrailingPlaceholder_ = nullptr;
+    QWidget* pollRangeGroup_ = nullptr;
     QLabel* rangeLabel_ = nullptr;
     QPushButton* leftButton_ = nullptr;
     QPushButton* rightButton_ = nullptr;
