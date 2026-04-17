@@ -124,6 +124,20 @@ void setNativeFrameRect(HWND hwnd, const QRect& rect)
                    SWP_NOZORDER | SWP_NOACTIVATE);
 }
 #endif
+
+QRect clampFrameToAvailable(const QRect& rect, const QRect& available)
+{
+    if (!rect.isValid() || rect.isEmpty() || !available.isValid() || available.isEmpty())
+        return rect;
+
+    const int width = std::min(rect.width(), available.width());
+    const int height = std::min(rect.height(), available.height());
+    const int maxLeft = available.left() + std::max(0, available.width() - width);
+    const int maxTop = available.top() + std::max(0, available.height() - height);
+    const int left = std::clamp(rect.left(), available.left(), maxLeft);
+    const int top = std::clamp(rect.top(), available.top(), maxTop);
+    return QRect(left, top, width, height);
+}
 } // namespace
 
 MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
@@ -2408,7 +2422,9 @@ void MainWindow::applyVerticalMaximize()
     if (!available.isValid() || available.isEmpty())
         return;
 
-    const QRect targetFrame(restoreGeometry.left(), available.top(), restoreGeometry.width(), available.height());
+    const QRect targetFrame = clampFrameToAvailable(
+        QRect(restoreGeometry.left(), available.top(), restoreGeometry.width(), available.height()),
+        available);
 
     handlingVerticalMaximize_ = true;
     setNativeFrameRect(hwnd, targetFrame);
@@ -2431,7 +2447,9 @@ void MainWindow::applyVerticalMaximize()
     if (!available.isValid() || available.isEmpty())
         return;
 
-    QRect targetFrame(restoreGeometry.left(), available.y(), restoreGeometry.width(), available.height());
+    const QRect targetFrame = clampFrameToAvailable(
+        QRect(restoreGeometry.left(), available.y(), restoreGeometry.width(), available.height()),
+        available);
 
     handlingVerticalMaximize_ = true;
 #ifdef Q_OS_WIN

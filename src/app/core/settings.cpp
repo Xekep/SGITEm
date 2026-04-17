@@ -142,14 +142,21 @@ void Settings::restoreMainWindowState(QWidget& window) const
     window.resize(window.width(), std::max(window.minimumHeight(), savedHeight));
 
     const auto screens = QGuiApplication::screens();
-    const bool posVisibleOnAnyScreen = std::any_of(
+    const auto targetScreen = std::find_if(
         screens.cbegin(),
         screens.cend(),
         [&savedPos](const QScreen* screen) {
             return screen != nullptr && screen->availableGeometry().contains(savedPos);
         });
-    if (posVisibleOnAnyScreen)
-        window.move(savedPos);
+    if (targetScreen != screens.cend() && *targetScreen != nullptr)
+    {
+        const QRect available = (*targetScreen)->availableGeometry();
+        const int maxX = available.left() + std::max(0, available.width() - window.width());
+        const int maxY = available.top() + std::max(0, available.height() - window.height());
+        const int x = std::clamp(savedPos.x(), available.left(), maxX);
+        const int y = std::clamp(savedPos.y(), available.top(), maxY);
+        window.move(x, y);
+    }
 }
 
 void Settings::saveMainWindowState(const QWidget& window) const

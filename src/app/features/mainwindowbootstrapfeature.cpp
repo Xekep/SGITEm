@@ -2,15 +2,20 @@
 
 #include <QHeaderView>
 #include <QPainter>
+#include <QGuiApplication>
+#include <QScreen>
 #include <QStatusBar>
 #include <QStyle>
 #include <QStyledItemDelegate>
 #include <QSizePolicy>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QTableWidget>
 #include <QToolBar>
 #include <QWidget>
 #include <QAction>
+
+#include <algorithm>
 
 #include "app/features/pollingsignalfeature.h"
 #include "app/features/pollingstatusfeature.h"
@@ -20,6 +25,9 @@ namespace app::features
 {
 namespace
 {
+constexpr qreal kBaseLogicalDpi = 96.0;
+constexpr int kTabBarWidthSafetyPaddingPx = 36;
+
 class NoSelectionPaintDelegate final : public QStyledItemDelegate
 {
 public:
@@ -35,6 +43,54 @@ public:
         QStyledItemDelegate::paint(painter, opt, index);
     }
 };
+
+QScreen* resolveTargetScreen(QWidget* window)
+{
+    if (window != nullptr && window->screen() != nullptr)
+        return window->screen();
+    return QGuiApplication::primaryScreen();
+}
+
+QSize resolveFixedShellSize(const MainWindowBootstrapFeature::ShellContext& context)
+{
+    QSize size = context.fixedMainSize;
+
+    const QScreen* screen = resolveTargetScreen(context.window);
+    if (screen != nullptr)
+    {
+        const qreal logicalDpi = screen->logicalDotsPerInchX();
+        if (logicalDpi > 0.0)
+        {
+            const qreal scale = std::max<qreal>(1.0, logicalDpi / kBaseLogicalDpi);
+            size.setWidth(qRound(size.width() * scale));
+            size.setHeight(qRound(size.height() * scale));
+        }
+    }
+
+    if (context.tabWidget != nullptr)
+    {
+        context.tabWidget->ensurePolished();
+        if (QTabBar* tabBar = context.tabWidget->findChild<QTabBar*>())
+        {
+            tabBar->ensurePolished();
+            const int tabBarWidth = tabBar->sizeHint().width();
+            if (tabBarWidth > 0)
+                size.setWidth(std::max(size.width(), tabBarWidth + kTabBarWidthSafetyPaddingPx));
+        }
+    }
+
+    if (screen != nullptr)
+    {
+        const QRect available = screen->availableGeometry();
+        if (available.isValid() && !available.isEmpty())
+        {
+            size.setWidth(std::min(size.width(), available.width()));
+            size.setHeight(std::min(size.height(), available.height()));
+        }
+    }
+
+    return size;
+}
 } // namespace
 
 void MainWindowBootstrapFeature::InitializeTables(const TablesContext& context) const
@@ -217,9 +273,12 @@ void MainWindowBootstrapFeature::InitializeShell(const ShellContext& context) co
     if (context.setupAddressControlPanel)
         context.setupAddressControlPanel();
 
-    context.window->resize(context.fixedMainSize);
-    context.window->setMinimumWidth(context.fixedMainSize.width());
-    context.window->setMaximumWidth(context.fixedMainSize.width());
+    context.window->ensurePolished();
+    const QSize fixedShellSize = resolveFixedShellSize(context);
+
+    context.window->resize(fixedShellSize);
+    context.window->setMinimumWidth(fixedShellSize.width());
+    context.window->setMaximumWidth(fixedShellSize.width());
     context.window->setMinimumHeight(520);
     context.window->setMaximumHeight(QWIDGETSIZE_MAX);
 }
