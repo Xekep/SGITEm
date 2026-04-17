@@ -139,7 +139,9 @@ void AddressControlPanel::Setup(QTabWidget* tabWidgetHost, const Callbacks& call
     pollRangeLayout->addWidget(rightButton_);
     const int labelWidth = unifiedLabelWidth(settingsLabel_->font());
     settingsLabel_->setFixedWidth(labelWidth);
+    settingsLabel_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     pollLabel_->setFixedWidth(labelWidth);
+    pollLabel_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     UpdateSettingsPlaceholderWidth();
     pollLayout->addWidget(pollLabel_);
     pollLayout->addWidget(pollCountLeftButton_);
