@@ -47,6 +47,7 @@ QString makePrimaryExchangeStatusText(int addr, const QString& colorHex, const Q
     return QString("<span style=\"color:%1; font-weight:600;\">%2: %3</span>")
         .arg(colorHex, target, suffix);
 }
+
 }
 
 bool SettingsPresenter::IsSettingsMode(app::workflow::Mode mode)
@@ -285,8 +286,8 @@ void SettingsPresenter::Tick(Context& context) const
                 context.setResponseNoReply();
                 context.setQueryStatus(makePrimaryExchangeStatusText(
                     context.addr,
-                    "#b42318",
-                    app::core::utf8::u8s(u8"обрыв")));
+                    "#b26a00",
+                    app::core::utf8::u8s(u8"подключение")));
                 context.updateProtocolStatus(context.sessionIndex);
                 context.workflow.currentMode = app::workflow::Mode::SendRequestData;
             }
@@ -304,7 +305,7 @@ void SettingsPresenter::Tick(Context& context) const
         else
         {
             context.setResponseNoReply();
-            context.setQueryStatus(makePrimaryExchangeStatusText(context.addr, "#b42318", app::core::utf8::u8s(u8"обрыв")));
+            context.setQueryStatus(makePrimaryExchangeStatusText(context.addr, "#b26a00", app::core::utf8::u8s(u8"подключение")));
         }
         context.updateProtocolStatus(context.sessionIndex);
         context.workflow.currentMode = app::workflow::Mode::SendRequestData;
