@@ -9,6 +9,7 @@ namespace
 // to settle, but keep strict no-reply behavior after a data request.
 constexpr int kWaitConnectGraceTicks = 8;
 constexpr int kInterModernGuardTicks = 1;
+constexpr int kModernReconnectAfterMisses = 2;
 
 void dispatchNoReply(PollPresenter::Context& context, int index)
 {
@@ -27,6 +28,34 @@ bool consumeWarmupBudget(int& budget)
 bool isModernRow(const PollPresenter::Context& context, int row)
 {
     return !(context.isDeprecatedProtocol && context.isDeprecatedProtocol(row));
+}
+
+bool hasModernMissSlot(int row)
+{
+    return row >= 0 && row < app::workflow::WorkflowState::kPollingSessionCount;
+}
+
+void resetModernMissCount(app::workflow::WorkflowController& workflow, int row)
+{
+    if (hasModernMissSlot(row))
+        workflow.state.modernConnectedReadMisses[static_cast<size_t>(row)] = 0;
+}
+
+int modernMissCount(const app::workflow::WorkflowController& workflow, int row)
+{
+    if (!hasModernMissSlot(row))
+        return 0;
+    return workflow.state.modernConnectedReadMisses[static_cast<size_t>(row)];
+}
+
+int bumpModernMissCount(app::workflow::WorkflowController& workflow, int row)
+{
+    if (!hasModernMissSlot(row))
+        return 0;
+
+    int& count = workflow.state.modernConnectedReadMisses[static_cast<size_t>(row)];
+    ++count;
+    return count;
 }
 
 void tracePolling(const QString& line)
@@ -126,6 +155,7 @@ void PollPresenter::HandleWaitConnect(Context& context) const
     {
         context.workflow.state.waitConnectTicks = 0;
         context.workflow.state.waitConnectProbeState = 0;
+        resetModernMissCount(context.workflow, context.workflow.pollIndex);
         consumeWarmupBudget(context.workflow.state.connectProbeBudget);
         context.workflow.currentMode = app::workflow::Mode::SendRequestData;
     }
@@ -173,6 +203,7 @@ void PollPresenter::HandleSendRequestData(Context& context) const
     const bool lastSuccessfulModernIsDifferent =
         context.workflow.state.lastSuccessfulModernPollIndex >= 0 &&
         context.workflow.state.lastSuccessfulModernPollIndex != context.workflow.pollIndex;
+    const int modernMisses = modernMissCount(context.workflow, context.workflow.pollIndex);
     if (currentRowModern &&
         lastSuccessfulModernIsDifferent &&
         context.workflow.state.interModernGuardTicks > 0)
@@ -182,6 +213,22 @@ void PollPresenter::HandleSendRequestData(Context& context) const
                          .arg(context.workflow.pollIndex)
                          .arg(absoluteAddr)
                          .arg(context.workflow.state.interModernGuardTicks));
+        return;
+    }
+
+    if (currentRowModern && state.Connected && modernMisses >= kModernReconnectAfterMisses)
+    {
+        resetModernMissCount(context.workflow, context.workflow.pollIndex);
+        context.workflow.state.waitConnectTicks = 0;
+        context.workflow.state.waitConnectProbeState = 0;
+        context.connectDevice(context.workflow.pollIndex);
+        context.onConnectIssued(absoluteAddr);
+        tracePolling(QString("send row=%1 addr=%2 stale=%3 action=reconnect-after-misses misses=%4")
+                         .arg(context.workflow.pollIndex)
+                         .arg(absoluteAddr)
+                         .arg(staleRow)
+                         .arg(modernMisses));
+        context.workflow.currentMode = app::workflow::Mode::WaitConnect;
         return;
     }
 
@@ -251,6 +298,7 @@ void PollPresenter::HandleWaitResponse(Context& context) const
     if (!context.excluded.contains(context.workflow.pollIndex))
     {
         const auto state = context.getState(context.workflow.pollIndex);
+        const bool connectedModern = isModernRow(context, context.workflow.pollIndex) && state.Connected;
         if (state.Busy)
         {
             context.onBusy();
@@ -264,6 +312,7 @@ void PollPresenter::HandleWaitResponse(Context& context) const
             if (data != nullptr)
             {
                 cycleSuccess = true;
+                resetModernMissCount(context.workflow, context.workflow.pollIndex);
                 consumeWarmupBudget(context.workflow.state.transientNoReplyBudget);
                 const auto capabilities = context.getCapabilities(context.workflow.pollIndex);
                 const bool deprecated = context.isDeprecatedProtocol(context.workflow.pollIndex);
@@ -292,6 +341,9 @@ void PollPresenter::HandleWaitResponse(Context& context) const
                     return;
                 }
 
+                const int missCount = connectedModern
+                    ? bumpModernMissCount(context.workflow, context.workflow.pollIndex)
+                    : 0;
                 const bool suppressTransientNoReply =
                     consumeWarmupBudget(context.workflow.state.transientNoReplyBudget);
                 if (suppressTransientNoReply)
@@ -301,9 +353,10 @@ void PollPresenter::HandleWaitResponse(Context& context) const
                 }
                 else
                 {
-                    tracePolling(QString("wait-response-final-noreply-null row=%1 addr=%2")
+                    tracePolling(QString("wait-response-final-noreply-null row=%1 addr=%2 modernMisses=%3")
                                      .arg(context.workflow.pollIndex)
-                                     .arg(absoluteAddr));
+                                     .arg(absoluteAddr)
+                                     .arg(missCount));
                     dispatchNoReply(context, context.workflow.pollIndex);
                 }
             }
@@ -322,6 +375,9 @@ void PollPresenter::HandleWaitResponse(Context& context) const
                 return;
             }
 
+            const int missCount = connectedModern
+                ? bumpModernMissCount(context.workflow, context.workflow.pollIndex)
+                : 0;
             const bool suppressTransientNoReply =
                 consumeWarmupBudget(context.workflow.state.transientNoReplyBudget);
             if (suppressTransientNoReply)
@@ -331,9 +387,10 @@ void PollPresenter::HandleWaitResponse(Context& context) const
             }
             else
             {
-                tracePolling(QString("wait-response-final-noreply-error row=%1 addr=%2")
+                tracePolling(QString("wait-response-final-noreply-error row=%1 addr=%2 modernMisses=%3")
                                  .arg(context.workflow.pollIndex)
-                                 .arg(absoluteAddr));
+                                 .arg(absoluteAddr)
+                                 .arg(missCount));
                 dispatchNoReply(context, context.workflow.pollIndex);
             }
         }

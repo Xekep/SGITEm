@@ -1,6 +1,7 @@
 ﻿#ifndef WORKFLOWTYPES_H
 #define WORKFLOWTYPES_H
 
+#include <array>
 #include <cstdint>
 
 namespace app::workflow
@@ -28,6 +29,8 @@ enum Mode
 
 struct WorkflowState
 {
+    static constexpr int kPollingSessionCount = 32;
+
     int uiOperationId = 0;
     bool suppressActionResultTooltip = false;
     int writeTempCount = 0;
@@ -47,6 +50,7 @@ struct WorkflowState
     int transientNoReplyBudget = 0;
     int interModernGuardTicks = 0;
     int lastSuccessfulModernPollIndex = -1;
+    std::array<int, kPollingSessionCount> modernConnectedReadMisses{};
     int waitWriteOkTicks = 0;
     int settingsWritePrepRetries = 0;
 };
