@@ -113,7 +113,7 @@ void DeviceTablePresenter::ApplyPollingSuccess(QTableWidget* table,
             lifeItem->setText(formatLifeCounterHours(data.Livecnt));
             const double days = static_cast<double>(data.Livecnt) / 24.0;
             lifeItem->setToolTip(
-                QCoreApplication::translate("DeviceTablePresenter", "Срок жизни: %1 ч\nПримерно: %2 д")
+                QCoreApplication::translate("DeviceTablePresenter", "Ресурс сенсора: %1 ч\nПримерно: %2 д")
                     .arg(data.Livecnt)
                     .arg(QString::number(days, 'f', days >= 100.0 ? 0 : 1)));
         }
@@ -144,5 +144,4 @@ void DeviceTablePresenter::ApplyPollingNoReply(QTableWidget* table, int row, int
     app::presentation::presenters::TableRowStatePresenter::SetRowColor(table, row, ::ui::theme::kNoReply);
 }
 } // namespace app::presentation::presenters
-
 

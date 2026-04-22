@@ -46,7 +46,7 @@ QStringList systemInfoRows()
         app::core::utf8::u8s(u8"Инф. о градуировке ПГС 1"),
         app::core::utf8::u8s(u8"Инф. о градуировке ПГС 2"),
         app::core::utf8::u8s(u8"Инф. о градуировке ПГС 3"),
-        app::core::utf8::u8s(u8"Счётчик жизни"),
+        app::core::utf8::u8s(u8"Ресурс сенсора"),
         app::core::utf8::u8s(u8"Счётчик первых порогов"),
         app::core::utf8::u8s(u8"Счётчик вторых порогов"),
         app::core::utf8::u8s(u8"Счётчик перегрузок"),

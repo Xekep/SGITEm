@@ -174,17 +174,17 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
         app::core::utf8::u8s(u8"Связь"),
         QStringList()
             << app::core::utf8::u8s(u8"Тип")
-            << app::core::utf8::u8s(u8"Заводской N")
+            << QStringLiteral("SN")
             << app::core::utf8::u8s(u8"Напряжение")
             << app::core::utf8::u8s(u8"Концентрация")
             << app::core::utf8::u8s(u8"Темп.")
             << app::core::utf8::u8s(u8"Пороги")
             << app::core::utf8::u8s(u8"Т. пор.")
             << app::core::utf8::u8s(u8"Время")
-            << app::core::utf8::u8s(u8"Срок жизни"),
+            << app::core::utf8::u8s(u8"Ресурс"),
         QStringList()
             << app::core::utf8::u8s(u8"Тип")
-            << app::core::utf8::u8s(u8"Заводской N")
+            << QStringLiteral("SN")
             << app::core::utf8::u8s(u8"Напряжение")
             << app::core::utf8::u8s(u8"Концентрация")
             << app::core::utf8::u8s(u8"Темп.")
@@ -209,6 +209,10 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
                 refreshCalibrationSelection();
             });
     ui_->lifeCounterSpinBox->setMaximum(std::numeric_limits<int>::max());
+    ui_->lifeCounterLabel->setText(app::core::utf8::u8s(u8"Ресурс сенсора:"));
+    ui_->lifeCounterSpinBox->setSuffix(app::core::utf8::u8s(u8" ч"));
+    ui_->lifeCounterSpinBox->setMinimumWidth(
+        std::max(ui_->lifeCounterSpinBox->minimumWidth(), ui_->lifeCounterSpinBox->minimumSizeHint().width()));
     connect(ui_->lifeCounterSpinBox,
             qOverload<int>(&QSpinBox::valueChanged),
             this,

@@ -14,6 +14,7 @@
 #include <QToolBar>
 #include <QWidget>
 #include <QAction>
+#include <QFontMetrics>
 
 #include <algorithm>
 
@@ -27,6 +28,11 @@ namespace
 {
 constexpr qreal kBaseLogicalDpi = 96.0;
 constexpr int kTabBarWidthSafetyPaddingPx = 36;
+constexpr qreal kCompactHeaderWidthFactor = 1.35;
+constexpr qreal kRegularHeaderWidthFactor = 1.18;
+constexpr qreal kTimeHeaderWidthFactor = 1.40;
+constexpr qreal kTypeHeaderWidthFactor = 2.00;
+constexpr qreal kSnHeaderWidthFactor = 3.00;
 
 class NoSelectionPaintDelegate final : public QStyledItemDelegate
 {
@@ -90,6 +96,33 @@ QSize resolveFixedShellSize(const MainWindowBootstrapFeature::ShellContext& cont
     }
 
     return size;
+}
+
+int headerDrivenColumnWidth(QHeaderView* header,
+                            const QString& title,
+                            qreal factor,
+                            int minimumWidth = 0,
+                            const QString& contentSample = {},
+                            int extraVisualWidth = 0)
+{
+    if (header == nullptr)
+        return 0;
+
+    const QFontMetrics metrics(header->font());
+    const int textWidth = metrics.horizontalAdvance(title);
+    const int sampleWidth = contentSample.isEmpty() ? 0 : metrics.horizontalAdvance(contentSample);
+    const int margin = header->style()->pixelMetric(QStyle::PM_HeaderMargin, nullptr, header);
+    return std::max(minimumWidth, qCeil(std::max(textWidth, sampleWidth) * factor) + margin * 2 + extraVisualWidth);
+}
+
+int headerAccessoryWidth(QHeaderView* header)
+{
+    if (header == nullptr)
+        return 0;
+
+    const int margin = header->style()->pixelMetric(QStyle::PM_HeaderMargin, nullptr, header);
+    const int smallIcon = header->style()->pixelMetric(QStyle::PM_SmallIconSize, nullptr, header);
+    return std::max(16, smallIcon) + margin;
 }
 } // namespace
 
@@ -247,23 +280,163 @@ void MainWindowBootstrapFeature::InitializeShell(const ShellContext& context) co
         context.pollingStatusFeature->SetResponseNA();
     }
 
-    context.workModeTableWidget->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
-    context.workModeTableWidget->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
-    context.workModeTableWidget->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
-    if (context.workModeTableWidget->columnCount() > 8)
+    if (context.workModeTableWidget->columnCount() > 0)
     {
-        context.workModeTableWidget->horizontalHeader()->setSectionResizeMode(7, QHeaderView::Fixed);
-        context.workModeTableWidget->setColumnWidth(7, 112);
-        context.workModeTableWidget->horizontalHeader()->setSectionResizeMode(8, QHeaderView::Fixed);
-        context.workModeTableWidget->setColumnWidth(8, 92);
+        auto* workHeader = context.workModeTableWidget->horizontalHeader();
+        const auto workTitle = [table = context.workModeTableWidget](int column) {
+            return table->horizontalHeaderItem(column) != nullptr ? table->horizontalHeaderItem(column)->text() : QString();
+        };
+
+        workHeader->setSectionResizeMode(0, QHeaderView::Fixed);
+        context.workModeTableWidget->setColumnWidth(
+            0,
+            headerDrivenColumnWidth(
+                workHeader,
+                workTitle(0),
+                kTypeHeaderWidthFactor,
+                0,
+                QStringLiteral("CH4")));
+
+        workHeader->setSectionResizeMode(1, QHeaderView::Fixed);
+        context.workModeTableWidget->setColumnWidth(
+            1,
+            headerDrivenColumnWidth(
+                workHeader,
+                workTitle(1),
+                kSnHeaderWidthFactor));
+
+        if (context.workModeTableWidget->columnCount() > 2)
+        {
+            workHeader->setSectionResizeMode(2, QHeaderView::Fixed);
+            context.workModeTableWidget->setColumnWidth(
+                2,
+                headerDrivenColumnWidth(workHeader, workTitle(2), kRegularHeaderWidthFactor));
+        }
+
+        if (context.workModeTableWidget->columnCount() > 3)
+        {
+            workHeader->setSectionResizeMode(3, QHeaderView::Fixed);
+            context.workModeTableWidget->setColumnWidth(
+                3,
+                headerDrivenColumnWidth(workHeader, workTitle(3), kRegularHeaderWidthFactor));
+        }
+
+        if (context.workModeTableWidget->columnCount() > 4)
+        {
+            workHeader->setSectionResizeMode(4, QHeaderView::Fixed);
+            context.workModeTableWidget->setColumnWidth(
+                4,
+                headerDrivenColumnWidth(workHeader, workTitle(4), kCompactHeaderWidthFactor));
+        }
+
+        if (context.workModeTableWidget->columnCount() > 5)
+            workHeader->setSectionResizeMode(5, QHeaderView::Stretch);
+
+        if (context.workModeTableWidget->columnCount() > 6)
+        {
+            workHeader->setSectionResizeMode(6, QHeaderView::Fixed);
+            context.workModeTableWidget->setColumnWidth(
+                6,
+                headerDrivenColumnWidth(workHeader, workTitle(6), kCompactHeaderWidthFactor));
+        }
+
+        if (context.workModeTableWidget->columnCount() > 7)
+        {
+            workHeader->setSectionResizeMode(7, QHeaderView::Fixed);
+            context.workModeTableWidget->setColumnWidth(
+                7,
+                headerDrivenColumnWidth(
+                    workHeader,
+                    workTitle(7),
+                    kTimeHeaderWidthFactor,
+                    0,
+                    {},
+                    headerAccessoryWidth(workHeader)));
+        }
+
+        if (context.workModeTableWidget->columnCount() > 8)
+            workHeader->setSectionResizeMode(8, QHeaderView::Stretch);
+
+        const int workSignalColumn = context.workModeTableWidget->columnCount() - 1;
+        if (workSignalColumn >= 0)
+        {
+            workHeader->setSectionResizeMode(workSignalColumn, QHeaderView::Fixed);
+            context.workModeTableWidget->setColumnWidth(
+                workSignalColumn,
+                headerDrivenColumnWidth(
+                    workHeader,
+                    workTitle(workSignalColumn),
+                    kCompactHeaderWidthFactor,
+                    69));
+        }
     }
     if (context.calibrationTableWidget->columnCount() >= 6)
     {
-        context.calibrationTableWidget->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
-        context.calibrationTableWidget->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
-        context.calibrationTableWidget->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
-        context.calibrationTableWidget->horizontalHeader()->setSectionResizeMode(4, QHeaderView::Stretch);
-        context.calibrationTableWidget->horizontalHeader()->setSectionResizeMode(5, QHeaderView::Stretch);
+        auto* calibrationHeader = context.calibrationTableWidget->horizontalHeader();
+        const auto calibrationTitle = [table = context.calibrationTableWidget](int column) {
+            return table->horizontalHeaderItem(column) != nullptr ? table->horizontalHeaderItem(column)->text() : QString();
+        };
+
+        calibrationHeader->setSectionResizeMode(0, QHeaderView::Fixed);
+        context.calibrationTableWidget->setColumnWidth(
+            0,
+            headerDrivenColumnWidth(
+                calibrationHeader,
+                calibrationTitle(0),
+                kTypeHeaderWidthFactor,
+                0,
+                QStringLiteral("CH4")));
+
+        if (context.calibrationTableWidget->columnCount() > 1)
+        {
+            calibrationHeader->setSectionResizeMode(1, QHeaderView::Fixed);
+            context.calibrationTableWidget->setColumnWidth(
+                1,
+                headerDrivenColumnWidth(
+                    calibrationHeader,
+                    calibrationTitle(1),
+                    kSnHeaderWidthFactor));
+        }
+
+        if (context.calibrationTableWidget->columnCount() > 2)
+        {
+            calibrationHeader->setSectionResizeMode(2, QHeaderView::Fixed);
+            context.calibrationTableWidget->setColumnWidth(
+                2,
+                headerDrivenColumnWidth(calibrationHeader, calibrationTitle(2), kRegularHeaderWidthFactor));
+        }
+
+        if (context.calibrationTableWidget->columnCount() > 3)
+        {
+            calibrationHeader->setSectionResizeMode(3, QHeaderView::Fixed);
+            context.calibrationTableWidget->setColumnWidth(
+                3,
+                headerDrivenColumnWidth(calibrationHeader, calibrationTitle(3), kRegularHeaderWidthFactor));
+        }
+
+        if (context.calibrationTableWidget->columnCount() > 4)
+        {
+            calibrationHeader->setSectionResizeMode(4, QHeaderView::Fixed);
+            context.calibrationTableWidget->setColumnWidth(
+                4,
+                headerDrivenColumnWidth(calibrationHeader, calibrationTitle(4), kCompactHeaderWidthFactor));
+        }
+
+        if (context.calibrationTableWidget->columnCount() > 5)
+            calibrationHeader->setSectionResizeMode(5, QHeaderView::Stretch);
+
+        const int calibrationSignalColumn = context.calibrationTableWidget->columnCount() - 1;
+        if (calibrationSignalColumn >= 0)
+        {
+            calibrationHeader->setSectionResizeMode(calibrationSignalColumn, QHeaderView::Fixed);
+            context.calibrationTableWidget->setColumnWidth(
+                calibrationSignalColumn,
+                headerDrivenColumnWidth(
+                    calibrationHeader,
+                    calibrationTitle(calibrationSignalColumn),
+                    kCompactHeaderWidthFactor,
+                    69));
+        }
     }
 
     if (context.setupWorkModeTabLayout)

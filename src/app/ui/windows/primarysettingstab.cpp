@@ -259,7 +259,7 @@ void PrimarySettingsTab::BuildUnifiedTable(QObject* eventFilterTarget)
     const QStringList labels = {
         app::core::utf8::u8s(u8"Версия ПО"),
         app::core::utf8::u8s(u8"Сетевой номер"),
-        app::core::utf8::u8s(u8"Заводской номер"),
+        app::core::utf8::u8s(u8"Заводской номер (SN)"),
         app::core::utf8::u8s(u8"Порог 1"),
         app::core::utf8::u8s(u8"Порог 2"),
         app::core::utf8::u8s(u8"Перегрузка"),
