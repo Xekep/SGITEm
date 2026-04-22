@@ -174,6 +174,7 @@ private:
     void markPollingRowStaleForWrite(int row);
     bool isLifeCounterWritable() const;
     void refreshLifeCounterWriteState();
+    void syncCalibrationResourceColumnVisibility();
     bool handleCalibrationHeaderCtrlSelection(QObject* watched, QEvent* event);
     void applyVerticalMaximize();
     void restoreVerticalMaximize();

@@ -50,6 +50,7 @@ namespace
 {
 constexpr int kWorkTriggerTimeColumn = 7;
 constexpr int kSignalColumnWork = 8;
+constexpr int kCalibrationResourceColumn = 6;
 constexpr int kSignalColumnCalibration = 7;
 constexpr int kSignalColumnWidthPx = 69;
 constexpr int kStatusIoBlinkIntervalMs = 110;
@@ -301,11 +302,12 @@ void MainWindow::applyRegisteredUiState()
             if (primarySettingsTab_ != nullptr)
                 primarySettingsOrchestrator_.SyncUnifiedFromLegacy(activate_, primarySettingsTab_.get());
         },
-        [this]() {
-            isTempCompTableValid_ = primarySettingsOrchestrator_.ValidateTempCompTab(primarySettingsTab_.get());
-        },
-        [this]() { refreshSettingsTabState(); }
-    });
+          [this]() {
+              isTempCompTableValid_ = primarySettingsOrchestrator_.ValidateTempCompTab(primarySettingsTab_.get());
+          },
+          [this]() { refreshSettingsTabState(); }
+      });
+    syncCalibrationResourceColumnVisibility();
 }
 
 void MainWindow::showWorkTableContextMenu(QPoint pos)
@@ -567,9 +569,23 @@ void MainWindow::refreshLifeCounterWriteState()
     {
         ui_->lifeCounterSpinBox->setStyleSheet(
             "QSpinBox { background: #FDECEC; color: #B42318; border: 1px solid #F04438; }");
-        ui_->lifeCounterSpinBox->setToolTip(
-            app::core::utf8::u8s(u8"Значение считано из прибора, но выходит за допустимый диапазон записи."));
+          ui_->lifeCounterSpinBox->setToolTip(
+              app::core::utf8::u8s(u8"Значение считано из прибора, но выходит за допустимый диапазон записи."));
     }
+}
+
+void MainWindow::syncCalibrationResourceColumnVisibility()
+{
+    if (ui_ == nullptr || ui_->calibrationTableWidget == nullptr)
+        return;
+
+    const bool canShowResource =
+        activate_.IsRegistered() &&
+        (activate_.HasAccess(app::core::access_keys::kLifeCounter) ||
+         activate_.HasAccess(app::core::access_keys::kSystemInfo));
+
+    if (ui_->calibrationTableWidget->columnCount() > kCalibrationResourceColumn)
+        ui_->calibrationTableWidget->setColumnHidden(kCalibrationResourceColumn, !canShowResource);
 }
 
 bool MainWindow::handleCalibrationHeaderCtrlSelection(QObject* watched, QEvent* event)

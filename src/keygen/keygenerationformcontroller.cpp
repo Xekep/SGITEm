@@ -41,7 +41,7 @@ QStringList optionLabels()
     return {
         QStringLiteral("Заводской номер"),
         QStringLiteral("Пороги"),
-        QStringLiteral("Время жизни"),
+        QStringLiteral("Ресурс сенсора"),
         QStringLiteral("Тип прибора"),
         QStringLiteral("Класс прибора"),
         QStringLiteral("Системные настройки"),

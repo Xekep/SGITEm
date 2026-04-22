@@ -37,7 +37,7 @@ QString buildActivationSummary(app::core::Activate& activate)
         appendActivationLine(text, app::core::utf8::u8s(u8"Изменение порогов"));
 
     if (activate.HasAccess(app::core::access_keys::kLifeCounter))
-        appendActivationLine(text, app::core::utf8::u8s(u8"Изменение срока жизни"));
+        appendActivationLine(text, app::core::utf8::u8s(u8"Изменение ресурса сенсора"));
 
     if (activate.HasAccess(app::core::access_keys::kSensorType))
         appendActivationLine(text, app::core::utf8::u8s(u8"Изменение типа сенсора"));
@@ -103,7 +103,6 @@ ActivationWindow::~ActivationWindow()
     delete ui;
 }
 } // namespace app::ui
-
 
 
 
