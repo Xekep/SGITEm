@@ -192,7 +192,7 @@ void MainWindowBootstrapFeature::InitializeTables(const TablesContext& context) 
                 item->setTextAlignment(Qt::AlignCenter);
         }
     };
-    const std::array<int, 8> workColumns = {0, 1, 2, 3, 4, 5, 6, 7};
+    const std::array<int, 9> workColumns = {0, 1, 2, 3, 4, 5, 6, 7, 8};
     for (int column : workColumns)
         alignColumnCenter(context.workModeTableWidget, column);
     const std::array<int, 6> calibrationColumns = {0, 1, 2, 3, 4, 5};
@@ -250,10 +250,12 @@ void MainWindowBootstrapFeature::InitializeShell(const ShellContext& context) co
     context.workModeTableWidget->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     context.workModeTableWidget->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     context.workModeTableWidget->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
-    if (context.workModeTableWidget->columnCount() > 7)
+    if (context.workModeTableWidget->columnCount() > 8)
     {
         context.workModeTableWidget->horizontalHeader()->setSectionResizeMode(7, QHeaderView::Fixed);
         context.workModeTableWidget->setColumnWidth(7, 112);
+        context.workModeTableWidget->horizontalHeader()->setSectionResizeMode(8, QHeaderView::Fixed);
+        context.workModeTableWidget->setColumnWidth(8, 92);
     }
     if (context.calibrationTableWidget->columnCount() >= 6)
     {

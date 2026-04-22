@@ -49,7 +49,8 @@ namespace app::ui{
 namespace
 {
 constexpr int kWorkTriggerTimeColumn = 7;
-constexpr int kSignalColumnWork = 8;
+constexpr int kWorkLifeColumn = 8;
+constexpr int kSignalColumnWork = 9;
 constexpr int kSignalColumnCalibration = 6;
 constexpr int kSignalColumnWidthPx = 69;
 constexpr int kStatusIoBlinkIntervalMs = 110;
@@ -179,7 +180,8 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
             << app::core::utf8::u8s(u8"Темп.")
             << app::core::utf8::u8s(u8"Пороги")
             << app::core::utf8::u8s(u8"Т. пор.")
-            << app::core::utf8::u8s(u8"Время"),
+            << app::core::utf8::u8s(u8"Время")
+            << app::core::utf8::u8s(u8"Срок жизни"),
         QStringList()
             << app::core::utf8::u8s(u8"Тип")
             << app::core::utf8::u8s(u8"Заводской N")
@@ -1003,7 +1005,7 @@ void MainWindow::refreshWorkModeStopwatchColumn(bool force)
         return;
 
     auto* table = ui_->workModeTableWidget;
-    if (table->columnCount() <= kWorkTriggerTimeColumn)
+    if (table->columnCount() <= kWorkLifeColumn)
         return;
 
     const int activeCount = activePollDeviceCount();
@@ -1093,6 +1095,14 @@ void MainWindow::refreshWorkModeStopwatchColumn(bool force)
         fixedFont.setWeight(presentation.triggered ? QFont::ExtraBold : QFont::Normal);
         item->setFont(fixedFont);
         item->setForeground(presentation.accented ? QBrush(QColor(168, 92, 0)) : QBrush());
+
+        auto* lifeItem = table->item(row, kWorkLifeColumn);
+        if (lifeItem == nullptr)
+        {
+            lifeItem = new QTableWidgetItem();
+            lifeItem->setTextAlignment(Qt::AlignCenter);
+            table->setItem(row, kWorkLifeColumn, lifeItem);
+        }
     }
 
     workModeStopwatchController_.MarkRendered();

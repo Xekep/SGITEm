@@ -13,6 +13,11 @@ namespace app::presentation::presenters
 {
 namespace
 {
+QString formatLifeCounterHours(uint16_t lifeHours)
+{
+    return QCoreApplication::translate("DeviceTablePresenter", "%1 ч").arg(lifeHours);
+}
+
 QString fixedToDisplay(const protocol::model::SgitemData& data,
                        numeric::fixed value,
                        protocol::model::SgitemData::ParseError parseError)
@@ -30,6 +35,21 @@ void setItemText(QTableWidget* table, int row, int column, const QString& text)
     auto* item = table->item(row, column);
     if (item != nullptr)
         item->setText(text);
+}
+
+QTableWidgetItem* ensureItem(QTableWidget* table, int row, int column)
+{
+    if (table == nullptr || row < 0 || row >= table->rowCount() || column < 0 || column >= table->columnCount())
+        return nullptr;
+
+    auto* item = table->item(row, column);
+    if (item == nullptr)
+    {
+        item = new QTableWidgetItem();
+        item->setTextAlignment(Qt::AlignCenter);
+        table->setItem(row, column, item);
+    }
+    return item;
 }
 } // namespace
 
@@ -87,6 +107,16 @@ void DeviceTablePresenter::ApplyPollingSuccess(QTableWidget* table,
             setItemText(table, row, 6, app::core::utf8::u8s(u8"ТП II"));
         else
             setItemText(table, row, 6, "");
+
+        if (auto* lifeItem = ensureItem(table, row, 8))
+        {
+            lifeItem->setText(formatLifeCounterHours(data.Livecnt));
+            const double days = static_cast<double>(data.Livecnt) / 24.0;
+            lifeItem->setToolTip(
+                QCoreApplication::translate("DeviceTablePresenter", "Срок жизни: %1 ч\nПримерно: %2 д")
+                    .arg(data.Livecnt)
+                    .arg(QString::number(days, 'f', days >= 100.0 ? 0 : 1)));
+        }
     }
 
     auto* headerItem = table->verticalHeaderItem(row);
@@ -114,7 +144,5 @@ void DeviceTablePresenter::ApplyPollingNoReply(QTableWidget* table, int row, int
     app::presentation::presenters::TableRowStatePresenter::SetRowColor(table, row, ::ui::theme::kNoReply);
 }
 } // namespace app::presentation::presenters
-
-
 
 
