@@ -34,6 +34,29 @@ constexpr qreal kTimeHeaderWidthFactor = 1.40;
 constexpr qreal kTypeHeaderWidthFactor = 2.00;
 constexpr qreal kSnHeaderWidthFactor = 3.00;
 
+enum WorkColumn : int
+{
+    WorkTypeColumn = 0,
+    WorkSnColumn,
+    WorkVoltageColumn,
+    WorkConcentrationColumn,
+    WorkTemperatureColumn,
+    WorkThresholdsColumn,
+    WorkTempThresholdsColumn,
+    WorkTimeColumn
+};
+
+enum CalibrationColumn : int
+{
+    CalibrationTypeColumn = 0,
+    CalibrationSnColumn,
+    CalibrationVoltageColumn,
+    CalibrationConcentrationColumn,
+    CalibrationTemperatureColumn,
+    CalibrationThresholdsColumn,
+    CalibrationResourceColumn
+};
+
 class NoSelectionPaintDelegate final : public QStyledItemDelegate
 {
 public:
@@ -225,10 +248,27 @@ void MainWindowBootstrapFeature::InitializeTables(const TablesContext& context) 
                 item->setTextAlignment(Qt::AlignCenter);
         }
     };
-    const std::array<int, 9> workColumns = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+    const std::array<int, 8> workColumns = {
+        WorkTypeColumn,
+        WorkSnColumn,
+        WorkVoltageColumn,
+        WorkConcentrationColumn,
+        WorkTemperatureColumn,
+        WorkThresholdsColumn,
+        WorkTempThresholdsColumn,
+        WorkTimeColumn
+    };
     for (int column : workColumns)
         alignColumnCenter(context.workModeTableWidget, column);
-    const std::array<int, 6> calibrationColumns = {0, 1, 2, 3, 4, 5};
+    const std::array<int, 7> calibrationColumns = {
+        CalibrationTypeColumn,
+        CalibrationSnColumn,
+        CalibrationVoltageColumn,
+        CalibrationConcentrationColumn,
+        CalibrationTemperatureColumn,
+        CalibrationThresholdsColumn,
+        CalibrationResourceColumn
+    };
     for (int column : calibrationColumns)
         alignColumnCenter(context.calibrationTableWidget, column);
 
@@ -287,75 +327,61 @@ void MainWindowBootstrapFeature::InitializeShell(const ShellContext& context) co
             return table->horizontalHeaderItem(column) != nullptr ? table->horizontalHeaderItem(column)->text() : QString();
         };
 
-        workHeader->setSectionResizeMode(0, QHeaderView::Fixed);
+        workHeader->setSectionResizeMode(WorkTypeColumn, QHeaderView::Fixed);
         context.workModeTableWidget->setColumnWidth(
-            0,
+            WorkTypeColumn,
             headerDrivenColumnWidth(
                 workHeader,
-                workTitle(0),
+                workTitle(WorkTypeColumn),
                 kTypeHeaderWidthFactor,
                 0,
                 QStringLiteral("CH4")));
 
-        workHeader->setSectionResizeMode(1, QHeaderView::Fixed);
+        workHeader->setSectionResizeMode(WorkSnColumn, QHeaderView::Fixed);
         context.workModeTableWidget->setColumnWidth(
-            1,
+            WorkSnColumn,
             headerDrivenColumnWidth(
                 workHeader,
-                workTitle(1),
+                workTitle(WorkSnColumn),
                 kSnHeaderWidthFactor));
 
-        if (context.workModeTableWidget->columnCount() > 2)
+        if (context.workModeTableWidget->columnCount() > WorkVoltageColumn)
         {
-            workHeader->setSectionResizeMode(2, QHeaderView::Fixed);
+            workHeader->setSectionResizeMode(WorkVoltageColumn, QHeaderView::Fixed);
             context.workModeTableWidget->setColumnWidth(
-                2,
-                headerDrivenColumnWidth(workHeader, workTitle(2), kRegularHeaderWidthFactor));
+                WorkVoltageColumn,
+                headerDrivenColumnWidth(workHeader, workTitle(WorkVoltageColumn), kRegularHeaderWidthFactor));
         }
 
-        if (context.workModeTableWidget->columnCount() > 3)
+        if (context.workModeTableWidget->columnCount() > WorkConcentrationColumn)
         {
-            workHeader->setSectionResizeMode(3, QHeaderView::Fixed);
+            workHeader->setSectionResizeMode(WorkConcentrationColumn, QHeaderView::Fixed);
             context.workModeTableWidget->setColumnWidth(
-                3,
-                headerDrivenColumnWidth(workHeader, workTitle(3), kRegularHeaderWidthFactor));
+                WorkConcentrationColumn,
+                headerDrivenColumnWidth(workHeader, workTitle(WorkConcentrationColumn), kRegularHeaderWidthFactor));
         }
 
-        if (context.workModeTableWidget->columnCount() > 4)
+        if (context.workModeTableWidget->columnCount() > WorkTemperatureColumn)
         {
-            workHeader->setSectionResizeMode(4, QHeaderView::Fixed);
+            workHeader->setSectionResizeMode(WorkTemperatureColumn, QHeaderView::Fixed);
             context.workModeTableWidget->setColumnWidth(
-                4,
-                headerDrivenColumnWidth(workHeader, workTitle(4), kCompactHeaderWidthFactor));
+                WorkTemperatureColumn,
+                headerDrivenColumnWidth(workHeader, workTitle(WorkTemperatureColumn), kCompactHeaderWidthFactor));
         }
 
-        if (context.workModeTableWidget->columnCount() > 5)
-            workHeader->setSectionResizeMode(5, QHeaderView::Stretch);
+        if (context.workModeTableWidget->columnCount() > WorkThresholdsColumn)
+            workHeader->setSectionResizeMode(WorkThresholdsColumn, QHeaderView::Stretch);
 
-        if (context.workModeTableWidget->columnCount() > 6)
+        if (context.workModeTableWidget->columnCount() > WorkTempThresholdsColumn)
         {
-            workHeader->setSectionResizeMode(6, QHeaderView::Fixed);
+            workHeader->setSectionResizeMode(WorkTempThresholdsColumn, QHeaderView::Fixed);
             context.workModeTableWidget->setColumnWidth(
-                6,
-                headerDrivenColumnWidth(workHeader, workTitle(6), kCompactHeaderWidthFactor));
+                WorkTempThresholdsColumn,
+                headerDrivenColumnWidth(workHeader, workTitle(WorkTempThresholdsColumn), kCompactHeaderWidthFactor));
         }
 
-        if (context.workModeTableWidget->columnCount() > 7)
-        {
-            workHeader->setSectionResizeMode(7, QHeaderView::Fixed);
-            context.workModeTableWidget->setColumnWidth(
-                7,
-                headerDrivenColumnWidth(
-                    workHeader,
-                    workTitle(7),
-                    kTimeHeaderWidthFactor,
-                    0,
-                    {},
-                    headerAccessoryWidth(workHeader)));
-        }
-
-        if (context.workModeTableWidget->columnCount() > 8)
-            workHeader->setSectionResizeMode(8, QHeaderView::Stretch);
+        if (context.workModeTableWidget->columnCount() > WorkTimeColumn)
+            workHeader->setSectionResizeMode(WorkTimeColumn, QHeaderView::Stretch);
 
         const int workSignalColumn = context.workModeTableWidget->columnCount() - 1;
         if (workSignalColumn >= 0)
@@ -377,53 +403,65 @@ void MainWindowBootstrapFeature::InitializeShell(const ShellContext& context) co
             return table->horizontalHeaderItem(column) != nullptr ? table->horizontalHeaderItem(column)->text() : QString();
         };
 
-        calibrationHeader->setSectionResizeMode(0, QHeaderView::Fixed);
+        calibrationHeader->setSectionResizeMode(CalibrationTypeColumn, QHeaderView::Fixed);
         context.calibrationTableWidget->setColumnWidth(
-            0,
+            CalibrationTypeColumn,
             headerDrivenColumnWidth(
                 calibrationHeader,
-                calibrationTitle(0),
+                calibrationTitle(CalibrationTypeColumn),
                 kTypeHeaderWidthFactor,
                 0,
                 QStringLiteral("CH4")));
 
-        if (context.calibrationTableWidget->columnCount() > 1)
+        if (context.calibrationTableWidget->columnCount() > CalibrationSnColumn)
         {
-            calibrationHeader->setSectionResizeMode(1, QHeaderView::Fixed);
+            calibrationHeader->setSectionResizeMode(CalibrationSnColumn, QHeaderView::Fixed);
             context.calibrationTableWidget->setColumnWidth(
-                1,
+                CalibrationSnColumn,
                 headerDrivenColumnWidth(
                     calibrationHeader,
-                    calibrationTitle(1),
+                    calibrationTitle(CalibrationSnColumn),
                     kSnHeaderWidthFactor));
         }
 
-        if (context.calibrationTableWidget->columnCount() > 2)
+        if (context.calibrationTableWidget->columnCount() > CalibrationVoltageColumn)
         {
-            calibrationHeader->setSectionResizeMode(2, QHeaderView::Fixed);
+            calibrationHeader->setSectionResizeMode(CalibrationVoltageColumn, QHeaderView::Fixed);
             context.calibrationTableWidget->setColumnWidth(
-                2,
-                headerDrivenColumnWidth(calibrationHeader, calibrationTitle(2), kRegularHeaderWidthFactor));
+                CalibrationVoltageColumn,
+                headerDrivenColumnWidth(
+                    calibrationHeader,
+                    calibrationTitle(CalibrationVoltageColumn),
+                    kRegularHeaderWidthFactor));
         }
 
-        if (context.calibrationTableWidget->columnCount() > 3)
+        if (context.calibrationTableWidget->columnCount() > CalibrationConcentrationColumn)
         {
-            calibrationHeader->setSectionResizeMode(3, QHeaderView::Fixed);
+            calibrationHeader->setSectionResizeMode(CalibrationConcentrationColumn, QHeaderView::Fixed);
             context.calibrationTableWidget->setColumnWidth(
-                3,
-                headerDrivenColumnWidth(calibrationHeader, calibrationTitle(3), kRegularHeaderWidthFactor));
+                CalibrationConcentrationColumn,
+                headerDrivenColumnWidth(
+                    calibrationHeader,
+                    calibrationTitle(CalibrationConcentrationColumn),
+                    kRegularHeaderWidthFactor));
         }
 
-        if (context.calibrationTableWidget->columnCount() > 4)
+        if (context.calibrationTableWidget->columnCount() > CalibrationTemperatureColumn)
         {
-            calibrationHeader->setSectionResizeMode(4, QHeaderView::Fixed);
+            calibrationHeader->setSectionResizeMode(CalibrationTemperatureColumn, QHeaderView::Fixed);
             context.calibrationTableWidget->setColumnWidth(
-                4,
-                headerDrivenColumnWidth(calibrationHeader, calibrationTitle(4), kCompactHeaderWidthFactor));
+                CalibrationTemperatureColumn,
+                headerDrivenColumnWidth(
+                    calibrationHeader,
+                    calibrationTitle(CalibrationTemperatureColumn),
+                    kCompactHeaderWidthFactor));
         }
 
-        if (context.calibrationTableWidget->columnCount() > 5)
-            calibrationHeader->setSectionResizeMode(5, QHeaderView::Stretch);
+        if (context.calibrationTableWidget->columnCount() > CalibrationThresholdsColumn)
+            calibrationHeader->setSectionResizeMode(CalibrationThresholdsColumn, QHeaderView::Stretch);
+
+        if (context.calibrationTableWidget->columnCount() > CalibrationResourceColumn)
+            calibrationHeader->setSectionResizeMode(CalibrationResourceColumn, QHeaderView::Stretch);
 
         const int calibrationSignalColumn = context.calibrationTableWidget->columnCount() - 1;
         if (calibrationSignalColumn >= 0)

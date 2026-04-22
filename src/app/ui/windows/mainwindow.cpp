@@ -49,9 +49,8 @@ namespace app::ui{
 namespace
 {
 constexpr int kWorkTriggerTimeColumn = 7;
-constexpr int kWorkLifeColumn = 8;
-constexpr int kSignalColumnWork = 9;
-constexpr int kSignalColumnCalibration = 6;
+constexpr int kSignalColumnWork = 8;
+constexpr int kSignalColumnCalibration = 7;
 constexpr int kSignalColumnWidthPx = 69;
 constexpr int kStatusIoBlinkIntervalMs = 110;
 constexpr int kStatusIoActivityWindowMs = 420;
@@ -180,8 +179,7 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
             << app::core::utf8::u8s(u8"Темп.")
             << app::core::utf8::u8s(u8"Пороги")
             << app::core::utf8::u8s(u8"Т. пор.")
-            << app::core::utf8::u8s(u8"Время")
-            << app::core::utf8::u8s(u8"Ресурс"),
+            << app::core::utf8::u8s(u8"Время"),
         QStringList()
             << app::core::utf8::u8s(u8"Тип")
             << QStringLiteral("SN")
@@ -189,6 +187,7 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
             << app::core::utf8::u8s(u8"Концентрация")
             << app::core::utf8::u8s(u8"Темп.")
             << app::core::utf8::u8s(u8"Пороги")
+            << app::core::utf8::u8s(u8"Ресурс")
             << app::core::utf8::u8s(u8"Связь"),
         [this]() { applyTableTypography(); }
     });
@@ -1009,7 +1008,7 @@ void MainWindow::refreshWorkModeStopwatchColumn(bool force)
         return;
 
     auto* table = ui_->workModeTableWidget;
-    if (table->columnCount() <= kWorkLifeColumn)
+    if (table->columnCount() <= kWorkTriggerTimeColumn)
         return;
 
     const int activeCount = activePollDeviceCount();
@@ -1100,13 +1099,6 @@ void MainWindow::refreshWorkModeStopwatchColumn(bool force)
         item->setFont(fixedFont);
         item->setForeground(presentation.accented ? QBrush(QColor(168, 92, 0)) : QBrush());
 
-        auto* lifeItem = table->item(row, kWorkLifeColumn);
-        if (lifeItem == nullptr)
-        {
-            lifeItem = new QTableWidgetItem();
-            lifeItem->setTextAlignment(Qt::AlignCenter);
-            table->setItem(row, kWorkLifeColumn, lifeItem);
-        }
     }
 
     workModeStopwatchController_.MarkRendered();

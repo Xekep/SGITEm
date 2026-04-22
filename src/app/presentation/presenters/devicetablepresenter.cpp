@@ -108,7 +108,10 @@ void DeviceTablePresenter::ApplyPollingSuccess(QTableWidget* table,
         else
             setItemText(table, row, 6, "");
 
-        if (auto* lifeItem = ensureItem(table, row, 8))
+    }
+    else
+    {
+        if (auto* lifeItem = ensureItem(table, row, 6))
         {
             lifeItem->setText(formatLifeCounterHours(data.Livecnt));
             const double days = static_cast<double>(data.Livecnt) / 24.0;
@@ -144,4 +147,3 @@ void DeviceTablePresenter::ApplyPollingNoReply(QTableWidget* table, int row, int
     app::presentation::presenters::TableRowStatePresenter::SetRowColor(table, row, ::ui::theme::kNoReply);
 }
 } // namespace app::presentation::presenters
-
