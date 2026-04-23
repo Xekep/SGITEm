@@ -43,9 +43,9 @@ SettingsWritePresenter::Result SettingsWritePresenter::Build(const Context& cont
     if (!context.isRegistered)
         return result;
 
-    if (context.hasLifeCounterAccess)
+    if (context.hasSensorResourceAccess)
     {
-        result.primarySettings.Livecnt = context.lifeCounterValue;
+        result.primarySettings.Livecnt = context.sensorResourceValue;
         result.primarySettings.flags.LiveCounter = true;
     }
 
@@ -105,5 +105,6 @@ SettingsWritePresenter::Result SettingsWritePresenter::Build(const Context& cont
     return result;
 }
 } // namespace app::presentation::settings
+
 
 

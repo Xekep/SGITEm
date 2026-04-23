@@ -22,7 +22,7 @@ QString KeyCsvExporter::BuildOptionsSummary(const KeyInfo& key)
     QStringList options;
     if (hasCapability(key.CapabilitiesMask, KeyCapability::SerialNumber)) options << QStringLiteral("SN");
     if (hasCapability(key.CapabilitiesMask, KeyCapability::Thresholds)) options << QStringLiteral("Пороги");
-    if (hasCapability(key.CapabilitiesMask, KeyCapability::LifeCounter)) options << QStringLiteral("Ресурс");
+    if (hasCapability(key.CapabilitiesMask, KeyCapability::SensorResource)) options << QStringLiteral("Ресурс");
     if (hasCapability(key.CapabilitiesMask, KeyCapability::SensorType)) options << QStringLiteral("Тип");
     if (hasCapability(key.CapabilitiesMask, KeyCapability::DeviceClass)) options << QStringLiteral("Класс");
     if (hasCapability(key.CapabilitiesMask, KeyCapability::SystemInfo)) options << QStringLiteral("SysInfo");

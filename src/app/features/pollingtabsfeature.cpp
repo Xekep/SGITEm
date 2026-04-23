@@ -1,4 +1,4 @@
-#include "app/features/pollingtabsfeature.h"
+﻿#include "app/features/pollingtabsfeature.h"
 
 #include "app/core/accesskeys.h"
 #include "app/ui/trend/trendwindow.h"
@@ -36,7 +36,7 @@ void PollingTabsFeature::ShowWorkContextMenu(const ShowWorkMenuContext& context)
         showContext.baseAddr = context.pollBaseAddress;
         showContext.allowResetCalibration = context.allowResetCalibration;
         showContext.allowResetCounters = context.allowResetCounters;
-        showContext.allowResetLifetime = context.allowResetLifetime;
+        showContext.allowResetSensorResource = context.allowResetSensorResource;
         showContext.parent = context.parent;
         showContext.dataAt = context.dataAt;
         showContext.capabilitiesAt = context.capabilitiesAt;
@@ -86,7 +86,7 @@ void PollingTabsFeature::ShowCalibrationContextMenu(const ShowCalibrationMenuCon
         showContext.baseAddr = context.pollBaseAddress;
         showContext.allowResetCalibration = context.allowResetCalibration;
         showContext.allowResetCounters = context.allowResetCounters;
-        showContext.allowResetLifetime = context.allowResetLifetime;
+        showContext.allowResetSensorResource = context.allowResetSensorResource;
         showContext.parent = context.parent;
         showContext.dataAt = context.dataAt;
         showContext.capabilitiesAt = context.capabilitiesAt;
@@ -218,18 +218,18 @@ PollingTabsFeature::MakeSystemInfoActionHandler(const SystemInfoActionHandlerCon
         }
         else if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetCounters)
         {
-            if (context.hasAccess != nullptr && !context.hasAccess(app::core::access_keys::kLifeCounter))
+            if (context.hasAccess != nullptr && !context.hasAccess(app::core::access_keys::kSensorResource))
                 return;
             if (!askConfirm(app::core::utf8::u8s(u8"Сбросить счетчики ") + deviceLabel + "?"))
                 return;
             if (context.enqueueLoading)
                 context.enqueueLoading(app::workflow::Mode::ResetCounters, static_cast<uint32_t>(index));
         }
-        else if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetLifetime)
+        else if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetSensorResource)
         {
-            if (context.hasAccess != nullptr && !context.hasAccess(app::core::access_keys::kLifeCounter))
+            if (context.hasAccess != nullptr && !context.hasAccess(app::core::access_keys::kSensorResource))
                 return;
-            if (!askConfirm(app::core::utf8::u8s(u8"Сбросить время жизни ") + deviceLabel + "?"))
+            if (!askConfirm(app::core::utf8::u8s(u8"Сбросить ресурс сенсора ") + deviceLabel + "?"))
                 return;
             if (context.enqueueLoading)
                 context.enqueueLoading(app::workflow::Mode::ResetTempData, static_cast<uint32_t>(index));
@@ -237,3 +237,4 @@ PollingTabsFeature::MakeSystemInfoActionHandler(const SystemInfoActionHandlerCon
     };
 }
 } // namespace app::features
+

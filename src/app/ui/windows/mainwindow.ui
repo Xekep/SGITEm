@@ -173,14 +173,14 @@
           </spacer>
          </item>
          <item>
-          <widget class="QLabel" name="lifeCounterLabel">
+          <widget class="QLabel" name="sensorResourceLabel">
            <property name="text">
             <string>Конец жизни через:</string>
            </property>
           </widget>
          </item>
          <item>
-          <widget class="QSpinBox" name="lifeCounterSpinBox">
+          <widget class="QSpinBox" name="sensorResourceSpinBox">
            <property name="minimumSize">
             <size>
              <width>80</width>
@@ -205,7 +205,7 @@
           </widget>
          </item>
          <item>
-          <widget class="QPushButton" name="defaultLifeButton">
+          <widget class="QPushButton" name="defaultSensorResourceButton">
            <property name="text">
             <string>По умолчанию</string>
            </property>

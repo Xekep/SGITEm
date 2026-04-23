@@ -60,7 +60,7 @@ public:
     {
         QString versionText;
         QVector<RowValue> values;
-        std::optional<int> lifeCounter;
+        std::optional<int> sensorResource;
         int valveIndex = -1;
         int classIndex = -1;
         int sensorIndex = -1;

@@ -1,4 +1,4 @@
-#include "app/features/rangewritefeature.h"
+﻿#include "app/features/rangewritefeature.h"
 
 #include "app/presentation/presenters/calibration/calibrationwritepresenter.h"
 #include "app/presentation/presenters/resetpresenter.h"
@@ -47,7 +47,7 @@ void RangeWriteFeature::Tick(Context& context,
         HandleResetCounters(context, writeOperationsPresenter);
         break;
     case app::workflow::Mode::ResetTempData:
-        HandleResetLifetime(context, writeOperationsPresenter);
+        HandleResetSensorResource(context, writeOperationsPresenter);
         break;
     case app::workflow::Mode::WaitWriteOk:
         HandleWaitWriteOk(context, writeOperationsPresenter);
@@ -256,14 +256,14 @@ void RangeWriteFeature::HandleResetCounters(Context& context,
     writeOperationsPresenter.TickResetCounters(presenterContext);
 }
 
-void RangeWriteFeature::HandleResetLifetime(Context& context,
+void RangeWriteFeature::HandleResetSensorResource(Context& context,
                                             WriteOperationsPresenter& writeOperationsPresenter) const
 {
     if (!PrepareSingleDeviceWrite(context, true))
         return;
 
     auto presenterContext = MakeSingleDeviceWriteContext(context);
-    writeOperationsPresenter.TickResetLifetime(presenterContext);
+    writeOperationsPresenter.TickResetSensorResource(presenterContext);
 }
 
 void RangeWriteFeature::HandleWaitWriteOk(Context& context,
@@ -276,3 +276,4 @@ void RangeWriteFeature::HandleWaitWriteOk(Context& context,
     writeOperationsPresenter.TickWaitWriteOk(presenterContext);
 }
 } // namespace app::features
+

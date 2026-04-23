@@ -13,9 +13,9 @@ namespace app::presentation::presenters
 {
 namespace
 {
-QString formatLifeCounterHours(uint16_t lifeHours)
+QString formatSensorResourceHours(uint16_t sensorResourceHours)
 {
-    return QCoreApplication::translate("DeviceTablePresenter", "%1 ч").arg(lifeHours);
+    return QCoreApplication::translate("DeviceTablePresenter", "%1 ч").arg(sensorResourceHours);
 }
 
 QString fixedToDisplay(const protocol::model::SgitemData& data,
@@ -113,7 +113,7 @@ void DeviceTablePresenter::ApplyPollingSuccess(QTableWidget* table,
     {
         if (auto* lifeItem = ensureItem(table, row, 6))
         {
-            lifeItem->setText(formatLifeCounterHours(data.Livecnt));
+            lifeItem->setText(formatSensorResourceHours(data.Livecnt));
             const double days = static_cast<double>(data.Livecnt) / 24.0;
             lifeItem->setToolTip(
                 QCoreApplication::translate("DeviceTablePresenter", "Ресурс сенсора: %1 ч\nПримерно: %2 д")
@@ -147,3 +147,4 @@ void DeviceTablePresenter::ApplyPollingNoReply(QTableWidget* table, int row, int
     app::presentation::presenters::TableRowStatePresenter::SetRowColor(table, row, ::ui::theme::kNoReply);
 }
 } // namespace app::presentation::presenters
+

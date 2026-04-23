@@ -1,4 +1,4 @@
-#ifndef APP_FEATURES_DEVICEWINDOWS_DEVICEWINDOWSFEATURE_H
+﻿#ifndef APP_FEATURES_DEVICEWINDOWS_DEVICEWINDOWSFEATURE_H
 #define APP_FEATURES_DEVICEWINDOWS_DEVICEWINDOWSFEATURE_H
 
 #include <functional>
@@ -32,7 +32,7 @@ public:
         int baseAddr = 0;
         bool allowResetCalibration = false;
         bool allowResetCounters = false;
-        bool allowResetLifetime = false;
+        bool allowResetSensorResource = false;
         QWidget* parent = nullptr;
         SystemInfoDataReader dataAt;
         CapabilitiesReader capabilitiesAt;
@@ -44,7 +44,7 @@ public:
     {
         bool allowResetCalibration = false;
         bool allowResetCounters = false;
-        bool allowResetLifetime = false;
+        bool allowResetSensorResource = false;
         RangePredicate isAbsoluteAddrInRange;
     };
 
@@ -79,3 +79,4 @@ private:
 } // namespace app::features::devicewindows
 
 #endif // APP_FEATURES_DEVICEWINDOWS_DEVICEWINDOWSFEATURE_H
+

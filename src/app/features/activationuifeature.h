@@ -28,9 +28,9 @@ public:
         QWidget* workTab = nullptr;
         QWidget* settingsTab = nullptr;
         QWidget* calibrationTab = nullptr;
-        QWidget* lifeCounterSpinBox = nullptr;
-        QWidget* lifeCounterLabel = nullptr;
-        QWidget* defaultLifeButton = nullptr;
+        QWidget* sensorResourceSpinBox = nullptr;
+        QWidget* sensorResourceLabel = nullptr;
+        QWidget* defaultSensorResourceButton = nullptr;
         QWidget* resetCheckBox = nullptr;
         std::function<QWidget*()> createLockedCalibrationPlaceholder;
         std::function<void()> syncPrimarySettings;
@@ -48,3 +48,4 @@ public:
 } // namespace app::features
 
 #endif // APP_FEATURES_ACTIVATIONUIFEATURE_H
+

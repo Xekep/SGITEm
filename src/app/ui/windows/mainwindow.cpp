@@ -59,7 +59,7 @@ constexpr int kStatusIndicatorLedSizePx = 10;
 constexpr int kStatusIndicatorWidthPx = 14;
 constexpr int kStatusIndicatorOffGray = 78;
 constexpr int kPrimarySpinButtonWidthPx = 24;
-constexpr int kMaxWritableLifeCounter = 43800;
+constexpr int kMaxWritableSensorResource = 43800;
 
 bool shouldKeepPollingRowStaleAfterOperation(app::workflow::Mode mode)
 {
@@ -147,6 +147,7 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     activate_(activate)
 {
     ui_->setupUi(this);
+    applyUtf8FormTexts();
     qApp->installEventFilter(this);
     primarySettingsTab_ = std::make_unique<app::ui::tabs::PrimarySettingsTab>(ui_);
     calibrationTab_ = std::make_unique<app::ui::tabs::CalibrationTab>(ui_);
@@ -208,12 +209,11 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
                 calibrationOrchestrator_.VerifyTables(*appSettings_, ui_->methaneTableWidget, ui_->carbonMonoxideTableWidget);
                 refreshCalibrationSelection();
             });
-    ui_->lifeCounterSpinBox->setMaximum(std::numeric_limits<int>::max());
-    ui_->lifeCounterLabel->setText(app::core::utf8::u8s(u8"Ресурс сенсора:"));
-    ui_->lifeCounterSpinBox->setSuffix(app::core::utf8::u8s(u8" ч"));
-    ui_->lifeCounterSpinBox->setMinimumWidth(
-        std::max(ui_->lifeCounterSpinBox->minimumWidth(), ui_->lifeCounterSpinBox->minimumSizeHint().width()));
-    connect(ui_->lifeCounterSpinBox,
+    ui_->sensorResourceSpinBox->setMaximum(std::numeric_limits<int>::max());
+    ui_->sensorResourceSpinBox->setSuffix(app::core::utf8::u8s(u8" ч"));
+    ui_->sensorResourceSpinBox->setMinimumWidth(
+        std::max(ui_->sensorResourceSpinBox->minimumWidth(), ui_->sensorResourceSpinBox->minimumSizeHint().width()));
+    connect(ui_->sensorResourceSpinBox,
             qOverload<int>(&QSpinBox::valueChanged),
             this,
             [this](int) { refreshSettingsWriteAvailability(); });
@@ -281,6 +281,16 @@ MainWindow::MainWindow(app::core::Activate& activate, QWidget *parent) :
     isTempCompTableValid_ = primarySettingsOrchestrator_.ValidateTempCompTab(primarySettingsTab_.get());
 }
 
+void MainWindow::applyUtf8FormTexts()
+{
+    ui_->primaryAddressHintLabel->setText(app::core::utf8::u8s(u8"Адрес датчика задается в верхней панели."));
+    ui_->readSettingsButton->setText(app::core::utf8::u8s(u8"Прочитать настройки"));
+    ui_->writeSettingsButton->setText(app::core::utf8::u8s(u8"Записать настройки"));
+    ui_->resetCheckBox->setText(app::core::utf8::u8s(u8"Обнулить прибор"));
+    ui_->sensorResourceLabel->setText(app::core::utf8::u8s(u8"Ресурс сенсора:"));
+    ui_->defaultSensorResourceButton->setText(app::core::utf8::u8s(u8"По умолчанию"));
+}
+
 
 void MainWindow::applyRegisteredUiState()
 {
@@ -293,9 +303,9 @@ void MainWindow::applyRegisteredUiState()
         workModeTabPage_,
         settingsTabPage_,
         calibrationTabPage_,
-        ui_->lifeCounterSpinBox,
-        ui_->lifeCounterLabel,
-        ui_->defaultLifeButton,
+        ui_->sensorResourceSpinBox,
+        ui_->sensorResourceLabel,
+        ui_->defaultSensorResourceButton,
         ui_->resetCheckBox,
         []() -> QWidget* { return new QWidget(); },
         [this]() {
@@ -476,8 +486,8 @@ void MainWindow::initializeAddressControlPanel()
                                           [this]() {
                                               pollingOrchestrator_.SyncSystemInfoPermissions({
                                                   activate_.HasAccess(app::core::access_keys::kCalibration),
-                                                  activate_.HasAccess(app::core::access_keys::kLifeCounter),
-                                                  activate_.HasAccess(app::core::access_keys::kLifeCounter),
+                                                  activate_.HasAccess(app::core::access_keys::kSensorResource),
+                                                  activate_.HasAccess(app::core::access_keys::kSensorResource),
                                                   [this](int absoluteAddr) {
                                                       return isAbsoluteAddrInActivePollRange(absoluteAddr);
                                                   }
@@ -542,34 +552,34 @@ void MainWindow::markPollingRowStaleForWrite(int row)
     redrawAllPollingTables();
 }
 
-bool MainWindow::isLifeCounterWritable() const
+bool MainWindow::isSensorResourceWritable() const
 {
-    if (ui_ == nullptr || ui_->lifeCounterSpinBox == nullptr)
+    if (ui_ == nullptr || ui_->sensorResourceSpinBox == nullptr)
         return true;
 
-    if (!activate_.IsRegistered() || !activate_.HasAccess(app::core::access_keys::kLifeCounter))
+    if (!activate_.IsRegistered() || !activate_.HasAccess(app::core::access_keys::kSensorResource))
         return true;
 
-    const int value = ui_->lifeCounterSpinBox->value();
-    return value >= 0 && value <= kMaxWritableLifeCounter;
+    const int value = ui_->sensorResourceSpinBox->value();
+    return value >= 0 && value <= kMaxWritableSensorResource;
 }
 
-void MainWindow::refreshLifeCounterWriteState()
+void MainWindow::refreshSensorResourceWriteState()
 {
-    if (ui_ == nullptr || ui_->lifeCounterSpinBox == nullptr)
+    if (ui_ == nullptr || ui_->sensorResourceSpinBox == nullptr)
         return;
 
-    const bool valid = isLifeCounterWritable();
+    const bool valid = isSensorResourceWritable();
     if (valid)
     {
-        ui_->lifeCounterSpinBox->setStyleSheet(QString());
-        ui_->lifeCounterSpinBox->setToolTip(QString());
+        ui_->sensorResourceSpinBox->setStyleSheet(QString());
+        ui_->sensorResourceSpinBox->setToolTip(QString());
     }
     else
     {
-        ui_->lifeCounterSpinBox->setStyleSheet(
+        ui_->sensorResourceSpinBox->setStyleSheet(
             "QSpinBox { background: #FDECEC; color: #B42318; border: 1px solid #F04438; }");
-          ui_->lifeCounterSpinBox->setToolTip(
+          ui_->sensorResourceSpinBox->setToolTip(
               app::core::utf8::u8s(u8"Значение считано из прибора, но выходит за допустимый диапазон записи."));
     }
 }
@@ -581,7 +591,7 @@ void MainWindow::syncCalibrationResourceColumnVisibility()
 
     const bool canShowResource =
         activate_.IsRegistered() &&
-        (activate_.HasAccess(app::core::access_keys::kLifeCounter) ||
+        (activate_.HasAccess(app::core::access_keys::kSensorResource) ||
          activate_.HasAccess(app::core::access_keys::kSystemInfo));
 
     if (ui_->calibrationTableWidget->columnCount() > kCalibrationResourceColumn)
@@ -1967,8 +1977,8 @@ void MainWindow::onPollBaseAddressChanged(int value)
         [this]() {
             pollingOrchestrator_.SyncSystemInfoPermissions({
                 activate_.HasAccess(app::core::access_keys::kCalibration),
-                activate_.HasAccess(app::core::access_keys::kLifeCounter),
-                activate_.HasAccess(app::core::access_keys::kLifeCounter),
+                activate_.HasAccess(app::core::access_keys::kSensorResource),
+                activate_.HasAccess(app::core::access_keys::kSensorResource),
                 [this](int absoluteAddr) { return isAbsoluteAddrInActivePollRange(absoluteAddr); }
             });
         },
@@ -2053,7 +2063,7 @@ void MainWindow::handleSettingsTabWrite(int uiOperationId)
         &activate_,
         primarySettingsTab_.get(),
         ui_->resetCheckBox->isChecked(),
-        ui_->lifeCounterSpinBox->value(),
+        ui_->sensorResourceSpinBox->value(),
         &isPrimarySettingsTableValid_,
         &isTempCompTableValid_,
         &pendingPrimarySettings_,
@@ -2193,7 +2203,7 @@ void MainWindow::initializeUiConnections()
     connect(ui_->actionSettings, &QAction::triggered, this, &MainWindow::openSettingsWindow);
     connect(ui_->actionStart, &QAction::triggered, this, &MainWindow::togglePortConnection);
     connect(ui_->actionLicenseKey, &QAction::triggered, this, &MainWindow::openActivationWindow);
-    connect(ui_->defaultLifeButton, &QPushButton::clicked, this, &MainWindow::applyDefaultLifeCounter);
+    connect(ui_->defaultSensorResourceButton, &QPushButton::clicked, this, &MainWindow::applyDefaultSensorResource);
     connect(ui_->readSettingsButton, &QPushButton::clicked, this, &MainWindow::startPrimarySettingsRead);
     connect(ui_->writeSettingsButton, &QPushButton::clicked, this, &MainWindow::startWriteOperation);
     connect(ui_->tabWidget, &QTabWidget::currentChanged, this, &MainWindow::tabChanged);
@@ -2277,9 +2287,9 @@ bool MainWindow::isBusIdle()
     return deviceSessionManager_.IsTransportIdle();
 }
 
-void MainWindow::applyDefaultLifeCounter()
+void MainWindow::applyDefaultSensorResource()
 {
-    ui_->lifeCounterSpinBox->setValue(::ui::theme::kDefaultLife);
+    ui_->sensorResourceSpinBox->setValue(::ui::theme::kDefaultLife);
 }
 
 void MainWindow::refreshSettingsTabState()
@@ -2291,8 +2301,8 @@ void MainWindow::refreshSettingsWriteAvailability()
 {
     const auto state = primarySettingsOrchestrator_.ValidateSettingsTab(activate_, primarySettingsTab_.get());
     isTempCompTableValid_ = state.tempCompTableOk;
-    refreshLifeCounterWriteState();
-    isPrimarySettingsTableValid_ = state.settingsTableOk && isLifeCounterWritable();
+    refreshSensorResourceWriteState();
+    isPrimarySettingsTableValid_ = state.settingsTableOk && isSensorResourceWritable();
     ui_->writeSettingsButton->setEnabled(isPrimarySettingsTableValid_);
 }
 
@@ -2597,4 +2607,6 @@ void MainWindow::closeEvent(QCloseEvent* event)
     QMainWindow::closeEvent(event);
 }
 } // namespace app::ui
+
+
 

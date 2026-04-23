@@ -25,7 +25,7 @@ constexpr KeyCapability capabilityForRow(int row)
     {
     case 0: return KeyCapability::SerialNumber;
     case 1: return KeyCapability::Thresholds;
-    case 2: return KeyCapability::LifeCounter;
+    case 2: return KeyCapability::SensorResource;
     case 3: return KeyCapability::SensorType;
     case 4: return KeyCapability::DeviceClass;
     case 5: return KeyCapability::SystemInfo;
@@ -329,3 +329,4 @@ QString KeyGenerationFormController::extractKeyPayload(const QString& text, QStr
     return match.captured(0);
 }
 } // namespace app::keygen
+

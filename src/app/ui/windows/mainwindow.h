@@ -1,4 +1,4 @@
-#ifndef MAINWINDOW_H
+﻿#ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
 #include <functional>
@@ -113,6 +113,7 @@ private:
     void initializeUiConnections();
     void bindPollingTableSignals(QTableWidget* table, void (MainWindow::*contextMenuSlot)(QPoint));
     void initializeWindowUi();
+    void applyUtf8FormTexts();
     void initializeAddressControlPanel();
     void updateAddressControlPanel();
     int activePollDeviceCount() const;
@@ -172,8 +173,8 @@ private:
     void emitDataSentForCurrentOperation(const QString& text, bool success);
     void emitEndDataSendingForCurrentOperation();
     void markPollingRowStaleForWrite(int row);
-    bool isLifeCounterWritable() const;
-    void refreshLifeCounterWriteState();
+    bool isSensorResourceWritable() const;
+    void refreshSensorResourceWriteState();
     void syncCalibrationResourceColumnVisibility();
     bool handleCalibrationHeaderCtrlSelection(QObject* watched, QEvent* event);
     void applyVerticalMaximize();
@@ -190,7 +191,7 @@ private slots:
     void openSettingsWindow();
     void togglePortConnection();
     void openActivationWindow();
-    void applyDefaultLifeCounter();
+    void applyDefaultSensorResource();
     void switchToNextTab();
     void refreshSettingsTabState();
     void startPrimarySettingsRead();
@@ -234,4 +235,5 @@ private:
 } // namespace app::ui
 
 #endif // MAINWINDOW_H
+
 

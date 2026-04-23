@@ -32,15 +32,15 @@ void ActivationUiFeature::ApplyRegisteredUi(const RegisteredContext& context) co
     context.tabWidget->setTabEnabled(context.calibrationTabIndex, hasCalibration);
 
     const bool registeredUser = context.activate.IsRegistered();
-    const bool hasLifeCounter = context.activate.HasAccess(app::core::access_keys::kLifeCounter);
+    const bool hasSensorResource = context.activate.HasAccess(app::core::access_keys::kSensorResource);
     const bool hasTempComp = context.activate.HasAccess(app::core::access_keys::kTempComp);
 
-    if (context.lifeCounterSpinBox != nullptr)
-        context.lifeCounterSpinBox->setVisible(registeredUser && hasLifeCounter);
-    if (context.lifeCounterLabel != nullptr)
-        context.lifeCounterLabel->setVisible(registeredUser && hasLifeCounter);
-    if (context.defaultLifeButton != nullptr)
-        context.defaultLifeButton->setVisible(registeredUser && hasLifeCounter);
+    if (context.sensorResourceSpinBox != nullptr)
+        context.sensorResourceSpinBox->setVisible(registeredUser && hasSensorResource);
+    if (context.sensorResourceLabel != nullptr)
+        context.sensorResourceLabel->setVisible(registeredUser && hasSensorResource);
+    if (context.defaultSensorResourceButton != nullptr)
+        context.defaultSensorResourceButton->setVisible(registeredUser && hasSensorResource);
     if (context.resetCheckBox != nullptr)
         context.resetCheckBox->setVisible(registeredUser && hasCalibration && hasTempComp);
 
@@ -84,3 +84,5 @@ void ActivationUiFeature::ShowActivationWindow(app::core::Activate& activate, QW
     app::ui::windowchrome::showCenteredOverParent(activationKeyDialog, parent);
 }
 } // namespace app::features
+
+

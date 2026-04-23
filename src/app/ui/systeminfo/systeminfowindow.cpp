@@ -15,7 +15,7 @@ namespace
 {
 constexpr int kRowCalibrationResetFirst = 1;
 constexpr int kRowCalibrationResetLast = 13;
-constexpr int kRowLifeCounter = 14;
+constexpr int kRowSensorResource = 14;
 constexpr int kRowCountersFirst = 15;
 constexpr int kRowCountersLast = 19;
 
@@ -122,11 +122,11 @@ void SystemInfoWindow::setDeviceSerial(uint serial)
     setWindowTitle(systemInfoWindowTitle(absoluteAddr, serial));
 }
 
-void SystemInfoWindow::setActionPermissions(bool allowResetCalibration, bool allowResetCounters, bool allowResetLifetime)
+void SystemInfoWindow::setActionPermissions(bool allowResetCalibration, bool allowResetCounters, bool allowResetSensorResource)
 {
     allowResetCalibrationAction = allowResetCalibration;
     allowResetCountersAction = allowResetCounters;
-    allowResetLifetimeAction = allowResetLifetime;
+    allowResetSensorResourceAction = allowResetSensorResource;
 }
 
 void SystemInfoWindow::showTableContextMenu(const QPoint& pos)
@@ -176,11 +176,11 @@ void SystemInfoWindow::showContextMenuForRow(int row, const QPoint& globalPos)
         hasActions = true;
     }
 
-    if (row == kRowLifeCounter && allowResetLifetimeAction)
+    if (row == kRowSensorResource && allowResetSensorResourceAction)
     {
-        auto* action = menu.addAction(app::core::utf8::u8s(u8"Сбросить время жизни"));
+        auto* action = menu.addAction(app::core::utf8::u8s(u8"Сбросить ресурс сенсора"));
         connect(action, &QAction::triggered, this, [this]() {
-            emit contextActionRequested(absoluteAddr, ContextAction::ResetLifetime);
+            emit contextActionRequested(absoluteAddr, ContextAction::ResetSensorResource);
         });
         hasActions = true;
     }
@@ -191,3 +191,4 @@ void SystemInfoWindow::showContextMenuForRow(int row, const QPoint& globalPos)
     menu.exec(globalPos);
 }
 } // namespace app::ui::systeminfo
+

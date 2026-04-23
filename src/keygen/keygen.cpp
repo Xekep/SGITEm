@@ -13,7 +13,7 @@ namespace
 constexpr KeyCapabilitiesMask kAllCapabilitiesMask =
     capabilityMask(KeyCapability::SerialNumber) |
     capabilityMask(KeyCapability::Thresholds) |
-    capabilityMask(KeyCapability::LifeCounter) |
+    capabilityMask(KeyCapability::SensorResource) |
     capabilityMask(KeyCapability::SensorType) |
     capabilityMask(KeyCapability::DeviceClass) |
     capabilityMask(KeyCapability::SystemInfo) |
@@ -225,3 +225,4 @@ bool KeyGenerator::readOptionalInt64(const QJsonObject& json, const QString& key
     return true;
 }
 } // namespace app::keygen
+

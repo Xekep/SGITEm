@@ -16,7 +16,7 @@ public:
     struct Context
     {
         bool isRegistered = false;
-        bool hasLifeCounterAccess = false;
+        bool hasSensorResourceAccess = false;
         bool hasSerialNumberAccess = false;
         bool hasThresholdsAccess = false;
         bool hasTempThresholdsAccess = false;
@@ -28,7 +28,7 @@ public:
         bool methaneSelected = true;
         bool tempCompTableOk = false;
 
-        int lifeCounterValue = 0;
+        int sensorResourceValue = 0;
         uint8_t valveValue = 1;
         uint8_t sensorTypeValue = FLAG_CH4_TYPE;
         uint8_t deviceClassValue = FLAG_DOMESTIC;
@@ -63,6 +63,7 @@ public:
 } // namespace app::presentation::settings
 
 #endif // APP_UI_PRESENTERS_SETTINGS_SETTINGSWRITEPRESENTER_H
+
 
 
 

@@ -57,12 +57,13 @@ public:
 
     void TickTempWrite(TempWriteContext& context) const;
     void TickResetCounters(SingleDeviceWriteContext& context) const;
-    void TickResetLifetime(SingleDeviceWriteContext& context) const;
+    void TickResetSensorResource(SingleDeviceWriteContext& context) const;
     void TickWaitWriteOk(SingleDeviceWriteContext& context) const;
 };
 } // namespace app::presentation::presenters
 
 #endif // WRITEOPERATIONSPRESENTER_H
+
 
 
 

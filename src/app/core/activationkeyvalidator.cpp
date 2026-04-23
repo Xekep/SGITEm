@@ -1,4 +1,4 @@
-#include "app/core/activationkeyvalidator.h"
+﻿#include "app/core/activationkeyvalidator.h"
 #include "app/core/accesskeys.h"
 #include "app/core/settings.h"
 #include "crypto/zlibpayloadcodec.h"
@@ -17,7 +17,7 @@ namespace
 {
 constexpr int kSerialNumberBit = 1 << 0;
 constexpr int kThresholdsBit = 1 << 1;
-constexpr int kLifeCounterBit = 1 << 2;
+constexpr int kSensorResourceBit = 1 << 2;
 constexpr int kSensorTypeBit = 1 << 3;
 constexpr int kDeviceClassBit = 1 << 4;
 constexpr int kSystemInfoBit = 1 << 5;
@@ -33,7 +33,7 @@ void applyCapabilitiesMask(QVariantMap* parsedMap)
     const int caps = parsedMap->value(QStringLiteral("caps")).toInt();
     parsedMap->insert(access_keys::kSerialNumber, (caps & kSerialNumberBit) != 0);
     parsedMap->insert(access_keys::kThresholds, (caps & kThresholdsBit) != 0);
-    parsedMap->insert(access_keys::kLifeCounter, (caps & kLifeCounterBit) != 0);
+    parsedMap->insert(access_keys::kSensorResource, (caps & kSensorResourceBit) != 0);
     parsedMap->insert(access_keys::kSensorType, (caps & kSensorTypeBit) != 0);
     parsedMap->insert(access_keys::kDeviceClass, (caps & kDeviceClassBit) != 0);
     parsedMap->insert(access_keys::kSystemInfo, (caps & kSystemInfoBit) != 0);
@@ -150,3 +150,4 @@ QString ActivationKeyValidator::DecompressPayload(const QByteArray& data)
     return decoded;
 }
 } // namespace app::core
+

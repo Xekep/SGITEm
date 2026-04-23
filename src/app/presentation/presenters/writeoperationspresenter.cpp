@@ -433,7 +433,7 @@ void WriteOperationsPresenter::TickResetCounters(SingleDeviceWriteContext& conte
     context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
 }
 
-void WriteOperationsPresenter::TickResetLifetime(SingleDeviceWriteContext& context) const
+void WriteOperationsPresenter::TickResetSensorResource(SingleDeviceWriteContext& context) const
 {
     const int index = static_cast<int>(context.deviceAddr);
     const auto state = context.getState(index);
@@ -483,6 +483,7 @@ void WriteOperationsPresenter::TickWaitWriteOk(SingleDeviceWriteContext& context
     context.workflow.resumePollingFromStart();
 }
 } // namespace app::presentation::presenters
+
 
 
 

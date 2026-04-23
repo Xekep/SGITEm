@@ -1,4 +1,4 @@
-#ifndef APP_UI_SYSTEMINFO_SYSTEMINFOWINDOW_H
+﻿#ifndef APP_UI_SYSTEMINFO_SYSTEMINFOWINDOW_H
 #define APP_UI_SYSTEMINFO_SYSTEMINFOWINDOW_H
 
 #include <QMainWindow>
@@ -17,7 +17,7 @@ public:
     {
         ResetCalibration,
         ResetCounters,
-        ResetLifetime
+        ResetSensorResource
     };
     Q_ENUM(ContextAction)
 
@@ -27,7 +27,7 @@ public:
     int address() const noexcept { return absoluteAddr; }
     QTableWidget* table() const noexcept { return tableWidget; }
     void setDeviceSerial(uint serial);
-    void setActionPermissions(bool allowResetCalibration, bool allowResetCounters, bool allowResetLifetime);
+    void setActionPermissions(bool allowResetCalibration, bool allowResetCounters, bool allowResetSensorResource);
 
 private:
     void showContextMenuForRow(int row, const QPoint& globalPos);
@@ -38,7 +38,7 @@ private:
     QTableWidget* tableWidget = nullptr;
     bool allowResetCalibrationAction = false;
     bool allowResetCountersAction = false;
-    bool allowResetLifetimeAction = false;
+    bool allowResetSensorResourceAction = false;
 
 signals:
     void contextActionRequested(int absoluteAddr, app::ui::systeminfo::SystemInfoWindow::ContextAction action);
@@ -46,3 +46,4 @@ signals:
 } // namespace app::ui::systeminfo
 
 #endif // APP_UI_SYSTEMINFO_SYSTEMINFOWINDOW_H
+

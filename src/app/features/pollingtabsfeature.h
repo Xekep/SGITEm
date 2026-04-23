@@ -1,4 +1,4 @@
-#ifndef APP_FEATURES_POLLINGTABSFEATURE_H
+﻿#ifndef APP_FEATURES_POLLINGTABSFEATURE_H
 #define APP_FEATURES_POLLINGTABSFEATURE_H
 
 #include <functional>
@@ -32,7 +32,7 @@ public:
         bool canShowSystemInfo = false;
         bool allowResetCalibration = false;
         bool allowResetCounters = false;
-        bool allowResetLifetime = false;
+        bool allowResetSensorResource = false;
         std::function<bool(int)> isExcluded;
         std::function<bool(int)> isConnected;
         std::function<std::optional<uint>(int)> serialAt;
@@ -60,7 +60,7 @@ public:
         bool canShowSystemInfo = false;
         bool allowResetCalibration = false;
         bool allowResetCounters = false;
-        bool allowResetLifetime = false;
+        bool allowResetSensorResource = false;
         std::function<bool(int)> isExcluded;
         std::function<bool(int)> isConnected;
         std::function<std::optional<uint>(int)> serialAt;
@@ -123,3 +123,4 @@ private:
 } // namespace app::features
 
 #endif // APP_FEATURES_POLLINGTABSFEATURE_H
+

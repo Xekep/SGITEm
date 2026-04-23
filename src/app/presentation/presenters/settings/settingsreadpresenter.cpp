@@ -67,7 +67,7 @@ SettingsReadPresenter::Result SettingsReadPresenter::BuildFromDevice(
     addValue(result.values, context.rowThreshold2, fixedWithParseState(data, data.P2, protocol::model::SgitemData::ParseErrorP2));
     addValue(result.values, context.rowOverload, fixedWithParseState(data, data.Pr, protocol::model::SgitemData::ParseErrorPr));
 
-    result.lifeCounter = data.Livecnt;
+    result.sensorResource = data.Livecnt;
 
     if (context.hasValveCombo)
         result.valveIndex = data.Valv ? 0 : 1;

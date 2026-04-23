@@ -80,7 +80,7 @@ public:
         app::core::Activate* activate = nullptr;
         app::ui::tabs::PrimarySettingsTab* tab = nullptr;
         bool resetRequested = false;
-        int lifeCounterValue = 0;
+        int sensorResourceValue = 0;
         bool* settingsTableValid = nullptr;
         bool* tempCompTableValid = nullptr;
         domain::PrimarySettings* pendingPrimarySettings = nullptr;
@@ -161,7 +161,7 @@ public:
         const app::ui::tabs::PrimarySettingsTab* tab,
         bool tempCompTableOk,
         bool resetRequested,
-        int lifeCounterValue,
+        int sensorResourceValue,
         const std::function<QString(int)>& textAtRow) const;
 
     /// @brief Собирает context валидации таблиц первичных настроек.

@@ -193,7 +193,7 @@ void PrimarySettingsTab::SetupLayout(QObject* eventFilterTarget, const Callbacks
     ui_->primaryActionButtonsContainer->setMinimumHeight(0);
     ui_->readSettingsButton->setMinimumHeight(0);
     ui_->writeSettingsButton->setMinimumHeight(0);
-    ui_->defaultLifeButton->setMinimumHeight(0);
+    ui_->defaultSensorResourceButton->setMinimumHeight(0);
     ui_->horizontalLayout_4->setContentsMargins(0, 0, 0, 0);
     ui_->horizontalLayout_4->setSpacing(4);
     if (ui_->primaryAddressHintLabel != nullptr)
@@ -834,8 +834,8 @@ void PrimarySettingsTab::ApplyReadResult(const app::presentation::settings::Sett
     for (const auto& rowValue : result.values)
         setPrimary(rowValue.row, rowValue.value);
 
-    if (ui_ != nullptr && result.lifeCounter.has_value() && ui_->lifeCounterSpinBox != nullptr)
-        ui_->lifeCounterSpinBox->setValue(*result.lifeCounter);
+    if (ui_ != nullptr && result.sensorResource.has_value() && ui_->sensorResourceSpinBox != nullptr)
+        ui_->sensorResourceSpinBox->setValue(*result.sensorResource);
     if (valveCombo_ != nullptr && result.valveIndex >= 0)
         valveCombo_->setCurrentIndex(result.valveIndex);
     if (classCombo_ != nullptr && result.classIndex >= 0)
@@ -1180,3 +1180,4 @@ void PrimarySettingsTab::NotifyTempCompChanged() const
         callbacks_.onTempCompChanged();
 }
 } // namespace app::ui::tabs
+

@@ -1,4 +1,4 @@
-#ifndef KEYCAPABILITIES_H
+﻿#ifndef KEYCAPABILITIES_H
 #define KEYCAPABILITIES_H
 
 #include <QtGlobal>
@@ -12,7 +12,7 @@ enum class KeyCapability : KeyCapabilitiesMask
     None = 0,
     SerialNumber = 1u << 0,
     Thresholds = 1u << 1,
-    LifeCounter = 1u << 2,
+    SensorResource = 1u << 2,
     SensorType = 1u << 3,
     DeviceClass = 1u << 4,
     SystemInfo = 1u << 5,
@@ -41,3 +41,4 @@ inline void setCapability(KeyCapabilitiesMask& mask, KeyCapability capability, b
 } // namespace app::keygen
 
 #endif // KEYCAPABILITIES_H
+

@@ -1,4 +1,4 @@
-#include "app/features/devicewindows/devicewindowsfeature.h"
+﻿#include "app/features/devicewindows/devicewindowsfeature.h"
 
 #include <QTableWidget>
 
@@ -57,7 +57,7 @@ void DeviceWindowsFeature::ShowSystemInfoForRow(const ShowSystemInfoContext& con
     window->setActionPermissions(
         context.allowResetCalibration,
         context.allowResetCounters,
-        context.allowResetLifetime);
+        context.allowResetSensorResource);
 
     auto data = context.dataAt ? context.dataAt(context.row) : nullptr;
     if (data != nullptr)
@@ -91,7 +91,7 @@ void DeviceWindowsFeature::SyncSystemInfoPermissions(const SyncSystemInfoPermiss
         window->setActionPermissions(
             inRange && context.allowResetCalibration,
             inRange && context.allowResetCounters,
-            inRange && context.allowResetLifetime);
+            inRange && context.allowResetSensorResource);
     }
 }
 
@@ -122,3 +122,4 @@ void DeviceWindowsFeature::CloseAll()
     controller_.CloseAll();
 }
 } // namespace app::features::devicewindows
+

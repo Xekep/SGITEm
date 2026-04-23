@@ -1,4 +1,4 @@
-#include "app/orchestration/primarysettingsorchestrator.h"
+﻿#include "app/orchestration/primarysettingsorchestrator.h"
 
 #include <QBrush>
 #include <QComboBox>
@@ -449,7 +449,7 @@ bool PrimarySettingsOrchestrator::StartWrite(const StartWriteArgs& args)
             args.tab,
             args.tempCompTableValid != nullptr ? *args.tempCompTableValid : true,
             args.resetRequested,
-            args.lifeCounterValue,
+            args.sensorResourceValue,
             textAtRow);
     };
     context.onWriteResult = [&args](const app::features::primarysettings::PrimarySettingsFeature::WriteResult& result) {
@@ -559,12 +559,12 @@ PrimarySettingsOrchestrator::MakeWriteContext(app::core::Activate& activate,
                                               const app::ui::tabs::PrimarySettingsTab* tab,
                                               bool tempCompTableOk,
                                               bool resetRequested,
-                                              int lifeCounterValue,
+                                              int sensorResourceValue,
                                               const std::function<QString(int)>& textAtRow) const
 {
     app::presentation::settings::SettingsWritePresenter::Context context{};
     context.isRegistered = activate.IsRegistered();
-    context.hasLifeCounterAccess = activate.HasAccess(app::core::access_keys::kLifeCounter);
+    context.hasSensorResourceAccess = activate.HasAccess(app::core::access_keys::kSensorResource);
     context.hasSerialNumberAccess = activate.HasAccess(app::core::access_keys::kSerialNumber);
     context.hasThresholdsAccess = activate.HasAccess(app::core::access_keys::kThresholds);
     context.hasTempThresholdsAccess = activate.HasAccess(app::core::access_keys::kTempThresholds);
@@ -577,7 +577,7 @@ PrimarySettingsOrchestrator::MakeWriteContext(app::core::Activate& activate,
     context.methaneSelected =
         sensorTypeFromCombo(tab == nullptr ? nullptr : tab->SensorTypeCombo()) == UiSensorType::CH4;
     context.tempCompTableOk = tempCompTableOk;
-    context.lifeCounterValue = lifeCounterValue;
+    context.sensorResourceValue = sensorResourceValue;
     context.valveValue = toProtocolValve(valveModeFromCombo(tab == nullptr ? nullptr : tab->ValveModeCombo()));
     context.sensorTypeValue =
         toProtocolSensorType(sensorTypeFromCombo(tab == nullptr ? nullptr : tab->SensorTypeCombo()));
@@ -657,3 +657,4 @@ PrimarySettingsOrchestrator::MakeValidationContext(
     return context;
 }
 } // namespace app::orchestration
+

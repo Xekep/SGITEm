@@ -1,4 +1,4 @@
-#ifndef APP_FEATURES_RANGEWRITEFEATURE_H
+﻿#ifndef APP_FEATURES_RANGEWRITEFEATURE_H
 #define APP_FEATURES_RANGEWRITEFEATURE_H
 
 #include <functional>
@@ -99,7 +99,7 @@ private:
                                 app::presentation::presenters::ResetPresenter& resetPresenter) const;
     void HandleResetCounters(Context& context,
                              app::presentation::presenters::WriteOperationsPresenter& writeOperationsPresenter) const;
-    void HandleResetLifetime(Context& context,
+    void HandleResetSensorResource(Context& context,
                              app::presentation::presenters::WriteOperationsPresenter& writeOperationsPresenter) const;
     void HandleWaitWriteOk(Context& context,
                            app::presentation::presenters::WriteOperationsPresenter& writeOperationsPresenter) const;
@@ -110,3 +110,4 @@ private:
 } // namespace app::features
 
 #endif // APP_FEATURES_RANGEWRITEFEATURE_H
+

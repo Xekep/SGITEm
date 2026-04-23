@@ -1,4 +1,4 @@
-#include "app/orchestration/pollingorchestrator.h"
+﻿#include "app/orchestration/pollingorchestrator.h"
 
 #include "app/core/accesskeys.h"
 #include <QDateTime>
@@ -626,8 +626,8 @@ void PollingOrchestrator::ShowWorkContextMenu(const WorkContextMenuArgs& args)
         args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kTempComp),
         args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kSystemInfo),
         args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kCalibration),
-        args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kLifeCounter),
-        args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kLifeCounter),
+        args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kSensorResource),
+        args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kSensorResource),
         [excluded = args.excludedRows](int index) { return excluded->contains(index); },
         [manager = args.deviceSessionManager](int index) { return manager->StateAt(index).Connected; },
         [manager = args.deviceSessionManager](int index) -> std::optional<uint> {
@@ -688,8 +688,8 @@ void PollingOrchestrator::ShowCalibrationContextMenu(const CalibrationContextMen
         args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kTempComp),
         args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kSystemInfo),
         args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kCalibration),
-        args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kLifeCounter),
-        args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kLifeCounter),
+        args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kSensorResource),
+        args.hasAccess != nullptr && args.hasAccess(app::core::access_keys::kSensorResource),
         [excluded = args.excludedRows](int index) { return excluded->contains(index); },
         [manager = args.deviceSessionManager](int index) { return manager->StateAt(index).Connected; },
         [manager = args.deviceSessionManager](int index) -> std::optional<uint> {
@@ -811,3 +811,4 @@ void PollingOrchestrator::ApplyHeaderHighlight(QTableWidget* table,
                                activePollForeground);
 }
 } // namespace app::orchestration
+
