@@ -166,17 +166,12 @@ jobs:
         shell: pwsh
         run: .\win-installer\build_installer.ps1 -SkipBuild
 
-      - name: Build KeyGen portable archive
-        shell: pwsh
-        run: .\win-installer\build_keygen_archive.ps1 -SkipBuild
-
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
           name: windows-installer
           path: |
             win-installer/Setup SGITEm.exe
-            win-installer/out/*.zip
 
   publish-release:
     if: startsWith(github.ref, 'refs/tags/v')

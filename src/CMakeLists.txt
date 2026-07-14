@@ -2,6 +2,7 @@
 
 project(calibrate-sgitem LANGUAGES C CXX)
 include(CTest)
+option(BUILD_KEYGEN_TEST "Build the local KeyGenTest utility" OFF)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -532,7 +533,9 @@ else()
     )
 endif()
 
-add_subdirectory(keygen)
+if(BUILD_KEYGEN_TEST)
+    add_subdirectory(keygen)
+endif()
 
 if(BUILD_TESTING)
     add_executable(appsettings_smoketest

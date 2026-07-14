@@ -87,7 +87,7 @@ Windows installer собирается из `win-installer/setup.iss`.
 Ключевые файлы:
 
 - `src/build/SGITEM.exe` или `src/build/SGITEM`
-- `src/build/KeyGen.exe` или `src/build/KeyGen`
+- `src/build/KeyGenTest.exe` или `src/build/KeyGenTest` — только после локальной Debug-сборки
 - `src/build/com_bus_smoketest`
 
 Отдельные Linux-пакеты складываются в `linux-installer/out`.
@@ -116,7 +116,7 @@ Windows installer собирается из `win-installer/setup.iss`.
 
 - текущая Linux-схема поддерживает вариант со статическим `Qt`
 - это не fully-static ELF: системные `glibc`, `OpenGL/EGL` и часть runtime-зависимостей остаются внешними
-- Linux `bundle` и `AppImage` пакуют основное приложение `SGITEM`; `KeyGen` в Linux-пакеты сейчас не входит
+- Linux `bundle` и `AppImage` пакуют основное приложение `SGITEM`; локальный `KeyGenTest` в Linux-пакеты не входит
 - для доставки доступны два практических формата:
   - переносимый `.tar.gz` bundle
   - `AppImage`

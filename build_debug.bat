@@ -25,7 +25,7 @@ if not exist "%QT_PREFIX%\lib\cmake\Qt6\Qt6Config.cmake" (
 set "PATH=%MINGW_BIN%;%PATH%"
 
 echo [INFO] Configure Debug: "%BUILD%"
-"%CMAKE_EXE%" -S "%SRC%" -B "%BUILD%" -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PREFIX_PATH="%QT_PREFIX%" -DAPP_OUTPUT_DIR="%APP_OUTPUT_DIR%"
+"%CMAKE_EXE%" -S "%SRC%" -B "%BUILD%" -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PREFIX_PATH="%QT_PREFIX%" -DAPP_OUTPUT_DIR="%APP_OUTPUT_DIR%" -DBUILD_KEYGEN_TEST=ON
 if errorlevel 1 exit /b 1
 
 echo [INFO] Build Debug

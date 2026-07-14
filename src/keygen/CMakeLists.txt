@@ -112,5 +112,4 @@ function(add_keygen_target target_name target_profile)
     enable_qt_deploy(${target_name})
 endfunction()
 
-add_keygen_target(KeyGen prod)
 add_keygen_target(KeyGenTest test)

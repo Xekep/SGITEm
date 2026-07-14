@@ -18,9 +18,7 @@
 - UI: `Qt Widgets`
 - Build system: `CMake`
 - Windows packaging: `Inno Setup`
-- Key generation/web helper code:
-  - desktop `Qt`
-  - web `PHP`
+- Local test key generator: desktop `Qt` target `KeyGenTest`.
 
 ## Runtime Architecture
 - `MainWindow` is the shell, but domain logic should stay outside it whenever practical.
