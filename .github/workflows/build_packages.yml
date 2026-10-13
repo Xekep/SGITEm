@@ -5,9 +5,15 @@ permissions:
 
 env:
   BUILD_NUMBER_OVERRIDE: ${{ github.run_number }}
+  RELEASE_TAG: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing vX.Y.Z tag to rebuild and publish; empty means build only"
+        required: false
+        type: string
   push:
     tags:
       - "v*"
@@ -19,6 +25,35 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG || github.ref }}
+
+      - name: Verify release tag and source version
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$RELEASE_TAG" ]]; then
+            echo "[INFO] No release tag selected; building without publishing"
+            exit 0
+          fi
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid release tag: $RELEASE_TAG"
+            exit 1
+          fi
+          actual="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
+          if [[ "$actual" != "$RELEASE_TAG" ]]; then
+            echo "::error::Checked-out commit does not match release tag $RELEASE_TAG (found: ${actual:-none})"
+            exit 1
+          fi
+          major="$(sed -nE 's/^set\(VERSION_MAJOR ([0-9]+)\).*/\1/p' src/CMakeLists.txt)"
+          minor="$(sed -nE 's/^set\(VERSION_MINOR ([0-9]+)\).*/\1/p' src/CMakeLists.txt)"
+          micro="$(sed -nE 's/^set\(VERSION_MICRO ([0-9]+)\).*/\1/p' src/CMakeLists.txt)"
+          version="v${major}.${minor}.${micro}"
+          if [[ "$version" != "$RELEASE_TAG" ]]; then
+            echo "::error::Source version $version does not match $RELEASE_TAG"
+            exit 1
+          fi
+          echo "[OK] Releasing $RELEASE_TAG from $(git rev-parse HEAD)"
 
       - name: Install system dependencies
         run: |
@@ -81,8 +116,8 @@ jobs:
 
       - name: Build Linux artifacts
         run: |
-          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
-            export APP_VERSION="${GITHUB_REF_NAME}"
+          if [ -n "$RELEASE_TAG" ]; then
+            export APP_VERSION="$RELEASE_TAG"
           fi
           chmod +x build_release.sh linux-installer/*.sh
           ./linux-installer/build_ci_artifacts.sh
@@ -91,6 +126,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: linux-packages
+          if-no-files-found: error
           path: |
             linux-installer/out/*.AppImage
             linux-installer/out/*.tar.gz
@@ -102,6 +138,35 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG || github.ref }}
+
+      - name: Verify release tag and source version
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$RELEASE_TAG" ]]; then
+            echo "[INFO] No release tag selected; building without publishing"
+            exit 0
+          fi
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid release tag: $RELEASE_TAG"
+            exit 1
+          fi
+          actual="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
+          if [[ "$actual" != "$RELEASE_TAG" ]]; then
+            echo "::error::Checked-out commit does not match release tag $RELEASE_TAG (found: ${actual:-none})"
+            exit 1
+          fi
+          major="$(sed -nE 's/^set\(VERSION_MAJOR ([0-9]+)\).*/\1/p' src/CMakeLists.txt)"
+          minor="$(sed -nE 's/^set\(VERSION_MINOR ([0-9]+)\).*/\1/p' src/CMakeLists.txt)"
+          micro="$(sed -nE 's/^set\(VERSION_MICRO ([0-9]+)\).*/\1/p' src/CMakeLists.txt)"
+          version="v${major}.${minor}.${micro}"
+          if [[ "$version" != "$RELEASE_TAG" ]]; then
+            echo "::error::Source version $version does not match $RELEASE_TAG"
+            exit 1
+          fi
+          echo "[OK] Releasing $RELEASE_TAG from $(git rev-parse HEAD)"
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -170,11 +235,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: windows-installer
+          if-no-files-found: error
           path: |
             win-installer/Setup SGITEm.exe
 
   publish-release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
     runs-on: ubuntu-24.04
     needs:
       - linux-appimage
@@ -193,18 +259,36 @@ jobs:
           name: windows-installer
           path: release-assets/windows
 
-      - name: Show release assets
+      - name: Validate release files and write checksums
+        shell: bash
         run: |
-          find release-assets -maxdepth 3 -type f | sort
+          set -euo pipefail
+          shopt -s nullglob
+          images=(release-assets/linux/*.AppImage)
+          archives=(release-assets/linux/*.tar.gz)
+          checksums=(release-assets/linux/*.tar.gz.sha256)
+          installer="release-assets/windows/Setup SGITEm.exe"
+          if [[ ${#images[@]} -ne 1 || ${#archives[@]} -ne 1 || ${#checksums[@]} -ne 1 || ! -s "$installer" ]]; then
+            echo "::error::Incomplete release assets"
+            find release-assets -type f -print | sort
+            exit 1
+          fi
+          for file in "${images[@]}" "${archives[@]}" "${checksums[@]}"; do
+            test -s "$file"
+          done
+          (cd release-assets/linux && sha256sum -c ./*.tar.gz.sha256)
+          (cd release-assets && sha256sum linux/*.AppImage linux/*.tar.gz windows/*.exe > SHA256SUMS)
+          find release-assets -maxdepth 3 -type f -print | sort
 
       - name: Publish GitHub Release assets
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.RELEASE_TAG }}
           fail_on_unmatched_files: true
           generate_release_notes: true
           files: |
             release-assets/linux/*.AppImage
             release-assets/linux/*.tar.gz
             release-assets/linux/*.sha256
-            release-assets/windows/**/*.exe
-            release-assets/windows/**/*.zip
+            release-assets/windows/Setup SGITEm.exe
+            release-assets/SHA256SUMS
