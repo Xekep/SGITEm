@@ -18,13 +18,14 @@ public:
         bool settingsTabActive = false;
         int sessionIndex = -1;
         int addr = 0;
+        bool writeStarted = false;
         app::workflow::WorkflowController& workflow;
         app::presentation::controllers::OperationQueueController& operationQueue;
         app::presentation::presenters::OperationQueuePresenter& operationQueuePresenter;
         std::function<bool(int)> ensureExclusiveWriteWindow;
         std::function<void()> releaseExclusiveWriteWindow;
         std::function<void(int, int)> runSettingsFlow;
-        std::function<void(bool)> verifyData;
+        std::function<void()> onPortUnavailable;
         std::function<void()> refreshActionButtons;
     };
 

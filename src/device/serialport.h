@@ -14,12 +14,13 @@ class SerialPort : public Port
     Q_OBJECT
 public:
     ~SerialPort();
-    SerialPort() {};
+    SerialPort();
     bool Open(const QString comPort, uint baudRate = 38400);
-    bool IsOpen();
+    bool IsOpen() override;
     void Close();
-    void Send(const QByteArray& buffer);
-    QByteArray ReadAll();
+    bool Send(const QByteArray& buffer) override;
+    bool FlushWrites(int timeoutMs) override;
+    QByteArray ReadAll() override;
     bool WaitForReadyRead(int msecs = 300);
     bool WaitForBytesWritten(int msecs = 300);
 
@@ -27,7 +28,8 @@ private:
     QSerialPort serial;
 
 signals:
-    void readyRead();
+    void readyRead() override;
+    void OpenChanged(bool open);
 };
 } // namespace device
 

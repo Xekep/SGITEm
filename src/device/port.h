@@ -11,9 +11,9 @@ class Port : public QObject
 public:
     virtual ~Port(){};
     virtual bool IsOpen() = 0;
-    virtual void Send(const QByteArray& buffer) = 0;
+    virtual bool Send(const QByteArray& buffer) = 0;
+    virtual bool FlushWrites(int timeoutMs) = 0;
     virtual QByteArray ReadAll() = 0;
-   // virtual bool WaitForBytesWritten(int msecs = 300) = 0;
 signals:
     virtual void readyRead() = 0;
 

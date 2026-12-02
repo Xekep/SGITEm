@@ -1,6 +1,5 @@
 ﻿#include "app/ui/windows/loadingwindow.h"
 #include "app/ui/widgets/loadingindicatorwidget.h"
-#include "app/ui/windows/mainwindow.h"
 #include "ui_loadingwindow.h"
 #include "app/core/utf8text.h"
 
@@ -21,7 +20,8 @@ QString loadingResultIconPath(bool success)
 }
 } // namespace
 
-LoadingWindow::LoadingWindow(int operationId, QWidget *parent) :
+LoadingWindow::LoadingWindow(const app::presentation::models::OperationFeedback& feedback,
+                             int operationId, QWidget* parent) :
     QDialog(parent, Qt::Window | Qt::WindowTitleHint | Qt::CustomizeWindowHint | Qt::WindowCloseButtonHint),
     ui(new Ui::LoadingWindow)
 {
@@ -29,8 +29,15 @@ LoadingWindow::LoadingWindow(int operationId, QWidget *parent) :
     ui->setupUi(this);
     setFixedSize(size());
     setWindowFlag(Qt::WindowMaximizeButtonHint, false);
-    if (auto* mw = qobject_cast<MainWindow*>(parent))
-        connect(mw, &MainWindow::verifyData, this, &LoadingWindow::verifyData);
+    connect(&feedback, &app::presentation::models::OperationFeedback::verificationFinished,
+            this, &LoadingWindow::verifyData);
+    connect(&feedback, &app::presentation::models::OperationFeedback::operationCanceled,
+            this, [this](int id, const QString& reason) {
+                if (id != this->operationId || canClose)
+                    return;
+                verifyData(id, false);
+                ui->textLabel->setText(reason);
+            });
     connect(ui->pushButton, &QPushButton::clicked, this, &LoadingWindow::close);
     setAttribute(Qt::WA_DeleteOnClose);
 
@@ -56,7 +63,7 @@ void LoadingWindow::timerEvent(QTimerEvent *e)
 
 void LoadingWindow::verifyData(int signalOperationId, bool success)
 {
-    if (signalOperationId != operationId)
+    if (signalOperationId != operationId || canClose)
         return;
 
     canClose = true;

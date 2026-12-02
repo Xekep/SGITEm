@@ -7,78 +7,96 @@ namespace app::presentation::presenters
 {
 void ResetPresenter::TickResetDevice(ResetDeviceContext& context) const
 {
-    const int index = static_cast<int>(context.workflow.deviceAddr) - context.baseAddr;
-    auto failAndFinish = [&]() {
-        context.onDataSent(app::core::utf8::u8s(u8"Ошибка сброса датчика %1").arg(context.workflow.deviceAddr), false);
+    using Progress = app::workflow::AddressedResetProgress;
+    using Phase = Progress::Phase;
+    auto* progress = context.workflow.activeRangeProgress<Progress>();
+    if (progress == nullptr)
+        return;
+
+    const auto address = progress->address;
+    auto finish = [&](const QString& text, bool sent) {
+        context.onDataSent(text.arg(address.value), sent);
         context.onEndSending();
-        context.workflow.resetResetStates();
         context.workflow.resetWaitConnectState();
         if (context.delayPollingResume)
             context.delayPollingResume();
         context.workflow.resumePolling();
     };
 
-    if (index < 0 || index >= context.sessionCount)
+    const auto errorText = app::core::utf8::u8s(u8"Ошибка отправки команды сброса датчику %1");
+    if (!address.isValid() || context.baseAddr < 1 || address.value < context.baseAddr)
     {
-        failAndFinish();
+        finish(errorText, false);
+        return;
+    }
+    const int index = address.value - context.baseAddr;
+    if (index >= context.sessionCount ||
+        (progress->sendingSession && progress->sendingSession->value != index))
+    {
+        finish(errorText, false);
         return;
     }
 
-    auto& resetState = context.workflow.state.resetDeviceState;
-    auto& waitTicks = context.workflow.state.resetDeviceWaitTicks;
     const auto state = context.getState(index);
 
-    if (resetState == 0)
+    if (progress->phase == Phase::Prepare)
     {
         if (state.Busy)
         {
-            if (++waitTicks > context.timeoutTicks)
-                failAndFinish();
+            if (++progress->waitTicks > context.timeoutTicks)
+                finish(errorText, false);
             return;
         }
 
-        context.disconnectSession(index);
-        context.resetDevice(index);
-        resetState = 1;
-        waitTicks = 0;
-        context.setPendingStatus(app::core::utf8::u8s(u8"Адресный сброс датчика %1").arg(context.workflow.deviceAddr));
+        context.resetDevice(index, static_cast<uint8_t>(address.value));
+        progress->sendingSession = app::workflow::SessionIndex{index};
+        progress->phase = Phase::Sending;
+        progress->waitTicks = 0;
+        context.setPendingStatus(app::core::utf8::u8s(u8"Адресный сброс датчика %1").arg(address.value));
         return;
     }
 
     if (state.Busy)
     {
-        if (++waitTicks > context.timeoutTicks)
-            failAndFinish();
+        if (++progress->waitTicks > context.timeoutTicks)
+            finish(errorText, false);
         return;
     }
 
-    context.onDataSent(app::core::utf8::u8s(u8"Сброс датчика %1").arg(context.workflow.deviceAddr), true);
-    context.onEndSending();
-    context.workflow.resetResetStates();
-    context.workflow.resetWaitConnectState();
-    if (context.delayPollingResume)
-        context.delayPollingResume();
-    context.workflow.resumePolling();
+    switch (state.lastWriteResult)
+    {
+    case domain::DeviceOpResult::Sent:
+        finish(app::core::utf8::u8s(u8"Команда сброса отправлена датчику %1"), true);
+        break;
+    case domain::DeviceOpResult::Unsupported:
+        finish(app::core::utf8::u8s(u8"Адресный сброс недоступен для датчика %1"), false);
+        break;
+    default:
+        finish(errorText, false);
+        break;
+    }
 }
 
 void ResetPresenter::TickResetCalibration(ResetCalibrationContext& context) const
 {
-    if (context.workflow.deviceAddr >= static_cast<uint32_t>(context.sessionCount))
+    using Progress = app::workflow::CalibrationResetProgress;
+    using Phase = Progress::Phase;
+    auto* progress = context.workflow.activeRangeProgress<Progress>();
+    if (progress == nullptr)
+        return;
+
+    const int targetIndex = progress->target.index.value;
+    if (targetIndex < 0 || targetIndex >= context.sessionCount)
     {
         if (context.verifyData)
             context.verifyData(false);
         if (context.releaseExclusiveWriteWindow)
             context.releaseExclusiveWriteWindow();
-        context.workflow.resetResetStates();
         context.workflow.resumePollingFromStart();
         return;
     }
 
-    auto& resetState = context.workflow.state.resetCalibrationState;
-    auto& waitTicks = context.workflow.state.resetCalibrationWaitTicks;
-    const int targetIndex = static_cast<int>(context.workflow.deviceAddr);
-
-    if (resetState == 0)
+    if (progress->phase == Phase::Prepare)
     {
         for (int i = 0; i < context.sessionCount; ++i)
         {
@@ -87,25 +105,24 @@ void ResetPresenter::TickResetCalibration(ResetCalibrationContext& context) cons
             if (context.disconnectSession)
                 context.disconnectSession(i);
         }
-        resetState = 1;
-        waitTicks = 0;
+        progress->phase = Phase::Draining;
+        progress->waitTicks = 0;
         if (context.refreshActionButtons)
             context.refreshActionButtons();
         return;
     }
 
-    if (resetState == 1)
+    if (progress->phase == Phase::Draining)
     {
         const auto state = context.getState(targetIndex);
         if (state.Busy || !context.isBusIdle())
         {
-            if (++waitTicks > context.drainTicks)
+            if (++progress->waitTicks > context.drainTicks)
             {
                 if (context.verifyData)
                     context.verifyData(false);
                 if (context.releaseExclusiveWriteWindow)
                     context.releaseExclusiveWriteWindow();
-                context.workflow.resetResetStates();
                 context.workflow.resumePollingFromStart();
             }
             if (context.refreshActionButtons)
@@ -113,18 +130,15 @@ void ResetPresenter::TickResetCalibration(ResetCalibrationContext& context) cons
             return;
         }
 
-        resetState = 0;
-        waitTicks = 0;
-        context.workflow.resetWaitWriteState();
         if (context.setPendingStatus)
         {
             context.setPendingStatus(
                 app::core::utf8::u8s(u8"Сброс градуировки датчика %1")
-                    .arg(context.workflow.deviceAddr));
+                    .arg(progress->target.address.value));
         }
         if (context.resetCalibration)
             context.resetCalibration(targetIndex);
-        context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+        context.workflow.startWriteConfirmation();
     }
 }
 } // namespace app::presentation::presenters

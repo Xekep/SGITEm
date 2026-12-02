@@ -1,11 +1,14 @@
 ﻿#include "device/devicebackend.h"
 
+#include <algorithm>
 #include <optional>
 #include <type_traits>
 #include <utility>
+#include <vector>
 #include <QMetaObject>
 #include <QObject>
 #include <QDebug>
+#include <QDeadlineTimer>
 #include <QElapsedTimer>
 #include <QThread>
 #include <QTimer>
@@ -16,7 +19,7 @@ namespace device
 {
 namespace
 {
-constexpr int kWriteBarrierReleaseIdleChecks = 3;
+constexpr int kWriteBarrierReleaseIdleMs = 30;
 constexpr int kWriteBarrierDrainStepMs = 20;
 constexpr int kWriteBarrierQuietWindowMs = 80;
 constexpr int kWriteBarrierDrainMaxMs = 600;
@@ -36,46 +39,36 @@ qint64 monotonicNowMs()
     return timer.msecsSinceReference();
 }
 
-bool hasThreshold2OrOverload(const DeviceSnapshot& snapshot)
-{
-    return snapshot.data != nullptr &&
-           (snapshot.data->iFlags.Threshold2 || snapshot.data->iFlags.Overload);
-}
-
-void updateSuccessfulReadTiming(DeviceSnapshot& next, const DeviceSnapshot& previous)
-{
-    if (next.state.NoError && next.data != nullptr && !next.state.Busy)
-    {
-        next.lastSuccessfulReadMonotonicMs = monotonicNowMs();
-        return;
-    }
-
-    next.lastSuccessfulReadMonotonicMs = previous.lastSuccessfulReadMonotonicMs;
-}
-
-void updateTripTiming(DeviceSnapshot& next, const DeviceSnapshot& previous)
-{
-    const bool tripActive = hasThreshold2OrOverload(next);
-    next.threshold2OrOverloadActive = tripActive;
-
-    if (!tripActive)
-    {
-        next.threshold2OrOverloadStartedMonotonicMs = 0;
-        return;
-    }
-
-    if (previous.threshold2OrOverloadActive && previous.threshold2OrOverloadStartedMonotonicMs > 0)
-    {
-        next.threshold2OrOverloadStartedMonotonicMs = previous.threshold2OrOverloadStartedMonotonicMs;
-        return;
-    }
-
-    next.threshold2OrOverloadStartedMonotonicMs = monotonicNowMs();
-}
-
 class DeviceBackendWorker final : public QObject
 {
 public:
+    DeviceBackendWorker(std::atomic_bool& portOpen,
+                        std::atomic_bool& transportBusy,
+                        std::function<void()> onPortClosed,
+                        std::function<void(int)> onSessionDisconnected)
+        : portOpen(portOpen),
+          transportBusy(transportBusy),
+          onPortClosed(std::move(onPortClosed)),
+          onSessionDisconnected(std::move(onSessionDisconnected)),
+          transportStateTimer(this)
+    {
+        transportStateTimer.setInterval(kSnapshotRefreshRetryMs);
+        connect(&transportStateTimer, &QTimer::timeout, this, &DeviceBackendWorker::PublishTransportState);
+    }
+
+    void PublishTransportState()
+    {
+        UpdateWriteBarrier();
+        const bool busy = writeBarrierOwner >= 0 || std::any_of(sessions.cbegin(), sessions.cend(), [](const auto& session) {
+            return session->GetState().Busy;
+        });
+        transportBusy.store(busy, std::memory_order_release);
+        if (busy && !transportStateTimer.isActive())
+            transportStateTimer.start();
+        else if (!busy)
+            transportStateTimer.stop();
+    }
+
     void RequestStop()
     {
         stopRequested.store(true, std::memory_order_release);
@@ -84,7 +77,14 @@ public:
     void EnsureInitialized(int minSessionCount = 1)
     {
         if (!serial)
+        {
             serial = std::make_unique<SerialPort>();
+            connect(serial.get(), &SerialPort::OpenChanged, this, [this](bool open) {
+                portOpen.store(open, std::memory_order_release);
+                if (!open)
+                    onPortClosed();
+            });
+        }
 
         if (minSessionCount < 1)
             minSessionCount = 1;
@@ -103,21 +103,15 @@ public:
         stopRequested.store(false, std::memory_order_release);
         if (serial->IsOpen())
             return true;
+        CloseProtocols();
         return serial->Open(portName, baudRate);
-    }
-
-    bool IsPortOpen()
-    {
-        EnsureInitialized();
-        return serial->IsOpen();
     }
 
     void ClosePort()
     {
         RequestStop();
-        if (!serial)
-            return;
-        if (serial->IsOpen())
+        CloseProtocols();
+        if (serial && serial->IsOpen())
             serial->Close();
     }
 
@@ -131,18 +125,12 @@ public:
         return session->OpenProtocol(serial.get(), autoReconnect);
     }
 
-    bool IsProtocolOpen(int index)
-    {
-        UpdateWriteBarrier();
-        auto* session = SessionAt(index);
-        return session ? session->IsOpen() : false;
-    }
-
     void CloseProtocol(int index)
     {
         UpdateWriteBarrier();
         if (auto* session = SessionAt(index))
             session->CloseProtocol();
+        PublishTransportState();
     }
 
     void GetData(int index)
@@ -210,14 +198,9 @@ public:
         InvokeSessionWrite(index, [&tempComp](ProtocolSession& session) { session.SetTempComp(tempComp); });
     }
 
-    int GetGasType(int index)
+    void ResetDevice(int index, uint8_t address)
     {
-        return QuerySession(index, 0, [](ProtocolSession& session) { return session.GetGasType(); });
-    }
-
-    void ResetDevice(int index)
-    {
-        InvokeSessionWrite(index, [](ProtocolSession& session) { session.ResetDevice(); });
+        InvokeSessionWrite(index, [address](ProtocolSession& session) { session.ResetDevice(address); });
     }
 
     void ResetCalibration(int index)
@@ -254,21 +237,12 @@ public:
         });
     }
 
-    bool IsAnySessionBusy(int sessionCount)
+    void PrepareExclusiveAccess(int index)
     {
         UpdateWriteBarrier();
-        if (writeBarrierActive)
-            return true;
-
-        EnsureInitialized(sessionCount);
-        const int count = std::min(sessionCount, static_cast<int>(sessions.size()));
-        for (int i = 0; i < count; ++i)
-        {
-            if (sessions[static_cast<size_t>(i)] != nullptr &&
-                sessions[static_cast<size_t>(i)]->GetState().Busy)
-                return true;
-        }
-        return false;
+        if (index >= 0 && static_cast<size_t>(index) < sessions.size() &&
+            !IsWriteBarrierBlocking(index) && DisconnectOtherSessions(index))
+            DrainTransportQuietWindow();
     }
 
     void ResetDeviceBroadcast()
@@ -307,24 +281,20 @@ public:
 
     void Shutdown()
     {
-        RequestStop();
-        writeBarrierActive = false;
-        writeBarrierOwner = -1;
-        writeBarrierIdleChecks = 0;
-
-        for (auto& session : sessions)
-            session->CloseProtocol();
+        ClosePort();
         sessions.clear();
-
-        if (serial)
-        {
-            if (serial->IsOpen())
-                serial->Close();
-            serial.reset();
-        }
+        serial.reset();
     }
 
 private:
+    void CloseProtocols()
+    {
+        for (auto& session : sessions)
+            session->CloseProtocol();
+        writeBarrierOwner = -1;
+        PublishTransportState();
+    }
+
     template <typename F>
     void InvokeSessionRead(int index, bool obeyWriteBarrier, F&& fn)
     {
@@ -339,9 +309,26 @@ private:
     void InvokeSessionWrite(int index, F&& fn)
     {
         UpdateWriteBarrier();
+        auto* session = SessionAt(index);
+        if (session == nullptr)
+            return;
+        if (!serial->IsOpen() || stopRequested.load(std::memory_order_acquire))
+        {
+            session->RejectWrite(domain::DeviceOpResult::TransportError);
+            return;
+        }
+        if (IsWriteBarrierBlocking(index))
+        {
+            session->RejectWrite(domain::DeviceOpResult::Busy);
+            return;
+        }
         BeginWriteBarrier(index);
-        if (auto* session = SessionAt(index))
-            fn(*session);
+        if (!serial->IsOpen() || stopRequested.load(std::memory_order_acquire))
+        {
+            session->RejectWrite(domain::DeviceOpResult::TransportError);
+            return;
+        }
+        fn(*session);
     }
 
     template <typename T, typename F>
@@ -358,35 +345,31 @@ private:
         if (serial == nullptr || !serial->IsOpen())
             return;
 
-        int quietElapsed = 0;
-        int totalElapsed = 0;
-        while (totalElapsed < kWriteBarrierDrainMaxMs &&
+        const QDeadlineTimer deadline(kWriteBarrierDrainMaxMs, Qt::PreciseTimer);
+        QElapsedTimer quiet;
+        quiet.start();
+        while (!deadline.hasExpired() && serial->IsOpen() &&
                !stopRequested.load(std::memory_order_acquire))
         {
-            const QByteArray pending = serial->ReadAll();
-            if (!pending.isEmpty())
-            {
-                quietElapsed = 0;
-            }
-            else
-            {
-                const bool ready = serial->WaitForReadyRead(kWriteBarrierDrainStepMs);
-                totalElapsed += kWriteBarrierDrainStepMs;
-                quietElapsed = ready ? 0 : (quietElapsed + kWriteBarrierDrainStepMs);
-            }
+            if (!serial->ReadAll().isEmpty())
+                quiet.restart();
 
-            if (quietElapsed >= kWriteBarrierQuietWindowMs)
+            const auto waitMs = std::min<qint64>({kWriteBarrierDrainStepMs, deadline.remainingTime(),
+                                                kWriteBarrierQuietWindowMs - quiet.elapsed()});
+            if (waitMs <= 0)
                 break;
+            if (serial->WaitForReadyRead(static_cast<int>(waitMs)))
+                quiet.restart();
         }
 
         int trailingDrainReads = 0;
         while (trailingDrainReads < kWriteBarrierFinalDrainMaxReads &&
-               !stopRequested.load(std::memory_order_acquire))
+               !deadline.hasExpired() && serial->IsOpen() && !stopRequested.load(std::memory_order_acquire))
         {
             if (serial->ReadAll().isEmpty())
                 break;
             ++trailingDrainReads;
-            SleepInterruptible(kWriteBarrierDrainStepMs);
+            SleepInterruptible(static_cast<int>(std::min<qint64>(kWriteBarrierDrainStepMs, deadline.remainingTime())));
         }
     }
 
@@ -403,7 +386,7 @@ private:
 
     bool IsWriteBarrierBlocking(int index) const
     {
-        return writeBarrierActive && index != writeBarrierOwner;
+        return writeBarrierOwner >= 0 && index != writeBarrierOwner;
     }
 
     void BeginWriteBarrier(int ownerIndex)
@@ -413,65 +396,46 @@ private:
 
         EnsureInitialized(ownerIndex + 1);
 
-        if (writeBarrierActive && writeBarrierOwner == ownerIndex)
-        {
-            writeBarrierIdleChecks = 0;
+        writeBarrierReleaseAtMs = 0;
+        if (writeBarrierOwner == ownerIndex)
             return;
-        }
 
-        writeBarrierActive = true;
         writeBarrierOwner = ownerIndex;
-        writeBarrierIdleChecks = 0;
+        DisconnectOtherSessions(ownerIndex);
+        DrainTransportQuietWindow();
+    }
 
+    bool DisconnectOtherSessions(int ownerIndex)
+    {
+        bool interrupted = false;
         for (int i = 0; i < static_cast<int>(sessions.size()); ++i)
         {
             if (i == ownerIndex)
                 continue;
-            if (sessions[static_cast<size_t>(i)] != nullptr)
-                sessions[static_cast<size_t>(i)]->Disconnect();
+            auto& session = sessions[static_cast<size_t>(i)];
+            interrupted |= session->GetState().Busy;
+            session->Disconnect();
+            onSessionDisconnected(i);
         }
-
-        // Shared half-duplex line: after forcing disconnects, give bus a short
-        // quiet window and drain pending bytes before write command.
-        DrainTransportQuietWindow();
+        return interrupted;
     }
 
     void UpdateWriteBarrier()
     {
-        if (!writeBarrierActive)
+        if (writeBarrierOwner < 0)
             return;
 
-        if (writeBarrierOwner < 0 || writeBarrierOwner >= static_cast<int>(sessions.size()))
+        if (sessions[static_cast<size_t>(writeBarrierOwner)]->GetState().Busy)
         {
-            writeBarrierActive = false;
+            writeBarrierReleaseAtMs = 0;
+            return;
+        }
+
+        const auto now = monotonicNowMs();
+        if (writeBarrierReleaseAtMs == 0)
+            writeBarrierReleaseAtMs = now + kWriteBarrierReleaseIdleMs;
+        else if (now >= writeBarrierReleaseAtMs)
             writeBarrierOwner = -1;
-            writeBarrierIdleChecks = 0;
-            return;
-        }
-
-        auto* ownerSession = sessions[static_cast<size_t>(writeBarrierOwner)].get();
-        if (ownerSession == nullptr)
-        {
-            writeBarrierActive = false;
-            writeBarrierOwner = -1;
-            writeBarrierIdleChecks = 0;
-            return;
-        }
-
-        const auto ownerState = ownerSession->GetState();
-        if (ownerState.Busy)
-        {
-            writeBarrierIdleChecks = 0;
-            return;
-        }
-
-        ++writeBarrierIdleChecks;
-        if (writeBarrierIdleChecks < kWriteBarrierReleaseIdleChecks)
-            return;
-
-        writeBarrierActive = false;
-        writeBarrierOwner = -1;
-        writeBarrierIdleChecks = 0;
     }
 
     ProtocolSession* SessionAt(int index)
@@ -484,10 +448,14 @@ private:
 
     std::unique_ptr<SerialPort> serial;
     std::vector<std::unique_ptr<ProtocolSession>> sessions;
-    bool writeBarrierActive = false;
     int writeBarrierOwner = -1;
-    int writeBarrierIdleChecks = 0;
+    qint64 writeBarrierReleaseAtMs = 0;
     std::atomic_bool stopRequested{false};
+    std::atomic_bool& portOpen;
+    std::atomic_bool& transportBusy;
+    std::function<void()> onPortClosed;
+    std::function<void(int)> onSessionDisconnected;
+    QTimer transportStateTimer;
 };
 
 DeviceBackendWorker* Impl(QObject* worker)
@@ -499,7 +467,9 @@ DeviceBackendWorker* Impl(QObject* worker)
 DeviceBackend::DeviceBackend(QObject* parent)
     : QObject(parent)
 {
-    worker = new DeviceBackendWorker();
+    worker = new DeviceBackendWorker(portOpen, transportBusy,
+        [this]() { snapshotCache.MarkAllDisconnected(domain::DeviceOpResult::TransportError); },
+        [this](int index) { snapshotCache.MarkDisconnected(index); });
     worker->moveToThread(&workerThread);
     connect(&workerThread, &QThread::finished, worker, &QObject::deleteLater);
     workerThread.start();
@@ -510,169 +480,32 @@ DeviceBackend::~DeviceBackend()
     Shutdown();
 }
 
-void DeviceBackend::EnsureSnapshotIndex(int index)
-{
-    if (index < 0)
-        return;
-
-    const size_t requiredSize = static_cast<size_t>(index + 1);
-    if (snapshots.size() < requiredSize)
-        snapshots.resize(requiredSize);
-}
-
-bool DeviceBackend::ShouldRunOperation(int index, uint64_t operationToken) const
-{
-    if (shutdownStarted.load(std::memory_order_acquire) || index < 0)
-        return false;
-
-    std::lock_guard<std::mutex> lock(snapshotMutex);
-    if (static_cast<size_t>(index) >= snapshots.size())
-        return false;
-    return snapshots[static_cast<size_t>(index)].operationToken == operationToken;
-}
-
 DeviceSnapshot DeviceBackend::CachedSnapshot(int index)
 {
-    if (index < 0)
-        return {};
-
-    DeviceSnapshot snapshot;
-    bool shouldRefresh = false;
-    uint64_t operationToken = 0;
-    {
-        std::lock_guard<std::mutex> lock(snapshotMutex);
-        EnsureSnapshotIndex(index);
-        auto& slot = snapshots[static_cast<size_t>(index)];
-        snapshot = slot.snapshot;
-
-        if (slot.snapshot.state.Busy && !slot.refreshPending)
-        {
-            slot.refreshPending = true;
-            slot.pendingRefreshToken = slot.operationToken;
-            shouldRefresh = true;
-            operationToken = slot.operationToken;
-        }
-    }
-
-    if (shouldRefresh)
-        ScheduleSnapshotRefresh(index, operationToken, 1);
-    return snapshot;
+    auto result = snapshotCache.Read(index);
+    if (result.refreshToken)
+        ScheduleSnapshotRefresh(index, *result.refreshToken, 1);
+    return std::move(result.snapshot);
 }
 
-uint64_t DeviceBackend::MarkBusy(int index)
-{
-    if (index < 0)
-        return 0;
-
-    std::lock_guard<std::mutex> lock(snapshotMutex);
-    EnsureSnapshotIndex(index);
-    auto& slot = snapshots[static_cast<size_t>(index)];
-    slot.operationToken = nextSnapshotOperationToken++;
-    slot.pendingRefreshToken = 0;
-    slot.refreshPending = false;
-    slot.snapshot.state.Busy = true;
-    return slot.operationToken;
-}
-
-void DeviceBackend::MarkDisconnected(int index)
+void DeviceBackend::ScheduleSnapshotRefresh(int index, DeviceSnapshotCache::OperationToken token, int remainingAttempts)
 {
     if (index < 0)
         return;
-
-    std::lock_guard<std::mutex> lock(snapshotMutex);
-    EnsureSnapshotIndex(index);
-    auto& slot = snapshots[static_cast<size_t>(index)];
-    slot.snapshot = DeviceSnapshot{};
-    slot.operationToken = nextSnapshotOperationToken++;
-    slot.pendingRefreshToken = 0;
-    slot.refreshPending = false;
-}
-
-void DeviceBackend::MarkAllDisconnected()
-{
-    std::lock_guard<std::mutex> lock(snapshotMutex);
-    for (auto& slot : snapshots)
-    {
-        slot.snapshot = DeviceSnapshot{};
-        slot.operationToken = nextSnapshotOperationToken++;
-        slot.pendingRefreshToken = 0;
-        slot.refreshPending = false;
-    }
-}
-
-void DeviceBackend::RefreshSnapshotFromWorker(int index, uint64_t operationToken)
-{
-    if (index < 0)
-        return;
-
-    auto snapshot = Impl(worker)->Snapshot(index);
-
-    {
-        std::lock_guard<std::mutex> lock(snapshotMutex);
-        EnsureSnapshotIndex(index);
-        auto& slot = snapshots[static_cast<size_t>(index)];
-        if (slot.operationToken != operationToken)
-            return;
-        updateSuccessfulReadTiming(snapshot, slot.snapshot);
-        updateTripTiming(snapshot, slot.snapshot);
-        slot.snapshot = std::move(snapshot);
-        slot.pendingRefreshToken = 0;
-        slot.refreshPending = false;
-    }
-}
-
-void DeviceBackend::ScheduleSnapshotRefresh(int index, uint64_t operationToken, int remainingAttempts)
-{
-    if (index < 0)
-        return;
-
-    const bool invoked = QMetaObject::invokeMethod(worker, [this, index, operationToken, remainingAttempts]() {
-        auto snapshot = Impl(worker)->Snapshot(index);
-        bool scheduleRetry = false;
-
+    const bool invoked = QMetaObject::invokeMethod(worker, [this, index, token, remainingAttempts]() {
+        const bool retry = snapshotCache.PublishRefresh(index, token, Impl(worker)->Snapshot(index),
+                                                        remainingAttempts > 0);
+        if (retry)
         {
-            std::lock_guard<std::mutex> lock(snapshotMutex);
-            EnsureSnapshotIndex(index);
-            auto& slot = snapshots[static_cast<size_t>(index)];
-            if (slot.operationToken != operationToken)
-                return;
-
-            updateSuccessfulReadTiming(snapshot, slot.snapshot);
-            updateTripTiming(snapshot, slot.snapshot);
-            slot.snapshot = std::move(snapshot);
-            scheduleRetry = slot.snapshot.state.Busy && remainingAttempts > 0;
-            if (scheduleRetry)
-            {
-                slot.pendingRefreshToken = operationToken;
-                slot.refreshPending = true;
-            }
-            else
-            {
-                slot.pendingRefreshToken = 0;
-                slot.refreshPending = false;
-            }
-        }
-
-        if (scheduleRetry)
-        {
-            QTimer::singleShot(kSnapshotRefreshRetryMs, worker, [this, index, operationToken, remainingAttempts]() {
-                ScheduleSnapshotRefresh(index, operationToken, remainingAttempts - 1);
+            QTimer::singleShot(kSnapshotRefreshRetryMs, worker, [this, index, token, remainingAttempts]() {
+                ScheduleSnapshotRefresh(index, token, remainingAttempts - 1);
             });
         }
     }, Qt::QueuedConnection);
 
     if (!invoked)
     {
-        {
-            std::lock_guard<std::mutex> lock(snapshotMutex);
-            EnsureSnapshotIndex(index);
-            auto& slot = snapshots[static_cast<size_t>(index)];
-            if (slot.pendingRefreshToken == operationToken)
-            {
-                slot.pendingRefreshToken = 0;
-                slot.refreshPending = false;
-            }
-        }
+        snapshotCache.ClearFailedRefresh(index, token);
         qWarning() << "DeviceBackend::ScheduleSnapshotRefresh invoke failed";
     }
 }
@@ -712,15 +545,19 @@ auto DeviceBackend::Invoke(F&& fn) -> decltype(fn())
 
 void DeviceBackend::InvokeAsync(std::function<void()> fn)
 {
+    if (shutdownStarted.load(std::memory_order_acquire))
+        return;
     if (QThread::currentThread() == worker->thread())
     {
         fn();
+        Impl(worker)->PublishTransportState();
         return;
     }
 
     pendingAsyncOps.fetch_add(1, std::memory_order_acq_rel);
     const bool invoked = QMetaObject::invokeMethod(worker, [this, call = std::move(fn)]() mutable {
         call();
+        Impl(worker)->PublishTransportState();
         pendingAsyncOps.fetch_sub(1, std::memory_order_acq_rel);
     }, Qt::QueuedConnection);
     if (!invoked)
@@ -732,9 +569,9 @@ void DeviceBackend::StartTrackedAsyncOperation(int index, std::function<void()> 
     if (shutdownStarted.load(std::memory_order_acquire))
         return;
 
-    const uint64_t operationToken = MarkBusy(index);
+    const auto operationToken = snapshotCache.MarkBusy(index);
     InvokeAsync([this, index, operationToken, call = std::move(fn)]() mutable {
-        if (!ShouldRunOperation(index, operationToken))
+        if (shutdownStarted.load(std::memory_order_acquire) || !snapshotCache.IsCurrentOperation(index, operationToken))
             return;
         call();
         ScheduleSnapshotRefresh(index, operationToken, 8);
@@ -743,19 +580,22 @@ void DeviceBackend::StartTrackedAsyncOperation(int index, std::function<void()> 
 
 bool DeviceBackend::OpenPort(const QString& portName, uint baudRate)
 {
+    if (shutdownStarted.load(std::memory_order_acquire))
+        return false;
     return Invoke([this, &portName, baudRate]() { return Impl(worker)->OpenPort(portName, baudRate); });
 }
 
 bool DeviceBackend::IsPortOpen()
 {
-    return Invoke([this]() { return Impl(worker)->IsPortOpen(); });
+    return portOpen.load(std::memory_order_acquire);
 }
 
 void DeviceBackend::ClosePort()
 {
     if (shutdownStarted.load(std::memory_order_acquire))
         return;
-    MarkAllDisconnected();
+    Impl(worker)->RequestStop();
+    snapshotCache.MarkAllDisconnected();
     Invoke([this]() { Impl(worker)->ClosePort(); });
 }
 
@@ -764,10 +604,13 @@ void DeviceBackend::Shutdown()
     if (shutdownStarted.exchange(true, std::memory_order_acq_rel))
         return;
 
-    MarkAllDisconnected();
+    snapshotCache.MarkAllDisconnected();
 
     if (worker != nullptr && workerThread.isRunning())
+    {
+        Impl(worker)->RequestStop();
         Invoke([this]() { Impl(worker)->Shutdown(); });
+    }
 
     workerThread.quit();
     if (!workerThread.wait(kWorkerShutdownWaitMs))
@@ -781,19 +624,26 @@ void DeviceBackend::Shutdown()
 
 bool DeviceBackend::OpenProtocol(int index, bool autoReconnect)
 {
-    return Invoke([this, index, autoReconnect]() { return Impl(worker)->OpenProtocol(index, autoReconnect); });
+    if (index < 0 || shutdownStarted.load(std::memory_order_acquire))
+        return false;
+    return Invoke([this, index, autoReconnect]() {
+        if (!Impl(worker)->OpenProtocol(index, autoReconnect))
+            return false;
+        snapshotCache.MarkProtocolOpen(index);
+        return true;
+    });
 }
 
 bool DeviceBackend::IsProtocolOpen(int index)
 {
-    return Invoke([this, index]() { return Impl(worker)->IsProtocolOpen(index); });
+    return snapshotCache.IsProtocolOpen(index, portOpen);
 }
 
 void DeviceBackend::CloseProtocol(int index)
 {
     if (shutdownStarted.load(std::memory_order_acquire))
         return;
-    MarkDisconnected(index);
+    snapshotCache.MarkDisconnected(index, true);
     Invoke([this, index]() { Impl(worker)->CloseProtocol(index); });
 }
 
@@ -859,12 +709,13 @@ void DeviceBackend::SetTempComp(int index, const domain::TempComp& tempComp)
 
 int DeviceBackend::GetGasType(int index)
 {
-    return Invoke([this, index]() { return Impl(worker)->GetGasType(index); });
+    const auto snapshot = CachedSnapshot(index);
+    return snapshot.data != nullptr ? snapshot.data->Type.SensorType : 0;
 }
 
-void DeviceBackend::ResetDevice(int index)
+void DeviceBackend::ResetDevice(int index, uint8_t address)
 {
-    StartTrackedAsyncOperation(index, [this, index]() { Impl(worker)->ResetDevice(index); });
+    StartTrackedAsyncOperation(index, [this, index, address]() { Impl(worker)->ResetDevice(index, address); });
 }
 
 void DeviceBackend::ResetCalibration(int index)
@@ -930,16 +781,14 @@ DeviceSnapshot DeviceBackend::Snapshot(int index)
     return CachedSnapshot(index);
 }
 
-bool DeviceBackend::IsAnySessionBusy(int sessionCount)
+bool DeviceBackend::IsTransportIdle() const
 {
-    return Invoke([this, sessionCount]() { return Impl(worker)->IsAnySessionBusy(sessionCount); });
+    return pendingAsyncOps.load(std::memory_order_acquire) == 0 && !transportBusy.load(std::memory_order_acquire);
 }
 
-bool DeviceBackend::IsTransportIdle(int sessionCount)
+void DeviceBackend::PrepareExclusiveAccess(int index)
 {
-    if (pendingAsyncOps.load(std::memory_order_acquire) != 0)
-        return false;
-    return !IsAnySessionBusy(sessionCount);
+    InvokeAsync([this, index]() { Impl(worker)->PrepareExclusiveAccess(index); });
 }
 
 void DeviceBackend::ResetDeviceBroadcast()

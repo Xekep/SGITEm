@@ -3,19 +3,16 @@
 
 #include <functional>
 
-#include <QColor>
 #include <QString>
 
 #include "app/presentation/presenters/settings/settingsreadpresenter.h"
+#include "app/ui/windows/primarysettingsfeedback.h"
 
 class QComboBox;
 class QEvent;
 class QObject;
 class QSpinBox;
 class QTableWidget;
-class QWidget;
-class QLabel;
-class QTimer;
 
 namespace Ui
 {
@@ -27,12 +24,7 @@ namespace app::ui::tabs
 class PrimarySettingsTab
 {
 public:
-    enum class FeedbackTone
-    {
-        Info,
-        Success,
-        Error
-    };
+    using FeedbackTone = PrimarySettingsFeedback::Tone;
 
     struct Callbacks
     {
@@ -64,10 +56,8 @@ public:
 
     void SetReadInProgress(bool active);
     bool ReadInProgress() const;
+    bool IsCurrent() const;
 
-    void UpdateReadOverlayGeometry();
-    void UpdateReadOverlayText();
-    void HandleViewportEvent(QObject* watched, QEvent* event);
     void HandleSpinSyncArming(QObject* watched, QEvent* event, int spinButtonWidth);
     void SetActionFeedback(const QString& text, FeedbackTone tone);
     void ClearActionFeedback();
@@ -86,16 +76,6 @@ public:
 
 private:
     void BuildUnifiedTable(QObject* eventFilterTarget);
-    void EnsureReadOverlay();
-    void EnsureFeedbackFrame();
-    void EnsureFeedbackFlashTimer();
-    void ApplyBaseTableStyle();
-    void UpdateFeedbackFrameGeometry();
-    void ApplyFeedbackFrameStyle(qreal flashStrength = 0.0);
-    void StartFeedbackFlash(const QColor& color);
-    void ShowCenteredFeedbackOverlay(const QString& text, const QColor& color);
-    void HideCenteredFeedbackOverlay();
-    void ApplyReadOverlayLabelStyle(const QColor& textColor, const QColor& borderColor);
     void ApplySensorVisuals();
     void NotifySettingsChanged() const;
     void NotifySensorTypeChanged() const;
@@ -104,28 +84,19 @@ private:
     Ui::MainWindow* ui_ = nullptr;
     Callbacks callbacks_;
     QTableWidget* table_ = nullptr;
-    QWidget* readOverlay_ = nullptr;
-    QWidget* feedbackFrame_ = nullptr;
-    QLabel* readOverlayLabel_ = nullptr;
-    QTimer* readOverlayTimer_ = nullptr;
-    QTimer* feedbackFlashTimer_ = nullptr;
+    PrimarySettingsFeedback feedback_;
     QSpinBox* addrSpin_ = nullptr;
     QSpinBox* serialSpin_ = nullptr;
     QComboBox* classCombo_ = nullptr;
     QComboBox* sensorCombo_ = nullptr;
     QComboBox* valveCombo_ = nullptr;
     QString versionText_ = "n/a";
-    QString readButtonText_;
     bool syncInProgress_ = false;
     bool spinPairSyncInProgress_ = false;
     int addrSpinLastValue_ = 0;
     int serialSpinLastValue_ = 0;
     bool addrSpinSyncArmed_ = false;
     bool serialSpinSyncArmed_ = false;
-    int readOverlayFrame_ = 0;
-    bool readInProgress_ = false;
-    int feedbackFlashStep_ = 0;
-    QColor feedbackFlashColor_;
 };
 } // namespace app::ui::tabs
 

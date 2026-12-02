@@ -1,6 +1,8 @@
 ﻿#include "app/ui/windows/calibrationtab.h"
 
 #include "app/ui/delegates/localizeddecimalitemdelegate.h"
+#include "app/core/localenumeric.h"
+#include "app/ui/theme.h"
 #include "ui_mainwindow.h"
 
 #include <QFont>
@@ -8,17 +10,54 @@
 #include <QHeaderView>
 #include <QHBoxLayout>
 #include <QLayoutItem>
+#include <QItemSelectionModel>
+#include <QMouseEvent>
 #include <QRadioButton>
+#include <QSignalBlocker>
 #include <QSizePolicy>
 #include <QTableWidget>
 #include <QVBoxLayout>
 #include <QWidget>
+
+#include <algorithm>
 #include "app/core/utf8text.h"
 
 namespace app::ui::tabs
 {
 namespace
 {
+using Calibration = app::orchestration::CalibrationOrchestrator;
+
+QTableWidgetItem& gasMixItem(QTableWidget& table, int column)
+{
+    auto* item = table.item(0, column);
+    if (item == nullptr)
+    {
+        item = new QTableWidgetItem;
+        table.setItem(0, column, item);
+    }
+    return *item;
+}
+
+std::optional<double> gasMixValue(const QTableWidget& table, int column)
+{
+    double value = 0;
+    const auto* item = table.item(0, column);
+    if (item && app::core::localenumeric::tryParseDouble(item->text(), &value))
+        return value;
+    return std::nullopt;
+}
+
+QColor cellColor(Calibration::CellStatus status)
+{
+    switch (status)
+    {
+    case Calibration::CellStatus::Warning: return ::ui::theme::kWarning;
+    case Calibration::CellStatus::Error: return ::ui::theme::kError;
+    case Calibration::CellStatus::Normal: return ::ui::theme::kNormal;
+    }
+    return ::ui::theme::kNormal;
+}
 } // namespace
 
 CalibrationTab::CalibrationTab(Ui::MainWindow* ui)
@@ -172,4 +211,228 @@ QTableWidget* CalibrationTab::Table() const
 {
     return ui_ == nullptr ? nullptr : ui_->calibrationTableWidget;
 }
+
+QVector<int> CalibrationTab::SelectedRows() const
+{
+    QVector<int> rows;
+    const auto* table = Table();
+    if (table && table->selectionModel())
+    {
+        for (const auto& index : table->selectionModel()->selectedRows())
+            rows.append(index.row());
+    }
+    return rows;
+}
+
+int CalibrationTab::SelectedGasMix() const
+{
+    if (ui_ && ui_->setGasMix3RadioButton->isChecked()) return 2;
+    if (ui_ && ui_->setGasMix2RadioButton->isChecked()) return 1;
+    if (ui_ && ui_->setGasMix1RadioButton->isChecked()) return 0;
+    return -1;
+}
+
+void CalibrationTab::SetGasMixTableValues(const app::core::Settings::GasSettings& gas)
+{
+    if (!ui_)
+        return;
+    auto& methane = *ui_->methaneTableWidget;
+    auto& co = *ui_->carbonMonoxideTableWidget;
+    const QSignalBlocker methaneSignals(&methane);
+    const QSignalBlocker coSignals(&co);
+    gasMixItem(methane, 0).setText(app::core::localenumeric::formatDouble(gas.methane.gasMix1));
+    gasMixItem(methane, 1).setText(app::core::localenumeric::formatDouble(gas.methane.gasMix2));
+    gasMixItem(methane, 2).setText(app::core::localenumeric::formatDouble(gas.methane.gasMix3));
+    gasMixItem(co, 0).setText(app::core::localenumeric::formatDouble(gas.carbonMonoxide.gasMix1));
+    gasMixItem(co, 1).setText(app::core::localenumeric::formatDouble(gas.carbonMonoxide.gasMix2));
+}
+
+Calibration::GasMixInput CalibrationTab::ReadGasMixes() const
+{
+    if (!ui_)
+        return {};
+    const auto& methane = *ui_->methaneTableWidget;
+    const auto& co = *ui_->carbonMonoxideTableWidget;
+    return {{gasMixValue(methane, 0), gasMixValue(methane, 1), gasMixValue(methane, 2)},
+            {gasMixValue(co, 0), gasMixValue(co, 1)}};
+}
+
+void CalibrationTab::ShowGasMixValidation(const Calibration::GasMixValidation& validation)
+{
+    if (!ui_)
+        return;
+    const auto showCells = [](QTableWidget& table, const auto& cells) {
+        const QSignalBlocker blockSignals(&table);
+        for (int column = 0; column < static_cast<int>(cells.size()); ++column)
+            gasMixItem(table, column).setBackground(cellColor(cells[static_cast<std::size_t>(column)]));
+    };
+    showCells(*ui_->methaneTableWidget, validation.methane);
+    showCells(*ui_->carbonMonoxideTableWidget, validation.carbonMonoxide);
+}
+
+void CalibrationTab::ApplyActionState(const Calibration::ActionState& state)
+{
+    if (!ui_)
+        return;
+
+    ui_->tempCorrButton->setEnabled(state.temperatureCorrectionEnabled);
+    auto* button = ui_->calibrateSelectedButton;
+    const auto prefix = state.useSelectedRows ? app::core::utf8::u8s(u8"Градуировать выбранные ")
+                                              : app::core::utf8::u8s(u8"Градуировать опрашиваемые ");
+    const auto gasMix = app::core::utf8::u8s(u8"ПГС %1").arg(state.gasMix + 1);
+    button->setText(prefix + gasMix);
+    button->setRichText(prefix.toHtmlEscaped() + QStringLiteral("<b>%1</b>").arg(gasMix.toHtmlEscaped()));
+    button->setEnabled(state.calibrationEnabled);
+    if (!state.tablesValid)
+        button->setToolTip(app::core::utf8::u8s(u8"Проверьте значения ПГС в таблицах: есть ошибки ввода."));
+    else if (!state.temperatureCorrectionEnabled)
+        button->setToolTip(app::core::utf8::u8s(u8"Нет опрашиваемых датчиков для градуировки."));
+    else
+        button->setToolTip(prefix + gasMix);
+}
+bool CalibrationTab::HandleHeaderCtrlSelection(QObject* watched, QEvent* event, int activeDeviceCount)
+{
+    auto* table = Table();
+    if (table == nullptr || event == nullptr)
+        return false;
+
+    auto* header = table->verticalHeader();
+    if (header == nullptr || watched != header->viewport())
+        return false;
+
+    auto* selectionModel = table->selectionModel();
+    if (selectionModel == nullptr || table->model() == nullptr)
+        return false;
+
+    auto rowAtOrNearest = [header, activeDeviceCount](const QPoint& pos) {
+        if (header == nullptr || header->viewport() == nullptr)
+            return -1;
+
+        const int width = std::max(1, header->viewport()->width());
+        const int height = std::max(1, header->viewport()->height());
+        const QPoint probe(width / 2, std::clamp(pos.y(), 0, height - 1));
+        const int row = header->logicalIndexAt(probe);
+        return (row >= 0 && row < activeDeviceCount) ? row : -1;
+    };
+
+    auto applyRange = [this, table, selectionModel](int currentRow) {
+        const int previousStart = std::min(calibrationHeaderCtrlStartRow_, calibrationHeaderCtrlEndRow_);
+        const int previousEnd = std::max(calibrationHeaderCtrlStartRow_, calibrationHeaderCtrlEndRow_);
+        const int currentStart = std::min(calibrationHeaderCtrlStartRow_, currentRow);
+        const int currentEnd = std::max(calibrationHeaderCtrlStartRow_, currentRow);
+        const int unionStart = std::min(previousStart, currentStart);
+        const int unionEnd = std::max(previousEnd, currentEnd);
+
+        for (int targetRow = unionStart; targetRow <= unionEnd; ++targetRow)
+        {
+            if (!calibrationHeaderCtrlOriginalSelection_.contains(targetRow))
+                calibrationHeaderCtrlOriginalSelection_.emplace(
+                    targetRow,
+                    selectionModel->isRowSelected(targetRow, QModelIndex()));
+
+            const bool inCurrentRange = (targetRow >= currentStart && targetRow <= currentEnd);
+            const bool shouldSelect = inCurrentRange
+                ? calibrationHeaderCtrlSelectRange_
+                : calibrationHeaderCtrlOriginalSelection_.at(targetRow);
+
+            const QModelIndex targetIndex = table->model()->index(targetRow, 0);
+            if (!targetIndex.isValid())
+                continue;
+
+            selectionModel->select(
+                targetIndex,
+                (shouldSelect ? QItemSelectionModel::Select : QItemSelectionModel::Deselect) |
+                    QItemSelectionModel::Rows);
+        }
+
+        calibrationHeaderCtrlEndRow_ = currentRow;
+        calibrationHeaderCtrlAppliedRange_ = calibrationHeaderCtrlAppliedRange_ ||
+                                            (currentRow != calibrationHeaderCtrlStartRow_);
+    };
+
+    if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick)
+    {
+        auto* mouseEvent = static_cast<QMouseEvent*>(event);
+        if (mouseEvent->button() != Qt::LeftButton || !(mouseEvent->modifiers() & Qt::ControlModifier))
+            return false;
+
+        const int row = header->logicalIndexAt(mouseEvent->position().toPoint());
+        if (row < 0 || row >= activeDeviceCount)
+            return false;
+
+        calibrationHeaderCtrlSelectionActive_ = true;
+        calibrationHeaderCtrlStartRow_ = row;
+        calibrationHeaderCtrlEndRow_ = row;
+        calibrationHeaderCtrlAppliedRange_ = false;
+        calibrationHeaderCtrlOriginalSelection_.clear();
+        const bool originallySelected = selectionModel->isRowSelected(row, QModelIndex());
+        calibrationHeaderCtrlOriginalSelection_.emplace(row, originallySelected);
+        calibrationHeaderCtrlSelectRange_ = !originallySelected;
+        if (header->viewport() != nullptr)
+            header->viewport()->grabMouse();
+
+        if (calibrationHeaderCtrlSelectRange_)
+        {
+            const QModelIndex rowIndex = table->model()->index(row, 0);
+            if (rowIndex.isValid())
+            {
+                selectionModel->select(rowIndex, QItemSelectionModel::Select | QItemSelectionModel::Rows);
+            }
+        }
+        return true;
+    }
+
+    if (event->type() == QEvent::MouseMove)
+    {
+        if (!calibrationHeaderCtrlSelectionActive_)
+            return false;
+
+        auto* moveEvent = static_cast<QMouseEvent*>(event);
+        if (!(moveEvent->buttons() & Qt::LeftButton))
+            return true;
+
+        const int row = rowAtOrNearest(moveEvent->position().toPoint());
+        if (row >= 0 && row < activeDeviceCount)
+            applyRange(row);
+        return true;
+    }
+
+    if (event->type() == QEvent::MouseButtonRelease)
+    {
+        if (!calibrationHeaderCtrlSelectionActive_)
+            return false;
+
+        auto* mouseEvent = static_cast<QMouseEvent*>(event);
+        const int row = rowAtOrNearest(mouseEvent->position().toPoint());
+        if (row >= 0 && row < activeDeviceCount)
+            applyRange(row);
+
+        if (!calibrationHeaderCtrlAppliedRange_)
+        {
+            const QModelIndex rowIndex = table->model()->index(calibrationHeaderCtrlStartRow_, 0);
+            if (rowIndex.isValid())
+            {
+                selectionModel->select(
+                    rowIndex,
+                    (calibrationHeaderCtrlSelectRange_ ? QItemSelectionModel::Select
+                                                      : QItemSelectionModel::Deselect) |
+                        QItemSelectionModel::Rows);
+            }
+        }
+
+
+        calibrationHeaderCtrlSelectionActive_ = false;
+        calibrationHeaderCtrlStartRow_ = -1;
+        calibrationHeaderCtrlEndRow_ = -1;
+        calibrationHeaderCtrlAppliedRange_ = false;
+        calibrationHeaderCtrlSelectRange_ = true;
+        calibrationHeaderCtrlOriginalSelection_.clear();
+        if (header->viewport() != nullptr && header->viewport()->mouseGrabber() == header->viewport())
+            header->viewport()->releaseMouse();
+        return true;
+    }
+
+    return false;
+}
+
 } // namespace app::ui::tabs

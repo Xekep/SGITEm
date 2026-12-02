@@ -3,6 +3,7 @@
 
 #include <QObject>
 #include "protocol/legacy/legacyprotocol.h"
+#include "protocol/protocolhandler.h"
 
 namespace protocol
 {
@@ -11,23 +12,19 @@ class ModbusProtocol;
 class LegacyWriteFlow
 {
 public:
-    enum class Operation
-    {
-        None,
-        WriteAllData,
-        ResetCalibration,
-        TempCorr
-    };
-
     enum class VerifyResult
     {
         NotActive,
         RetryScheduled,
         Succeeded,
-        Failed
+        Failed,
+        Mismatch
     };
 
-    void Prepare(Operation op, ModbusProtocol& modbus, LegacyProtocol& legacy);
+    void Prepare(const ProtocolWriteRequest& request,
+                 const QByteArray& baseline,
+                 ModbusProtocol& modbus,
+                 LegacyProtocol& legacy);
     void Reset(LegacyProtocol& legacy);
     bool VerifyPending() const;
     void StartVerify(LegacyProtocol& legacy, QObject* context, uint8_t slaveAddr);
@@ -42,6 +39,7 @@ private:
         bool pending = false;
         int attempt = 0;
         bool readTimeoutOverridden = false;
+        bool sawMismatch = false;
         int graceMs = 0;
         int maxAttempts = 0;
         uint readTimeoutMs = LegacyProtocol::kDefaultReadTimeoutMs;
@@ -50,11 +48,16 @@ private:
     };
 
     void ConfigureVerify();
+    bool MatchesReadback(const QByteArray& payload) const;
     void ScheduleVerifyRead(LegacyProtocol& legacy, QObject* context, uint8_t slaveAddr);
     void StopVerify(LegacyProtocol& legacy);
 
     VerifyState verify;
-    Operation pendingOperation = Operation::None;
+    ProtocolWriteKind pendingKind = ProtocolWriteKind::RegisterWrite;
+    QByteArray expectedPayload;
+    QByteArray baselinePayload;
+    int8_t expectedTempCorr = 0;
+    uint64_t verifyGeneration = 0;
 };
 } // namespace protocol
 

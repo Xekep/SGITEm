@@ -4,27 +4,13 @@
 #include "app/presentation/presenters/resetpresenter.h"
 #include "app/presentation/presenters/writeoperationspresenter.h"
 
+#include <algorithm>
+
 namespace app::features
 {
 using app::presentation::presenters::CalibrationWritePresenter;
 using app::presentation::presenters::ResetPresenter;
 using app::presentation::presenters::WriteOperationsPresenter;
-
-void RangeWriteFeature::ResetBatchState(app::workflow::WorkflowController& workflow)
-{
-    workflow.resetWriteCalibAllState();
-    calibrationTargetRowsInProgress_.clear();
-}
-
-QVector<int>& RangeWriteFeature::CalibrationTargetRows()
-{
-    return calibrationTargetRowsInProgress_;
-}
-
-const QVector<int>& RangeWriteFeature::CalibrationTargetRows() const
-{
-    return calibrationTargetRowsInProgress_;
-}
 
 void RangeWriteFeature::Tick(Context& context,
                              WriteOperationsPresenter& writeOperationsPresenter,
@@ -33,10 +19,6 @@ void RangeWriteFeature::Tick(Context& context,
 {
     switch (context.mode)
     {
-    case app::workflow::Mode::ResetDevice:
-        if (context.onResetDevice)
-            context.onResetDevice(context.baseAddr);
-        break;
     case app::workflow::Mode::WriteTempData:
         HandleWriteTempData(context, writeOperationsPresenter, context.baseAddr);
         break;
@@ -58,10 +40,6 @@ void RangeWriteFeature::Tick(Context& context,
     case app::workflow::Mode::WriteCalibAll:
         HandleWriteCalibAll(context, calibrationWritePresenter, context.baseAddr);
         break;
-    case app::workflow::Mode::ResetAllDevices:
-        if (context.onResetAllDevices)
-            context.onResetAllDevices();
-        break;
     default:
         break;
     }
@@ -72,7 +50,9 @@ bool RangeWriteFeature::PrepareSingleDeviceWrite(Context& context, bool requireE
     if (context.workflow == nullptr)
         return false;
 
-    if (context.workflow->deviceAddr >= static_cast<uint32_t>(context.deviceCount))
+    const auto target = context.workflow->activeRangeSession();
+    const int sessionCount = std::min(context.deviceCount, context.activePollDeviceCount);
+    if (!target || !target->matchesRange(context.baseAddr, sessionCount))
     {
         if (context.verifyData)
             context.verifyData(false);
@@ -84,7 +64,7 @@ bool RangeWriteFeature::PrepareSingleDeviceWrite(Context& context, bool requireE
 
     if (requireExclusiveWindow &&
         context.ensureExclusiveWriteWindow &&
-        !context.ensureExclusiveWriteWindow(static_cast<int>(context.workflow->deviceAddr)))
+        !context.ensureExclusiveWriteWindow(target->index.value))
     {
         if (context.refreshActionButtonsState)
             context.refreshActionButtonsState();
@@ -99,7 +79,6 @@ RangeWriteFeature::MakeSingleDeviceWriteContext(Context& context) const
 {
     return WriteOperationsPresenter::SingleDeviceWriteContext{
         *context.workflow,
-        context.workflow != nullptr ? context.workflow->deviceAddr : 0U,
         context.defaultLife,
         context.getState,
         context.resetCounters,
@@ -146,20 +125,11 @@ void RangeWriteFeature::HandleWriteTempData(Context& context,
 void RangeWriteFeature::HandleWriteCalib(Context& context,
                                          CalibrationWritePresenter& calibrationWritePresenter) const
 {
-    if (context.workflow == nullptr)
+    if (!PrepareSingleDeviceWrite(context, true))
         return;
-
-    if (context.ensureExclusiveWriteWindow &&
-        !context.ensureExclusiveWriteWindow(static_cast<int>(context.workflow->deviceAddr)))
-    {
-        if (context.refreshActionButtonsState)
-            context.refreshActionButtonsState();
-        return;
-    }
 
     CalibrationWritePresenter::SingleCalibrationContext presenterContext{
         *context.workflow,
-        context.baseAddr,
         context.currentGasMix,
         context.orgId,
         context.getState,
@@ -174,7 +144,7 @@ void RangeWriteFeature::HandleWriteCalib(Context& context,
         context.verifyData
     };
     calibrationWritePresenter.TickSingle(presenterContext);
-    if (context.workflow->currentMode == app::workflow::Mode::SendRequestData &&
+    if (context.workflow->mode() == app::workflow::Mode::SendRequestData &&
         context.releaseExclusiveWriteWindow)
     {
         context.releaseExclusiveWriteWindow();
@@ -188,27 +158,21 @@ void RangeWriteFeature::HandleWriteCalibAll(Context& context,
     if (context.workflow == nullptr || context.excluded == nullptr)
         return;
 
-    if (context.workflow->state.writeCalibAllState == 0 &&
-        context.workflow->state.writeCalibAllCount < 0 &&
-        context.preservePollingRowVisuals)
-    {
+    const auto* batch = context.workflow->activeCalibrationBatch();
+    if (batch == nullptr)
+        return;
+    if (batch->phase == app::workflow::ActiveCalibrationBatch::Phase::Prepare &&
+        batch->nextTarget == 0 && batch->sessionIndex < 0 && context.preservePollingRowVisuals)
         context.preservePollingRowVisuals();
-    }
 
     CalibrationWritePresenter::BatchCalibrationContext presenterContext{
         *context.workflow,
         *context.excluded,
-        calibrationTargetRowsInProgress_,
         context.activePollDeviceCount,
         baseAddr,
-        context.currentGasMix,
-        context.orgId,
-        context.getState,
         context.connectDevice,
         context.requestData,
-        context.getResult,
         context.getSnapshot,
-        context.gasMixValuesForSensor,
         context.setGasMix1,
         context.setGasMix2,
         context.setGasMix3,
@@ -217,12 +181,9 @@ void RangeWriteFeature::HandleWriteCalibAll(Context& context,
         context.onEndSending,
         context.ensureExclusiveWriteWindow,
         context.releaseExclusiveWriteWindow,
-        context.refreshActionButtonsState,
         context.isBusIdle
     };
     calibrationWritePresenter.TickBatch(presenterContext);
-    if (context.workflow->currentMode == app::workflow::Mode::SendRequestData)
-        ResetBatchState(*context.workflow);
 }
 
 void RangeWriteFeature::HandleResetCalibration(Context& context, ResetPresenter& resetPresenter) const

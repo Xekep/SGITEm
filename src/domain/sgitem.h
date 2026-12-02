@@ -59,7 +59,8 @@ enum class DeviceOpResult
     ProtocolError,
     TransportError,
     Unsupported,
-    Busy
+    Busy,
+    Sent // Transport completed an operation with no protocol acknowledgement.
 };
 
 struct DeviceState

@@ -78,9 +78,9 @@ int ThreadedDeviceSession::GetGasType()
     return backend.GetGasType(index);
 }
 
-void ThreadedDeviceSession::ResetDevice()
+void ThreadedDeviceSession::ResetDevice(uint8_t address)
 {
-    backend.ResetDevice(index);
+    backend.ResetDevice(index, address);
 }
 
 void ThreadedDeviceSession::ResetCalibration()

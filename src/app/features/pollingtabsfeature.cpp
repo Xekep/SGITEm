@@ -195,6 +195,8 @@ PollingTabsFeature::MakeSystemInfoActionHandler(const SystemInfoActionHandlerCon
         }
 
         const int index = *row;
+        const app::workflow::RangeSessionTarget target{
+            app::workflow::SessionIndex{index}, app::workflow::DeviceAddress{requestedAbsoluteAddr}};
         QWidget* parentWindow = dialogParent != nullptr ? dialogParent : context.fallbackParent;
         const auto askConfirm = [parentWindow](const QString& text) {
             return QMessageBox::question(parentWindow, nullptr, text, QMessageBox::Ok, QMessageBox::Cancel) ==
@@ -214,7 +216,7 @@ PollingTabsFeature::MakeSystemInfoActionHandler(const SystemInfoActionHandlerCon
             if (!askConfirm(app::core::utf8::u8s(u8"Сбросить градуировку ") + deviceLabel + "?"))
                 return;
             if (context.enqueueLoading)
-                context.enqueueLoading(app::workflow::Mode::ResetCalibration, static_cast<uint32_t>(index));
+                context.enqueueLoading(app::workflow::Mode::ResetCalibration, target);
         }
         else if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetCounters)
         {
@@ -223,7 +225,7 @@ PollingTabsFeature::MakeSystemInfoActionHandler(const SystemInfoActionHandlerCon
             if (!askConfirm(app::core::utf8::u8s(u8"Сбросить счетчики ") + deviceLabel + "?"))
                 return;
             if (context.enqueueLoading)
-                context.enqueueLoading(app::workflow::Mode::ResetCounters, static_cast<uint32_t>(index));
+                context.enqueueLoading(app::workflow::Mode::ResetCounters, target);
         }
         else if (action == app::ui::systeminfo::SystemInfoWindow::ContextAction::ResetSensorResource)
         {
@@ -232,7 +234,7 @@ PollingTabsFeature::MakeSystemInfoActionHandler(const SystemInfoActionHandlerCon
             if (!askConfirm(app::core::utf8::u8s(u8"Сбросить ресурс сенсора ") + deviceLabel + "?"))
                 return;
             if (context.enqueueLoading)
-                context.enqueueLoading(app::workflow::Mode::ResetTempData, static_cast<uint32_t>(index));
+                context.enqueueLoading(app::workflow::Mode::ResetTempData, target);
         }
     };
 }

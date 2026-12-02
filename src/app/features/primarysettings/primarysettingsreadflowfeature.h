@@ -3,7 +3,7 @@
 
 #include <functional>
 
-#include <QObject>
+#include <QTimer>
 
 #include "device/devicesession.h"
 #include "device/devicesnapshot.h"
@@ -13,41 +13,37 @@ namespace app::features::primarysettings
 class PrimarySettingsReadFlowFeature
 {
 public:
-    struct ControlContext
+    enum class Failure
     {
+        InvalidAddress,
+        Timeout
+    };
+
+    struct Hooks
+    {
+        std::function<bool()> tabIsCurrent;
+        std::function<bool()> acquireBus;
+        std::function<void()> releaseBus;
         std::function<void(bool)> setReadInProgress;
-        std::function<void()> releaseExclusiveWriteWindow;
-    };
-
-    struct StartContext
-    {
-        QObject* owner = nullptr;
-        int settingsTabIndex = 0;
-        int sessionIndex = 0;
-        int sessionCount = 0;
-        int targetAddr = 0;
-        int maxAttempts = 0;
-        int retryDelayMs = 0;
-
-        std::function<int()> currentTabIndex;
-        std::function<bool(int)> ensureExclusiveWriteWindow;
-        std::function<device::IDeviceSession*(int)> sessionAt;
         std::function<void()> pulseTx;
-        std::function<void()> onVerifyFailed;
-        std::function<void(int)> onTargetAddrInvalid;
-        std::function<void(int)> onNoReply;
-        std::function<bool(const device::DeviceSnapshot&)> onReadReady;
-        ControlContext control;
+        std::function<void(int, Failure)> onFailure;
+        std::function<void(const device::DeviceSnapshot&)> onReadReady;
     };
 
-    void Start(const StartContext& context);
-    void Cancel(const ControlContext& context);
-    void Finish(const ControlContext& context);
+    PrimarySettingsReadFlowFeature();
+    void Bind(device::IDeviceSession& session, Hooks hooks);
+    void Start(int targetAddress);
+    void Cancel();
 
 private:
-    void Tick(StartContext context, int requestId, int attemptsLeft);
+    void Tick();
+    void Fail(Failure reason);
 
-    int requestSeq_ = 0;
+    device::IDeviceSession* session_ = nullptr;
+    Hooks hooks_;
+    QTimer retryTimer_;
+    int targetAddress_ = 0;
+    int attemptsLeft_ = 0;
     bool ioIssued_ = false;
 };
 } // namespace app::features::primarysettings

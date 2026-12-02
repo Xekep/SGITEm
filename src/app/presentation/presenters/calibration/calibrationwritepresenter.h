@@ -22,7 +22,6 @@ public:
     struct SingleCalibrationContext
     {
         app::workflow::WorkflowController& workflow;
-        int baseAddr = 0;
         int currentGasMix = 0;
         uint orgId = 0;
 
@@ -42,18 +41,12 @@ public:
     {
         app::workflow::WorkflowController& workflow;
         const QVector<int>& excluded;
-        const QVector<int>& targetRows;
         int calibrationDeviceCount = 0;
         int baseAddr = 0;
-        int currentGasMix = 0;
-        uint orgId = 0;
 
-        std::function<domain::DeviceState(int)> getState;
         std::function<void(int, int)> connectDevice;
         std::function<void(int)> requestData;
-        std::function<std::unique_ptr<protocol::model::SgitemData>(int)> getResult;
         std::function<device::DeviceSnapshot(int)> getSnapshot;
-        std::function<std::vector<numeric::fixed>(int)> gasMixValuesForSensor;
         std::function<void(int, numeric::fixed, uint)> setGasMix1;
         std::function<void(int, numeric::fixed, uint)> setGasMix2;
         std::function<void(int, numeric::fixed, uint)> setGasMix3;
@@ -62,7 +55,6 @@ public:
         std::function<void()> onEndSending;
         std::function<bool(int)> ensureExclusiveWriteWindow;
         std::function<void()> releaseExclusiveWriteWindow;
-        std::function<void()> refreshActionButtonsState;
         std::function<bool()> isBusIdle;
     };
 

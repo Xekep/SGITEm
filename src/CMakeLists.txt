@@ -1,4 +1,4 @@
-﻿cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.21)
 
 project(calibrate-sgitem LANGUAGES C CXX)
 include(CTest)
@@ -34,7 +34,7 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${APP_OUTPUT_DIR}")
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_RELEASE "${APP_OUTPUT_DIR}")
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_DEBUG "${APP_OUTPUT_DIR}")
 
-find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Widgets OpenGLWidgets SerialPort Network Svg)
+find_package(Qt6 6.12.1 REQUIRED COMPONENTS Core Gui Widgets OpenGLWidgets SerialPort Network Svg)
 
 set(VERSION_MAJOR 4)
 set(VERSION_MINOR 0)
@@ -131,6 +131,7 @@ endfunction()
 
 set(SGITEM_CORE_SOURCES
     protocol/sgitemprotocol.cpp
+    protocol/freshreadstate.cpp
     protocol/modern/modbusencrypt.cpp
     protocol/modern/modbusprotocol.cpp
     protocol/legacy/legacyprotocol.cpp
@@ -153,6 +154,7 @@ set(SGITEM_CORE_HEADERS
     device/protocolinfo.h
     device/devicesnapshot.h
     protocol/sgitemprotocol.h
+    protocol/freshreadstate.h
     protocol/modern/modbusencrypt.h
     protocol/modern/crc16.h
     protocol/modern/diffiehellman.h
@@ -170,12 +172,14 @@ set(SGITEM_CORE_HEADERS
 )
 
 set(SGITEM_RUNTIME_QT_SOURCES
+    device/devicesnapshotcache.cpp
     device/serialport.cpp
     device/devicebackend.cpp
     device/threadeddevicesession.cpp
 )
 
 set(SGITEM_RUNTIME_QT_HEADERS
+    device/devicesnapshotcache.h
     device/serialport.h
     device/devicesession.h
     device/devicesnapshot.h
@@ -191,6 +195,7 @@ set(SGITEM_APP_SOURCES
     crypto/qrsaencryption.cpp
     main.cpp
     app/ui/windows/mainwindow.cpp
+    app/ui/windowchrome.cpp
     app/ui/windows/settingswindow.cpp
     app/core/settings.cpp
     app/core/pollsignalstats.cpp
@@ -215,10 +220,13 @@ set(SGITEM_APP_SOURCES
     app/orchestration/operationorchestrator.cpp
     app/orchestration/primarysettingsorchestrator.cpp
     app/orchestration/singleinstanceservice.cpp
+    app/orchestration/pollingdeviceactions.cpp
+    app/orchestration/pollingnavigation.cpp
     app/orchestration/pollingorchestrator.cpp
     app/orchestration/pollingresponseorchestrator.cpp
     app/orchestration/pollingtableorchestrator.cpp
     app/ui/windows/primarysettingstab.cpp
+    app/ui/windows/primarysettingsfeedback.cpp
     app/features/pollingtabsfeature.cpp
     app/features/pollingvisualsfeature.cpp
     app/features/pollingstatusfeature.cpp
@@ -229,16 +237,22 @@ set(SGITEM_APP_SOURCES
     app/features/activationuifeature.cpp
     app/features/operationlaunchfeature.cpp
     app/features/portlifecyclefeature.cpp
+    app/presentation/presenters/portcontrolspresenter.cpp
     app/features/rangewritefeature.cpp
     app/ui/windows/workmodetab.cpp
     app/features/devicewindows/devicewindowsfeature.cpp
-    app/features/primarysettings/primarysettingsfeature.cpp
     app/features/primarysettings/primarysettingsreadflowfeature.cpp
+    app/features/primarysettings/primarysettingswriteflow.cpp
     workflow/workflowcontroller.cpp
     app/ui/windows/aboutwindow.cpp
     app/ui/trend/trendwindow.cpp
     app/ui/trend/sgitemtrendwindowadapter.cpp
     app/ui/trend/trendplotwidget.cpp
+    app/ui/trend/trendplotrenderer.cpp
+    app/ui/trend/trendplotseries.cpp
+    app/ui/trend/trendruler.cpp
+    app/ui/trend/trendstatistics.cpp
+    app/ui/trend/trendviewport.cpp
     app/ui/trend/trendeventdetector.cpp
     app/ui/trend/trendinfoformatter.cpp
     app/ui/systeminfo/systeminfowindow.cpp
@@ -248,14 +262,12 @@ set(SGITEM_APP_SOURCES
     app/presentation/controllers/headerdragselectioncontroller.cpp
     app/presentation/controllers/contextmenu/menucoordinator.cpp
     app/presentation/controllers/statusbarcoordinator.cpp
-    app/presentation/controllers/primarysettingscoordinator.cpp
     app/presentation/controllers/devicewindowscontroller.cpp
     app/presentation/controllers/operationqueuecontroller.cpp
     app/presentation/controllers/polling/pollenginecontroller.cpp
     app/presentation/controllers/primarysettingscontroller.cpp
     app/presentation/controllers/tabflowcoordinator.cpp
     app/presentation/controllers/workmodestopwatchcontroller.cpp
-    app/presentation/presenters/settings/settingspresenter.cpp
     app/presentation/presenters/polling/pollpresenter.cpp
     app/presentation/presenters/writeoperationspresenter.cpp
     app/presentation/presenters/calibration/calibrationwritepresenter.cpp
@@ -281,6 +293,7 @@ set(SGITEM_APP_HEADERS
     crypto/minigmp_global.h
     crypto/qrsaencryption.h
     app/ui/windows/mainwindow.h
+    app/ui/windowchrome.h
     app/ui/windows/settingswindow.h
     app/core/settings.h
     app/core/pollsignalstats.h
@@ -309,8 +322,13 @@ set(SGITEM_APP_HEADERS
     app/orchestration/pollingresponseorchestrator.h
     app/orchestration/pollingtableorchestrator.h
     app/core/ledindicator.h
+    app/orchestration/pollingdeviceactions.h
+    app/orchestration/pollingconstants.h
+    app/orchestration/pollingnavigation.h
     app/orchestration/pollingorchestrator.h
     app/ui/windows/primarysettingstab.h
+    app/ui/windows/primarysettingsfeedback.h
+    app/ui/windows/primarysettingsformfields.h
     app/features/pollingtabsfeature.h
     app/features/pollingvisualsfeature.h
     app/features/pollingstatusfeature.h
@@ -321,18 +339,27 @@ set(SGITEM_APP_HEADERS
     app/features/activationuifeature.h
     app/features/operationlaunchfeature.h
     app/features/portlifecyclefeature.h
+    app/presentation/presenters/portcontrolspresenter.h
+    app/presentation/models/operationfeedback.h
     app/features/rangewritefeature.h
     app/ui/windows/workmodetab.h
     app/features/devicewindows/devicewindowsfeature.h
-    app/features/primarysettings/primarysettingsfeature.h
     app/features/primarysettings/primarysettingsreadflowfeature.h
+    app/features/primarysettings/primarysettingswriteflow.h
     workflow/workflowcontroller.h
+    workflow/calibrationbatch.h
+    workflow/rangeoperationprogress.h
     workflow/workflowtypes.h
     app/ui/windows/aboutwindow.h
     app/ui/trend/trendwindow.h
     app/ui/trend/trendwindowadapter.h
     app/ui/trend/sgitemtrendwindowadapter.h
     app/ui/trend/trendplotwidget.h
+    app/ui/trend/trendplotrenderer.h
+    app/ui/trend/trendplotseries.h
+    app/ui/trend/trendruler.h
+    app/ui/trend/trendstatistics.h
+    app/ui/trend/trendviewport.h
     app/ui/trend/trendeventdetector.h
     app/ui/trend/trendinfoformatter.h
     app/ui/trend/trendtypes.h
@@ -343,14 +370,12 @@ set(SGITEM_APP_HEADERS
     app/presentation/controllers/headerdragselectioncontroller.h
     app/presentation/controllers/contextmenu/menucoordinator.h
     app/presentation/controllers/statusbarcoordinator.h
-    app/presentation/controllers/primarysettingscoordinator.h
     app/presentation/controllers/devicewindowscontroller.h
     app/presentation/controllers/operationqueuecontroller.h
     app/presentation/controllers/polling/pollenginecontroller.h
     app/presentation/controllers/primarysettingscontroller.h
     app/presentation/controllers/tabflowcoordinator.h
     app/presentation/controllers/workmodestopwatchcontroller.h
-    app/presentation/presenters/settings/settingspresenter.h
     app/presentation/presenters/polling/pollpresenter.h
     app/presentation/presenters/writeoperationspresenter.h
     app/presentation/presenters/calibration/calibrationwritepresenter.h
@@ -538,8 +563,90 @@ if(BUILD_KEYGEN_TEST)
 endif()
 
 if(BUILD_TESTING)
-    add_executable(appsettings_smoketest
+    find_package(Qt6 6.12.1 REQUIRED COMPONENTS Test)
+
+    add_executable(device_protocol_test
+        tests/device_protocol_test.cpp
+        app/features/primarysettings/primarysettingsreadflowfeature.cpp
+        app/features/primarysettings/primarysettingswriteflow.cpp
+    )
+    target_link_libraries(device_protocol_test PRIVATE sgitemruntimeqt Qt6::Test)
+
+    qt_add_executable(desktop_ui_test
+        tests/desktop_ui_test.cpp
+        app/features/rangewritefeature.cpp
+        app/presentation/models/operationfeedback.h
+        app/presentation/controllers/statusbarcoordinator.cpp
+        app/presentation/presenters/portcontrolspresenter.cpp
+        app/presentation/presenters/statusbarpresenter.cpp
+        app/presentation/presenters/writeoperationspresenter.cpp
+        app/ui/widgets/loadingindicatorwidget.cpp
+        app/ui/windows/loadingwindow.cpp
+        app/ui/windows/loadingwindow.ui
+        app/ui/windows/progresswindow.cpp
+        app/ui/windows/progresswindow.ui
+        app/core/calibrationstatuschecker.cpp
+        app/core/settings.cpp
+        app/features/pollingvisualsfeature.cpp
+        app/orchestration/calibrationorchestrator.cpp
+        app/orchestration/pollingtableorchestrator.cpp
+        app/presentation/controllers/operationqueuecontroller.cpp
+        app/presentation/controllers/headerdragselectioncontroller.cpp
+        app/presentation/controllers/polling/pollcadencecontroller.cpp
+        app/presentation/controllers/polling/pollenginecontroller.cpp
+        app/presentation/controllers/workmodestopwatchcontroller.cpp
+        app/presentation/presenters/devicetablepresenter.cpp
+        app/presentation/presenters/calibration/calibrationwritepresenter.cpp
+        app/presentation/presenters/operationqueuepresenter.cpp
+        app/presentation/presenters/polling/pollheaderpresenter.cpp
+        app/presentation/presenters/polling/pollrowstylepresenter.cpp
+        app/presentation/presenters/resetpresenter.cpp
+        app/presentation/presenters/tablerowstatepresenter.cpp
+        app/ui/widgets/richtextpushbutton.cpp
+        app/ui/windows/calibrationtab.cpp
+        app/ui/windows/primarysettingstab.cpp
+        app/ui/windows/primarysettingsfeedback.cpp
+        app/ui/windows/workmodetab.cpp
+        app/ui/windows/mainwindow.ui
+        resources/res.qrc
+        workflow/workflowcontroller.cpp
+    )
+    target_include_directories(desktop_ui_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(desktop_ui_test PRIVATE Qt6::Widgets Qt6::Test)
+    set_target_properties(desktop_ui_test PROPERTIES
+        AUTOUIC_SEARCH_PATHS "${CMAKE_CURRENT_SOURCE_DIR}/app/ui/windows"
+    )
+
+    qt_add_executable(trend_components_test
+        tests/trend_components_test.cpp
+        app/ui/trend/trendinfoformatter.cpp
+        app/ui/trend/trendplotrenderer.cpp
+        app/ui/trend/trendplotseries.cpp
+        app/ui/trend/trendruler.cpp
+        app/ui/trend/trendstatistics.cpp
+        app/ui/trend/trendviewport.cpp
+    )
+    target_include_directories(trend_components_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(trend_components_test PRIVATE Qt6::Gui Qt6::Test)
+
+    foreach(test_target IN ITEMS device_protocol_test desktop_ui_test trend_components_test)
+        set_target_properties(${test_target} PROPERTIES AUTOMOC_COMPILER_PREDEFINES OFF)
+        if(MINGW)
+            target_compile_options(${test_target} PRIVATE -mno-ms-bitfields)
+        endif()
+        if(WIN32)
+            add_test(NAME ${test_target} COMMAND ${CMAKE_COMMAND} -E env
+                "PATH=$<TARGET_FILE_DIR:Qt6::Core>$<SEMICOLON>$ENV{PATH}"
+                $<TARGET_FILE:${test_target}> -o -,txt)
+        else()
+            add_test(NAME ${test_target} COMMAND ${test_target} -o -,txt)
+        endif()
+        set_tests_properties(${test_target} PROPERTIES TIMEOUT 30)
+    endforeach()
+    qt_add_executable(appsettings_smoketest
         tests/appsettings_smoketest.cpp
+        app/core/activationkeystore.cpp
+        app/core/hardwarefingerprintservice.cpp
         app/core/settings.cpp
     )
 
@@ -556,10 +663,26 @@ if(BUILD_TESTING)
     target_link_libraries(appsettings_smoketest PRIVATE
         Qt6::Core
         Qt6::Gui
+        Qt6::Network
         Qt6::Widgets
     )
 
     add_test(NAME appsettings_smoketest COMMAND appsettings_smoketest)
+
+    set(widget_test_environment "QT_QPA_PLATFORM=offscreen")
+    if(TARGET Qt6::QOffscreenIntegrationPlugin)
+        get_target_property(offscreen_plugin_type Qt6::QOffscreenIntegrationPlugin TYPE)
+        if(offscreen_plugin_type STREQUAL "STATIC_LIBRARY")
+            qt_import_plugins(desktop_ui_test INCLUDE_BY_TYPE platforms Qt6::QOffscreenIntegrationPlugin)
+            qt_import_plugins(trend_components_test INCLUDE_BY_TYPE platforms Qt6::QOffscreenIntegrationPlugin)
+            qt_import_plugins(appsettings_smoketest INCLUDE_BY_TYPE platforms Qt6::QOffscreenIntegrationPlugin)
+        else()
+            list(APPEND widget_test_environment
+                "QT_QPA_PLATFORM_PLUGIN_PATH=$<TARGET_FILE_DIR:Qt6::QOffscreenIntegrationPlugin>")
+        endif()
+    endif()
+    set_tests_properties(desktop_ui_test trend_components_test appsettings_smoketest PROPERTIES
+        ENVIRONMENT "${widget_test_environment}")
 
     add_executable(keygenconfig_smoketest
         tests/keygenconfig_smoketest.cpp

@@ -140,8 +140,13 @@ void invalidateAddressedSessionsAfterBroadcast(const WriteOperationsPresenter::T
 
 void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 {
+    using Progress = app::workflow::TemperatureCorrectionProgress;
+    using Phase = Progress::Phase;
+    auto* progress = context.workflow.activeRangeProgress<Progress>();
+    if (progress == nullptr)
+        return;
+
     auto finishAll = [&context]() {
-        context.workflow.resetWriteTempState();
         context.workflow.resetWaitConnectState();
         context.workflow.resumePollingFromStart();
         context.onEndSending();
@@ -154,8 +159,8 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
             ++excludedInCalibrationRange;
     }
 
-    int& state = context.workflow.state.writeTempState;
-    int& index = context.workflow.state.writeTempCount;
+    auto& phase = progress->phase;
+    auto& index = progress->nextTarget;
 
     if (excludedInCalibrationRange == context.calibrationDeviceCount)
     {
@@ -163,7 +168,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         return;
     }
 
-    if (state == 0)
+    if (phase == Phase::Prepare)
     {
         while (index < context.calibrationDeviceCount && context.excluded.contains(index))
             ++index;
@@ -183,7 +188,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
             }
 
             const bool broadcastWrite = tempCorrWriteScopeAt(context, index) == device::WriteScope::BroadcastPerBus;
-            if (broadcastWrite && context.workflow.state.writeTempBroadcastHandled)
+            if (broadcastWrite && progress->broadcastHandled)
             {
                 ++index;
                 continue;
@@ -212,29 +217,29 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
                         {
                             if (context.connectDevice)
                             {
-                                context.workflow.resetWaitConnectState();
+                                progress->connectRetries = 0;
                                 context.connectDevice(index, absoluteAddr);
-                                state = 3;
+                                phase = Phase::Connecting;
                                 return;
                             }
                         }
-                        context.workflow.resetWaitConnectState();
+                        progress->connectRetries = 0;
                         context.setTempCorr(index, static_cast<int8_t>(context.tempValue));
-                        state = 2;
+                        phase = Phase::Writing;
                         return;
                     }
                 }
 
                 context.requestData(index);
-                state = 1;
+                phase = Phase::Reading;
                 return;
             }
 
             if (context.connectDevice)
             {
-                context.workflow.resetWaitConnectState();
+                progress->connectRetries = 0;
                 context.connectDevice(index, context.baseAddr + index);
-                state = 3;
+                phase = Phase::Connecting;
                 return;
             }
 
@@ -246,7 +251,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         return;
     }
 
-    if (state == 1)
+    if (phase == Phase::Reading)
     {
         const auto deviceState = context.getState(index);
         const bool broadcastWrite = tempCorrWriteScopeAt(context, index) == device::WriteScope::BroadcastPerBus;
@@ -261,27 +266,27 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
                 if (hasUsableTempSnapshot(snapshot, context.baseAddr + index) &&
                     canDispatchAddressedTempWrite(context, index))
                 {
-                    context.workflow.resetWaitConnectState();
+                    progress->connectRetries = 0;
                     context.setTempCorr(index, static_cast<int8_t>(context.tempValue));
-                    state = 2;
+                    phase = Phase::Writing;
                     return;
                 }
             }
 
             if (!broadcastWrite &&
                 context.connectDevice &&
-                context.workflow.state.waitConnectTicks < kTempConnectRetryAttempts)
+                progress->connectRetries < kTempConnectRetryAttempts)
             {
-                ++context.workflow.state.waitConnectTicks;
+                ++progress->connectRetries;
                 context.connectDevice(index, context.baseAddr + index);
-                state = 3;
+                phase = Phase::Connecting;
                 return;
             }
 
-            context.workflow.resetWaitConnectState();
+            progress->connectRetries = 0;
             if (!broadcastWrite)
                 context.onDataSent(tempCorrNoReplyText(context.baseAddr + index), false);
-            state = 0;
+            phase = Phase::Prepare;
             ++index;
             return;
         }
@@ -295,57 +300,57 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
                 if (hasUsableTempSnapshot(snapshot, context.baseAddr + index) &&
                     canDispatchAddressedTempWrite(context, index))
                 {
-                    context.workflow.resetWaitConnectState();
+                    progress->connectRetries = 0;
                     context.setTempCorr(index, static_cast<int8_t>(context.tempValue));
-                    state = 2;
+                    phase = Phase::Writing;
                     return;
                 }
             }
 
             if (!broadcastWrite &&
                 context.connectDevice &&
-                context.workflow.state.waitConnectTicks < kTempConnectRetryAttempts)
+                progress->connectRetries < kTempConnectRetryAttempts)
             {
-                ++context.workflow.state.waitConnectTicks;
+                ++progress->connectRetries;
                 context.connectDevice(index, context.baseAddr + index);
-                state = 3;
+                phase = Phase::Connecting;
                 return;
             }
 
-            context.workflow.resetWaitConnectState();
+            progress->connectRetries = 0;
             if (!broadcastWrite)
                 context.onDataSent(tempCorrNoReplyText(context.baseAddr + index), false);
-            state = 0;
+            phase = Phase::Prepare;
             ++index;
             return;
         }
 
         if (data->Type.SensorType == FLAG_CO_TYPE)
         {
-            context.workflow.resetWaitConnectState();
+            progress->connectRetries = 0;
             context.onDataSent(tempCorrSkippedCoText(context.baseAddr + index), true);
-            state = 0;
+            phase = Phase::Prepare;
             ++index;
             return;
         }
 
         if (tempCorrWriteScopeAt(context, index) == device::WriteScope::BroadcastPerBus &&
-            context.workflow.state.writeTempBroadcastApplied)
+            progress->broadcastHandled)
         {
-            state = 0;
+            phase = Phase::Prepare;
             ++index;
             if (index >= context.calibrationDeviceCount)
                 finishAll();
             return;
         }
 
-        context.workflow.resetWaitConnectState();
+        progress->connectRetries = 0;
         context.setTempCorr(index, static_cast<int8_t>(context.tempValue));
-        state = 2;
+        phase = Phase::Writing;
         return;
     }
 
-    if (state == 3)
+    if (phase == Phase::Connecting)
     {
         const auto deviceState = context.getState(index);
         if (deviceState.Busy)
@@ -353,28 +358,28 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
         if (deviceState.Connected)
         {
-            context.workflow.resetWaitConnectState();
+            progress->connectRetries = 0;
             context.requestData(index);
-            state = 1;
+            phase = Phase::Reading;
             return;
         }
 
-        if (context.workflow.state.waitConnectTicks < kTempConnectRetryAttempts && context.connectDevice)
+        if (progress->connectRetries < kTempConnectRetryAttempts && context.connectDevice)
         {
-            ++context.workflow.state.waitConnectTicks;
+            ++progress->connectRetries;
             context.connectDevice(index, context.baseAddr + index);
             return;
         }
 
-        context.workflow.resetWaitConnectState();
+        progress->connectRetries = 0;
         if (tempCorrWriteScopeAt(context, index) != device::WriteScope::BroadcastPerBus)
             context.onDataSent(tempCorrNotFoundText(context.baseAddr + index), false);
-        state = 0;
+        phase = Phase::Prepare;
         ++index;
         return;
     }
 
-    if (state == 2)
+    if (phase == Phase::Writing)
     {
         const auto deviceState = context.getState(index);
         if (deviceState.Busy)
@@ -383,8 +388,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         const bool broadcastWrite = tempCorrWriteScopeAt(context, index) == device::WriteScope::BroadcastPerBus;
         if (broadcastWrite)
         {
-            context.workflow.state.writeTempBroadcastApplied = true;
-            context.workflow.state.writeTempBroadcastHandled = true;
+            progress->broadcastHandled = true;
             invalidateAddressedSessionsAfterBroadcast(context, index);
             context.onDataSent(
                 tempCorrBroadcastSuccessText(context, index),
@@ -400,12 +404,12 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
         {
             if (!broadcastWrite &&
                 context.connectDevice &&
-                context.workflow.state.waitConnectTicks < kTempConnectRetryAttempts &&
+                progress->connectRetries < kTempConnectRetryAttempts &&
                 (!deviceState.Connected || !deviceState.NoError))
             {
-                ++context.workflow.state.waitConnectTicks;
+                ++progress->connectRetries;
                 context.connectDevice(index, context.baseAddr + index);
-                state = 3;
+                phase = Phase::Connecting;
                 return;
             }
             context.onDataSent(
@@ -413,7 +417,7 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
                 false);
         }
 
-        state = 0;
+        phase = Phase::Prepare;
         ++index;
         if (index >= context.calibrationDeviceCount)
             finishAll();
@@ -422,63 +426,57 @@ void WriteOperationsPresenter::TickTempWrite(TempWriteContext& context) const
 
 void WriteOperationsPresenter::TickResetCounters(SingleDeviceWriteContext& context) const
 {
-    const int index = static_cast<int>(context.deviceAddr);
+    const auto* progress = context.workflow.activeRangeProgress<app::workflow::SessionWriteProgress>();
+    if (!progress)
+        return;
+    const int index = progress->target.index.value;
     const auto state = context.getState(index);
     if (state.Busy)
         return;
 
-    context.setPendingStatus(app::core::utf8::u8s(u8"Сброс счетчиков датчика %1").arg(context.deviceAddr));
+    context.setPendingStatus(app::core::utf8::u8s(u8"Сброс счетчиков датчика %1").arg(progress->target.address.value));
     context.resetCounters(index);
-    context.workflow.resetWaitWriteState();
-    context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+    context.workflow.startWriteConfirmation();
 }
 
 void WriteOperationsPresenter::TickResetSensorResource(SingleDeviceWriteContext& context) const
 {
-    const int index = static_cast<int>(context.deviceAddr);
+    const auto* progress = context.workflow.activeRangeProgress<app::workflow::SessionWriteProgress>();
+    if (!progress)
+        return;
+    const int index = progress->target.index.value;
     const auto state = context.getState(index);
     if (state.Busy)
         return;
 
-    context.setPendingStatus(app::core::utf8::u8s(u8"Сброс времени жизни датчика %1").arg(context.deviceAddr));
+    context.setPendingStatus(app::core::utf8::u8s(u8"Сброс времени жизни датчика %1")
+                                 .arg(progress->target.address.value));
     domain::PrimarySettings settings{};
     settings.Livecnt = context.defaultLife;
     settings.flags.LiveCounter = true;
     context.setPrimarySettings(index, settings);
-    context.workflow.resetWaitWriteState();
-    context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+    context.workflow.startWriteConfirmation();
 }
 
 void WriteOperationsPresenter::TickWaitWriteOk(SingleDeviceWriteContext& context) const
 {
-    if (context.isBusIdle && !context.isBusIdle())
-    {
-        if (++context.workflow.state.waitWriteOkTicks > kWaitWriteOkMaxTicks)
-        {
-            context.verifyData(false);
-            context.releaseExclusiveWriteWindow();
-            context.workflow.resetWaitWriteState();
-            context.workflow.resumePollingFromStart();
-        }
+    auto* progress = context.workflow.activeRangeProgress<app::workflow::WriteConfirmationProgress>();
+    if (progress == nullptr)
         return;
-    }
 
-    const int index = static_cast<int>(context.deviceAddr);
-    const auto state = context.getState(index);
-    if (state.Busy)
+    const bool busIdle = !context.isBusIdle || context.isBusIdle();
+    const int index = progress->target.index.value;
+    const auto state = busIdle ? context.getState(index) : domain::DeviceState{};
+    if (!busIdle || state.Busy)
     {
-        if (++context.workflow.state.waitWriteOkTicks > kWaitWriteOkMaxTicks)
-        {
-            context.verifyData(false);
-            context.releaseExclusiveWriteWindow();
-            context.workflow.resetWaitWriteState();
-            context.workflow.resumePollingFromStart();
-        }
-        return;
+        if (++progress->waitTicks <= kWaitWriteOkMaxTicks)
+            return;
+        context.verifyData(false);
     }
-
-    context.workflow.resetWaitWriteState();
-    context.verifyData(state.lastWriteResult == domain::DeviceOpResult::Success);
+    else
+    {
+        context.verifyData(state.lastWriteResult == domain::DeviceOpResult::Success);
+    }
     context.releaseExclusiveWriteWindow();
     context.workflow.resumePollingFromStart();
 }

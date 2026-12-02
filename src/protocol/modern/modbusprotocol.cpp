@@ -133,9 +133,17 @@ void ModbusProtocol::Timeout()
             return;
         }
 
+        const auto function = static_cast<uint8_t>(request.at(1));
+        if (function == kWriteSingleHoldingRegister || function == kWriteMultipleHoldingRegisters)
+        {
+            alternateWriteResponseSlaveAddr.reset();
+            emit WriteFinished();
+            return;
+        }
+
         // A transient read miss on an already established encrypted session
         // must not drop the session and force a new handshake/key exchange.
-        if (failedState == NowConnected && errCode != WriteError)
+        if (failedState == NowConnected)
         {
             emit ReadFinished();
             return;
@@ -146,8 +154,6 @@ void ModbusProtocol::Timeout()
 
         if (errCode == ReadError)
             emit ReadFinished();
-        else if (errCode == WriteError)
-            emit WriteFinished();
     };
 
     QByteArray buff = responseBuffer;
@@ -180,6 +186,12 @@ void ModbusProtocol::Timeout()
     }
 
     const uint func = static_cast<uint8_t>(buff.at(1));
+    if ((func & ~static_cast<uint>(kException)) != static_cast<uint8_t>(request.at(1)))
+    {
+        errCode = TimeoutError;
+        retryOrFail();
+        return;
+    }
     const uint8_t slave = static_cast<uint8_t>(buff.at(0));
     const bool writeResponse = (func == kWriteMultipleHoldingRegisters || func == kWriteSingleHoldingRegister);
     if ((writeResponse && !matchesExpectedWriteSlave(slave, slaveAddr, alternateWriteResponseSlaveAddr)) ||
@@ -322,7 +334,7 @@ void ModbusProtocol::SetNumberOfRetries(uint number)
     numberOfRetries = number;
 }
 
-void ModbusProtocol::SendRequest(RequestFlags flags)
+bool ModbusProtocol::SendRequest(RequestFlags flags)
 {
     responseBuffer.clear();
     timerCounter = 0;
@@ -341,7 +353,7 @@ void ModbusProtocol::SendRequest(RequestFlags flags)
         buff = request;
     }
 
-    port->Send(buff);
+    const bool sent = IsOpen() && port->Send(buff);
     traceLog(QString("tx state=%1 slave=%2 retry=%3 timeout=%4 flags=%5 raw=%6")
                  .arg(state)
                  .arg(slaveAddr)
@@ -352,6 +364,7 @@ void ModbusProtocol::SendRequest(RequestFlags flags)
 
     if (!hasFlag(flags, RequestFlag::NoWaitResponse))
         timer.start();
+    return sent;
 }
 
 void ModbusProtocol::Read(uint16_t startAddress, uint16_t valueCount)
@@ -373,7 +386,7 @@ void ModbusProtocol::Read(uint16_t startAddress, uint16_t valueCount)
     SendRequest();
 }
 
-void ModbusProtocol::WriteSingle(uint16_t address, uint16_t value, RequestFlags flags)
+bool ModbusProtocol::WriteSingle(uint16_t address, uint16_t value, RequestFlags flags)
 {
     currentRetry = 1;
     request.clear();
@@ -388,7 +401,7 @@ void ModbusProtocol::WriteSingle(uint16_t address, uint16_t value, RequestFlags 
     request.append(static_cast<char>(crc & 0xFF));
     currentTimeout = writeTimeoutMs;
     timer.setInterval(timerTimeout);
-    SendRequest(flags);
+    return SendRequest(flags);
 }
 
 void ModbusProtocol::WriteMultiple(uint16_t startAddress, const std::vector<uint16_t>& valueArr, RequestFlags flags)
@@ -497,6 +510,8 @@ bool ModbusProtocol::TryFinalizeSuccessfulResponse()
         return false;
 
     const uint func = static_cast<uint8_t>(buff.at(1));
+    if (request.size() < 2 || func != static_cast<uint8_t>(request.at(1)))
+        return false;
     const uint8_t slave = static_cast<uint8_t>(buff.at(0));
     const bool writeResponse = (func == kWriteMultipleHoldingRegisters || func == kWriteSingleHoldingRegister);
     if ((writeResponse && !matchesExpectedWriteSlave(slave, slaveAddr, alternateWriteResponseSlaveAddr)) ||

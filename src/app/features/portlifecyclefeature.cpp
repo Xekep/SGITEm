@@ -1,179 +1,96 @@
-﻿#include "app/features/portlifecyclefeature.h"
+#include "app/features/portlifecyclefeature.h"
 
-#include <QAction>
-#include <QMessageBox>
-#include <QTabWidget>
+#include <utility>
 
-#include "app/orchestration/devicesessionmanager.h"
-#include "app/orchestration/pollingorchestrator.h"
+#include "app/core/settings.h"
 #include "app/features/polldriverfeature.h"
-#include "app/presentation/controllers/operationqueuecontroller.h"
-#include "app/presentation/controllers/statusbarcoordinator.h"
+#include "app/orchestration/devicesessionmanager.h"
+#include "app/orchestration/operationorchestrator.h"
+#include "app/orchestration/pollingorchestrator.h"
 #include "workflow/workflowcontroller.h"
-#include "app/core/utf8text.h"
 
 namespace app::features
 {
-void PortLifecycleFeature::ResetBroadcastResetState(const Context& context) const
+namespace
 {
-    if (context.pollDriverFeature != nullptr)
-        context.pollDriverFeature->ResetBroadcastResetState();
+constexpr int kAutoReconnectIntervalTicks = 67;
 }
 
-void PortLifecycleFeature::ResetUiForStartedState(const Context& context) const
+void PortLifecycleFeature::Bind(Runtime runtime, Hooks hooks)
 {
-    if (context.actionStart != nullptr)
-    {
-        context.actionStart->setText(app::core::utf8::u8s(u8"Стоп"));
-    }
-    if (context.actionResetDevices != nullptr)
-        context.actionResetDevices->setVisible(true);
-    if (context.actionSettings != nullptr)
-        context.actionSettings->setEnabled(false);
-    if (context.actionLicenseKey != nullptr)
-        context.actionLicenseKey->setEnabled(false);
-    if (context.statusBarCoordinator != nullptr)
-        context.statusBarCoordinator->SetPort(context.portName);
-    if (context.pollingOrchestrator != nullptr)
-        context.pollingOrchestrator->ResetForPortStarted();
-
-    if (context.settingsAddressCurrent != nullptr)
-        *context.settingsAddressCurrent = context.defaultSettingsAddress;
-    if (context.pollDeviceCountCurrent != nullptr)
-        *context.pollDeviceCountCurrent = context.defaultPollDeviceCount;
-    if (context.pollBaseAddressCurrent != nullptr)
-        *context.pollBaseAddressCurrent = context.defaultPollBaseAddress;
-
-    if (context.tabWidget != nullptr)
-    {
-        context.tabWidget->setCurrentIndex(context.settingsTabIndex);
-        context.tabWidget->setVisible(true);
-    }
-    if (context.workToolbarContainer != nullptr)
-        context.workToolbarContainer->setVisible(false);
-
-    if (context.refreshSignalCellsForCurrentRange)
-        context.refreshSignalCellsForCurrentRange();
-    if (context.refreshAddressControlPanel)
-        context.refreshAddressControlPanel();
-    if (context.refreshActionButtonsState)
-        context.refreshActionButtonsState();
+    bindings_.emplace(Bindings{runtime, std::move(hooks)});
 }
 
-void PortLifecycleFeature::ResetUiForStoppedState(const Context& context) const
+void PortLifecycleFeature::HandleStartStop(bool startRequested)
 {
-    if (context.actionStart != nullptr)
-    {
-        context.actionStart->setText(app::core::utf8::u8s(u8"Пуск"));
-    }
-    if (context.actionResetDevices != nullptr)
-        context.actionResetDevices->setVisible(false);
-    if (context.actionSettings != nullptr)
-        context.actionSettings->setEnabled(true);
-    if (context.actionLicenseKey != nullptr)
-        context.actionLicenseKey->setEnabled(true);
-    if (context.tabWidget != nullptr)
-        context.tabWidget->setVisible(false);
+    if (!bindings_)
+        return;
 
-    if (context.statusBarCoordinator != nullptr)
-    {
-        context.statusBarCoordinator->ClearPort();
-        context.statusBarCoordinator->ClearAll();
-    }
-    if (context.pollingOrchestrator != nullptr)
-        context.pollingOrchestrator->ResetForPortStopped();
-    if (context.refreshSignalCellsForCurrentRange)
-        context.refreshSignalCellsForCurrentRange();
-    if (context.releaseExclusiveWriteWindow)
-        context.releaseExclusiveWriteWindow();
-    if (context.refreshActionButtonsState)
-        context.refreshActionButtonsState();
-}
-
-void PortLifecycleFeature::HandleStartStop(const Context& context)
-{
-    if (context.operationQueue != nullptr)
-        context.operationQueue->Clear();
+    const auto& [runtime, hooks] = *bindings_;
+    startRequested_ = startRequested;
+    hooks.cancelOperations(true);
     autoReconnectTicksLeft_ = 0;
 
-    if (context.startRequested)
+    const auto& config = runtime.settings.App();
+    if (startRequested_)
     {
-        if (context.deviceSessionManager == nullptr || !context.deviceSessionManager->OpenPort(context.portName))
+        if (!runtime.sessions.OpenPort(config.portName))
         {
-            if (context.actionStart != nullptr)
-                context.actionStart->setChecked(false);
-            if (context.pollingOrchestrator != nullptr)
-                context.pollingOrchestrator->ResetForPortStopped();
-            if (context.statusBarCoordinator != nullptr)
-                context.statusBarCoordinator->SetQuery(app::core::utf8::u8s(u8"Ошибка открытия порта"));
-            if (context.showOpenPortError)
-                context.showOpenPortError(app::core::utf8::u8s(u8"Ошибка открытия порта"));
+            startRequested_ = false;
+            runtime.polling.ResetForPortStopped();
+            hooks.onEvent(PortEvent::OpenFailed, config.portName);
             return;
         }
 
-        ResetBroadcastResetState(context);
-        if (context.applySignalStatsSettings)
-            context.applySignalStatsSettings();
-
-        context.deviceSessionManager->OpenAllProtocols(false, context.legacyProtocolEnabled);
-
-        if (context.workflow != nullptr)
-            context.workflow->currentMode = app::workflow::Mode::SendRequestData;
-        if (context.pollingOrchestrator != nullptr)
-            context.pollingOrchestrator->ResetCadence();
-
-        ResetUiForStartedState(context);
+        runtime.driver.ResetBroadcastResetState();
+        hooks.applySignalStatsSettings();
+        runtime.sessions.OpenAllProtocols(false, config.legacyProtocolEnabled);
+        runtime.workflow.resumePolling();
+        runtime.polling.ResetCadence();
+        runtime.polling.ResetForPortStarted();
+        hooks.onEvent(PortEvent::Started, config.portName);
         return;
     }
 
-    ResetBroadcastResetState(context);
-    if (context.resetRangeWriteBatchState)
-        context.resetRangeWriteBatchState();
-
-    if (context.deviceSessionManager != nullptr)
-        context.deviceSessionManager->CloseAllProtocols();
-
-    ResetUiForStoppedState(context);
-
-    if (context.deviceSessionManager != nullptr)
-        context.deviceSessionManager->ClosePort();
+    runtime.driver.ResetBroadcastResetState();
+    runtime.sessions.CloseAllProtocols();
+    runtime.polling.ResetForPortStopped();
+    runtime.operations.ReleaseExclusiveWriteWindow(runtime.workflow);
+    hooks.onEvent(PortEvent::Stopped, config.portName);
+    runtime.sessions.ClosePort();
 }
 
-void PortLifecycleFeature::TryAutoReconnect(const Context& context)
+void PortLifecycleFeature::TryAutoReconnect()
 {
-    if (context.actionStart == nullptr || !context.actionStart->isChecked())
-        return;
-    if (context.deviceSessionManager == nullptr)
+    if (!bindings_ || !startRequested_)
         return;
 
-    if (context.deviceSessionManager->IsPortOpen())
+    const auto& [runtime, hooks] = *bindings_;
+    if (runtime.sessions.IsPortOpen())
     {
         autoReconnectTicksLeft_ = 0;
         return;
     }
 
+    hooks.cancelOperations(false);
     if (autoReconnectTicksLeft_ > 0)
     {
         --autoReconnectTicksLeft_;
         return;
     }
-    autoReconnectTicksLeft_ = context.autoReconnectIntervalTicks;
+    autoReconnectTicksLeft_ = kAutoReconnectIntervalTicks;
 
-    if (!context.deviceSessionManager->OpenPort(context.portName))
+    const auto& config = runtime.settings.App();
+    if (!runtime.sessions.OpenPort(config.portName))
     {
-        if (context.statusBarCoordinator != nullptr)
-            context.statusBarCoordinator->SetQuery(app::core::utf8::u8s(u8"Ожидание COM-порта ") + context.portName);
+        hooks.onEvent(PortEvent::ReconnectWaiting, config.portName);
         return;
     }
 
-    context.deviceSessionManager->OpenAllProtocols(false, context.legacyProtocolEnabled);
-    context.deviceSessionManager->DisconnectAll();
-
-    if (context.workflow != nullptr)
-        context.workflow->currentMode = app::workflow::Mode::SendRequestData;
-    if (context.pollingOrchestrator != nullptr)
-        context.pollingOrchestrator->ResetCadence();
-    if (context.statusBarCoordinator != nullptr)
-        context.statusBarCoordinator->SetQuery(app::core::utf8::u8s(u8"COM-порт восстановлен: ") + context.portName);
+    runtime.sessions.OpenAllProtocols(false, config.legacyProtocolEnabled);
+    runtime.sessions.DisconnectAll();
+    runtime.workflow.resumePolling();
+    runtime.polling.ResetCadence();
+    hooks.onEvent(PortEvent::Recovered, config.portName);
 }
 } // namespace app::features

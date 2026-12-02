@@ -3,7 +3,6 @@
 #include <QDateTime>
 #include <QTimer>
 
-#include "device/devicebackend.h"
 #include "utils/tracelogger.h"
 
 namespace app::features
@@ -62,8 +61,8 @@ void PollDriverFeature::Tick(const Context& context)
         context.tabIndex == context.workTabIndex || context.tabIndex == context.calibrationTabIndex;
     if (!pollingTabActive)
     {
-        if (context.tickInactiveRange)
-            context.tickInactiveRange();
+        if (context.refreshActionButtonsState)
+            context.refreshActionButtonsState();
         return;
     }
 
@@ -92,8 +91,7 @@ bool PollDriverFeature::ProcessBroadcastReset(const Context& context, qint64 now
         return true;
     }
 
-    const bool transportIdle = context.deviceBackend != nullptr &&
-                               context.deviceBackend->IsTransportIdle(context.deviceSessionCount);
+    const bool transportIdle = context.isTransportIdle && context.isTransportIdle();
     if (!transportIdle && nowMs < broadcastResetIdleDeadlineMs_)
         return true;
 
@@ -119,8 +117,7 @@ bool PollDriverFeature::ProcessPollingTabWarmup(const Context& context, qint64 n
     if (!pollingTabEntryWarmupInProgress_)
         return false;
 
-    const bool transportIdle = context.deviceBackend != nullptr &&
-                               context.deviceBackend->IsTransportIdle(context.deviceSessionCount);
+    const bool transportIdle = context.isTransportIdle && context.isTransportIdle();
     if (!transportIdle && nowMs < pollingTabEntryIdleDeadlineMs_)
     {
         if (context.refreshActionButtonsState)

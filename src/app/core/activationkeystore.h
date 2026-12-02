@@ -1,7 +1,9 @@
 #ifndef APP_CORE_ACTIVATIONKEYSTORE_H
 #define APP_CORE_ACTIVATIONKEYSTORE_H
 
-#include <QString>
+#include <optional>
+
+#include "app/core/hardwarefingerprintservice.h"
 
 namespace app::core
 {
@@ -14,6 +16,8 @@ public:
     bool SaveKey(const QString& key) const;
     bool DeleteKey() const;
     QString KeyFilePath() const;
+    std::optional<LegacyHardwareProfile> ReadLegacyProfile(const QString& key) const;
+    bool SaveLegacyProfile(const QString& key, const LegacyHardwareProfile& profile) const;
 
 private:
     QString fileName_;

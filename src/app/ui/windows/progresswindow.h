@@ -2,6 +2,7 @@
 #define PROGRESSWINDOW_H
 
 #include <QDialog>
+#include "app/presentation/models/operationfeedback.h"
 
 namespace Ui {
 class progresswindow;
@@ -14,7 +15,8 @@ class progresswindow : public QDialog
     Q_OBJECT
 
 public:
-    explicit progresswindow(QString title, int q, int operationId, QWidget *parent = 0);
+    progresswindow(const app::presentation::models::OperationFeedback& feedback,
+                   const QString& title, int total, int operationId, QWidget* parent = nullptr);
     ~progresswindow();
 
 private:

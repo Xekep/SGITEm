@@ -69,13 +69,7 @@ public:
         std::function<void(const QString&, bool)> onDataSent;
         std::function<void()> onEndSending;
         std::function<void(const QString&)> setPendingStatus;
-        std::function<void(int)> onResetDevice;
-        std::function<void()> onResetAllDevices;
     };
-
-    void ResetBatchState(app::workflow::WorkflowController& workflow);
-    QVector<int>& CalibrationTargetRows();
-    const QVector<int>& CalibrationTargetRows() const;
 
     void Tick(Context& context,
               app::presentation::presenters::WriteOperationsPresenter& writeOperationsPresenter,
@@ -104,8 +98,6 @@ private:
     void HandleWaitWriteOk(Context& context,
                            app::presentation::presenters::WriteOperationsPresenter& writeOperationsPresenter) const;
 
-private:
-    QVector<int> calibrationTargetRowsInProgress_;
 };
 } // namespace app::features
 

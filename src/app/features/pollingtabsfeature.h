@@ -100,7 +100,7 @@ public:
         std::function<void(int, const QString&, bool)> emitDataSent;
         std::function<bool(const QString&)> hasAccess;
         app::features::devicewindows::DeviceWindowsFeature::SystemInfoDataReader dataAt;
-        std::function<void(app::workflow::Mode, uint32_t)> enqueueLoading;
+        std::function<void(app::workflow::Mode, app::workflow::RangeSessionTarget)> enqueueLoading;
         QWidget* fallbackParent = nullptr;
     };
 

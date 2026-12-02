@@ -50,7 +50,7 @@ public:
     void SetWriteTimeout(uint newTimeout);
     void SetNumberOfRetries(uint number);
     void Read(uint16_t startAddress, uint16_t valueCount);
-    void WriteSingle(uint16_t startAddress, uint16_t value, RequestFlags flags = MB_FLAG_NOWAITINGRESPONSE);
+    bool WriteSingle(uint16_t startAddress, uint16_t value, RequestFlags flags = MB_FLAG_NOWAITINGRESPONSE);
     void WriteMultiple(uint16_t startAddress, const std::vector<uint16_t>& valueArr, RequestFlags flags = 0);
     void Abort();
     uint Error() { return errCode; };
@@ -80,7 +80,7 @@ private:
     std::optional<uint8_t> alternateWriteResponseSlaveAddr;
     QMetaObject::Connection readyReadConnection;
     QMetaObject::Connection timerConnection;
-    void SendRequest(RequestFlags flags = 0);
+    bool SendRequest(RequestFlags flags = 0);
     void Handshake1();
     void Handshake2();
     void GenSharedKey();

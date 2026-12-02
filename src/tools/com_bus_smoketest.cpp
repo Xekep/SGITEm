@@ -6,6 +6,7 @@
 #include <QStringList>
 #include <QTimer>
 #include <optional>
+#include <utility>
 #include <vector>
 #include <cstdio>
 
@@ -256,7 +257,8 @@ bool runSingleLegacyAddressSafeWrite(device::DeviceBackend& backend,
                 .arg(readState.Connected)
                 .arg(readState.NoError));
 
-    if (beforeData == nullptr)
+    if (!readDone || !readState.Connected || !readState.NoError || !backend.IsDeprecatedProtocol(sessionIndex) ||
+        beforeData == nullptr || beforeData->Nnum != *legacyAddr)
     {
         logErr(QString("%1 no legacy data received on addressed read").arg(nowTs()));
         return false;
@@ -322,7 +324,10 @@ bool runSingleLegacyAddressSafeWrite(device::DeviceBackend& backend,
            verifyDone &&
            verifyState.Connected &&
            verifyState.NoError &&
-           afterData != nullptr;
+           afterData != nullptr &&
+           afterData->Nnum == beforeData->Nnum &&
+           afterData->Snum == beforeData->Snum &&
+           afterData->Valv == beforeData->Valv;
 }
 
 bool runModernResetExchangeCheck(device::DeviceBackend& backend,
@@ -367,7 +372,7 @@ bool runModernResetExchangeCheck(device::DeviceBackend& backend,
     }
 
     logInfo(QString("%1 issuing ResetDevice to addr=%2").arg(nowTs()).arg(addr));
-    backend.ResetDevice(sessionIndex);
+    backend.ResetDevice(sessionIndex, static_cast<uint8_t>(addr));
     const bool resetDone = waitNotBusy(backend, sessionIndex, 3000);
     const auto resetState = backend.GetState(sessionIndex);
     logInfo(QString("%1 reset done=%2 connected=%3 noError=%4 writeResult=%5")
@@ -376,6 +381,8 @@ bool runModernResetExchangeCheck(device::DeviceBackend& backend,
                 .arg(resetState.Connected)
                 .arg(resetState.NoError)
                 .arg(static_cast<int>(resetState.lastWriteResult)));
+    if (!resetDone || resetState.lastWriteResult != domain::DeviceOpResult::Sent)
+        return false;
 
     pumpEvents(1500);
 
@@ -433,6 +440,44 @@ bool runAddressedReadCheck(device::DeviceBackend& backend,
                 .arg(result.deprecated)
                 .arg(result.data.has_value()));
     return result.connected && result.noError && result.data.has_value();
+}
+
+bool runMixedReadCheck(device::DeviceBackend& backend, int modernAddr, int legacyAddr, int iterations)
+{
+    const auto modern = probeAddress(backend, 0, modernAddr, false);
+    const auto legacy = probeAddress(backend, 1, legacyAddr, true);
+    printProbe(modernAddr, modern);
+    printProbe(legacyAddr, legacy);
+    if (!modern.noError || modern.protocol != device::ActiveProtocol::Modern ||
+        !legacy.noError || legacy.protocol != device::ActiveProtocol::Legacy)
+    {
+        return false;
+    }
+
+    for (int iteration = 0; iteration < iterations; ++iteration)
+    {
+        for (const auto& [session, address] : {std::pair{0, modernAddr}, std::pair{1, legacyAddr}})
+        {
+            const auto previousRead = backend.Snapshot(session).lastSuccessfulReadMonotonicMs;
+            backend.GetData(session);
+            const bool finished = waitNotBusy(backend, session, 2200);
+            const auto snapshot = backend.Snapshot(session);
+            if (!finished || !backend.IsPortOpen() || !backend.IsProtocolOpen(session) ||
+                !snapshot.state.Connected || !snapshot.state.NoError ||
+                snapshot.data == nullptr || snapshot.data->Nnum != address ||
+                snapshot.lastSuccessfulReadMonotonicMs <= previousRead)
+            {
+                logErr(QString("%1 Mixed read failed round=%2 addr=%3").arg(nowTs()).arg(iteration + 1).arg(address));
+                return false;
+            }
+        }
+    }
+
+    if (!backend.IsTransportIdle())
+        pumpEvents(40);
+    logInfo(QString("%1 Mixed read completed rounds=%2 portOpen=%3 idle=%4")
+                .arg(nowTs()).arg(iterations).arg(backend.IsPortOpen()).arg(backend.IsTransportIdle()));
+    return backend.IsPortOpen() && backend.IsTransportIdle();
 }
 
 ProbeResult probeAddress(device::DeviceBackend& backend, int sessionIndex, int addr, bool legacyEnabled)
@@ -877,6 +922,7 @@ int main(int argc, char* argv[])
     const bool singleLegacyAddressSafeWrite = args.contains("--single-legacy-address-safe-write");
     const bool modernResetExchangeCheck = args.contains("--modern-reset-exchange-check");
     const bool addressedReadCheck = args.contains("--addressed-read-check");
+    const bool mixedReadCheck = args.contains("--mixed-read-check");
     std::optional<int> targetNetAddr;
     int iterationsPerDelay = 10;
     const int sweepArgIndex = args.indexOf("--sweep-iterations");
@@ -1011,6 +1057,17 @@ int main(int argc, char* argv[])
         const int targetAddr = forcedModernAddr.value_or(1);
         const bool ok = runAddressedReadCheck(backend, 0, targetAddr);
         return ok ? 0 : 16;
+    }
+
+    if (mixedReadCheck)
+    {
+        if (!forcedModernAddr || !forcedLegacyAddr || *forcedModernAddr < 1 || *forcedModernAddr > 247 ||
+            *forcedLegacyAddr < 1 || *forcedLegacyAddr > 247 || *forcedModernAddr == *forcedLegacyAddr)
+        {
+            logErr(QStringLiteral("Mixed read requires distinct modern and legacy addresses in 1..247"));
+            return 17;
+        }
+        return runMixedReadCheck(backend, *forcedModernAddr, *forcedLegacyAddr, smokeIterations) ? 0 : 17;
     }
 
     std::optional<int> modernAddr = forcedModernAddr;

@@ -2,6 +2,7 @@
 #define LOADINGWINDOW_H
 
 #include <QDialog>
+#include "app/presentation/models/operationfeedback.h"
 
 namespace Ui {
 class LoadingWindow;
@@ -19,7 +20,8 @@ class LoadingWindow : public QDialog
     Q_OBJECT
 
 public:
-    explicit LoadingWindow(int operationId, QWidget *parent = 0);
+    LoadingWindow(const app::presentation::models::OperationFeedback& feedback,
+                  int operationId, QWidget* parent = nullptr);
     ~LoadingWindow();
 
 private:

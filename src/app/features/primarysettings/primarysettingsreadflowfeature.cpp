@@ -1,140 +1,105 @@
 #include "app/features/primarysettings/primarysettingsreadflowfeature.h"
 
-#include <QTimer>
+#include <utility>
 
 namespace app::features::primarysettings
 {
-void PrimarySettingsReadFlowFeature::Start(const StartContext& context)
+namespace
 {
-    ++requestSeq_;
+constexpr int kReadAttempts = 25;
+constexpr int kReadRetryMs = 80;
+}
+
+PrimarySettingsReadFlowFeature::PrimarySettingsReadFlowFeature()
+{
+    retryTimer_.setSingleShot(true);
+    retryTimer_.setInterval(kReadRetryMs);
+    QObject::connect(&retryTimer_, &QTimer::timeout, &retryTimer_, [this]() { Tick(); });
+}
+
+void PrimarySettingsReadFlowFeature::Bind(device::IDeviceSession& session, Hooks hooks)
+{
+    session_ = &session;
+    hooks_ = std::move(hooks);
+}
+
+void PrimarySettingsReadFlowFeature::Start(int targetAddress)
+{
+    if (!session_)
+        return;
+
+    retryTimer_.stop();
+    targetAddress_ = targetAddress;
+    attemptsLeft_ = kReadAttempts;
     ioIssued_ = false;
-
-    if (context.targetAddr < 0)
+    if (targetAddress_ < 0)
     {
-        Cancel(context.control);
-        if (context.onTargetAddrInvalid)
-            context.onTargetAddrInvalid(context.targetAddr);
+        Fail(Failure::InvalidAddress);
         return;
     }
 
-    if (context.control.setReadInProgress)
-        context.control.setReadInProgress(true);
-
-    Tick(context, requestSeq_, context.maxAttempts);
+    hooks_.setReadInProgress(true);
+    Tick();
 }
 
-void PrimarySettingsReadFlowFeature::Cancel(const ControlContext& context)
+void PrimarySettingsReadFlowFeature::Cancel()
 {
-    ++requestSeq_;
+    retryTimer_.stop();
     ioIssued_ = false;
-    if (context.setReadInProgress)
-        context.setReadInProgress(false);
-    if (context.releaseExclusiveWriteWindow)
-        context.releaseExclusiveWriteWindow();
-}
-
-void PrimarySettingsReadFlowFeature::Finish(const ControlContext& context)
-{
-    Cancel(context);
-}
-
-void PrimarySettingsReadFlowFeature::Tick(StartContext context, int requestId, int attemptsLeft)
-{
-    if (requestId != requestSeq_)
-        return;
-
-    if (!context.currentTabIndex || context.currentTabIndex() != context.settingsTabIndex)
+    if (session_)
     {
-        Cancel(context.control);
+        hooks_.setReadInProgress(false);
+        hooks_.releaseBus();
+    }
+}
+
+void PrimarySettingsReadFlowFeature::Fail(Failure reason)
+{
+    const int address = targetAddress_;
+    Cancel();
+    hooks_.onFailure(address, reason);
+}
+
+void PrimarySettingsReadFlowFeature::Tick()
+{
+    if (!hooks_.tabIsCurrent())
+    {
+        Cancel();
         return;
     }
 
-    if (context.sessionIndex < 0 || context.sessionIndex >= context.sessionCount)
+    if (hooks_.acquireBus())
     {
-        Cancel(context.control);
-        return;
-    }
-
-    if (!context.ensureExclusiveWriteWindow(context.sessionIndex))
-    {
-        if (attemptsLeft <= 0)
+        const auto snapshot = session_->Snapshot();
+        const bool ready = snapshot.state.Connected && !snapshot.state.Busy &&
+                           snapshot.state.NoError && snapshot.data && ioIssued_;
+        if (ready)
         {
-            Cancel(context.control);
-            if (context.onVerifyFailed)
-                context.onVerifyFailed();
-            if (context.onNoReply)
-                context.onNoReply(context.targetAddr);
+            hooks_.onReadReady(snapshot);
+            Cancel();
             return;
         }
 
-        QTimer::singleShot(context.retryDelayMs, context.owner, [this, context, requestId, attemptsLeft]() mutable {
-            Tick(std::move(context), requestId, attemptsLeft - 1);
-        });
+        if (attemptsLeft_ > 0 && !snapshot.state.Busy)
+        {
+            const bool sameAddress = targetAddress_ != 0 && snapshot.data && snapshot.data->Nnum == targetAddress_;
+            const bool needsConnect = ioIssued_ ? !snapshot.state.Connected && targetAddress_ != 0
+                                                : !snapshot.state.Connected || !sameAddress;
+            hooks_.pulseTx();
+            if (needsConnect)
+                session_->Connect(static_cast<uint8_t>(targetAddress_));
+            else
+                session_->GetData();
+            ioIssued_ = true;
+        }
+    }
+
+    if (attemptsLeft_ == 0)
+    {
+        Fail(Failure::Timeout);
         return;
     }
-
-    auto* session = context.sessionAt(context.sessionIndex);
-    if (session == nullptr)
-    {
-        Cancel(context.control);
-        return;
-    }
-
-    const auto snapshot = session->Snapshot();
-    const bool sameAddressSnapshot = (context.targetAddr == 0)
-        ? false
-        : (snapshot.data != nullptr && snapshot.data->Nnum == context.targetAddr);
-    const bool ready = snapshot.state.Connected &&
-                       !snapshot.state.Busy &&
-                       snapshot.state.NoError &&
-                       snapshot.data != nullptr &&
-                       ioIssued_;
-    if (ready)
-    {
-        if (!context.onReadReady(snapshot))
-            Cancel(context.control);
-        return;
-    }
-
-    if (attemptsLeft <= 0)
-    {
-        Cancel(context.control);
-        if (context.onVerifyFailed)
-            context.onVerifyFailed();
-        if (context.onNoReply)
-            context.onNoReply(context.targetAddr);
-        return;
-    }
-
-    if (snapshot.state.Busy)
-    {
-        // Wait until connect/read settles before sending the next step.
-    }
-    else if (!ioIssued_)
-    {
-        if (context.pulseTx)
-            context.pulseTx();
-        if (!snapshot.state.Connected || !sameAddressSnapshot)
-            session->Connect(static_cast<uint8_t>(context.targetAddr));
-        else
-            session->GetData();
-        ioIssued_ = true;
-    }
-    else if (!snapshot.state.Connected && context.targetAddr != 0)
-    {
-        if (context.pulseTx)
-            context.pulseTx();
-        session->Connect(static_cast<uint8_t>(context.targetAddr));
-    }
-    else
-    {
-        if (context.pulseTx)
-            context.pulseTx();
-        session->GetData();
-    }
-
-    QTimer::singleShot(context.retryDelayMs, context.owner, [this, context, requestId, attemptsLeft]() mutable {
-        Tick(std::move(context), requestId, attemptsLeft - 1);
-    });
+    --attemptsLeft_;
+    retryTimer_.start();
 }
 } // namespace app::features::primarysettings

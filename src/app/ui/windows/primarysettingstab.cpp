@@ -1,4 +1,5 @@
 ﻿#include "app/ui/windows/primarysettingstab.h"
+#include "app/ui/windows/primarysettingsformfields.h"
 
 #include "app/core/localenumeric.h"
 #include "app/ui/delegates/localizeddecimalitemdelegate.h"
@@ -21,7 +22,6 @@
 #include <QSpinBox>
 #include <QTableWidget>
 #include <QTableWidgetItem>
-#include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -30,6 +30,8 @@
 
 namespace app::ui::tabs
 {
+using namespace app::ui::tabs::primarysettingsform;
+
 namespace
 {
 QString buildPrimaryTableStyle(const QColor& borderColor)
@@ -43,17 +45,6 @@ QString buildPrimaryTableStyle(const QColor& borderColor)
                "}"
                "QTableWidget::item:selected:active { background: transparent; color: palette(text); }"
                "QTableWidget::item:selected:!active { background: transparent; color: palette(text); }")
-        .arg(borderColor.name(QColor::HexArgb));
-}
-
-QString buildFeedbackFrameStyle(const QColor& borderColor)
-{
-    return QStringLiteral(
-               "QWidget#primaryFeedbackFrame {"
-               " background: transparent;"
-               " border: 2px solid %1;"
-               " border-radius: 6px;"
-               "}")
         .arg(borderColor.name(QColor::HexArgb));
 }
 
@@ -111,48 +102,6 @@ QString toLabel(UiValveMode value)
     return value == UiValveMode::WithoutValve ? app::core::utf8::u8s(u8"Без клапана") : app::core::utf8::u8s(u8"С клапаном");
 }
 
-constexpr int kPrimaryRowVersion = 0;
-constexpr int kPrimaryRowAddress = 1;
-constexpr int kPrimaryRowSerial = 2;
-constexpr int kPrimaryRowThreshold1 = 3;
-constexpr int kPrimaryRowThreshold2 = 4;
-constexpr int kPrimaryRowOverload = 5;
-constexpr int kPrimaryRowDeviceClass = 6;
-constexpr int kPrimaryRowSensorType = 7;
-constexpr int kPrimaryRowValveMode = 8;
-constexpr int kPrimaryRowTempThreshold1 = 9;
-constexpr int kPrimaryRowTempThreshold2 = 10;
-constexpr int kPrimaryRowTCompTemp1 = 11;
-constexpr int kPrimaryRowTCompTemp2 = 12;
-constexpr int kPrimaryRowTCompTemp3 = 13;
-constexpr int kPrimaryRowTCompCoeff1 = 14;
-constexpr int kPrimaryRowTCompCoeff2 = 15;
-constexpr int kPrimaryRowTCompCoeff3 = 16;
-constexpr int kPrimaryRowTCompCoeff4 = 17;
-constexpr int kPrimaryRowCount = 18;
-constexpr int kDefaultTCompTemp1 = 13;
-constexpr int kDefaultTCompTemp2 = 27;
-constexpr int kDefaultTCompTemp3 = 40;
-constexpr double kDefaultTCompCoeff1 = 1.0;
-constexpr double kDefaultTCompCoeff2 = 0.915;
-constexpr double kDefaultTCompCoeff3 = 0.9;
-constexpr double kDefaultTCompCoeff4 = 1.075;
-
-const QStringList& readOverlayFrames()
-{
-    static const QStringList kFrames = {
-        app::core::utf8::u8s(u8"Чтение настроек"),
-        app::core::utf8::u8s(u8"Чтение настроек."),
-        app::core::utf8::u8s(u8"Чтение настроек.."),
-        app::core::utf8::u8s(u8"Чтение настроек...")
-    };
-    return kFrames;
-}
-
-bool isReadErrorMessage(const QString& text)
-{
-    return text.trimmed() == app::core::utf8::u8s(u8"Ошибка чтения");
-}
 } // namespace
 
 PrimarySettingsTab::PrimarySettingsTab(Ui::MainWindow* ui)
@@ -209,7 +158,7 @@ void PrimarySettingsTab::SetupLayout(QObject* eventFilterTarget, const Callbacks
     if (ui_->writeSettingsButton != nullptr)
         ui_->writeSettingsButton->setToolTip(QString());
 
-    readButtonText_ = ui_->readSettingsButton == nullptr ? QString() : ui_->readSettingsButton->text();
+    feedback_.Bind(*table_, ui_->readSettingsButton);
 }
 
 void PrimarySettingsTab::EnsureDefaultSensorSelection()
@@ -233,14 +182,9 @@ void PrimarySettingsTab::BuildUnifiedTable(QObject* eventFilterTarget)
         table_->setRowCount(kPrimaryRowCount);
         table_->setColumnCount(2);
     }
-    if (eventFilterTarget != nullptr)
-    {
-        table_->installEventFilter(eventFilterTarget);
-        table_->viewport()->installEventFilter(eventFilterTarget);
-    }
     if (table_->itemDelegateForColumn(1) == nullptr)
         table_->setItemDelegateForColumn(1, new app::ui::delegates::LocalizedDecimalItemDelegate(table_));
-    ApplyBaseTableStyle();
+    table_->setStyleSheet(buildPrimaryTableStyle(QColor(208, 213, 221, 180)));
     table_->setAlternatingRowColors(true);
     table_->verticalHeader()->setVisible(false);
     table_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
@@ -446,8 +390,8 @@ void PrimarySettingsTab::BuildUnifiedTable(QObject* eventFilterTarget)
                     item->setText(value);
             };
 
-            setPrimary(kPrimaryRowTempThreshold1, QString::number(40));
-            setPrimary(kPrimaryRowTempThreshold2, QString::number(70));
+            setPrimary(kPrimaryRowTempThreshold1, QString::number(kDefaultTempThreshold1));
+            setPrimary(kPrimaryRowTempThreshold2, QString::number(kDefaultTempThreshold2));
             SyncLegacyFromUnified(kPrimaryRowTempThreshold1);
             SyncLegacyFromUnified(kPrimaryRowTempThreshold2);
             NotifyTempCompChanged();
@@ -494,294 +438,31 @@ void PrimarySettingsTab::BuildUnifiedTable(QObject* eventFilterTarget)
     });
 
     table_->setMinimumHeight(0);
-    EnsureReadOverlay();
-    EnsureFeedbackFrame();
-}
-
-void PrimarySettingsTab::EnsureReadOverlay()
-{
-    if (table_ == nullptr)
-        return;
-
-    auto* viewport = table_->viewport();
-    if (viewport == nullptr)
-        return;
-
-    if (readOverlay_ == nullptr)
-    {
-        readOverlay_ = new QWidget(viewport);
-        readOverlay_->setObjectName("primaryReadOverlay");
-        readOverlay_->setStyleSheet("background-color: rgba(255, 255, 255, 196);");
-        readOverlay_->setCursor(Qt::BusyCursor);
-
-        auto* layout = new QVBoxLayout(readOverlay_);
-        layout->setContentsMargins(12, 12, 12, 12);
-        layout->addStretch(1);
-
-        readOverlayLabel_ = new QLabel(readOverlay_);
-        readOverlayLabel_->setAlignment(Qt::AlignCenter);
-        QFont overlayFont = readOverlayLabel_->font();
-        overlayFont.setBold(true);
-        overlayFont.setPointSize(std::max(overlayFont.pointSize(), 11));
-        readOverlayLabel_->setFont(overlayFont);
-        ApplyReadOverlayLabelStyle(QColor(52, 64, 84), QColor(52, 64, 84, 48));
-        readOverlayLabel_->setMinimumWidth(230);
-        layout->addWidget(readOverlayLabel_, 0, Qt::AlignCenter);
-        layout->addStretch(1);
-
-        readOverlay_->hide();
-    }
-
-    if (readOverlayTimer_ == nullptr)
-    {
-        readOverlayTimer_ = new QTimer(viewport);
-        readOverlayTimer_->setInterval(240);
-        QObject::connect(readOverlayTimer_, &QTimer::timeout, [this]() {
-            if (readOverlay_ == nullptr || !readOverlay_->isVisible())
-                return;
-            readOverlayFrame_ = (readOverlayFrame_ + 1) % 4;
-            UpdateReadOverlayText();
-        });
-    }
-
-    UpdateReadOverlayGeometry();
-    UpdateReadOverlayText();
-}
-
-void PrimarySettingsTab::UpdateReadOverlayGeometry()
-{
-    if (readOverlay_ == nullptr || table_ == nullptr)
-        return;
-
-    if (auto* viewport = table_->viewport())
-    {
-        readOverlay_->setGeometry(viewport->rect());
-        readOverlay_->raise();
-    }
-}
-
-void PrimarySettingsTab::UpdateReadOverlayText()
-{
-    if (readOverlayLabel_ == nullptr)
-        return;
-
-    const QStringList& frames = readOverlayFrames();
-    readOverlayLabel_->setText(frames.at(readOverlayFrame_ % frames.size()));
-}
-
-void PrimarySettingsTab::EnsureFeedbackFrame()
-{
-    if (table_ == nullptr)
-        return;
-
-    if (feedbackFrame_ == nullptr)
-    {
-        feedbackFrame_ = new QWidget(table_);
-        feedbackFrame_->setObjectName("primaryFeedbackFrame");
-        feedbackFrame_->setAttribute(Qt::WA_TransparentForMouseEvents, true);
-        feedbackFrame_->setStyleSheet(buildFeedbackFrameStyle(QColor(0, 0, 0, 0)));
-        feedbackFrame_->hide();
-    }
-
-    UpdateFeedbackFrameGeometry();
 }
 
 void PrimarySettingsTab::SetReadInProgress(bool active)
 {
-    EnsureReadOverlay();
-    readInProgress_ = active;
-
-    if (ui_ != nullptr && ui_->readSettingsButton != nullptr)
-    {
-        if (readButtonText_.isEmpty())
-            readButtonText_ = ui_->readSettingsButton->text();
-        ui_->readSettingsButton->setEnabled(!active);
-        ui_->readSettingsButton->setText(active ? app::core::utf8::u8s(u8"Чтение...") : readButtonText_);
-    }
-
-    if (readOverlayTimer_ != nullptr)
-    {
-        if (active)
-            readOverlayTimer_->start();
-        else
-            readOverlayTimer_->stop();
-    }
-
-    if (readOverlay_ != nullptr)
-    {
-        if (active)
-        {
-            readOverlay_->setCursor(Qt::BusyCursor);
-            readOverlayFrame_ = 0;
-            ApplyReadOverlayLabelStyle(QColor(52, 64, 84), QColor(52, 64, 84, 48));
-            UpdateReadOverlayGeometry();
-            UpdateReadOverlayText();
-            readOverlay_->show();
-            readOverlay_->raise();
-        }
-        else
-        {
-            readOverlay_->hide();
-        }
-    }
+    feedback_.SetReadInProgress(active);
 }
 
 bool PrimarySettingsTab::ReadInProgress() const
 {
-    return readInProgress_;
+    return feedback_.ReadInProgress();
 }
 
-void PrimarySettingsTab::EnsureFeedbackFlashTimer()
+bool PrimarySettingsTab::IsCurrent() const
 {
-    if (feedbackFlashTimer_ != nullptr || table_ == nullptr)
-        return;
-
-    feedbackFlashTimer_ = new QTimer(table_);
-    feedbackFlashTimer_->setInterval(70);
-    QObject::connect(feedbackFlashTimer_, &QTimer::timeout, [this]() {
-        ++feedbackFlashStep_;
-        const qreal strength = std::max(0.0, 1.0 - (feedbackFlashStep_ / 10.0));
-        ApplyFeedbackFrameStyle(strength);
-        if (strength <= 0.0)
-        {
-            feedbackFlashTimer_->stop();
-            ApplyFeedbackFrameStyle();
-            HideCenteredFeedbackOverlay();
-        }
-    });
-}
-
-void PrimarySettingsTab::ApplyBaseTableStyle()
-{
-    if (table_ == nullptr)
-        return;
-
-    const QColor baseBorder(208, 213, 221, 180);
-    table_->setStyleSheet(buildPrimaryTableStyle(baseBorder));
-}
-
-void PrimarySettingsTab::UpdateFeedbackFrameGeometry()
-{
-    if (feedbackFrame_ == nullptr || table_ == nullptr)
-        return;
-
-    feedbackFrame_->setGeometry(table_->rect());
-    feedbackFrame_->raise();
-}
-
-void PrimarySettingsTab::ApplyFeedbackFrameStyle(qreal flashStrength)
-{
-    if (feedbackFrame_ == nullptr)
-        return;
-
-    if (flashStrength <= 0.0 || !feedbackFlashColor_.isValid())
-    {
-        feedbackFrame_->hide();
-        return;
-    }
-
-    const QColor baseBorder(208, 213, 221, 0);
-    QColor borderColor = baseBorder;
-    if (feedbackFlashColor_.isValid())
-    {
-        const auto mixChannel = [flashStrength](int base, int flash) {
-            return base + static_cast<int>((flash - base) * flashStrength);
-        };
-        borderColor.setRed(mixChannel(baseBorder.red(), feedbackFlashColor_.red()));
-        borderColor.setGreen(mixChannel(baseBorder.green(), feedbackFlashColor_.green()));
-        borderColor.setBlue(mixChannel(baseBorder.blue(), feedbackFlashColor_.blue()));
-        borderColor.setAlpha(mixChannel(baseBorder.alpha(), 255));
-    }
-
-    UpdateFeedbackFrameGeometry();
-    feedbackFrame_->setStyleSheet(buildFeedbackFrameStyle(borderColor));
-    feedbackFrame_->show();
-}
-
-void PrimarySettingsTab::StartFeedbackFlash(const QColor& color)
-{
-    if (table_ == nullptr)
-        return;
-
-    EnsureFeedbackFlashTimer();
-    EnsureFeedbackFrame();
-    feedbackFlashColor_ = color;
-    feedbackFlashStep_ = 0;
-    ApplyFeedbackFrameStyle(1.0);
-    if (feedbackFlashTimer_ != nullptr)
-        feedbackFlashTimer_->start();
+    return ui_ && ui_->tabWidget && ui_->tabWidget->currentWidget() == ui_->primarySettingsTab;
 }
 
 void PrimarySettingsTab::SetActionFeedback(const QString& text, FeedbackTone tone)
 {
-    if (tone == FeedbackTone::Info)
-        return;
-
-    if (tone == FeedbackTone::Success)
-    {
-        StartFeedbackFlash(QColor(6, 118, 71));
-    }
-    else if (tone == FeedbackTone::Error)
-    {
-        StartFeedbackFlash(QColor(180, 35, 24));
-        if (isReadErrorMessage(text))
-            ShowCenteredFeedbackOverlay(text.trimmed(), QColor(180, 35, 24));
-        else
-            HideCenteredFeedbackOverlay();
-    }
+    feedback_.ShowResult(text, tone);
 }
 
 void PrimarySettingsTab::ClearActionFeedback()
 {
-    if (feedbackFlashTimer_ != nullptr)
-        feedbackFlashTimer_->stop();
-    feedbackFlashColor_ = QColor();
-    feedbackFlashStep_ = 0;
-    ApplyFeedbackFrameStyle();
-    HideCenteredFeedbackOverlay();
-}
-
-void PrimarySettingsTab::ShowCenteredFeedbackOverlay(const QString& text, const QColor& color)
-{
-    EnsureReadOverlay();
-    if (readOverlay_ == nullptr || readOverlayLabel_ == nullptr)
-        return;
-
-    if (readOverlayTimer_ != nullptr)
-        readOverlayTimer_->stop();
-
-    readOverlay_->setCursor(Qt::ArrowCursor);
-    ApplyReadOverlayLabelStyle(color, color);
-    readOverlayLabel_->setText(text);
-    UpdateReadOverlayGeometry();
-    readOverlay_->show();
-    readOverlay_->raise();
-}
-
-void PrimarySettingsTab::HideCenteredFeedbackOverlay()
-{
-    if (readInProgress_)
-        return;
-
-    if (readOverlay_ != nullptr)
-        readOverlay_->hide();
-}
-
-void PrimarySettingsTab::ApplyReadOverlayLabelStyle(const QColor& textColor, const QColor& borderColor)
-{
-    if (readOverlayLabel_ == nullptr)
-        return;
-
-    readOverlayLabel_->setStyleSheet(
-        QStringLiteral(
-            "QLabel {"
-            " color: %1;"
-            " background-color: rgba(255, 255, 255, 232);"
-            " border: 1px solid %2;"
-            " border-radius: 8px;"
-            " padding: 10px 18px;"
-            "}")
-            .arg(textColor.name(), borderColor.name(QColor::HexArgb)));
+    feedback_.ClearResult();
 }
 
 void PrimarySettingsTab::ApplySensorVisuals()
@@ -873,8 +554,8 @@ void PrimarySettingsTab::SyncUnifiedFromLegacy(const SyncContext& context)
     setPrimaryIfEmpty(kPrimaryRowThreshold1, "0");
     setPrimaryIfEmpty(kPrimaryRowThreshold2, "0");
     setPrimaryIfEmpty(kPrimaryRowOverload, "0");
-    setPrimaryIfEmpty(kPrimaryRowTempThreshold1, QString::number(40));
-    setPrimaryIfEmpty(kPrimaryRowTempThreshold2, QString::number(70));
+    setPrimaryIfEmpty(kPrimaryRowTempThreshold1, QString::number(kDefaultTempThreshold1));
+    setPrimaryIfEmpty(kPrimaryRowTempThreshold2, QString::number(kDefaultTempThreshold2));
     setPrimaryIfEmpty(kPrimaryRowTCompTemp1, QString::number(kDefaultTCompTemp1));
     setPrimaryIfEmpty(kPrimaryRowTCompTemp2, QString::number(kDefaultTCompTemp2));
     setPrimaryIfEmpty(kPrimaryRowTCompTemp3, QString::number(kDefaultTCompTemp3));
@@ -1034,8 +715,8 @@ void PrimarySettingsTab::SyncLegacyForVerification()
     setUnifiedIfEmpty(kPrimaryRowThreshold1, "0");
     setUnifiedIfEmpty(kPrimaryRowThreshold2, "0");
     setUnifiedIfEmpty(kPrimaryRowOverload, "0");
-    setUnifiedIfEmpty(kPrimaryRowTempThreshold1, QString::number(40));
-    setUnifiedIfEmpty(kPrimaryRowTempThreshold2, QString::number(70));
+    setUnifiedIfEmpty(kPrimaryRowTempThreshold1, QString::number(kDefaultTempThreshold1));
+    setUnifiedIfEmpty(kPrimaryRowTempThreshold2, QString::number(kDefaultTempThreshold2));
 
     const bool methaneSelected = sensorTypeFromCombo(sensorCombo_) == UiSensorType::CH4;
     if (methaneSelected)
@@ -1105,19 +786,6 @@ QComboBox* PrimarySettingsTab::ValveModeCombo() const
 bool& PrimarySettingsTab::SyncInProgressRef()
 {
     return syncInProgress_;
-}
-
-void PrimarySettingsTab::HandleViewportEvent(QObject* watched, QEvent* event)
-{
-    if (table_ != nullptr &&
-        event != nullptr &&
-        (event->type() == QEvent::Resize || event->type() == QEvent::Show))
-    {
-        if (watched == table_->viewport())
-            UpdateReadOverlayGeometry();
-        if (watched == table_)
-            UpdateFeedbackFrameGeometry();
-    }
 }
 
 void PrimarySettingsTab::HandleSpinSyncArming(QObject* watched, QEvent* event, int spinButtonWidth)

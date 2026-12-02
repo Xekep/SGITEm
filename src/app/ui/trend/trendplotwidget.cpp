@@ -1,192 +1,26 @@
 ﻿#include "app/ui/trend/trendplotwidget.h"
 
-#include <QColor>
 #include <QContextMenuEvent>
 #include <QDateTime>
-#include <QHash>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QPainterPath>
 #include <QToolTip>
 #include <QWheelEvent>
 
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
-#include <deque>
 #include <functional>
-#include <iterator>
-#include <limits>
 #include "app/core/utf8text.h"
 #include <optional>
 
-#include "app/ui/trend/trendinfoformatter.h"
+#include "app/ui/trend/trendplotrenderer.h"
+#include "app/ui/trend/trendruler.h"
+#include "app/ui/trend/trendstatistics.h"
+#include "app/ui/trend/trendviewport.h"
 
 namespace app::ui::trend
 {
-
-namespace {
-
-double PrimaryChannelValue(const TrendSample& sample)
-{
-    return sample.concentration;
-}
-
-double SecondaryChannelValue(const TrendSample& sample)
-{
-    return sample.voltage;
-}
-
-double PrimaryEventValue(const TrendEventPoint& eventPoint)
-{
-    return eventPoint.concentration;
-}
-
-QColor EventColor(const TrendEventPoint& eventPoint)
-{
-    switch(eventPoint.category)
-    {
-    case TrendEventCategory::GasThreshold:
-        if(eventPoint.thresholdLevel == 2)
-            return QColor(220, 40, 40);
-        if(eventPoint.thresholdLevel == 1)
-            return QColor(210, 130, 40);
-        return QColor(180, 80, 80);
-    case TrendEventCategory::TemperatureThreshold:
-        return QColor(155, 95, 220);
-    case TrendEventCategory::ValveState:
-        return QColor(24, 140, 76);
-    case TrendEventCategory::Sensor:
-        return QColor(185, 60, 150);
-    default:
-        return QColor(180, 80, 80);
-    }
-}
-
-bool IsGasThresholdRemovalEvent(const TrendEventPoint& eventPoint)
-{
-    if(eventPoint.category != TrendEventCategory::GasThreshold)
-        return false;
-    return eventPoint.text.contains(app::core::utf8::u8s(u8"снят"), Qt::CaseInsensitive);
-}
-
-bool IsOverloadEvent(const TrendEventPoint& eventPoint)
-{
-    if(eventPoint.category != TrendEventCategory::GasThreshold)
-        return false;
-    return eventPoint.text.contains(app::core::utf8::u8s(u8"перегруз"), Qt::CaseInsensitive);
-}
-
-bool ShouldSnapEventToThreshold(const TrendEventPoint& eventPoint)
-{
-    if(eventPoint.category != TrendEventCategory::GasThreshold)
-        return false;
-    if(IsGasThresholdRemovalEvent(eventPoint))
-        return false;
-    if(IsOverloadEvent(eventPoint))
-        return false;
-    return (eventPoint.thresholdLevel == 1 || eventPoint.thresholdLevel == 2);
-}
-
-double NiceLinearStep(double roughStep)
-{
-    if (roughStep <= 0.0)
-        return 1.0;
-
-    const double exponent = std::pow(10.0, std::floor(std::log10(roughStep)));
-    const double fraction = roughStep / exponent;
-    double niceFraction = 1.0;
-    if (fraction <= 1.0)
-        niceFraction = 1.0;
-    else if (fraction <= 2.0)
-        niceFraction = 2.0;
-    else if (fraction <= 5.0)
-        niceFraction = 5.0;
-    else
-        niceFraction = 10.0;
-    return niceFraction * exponent;
-}
-
-QVector<double> BuildLinearTicks(double minValue, double maxValue, int targetTickCount)
-{
-    QVector<double> ticks;
-    if (maxValue <= minValue || targetTickCount < 2)
-        return ticks;
-
-    const double roughStep = (maxValue - minValue) / static_cast<double>(targetTickCount - 1);
-    const double step = NiceLinearStep(roughStep);
-    const double epsilon = step * 1e-6;
-    const double firstTick = std::ceil((minValue - epsilon) / step) * step;
-    const double lastTick = std::floor((maxValue + epsilon) / step) * step;
-    for (double tick = firstTick; tick <= lastTick + epsilon; tick += step)
-        ticks.push_back(tick);
-    return ticks;
-}
-
-int AxisDecimals(double step)
-{
-    if (step <= 0.0)
-        return 3;
-
-    int decimals = 0;
-    double scaled = step;
-    while (scaled < 1.0 && decimals < 4)
-    {
-        scaled *= 10.0;
-        ++decimals;
-    }
-    return decimals;
-}
-
-QVector<qint64> BuildTimeTicks(qint64 minTime, qint64 maxTime, int targetTickCount)
-{
-    QVector<qint64> ticks;
-    if (maxTime <= minTime || targetTickCount < 2)
-        return ticks;
-
-    static constexpr qint64 kTickStepsMs[] = {
-        1000,
-        2000,
-        5000,
-        10000,
-        15000,
-        30000,
-        60000,
-        120000,
-        300000,
-        600000,
-        900000,
-        1800000,
-        3600000
-    };
-
-    const qint64 span = maxTime - minTime;
-    const qint64 roughStep = std::max<qint64>(1000, span / std::max(1, targetTickCount - 1));
-    qint64 chosenStep = kTickStepsMs[std::size(kTickStepsMs) - 1];
-    for (const qint64 step : kTickStepsMs)
-    {
-        if (step >= roughStep)
-        {
-            chosenStep = step;
-            break;
-        }
-    }
-
-    const qint64 firstTick = ((minTime + chosenStep - 1) / chosenStep) * chosenStep;
-    for (qint64 tick = firstTick; tick <= maxTime; tick += chosenStep)
-        ticks.push_back(tick);
-    return ticks;
-}
-
-QString FormatTimeTick(qint64 timeMs, qint64 spanMs)
-{
-    Q_UNUSED(spanMs);
-    const QDateTime ts = QDateTime::fromMSecsSinceEpoch(timeMs);
-    return ts.time().toString("HH:mm:ss");
-}
-
-} // namespace
 
 class TrendPlotWidgetImpl final : public TrendPlotWidget
 {
@@ -210,9 +44,7 @@ public:
         if (newSamples.isEmpty())
         {
             SetHoveredPlotCursorPos(std::nullopt);
-            SetHoveredSecondaryPoint(std::nullopt);
-            hoveredSecondaryY.reset();
-            hoveredSecondaryValue.reset();
+            SetHoveredSecondary(std::nullopt);
         }
         UpdateRulerReadout();
         update();
@@ -232,6 +64,7 @@ public:
     void SetSecondaryChannelVisible(bool enabled)
     {
         showSecondaryChannel = enabled;
+        UpdateRulerReadout();
         update();
     }
 
@@ -252,48 +85,9 @@ private:
         const QVector<TrendEventPoint>& eventPoints;
     };
 
-    struct SecondaryHoverAnchor
-    {
-        QPointF point;
-        double value = 0.0;
-    };
-
-    struct RulerPoint
-    {
-        int sampleIndex = -1;
-        qint64 timeMs = 0;
-        QDateTime time;
-        double primaryValue = 0.0;
-        double secondaryValue = 0.0;
-
-        bool IsValid() const { return sampleIndex >= 0; }
-    };
-
-    enum class RulerHandle
-    {
-        None = 0,
-        A,
-        B
-    };
-
-    struct VisibleSampleRange
-    {
-        int firstIdx = -1;
-        int lastIdx = -1;
-        int visibleCount = 0;
-        qint64 visibleSpanMs = 1;
-        bool useMovingAverage = false;
-        bool showPrimaryMarkers = false;
-        int averageWindow = 3;
-    };
-
     QRectF SecondaryChannelToggleRect() const
     {
-        if(plotArea.isEmpty())
-            return {};
-
-        const qreal rightSpace = std::max<qreal>(16.0, rect().right() - plotArea.right());
-        return QRectF(plotArea.right(), plotArea.top(), rightSpace, plotArea.height());
+        return TrendSecondaryToggleArea(rect(), plotArea);
     }
 
     QString SecondaryChannelToggleTooltip() const
@@ -306,620 +100,35 @@ private:
 protected:
     void paintGL() override
     {
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing, true);
-        p.setRenderHint(QPainter::TextAntialiasing, true);
-        p.fillRect(rect(), QColor(Qt::white));
-
-        const int rightMargin = showSecondaryChannel ? 82 : 20;
-        const QRectF plot = rect().adjusted(64, 20, -rightMargin, -56);
-        plotArea = plot;
-        p.setPen(QPen(QColor(220, 220, 220), 1));
-        p.drawRect(plot);
-        markerTooltipAnchors.clear();
-        sampleTooltipAnchors.clear();
-        secondaryTooltipAnchors.clear();
-
-        const DataRefs data = ResolveDataRefs();
-        const QVector<TrendSample>& samples = data.samples;
-        const QVector<TrendEventPoint>& eventPoints = data.eventPoints;
-
-        if(samples.isEmpty())
+        plotArea = TrendPlotArea(rect(), showSecondaryChannel);
+        const auto data = ResolveDataRefs();
+        if (!data.samples.isEmpty())
         {
-            renderedPrimarySeries.clear();
-            renderedSecondarySeries.clear();
-            hoveredSecondaryPoint.reset();
-            hoveredSecondaryY.reset();
-            hoveredSecondaryValue.reset();
-            p.setPen(QPen(QColor(Qt::darkGray)));
-            p.drawText(plot, Qt::AlignCenter, app::core::utf8::u8s(u8"Нет данных для тренда"));
-            return;
+            viewport.UpdateDataBounds(data.samples);
+            ComputeDisplayedYRange(data.samples);
         }
+        if (data.samples.isEmpty() || !showSecondaryChannel)
+            hoveredSecondary.reset();
 
-        UpdateTimeBounds(samples);
-        const QPair<double, double> yRange = ComputeDisplayedYRange(samples);
-        const double minY = yRange.first;
-        const double maxY = yRange.second;
-        const QVector<double> yTicks = BuildLinearTicks(minY, maxY, 6);
-        const double yTickStep = (yTicks.size() >= 2) ? (yTicks.at(1) - yTicks.at(0)) : (maxY - minY);
-        const int yAxisDecimals = AxisDecimals(yTickStep);
-        const QVector<qint64> timeTicks = BuildTimeTicks(viewMinTime, viewMaxTime, 6);
-
-        auto toPoint = [&](qint64 tMs, double yValue) -> QPointF {
-            const double x = plot.left() + (static_cast<double>(tMs - viewMinTime) / static_cast<double>(viewMaxTime - viewMinTime)) * plot.width();
-            const double y = plot.bottom() - ((yValue - minY) / (maxY - minY)) * plot.height();
-            return {x, y};
+        const TrendPlotView view{
+            rect(), PlotCoordinates(), viewport.DataStartMs(),
+            viewport.IsFollowingLatest(), showSecondaryChannel
         };
-        auto formatTimeInfo = [&](const QDateTime& ts) -> QString {
-            const double fromStartSec = static_cast<double>(ts.toMSecsSinceEpoch() - dataMinTime) / 1000.0;
-            return app::core::utf8::u8s(u8"Время: %1\nОт старта: %2 с")
-                .arg(ts.toString("dd.MM.yyyy HH:mm:ss"))
-                .arg(fromStartSec, 0, 'f', 1);
-        };
+        const TrendPlotHover hover{hoveredPlotCursorPos, hoveredSecondary};
+        QPainter painter(this);
+        hitTargets = DrawTrendPlot(painter, view, data.samples, data.eventPoints, displaySpec, ruler, hover);
 
-        p.save();
-        p.setClipRect(plot.adjusted(1, 1, -1, -1));
-        p.setPen(QPen(QColor(232, 235, 239), 1));
-        for (const double tick : yTicks)
-        {
-            const qreal y = toPoint(viewMinTime, tick).y();
-            p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y));
-        }
-        for (const qint64 tick : timeTicks)
-        {
-            const qreal x = toPoint(tick, minY).x();
-            p.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()));
-        }
-        p.restore();
-
-        p.setPen(QPen(QColor(80, 80, 80), 1));
-        for (const double tick : yTicks)
-        {
-            const qreal y = toPoint(viewMinTime, tick).y();
-            p.drawLine(QPointF(plot.left() - 5, y), QPointF(plot.left(), y));
-            p.drawText(QRectF(4, y - 10, plot.left() - 10, 20),
-                       Qt::AlignRight | Qt::AlignVCenter,
-                       QString::number(tick, 'f', yAxisDecimals));
-        }
-        for (const qint64 tick : timeTicks)
-        {
-            const qreal x = toPoint(tick, minY).x();
-            p.drawLine(QPointF(x, plot.bottom()), QPointF(x, plot.bottom() + 5));
-            p.drawText(QRectF(x - 36, plot.bottom() + 8, 72, 18),
-                       Qt::AlignHCenter | Qt::AlignTop,
-                       FormatTimeTick(tick, viewMaxTime - viewMinTime));
-        }
-        p.drawText(QRectF(6, 2, 80, 16), Qt::AlignLeft, displaySpec.primary.units);
-
-        const VisibleSampleRange visibleRange = ComputeVisibleSampleRange(samples, plot);
-        const bool useMovingAverage = visibleRange.useMovingAverage;
-        const bool showPrimaryMarkers = visibleRange.showPrimaryMarkers;
-        const int averageWindow = visibleRange.averageWindow;
-        const int firstIdx = visibleRange.firstIdx;
-        const int lastIdx = visibleRange.lastIdx;
-        const QVector<QPair<qint64, double>> plottedSeries =
-            BuildPlottedSeries(samples, visibleRange, [](const TrendSample& sample) {
-                return PrimaryChannelValue(sample);
-            });
-        const QVector<QPair<qint64, double>> pathSeries =
-            DecimateSeriesForPath(plottedSeries, plot, visibleRange.visibleSpanMs);
-        renderedPrimarySeries = pathSeries;
-        QPainterPath path;
-        bool hasFirst = false;
-        for(const auto& point : pathSeries)
-        {
-            const QPointF pt = toPoint(point.first, point.second);
-            if(!hasFirst)
-            {
-                path.moveTo(pt);
-                hasFirst = true;
-            }
-            else
-            {
-                path.lineTo(pt);
-            }
-        }
-        const auto [threshold1, threshold2] = ExtractThresholds(eventPoints);
-        bool secondaryAxisVisible = false;
-        double secondaryAxisMin = 0.0;
-        double secondaryAxisMax = 0.0;
-        double secondaryAxisTickStep = 0.25;
-        qreal secondaryAxisYTop = plot.top();
-        qreal secondaryAxisYBottom = plot.bottom();
-        p.save();
-        p.setClipRect(plot.adjusted(1, 1, -1, -1));
-        auto drawThreshold = [&](double value, const QColor& color, const QString& name) {
-            const QPointF left = toPoint(viewMinTime, value);
-            const QPointF right = toPoint(viewMaxTime, value);
-            p.setPen(QPen(color, 1, Qt::DashLine));
-            p.drawLine(left, right);
-            p.drawText(QRectF(plot.left() + 4, left.y() - 12, 140, 12), Qt::AlignLeft | Qt::AlignVCenter,
-                       QString("%1: %2").arg(name).arg(value, 0, 'f', 3));
-        };
-        if(threshold1.has_value())
-            drawThreshold(*threshold1, QColor(200, 120, 20), app::core::utf8::u8s(u8"Порог 1"));
-        if(threshold2.has_value())
-            drawThreshold(*threshold2, QColor(200, 40, 40), app::core::utf8::u8s(u8"Порог 2"));
-        p.setPen(QPen(QColor(40, 120, 220), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        p.drawPath(path);
-
-        if(showSecondaryChannel)
-        {
-            double secondaryMinVisible = std::numeric_limits<double>::max();
-            double secondaryMaxVisible = std::numeric_limits<double>::lowest();
-            bool haveSecondary = false;
-            const std::optional<TrendAxisSpec> secondaryAxisSpec = displaySpec.secondary.axis;
-            const std::optional<double> axisMinimum = secondaryAxisSpec.has_value() ? secondaryAxisSpec->minimum : std::nullopt;
-            const std::optional<double> axisMaximum = secondaryAxisSpec.has_value() ? secondaryAxisSpec->maximum : std::nullopt;
-            for(int i = firstIdx; i >= 0 && i <= lastIdx; ++i)
-            {
-                const auto& sample = samples.at(i);
-                const qint64 t = sample.time.toMSecsSinceEpoch();
-                if(t < viewMinTime || t > viewMaxTime)
-                    continue;
-                double secondaryValue = SecondaryChannelValue(sample);
-                if (axisMinimum.has_value())
-                    secondaryValue = std::max(secondaryValue, *axisMinimum);
-                if (axisMaximum.has_value())
-                    secondaryValue = std::min(secondaryValue, *axisMaximum);
-                if(!haveSecondary)
-                {
-                    secondaryMinVisible = secondaryMaxVisible = secondaryValue;
-                    haveSecondary = true;
-                }
-                else
-                {
-                    secondaryMinVisible = std::min(secondaryMinVisible, secondaryValue);
-                    secondaryMaxVisible = std::max(secondaryMaxVisible, secondaryValue);
-                }
-            }
-
-            double secondaryMin = axisMinimum.value_or(0.0);
-            double secondaryMax = axisMaximum.value_or(1.0);
-            if(haveSecondary)
-            {
-                const double preferredTickStep = (secondaryAxisSpec.has_value() && secondaryAxisSpec->preferredTickStep > 0.0)
-                    ? secondaryAxisSpec->preferredTickStep
-                    : NiceLinearStep(std::max(0.05, secondaryMaxVisible - secondaryMinVisible) / 4.0);
-                secondaryAxisTickStep = preferredTickStep;
-                const double minimumSpan = (secondaryAxisSpec.has_value() && secondaryAxisSpec->minimumSpan > 0.0)
-                    ? secondaryAxisSpec->minimumSpan
-                    : std::max(preferredTickStep, std::max(0.05, secondaryMaxVisible - secondaryMinVisible) * 0.75);
-                const double visibleSpan = std::max(0.01, secondaryMaxVisible - secondaryMinVisible);
-                const double paddedSpan = std::max(minimumSpan, visibleSpan * 1.8);
-                const double center = (secondaryMinVisible + secondaryMaxVisible) * 0.5;
-
-                secondaryMin = center - paddedSpan * 0.5;
-                secondaryMax = center + paddedSpan * 0.5;
-
-                if (axisMinimum.has_value() && secondaryMin < *axisMinimum)
-                {
-                    secondaryMax += (*axisMinimum - secondaryMin);
-                    secondaryMin = *axisMinimum;
-                }
-                if (axisMaximum.has_value() && secondaryMax > *axisMaximum)
-                {
-                    secondaryMin -= (secondaryMax - *axisMaximum);
-                    secondaryMax = *axisMaximum;
-                }
-
-                if (axisMinimum.has_value())
-                    secondaryMin = std::max(secondaryMin, *axisMinimum);
-                if (axisMaximum.has_value())
-                    secondaryMax = std::min(secondaryMax, *axisMaximum);
-
-                secondaryMin = std::floor(secondaryMin / preferredTickStep) * preferredTickStep;
-                secondaryMax = std::ceil(secondaryMax / preferredTickStep) * preferredTickStep;
-
-                if (axisMinimum.has_value())
-                    secondaryMin = std::max(secondaryMin, *axisMinimum);
-                if (axisMaximum.has_value())
-                    secondaryMax = std::min(secondaryMax, *axisMaximum);
-
-                if((secondaryMax - secondaryMin) < minimumSpan)
-                {
-                    const double axisCenter = (secondaryMax + secondaryMin) * 0.5;
-                    secondaryMin = axisCenter - minimumSpan * 0.5;
-                    secondaryMax = axisCenter + minimumSpan * 0.5;
-                    if (axisMinimum.has_value() && secondaryMin < *axisMinimum)
-                    {
-                        secondaryMax += (*axisMinimum - secondaryMin);
-                        secondaryMin = *axisMinimum;
-                    }
-                    if (axisMaximum.has_value() && secondaryMax > *axisMaximum)
-                    {
-                        secondaryMin -= (secondaryMax - *axisMaximum);
-                        secondaryMax = *axisMaximum;
-                    }
-                }
-            }
-
-            auto toSecondaryPoint = [&](qint64 tMs, double secondaryValue) -> QPointF {
-                const double x = plot.left() + (static_cast<double>(tMs - viewMinTime) / static_cast<double>(viewMaxTime - viewMinTime)) * plot.width();
-                const double clampedSecondary = std::clamp(secondaryValue, secondaryMin, secondaryMax);
-                const double y = plot.bottom() - ((clampedSecondary - secondaryMin) / (secondaryMax - secondaryMin)) * plot.height();
-                return {x, y};
-            };
-
-            const QVector<QPair<qint64, double>> plottedSecondarySeries =
-                BuildPlottedSeries(samples, visibleRange, [](const TrendSample& sample) {
-                    return SecondaryChannelValue(sample);
-                });
-            const QVector<QPair<qint64, double>> secondaryPathSeries =
-                DecimateSeriesForPath(plottedSecondarySeries, plot, visibleRange.visibleSpanMs);
-            renderedSecondarySeries = secondaryPathSeries;
-
-            QPainterPath secondaryPath;
-            bool hasSecondaryPoint = false;
-            for(const auto& point : secondaryPathSeries)
-            {
-                const QPointF pt = toSecondaryPoint(point.first, point.second);
-                if(!hasSecondaryPoint)
-                {
-                    secondaryPath.moveTo(pt);
-                    hasSecondaryPoint = true;
-                }
-                else
-                {
-                    secondaryPath.lineTo(pt);
-                }
-            }
-
-            if(!secondaryPath.isEmpty())
-            {
-                p.setPen(QPen(QColor(90, 90, 90, 210), 1, Qt::DashLine, Qt::RoundCap, Qt::RoundJoin));
-                p.drawPath(secondaryPath);
-            }
-
-            for(const auto& point : secondaryPathSeries)
-            {
-                const qint64 t = point.first;
-                if(t < viewMinTime || t > viewMaxTime)
-                    continue;
-                const QPointF pt = toSecondaryPoint(t, point.second);
-                if(!plot.contains(pt))
-                    continue;
-                secondaryTooltipAnchors.push_back({pt, point.second});
-            }
-
-            p.setPen(QPen(QColor(50, 50, 50), 1));
-            p.drawLine(QPointF(plot.right(), plot.top()), QPointF(plot.right(), plot.bottom()));
-            auto yForSecondary = [&](double secondaryValue) {
-                return plot.bottom() - ((secondaryValue - secondaryMin) / (secondaryMax - secondaryMin)) * plot.height();
-            };
-            secondaryAxisVisible = true;
-            secondaryAxisMin = secondaryMin;
-            secondaryAxisMax = secondaryMax;
-            secondaryAxisYTop = yForSecondary(secondaryMax);
-            secondaryAxisYBottom = yForSecondary(secondaryMin);
-        }
-        else
-        {
-            renderedSecondarySeries.clear();
-        }
-
-        const std::optional<RulerPoint> effectiveHoveredPoint =
-            (hoveredPlotCursorPos.has_value() && plot.contains(*hoveredPlotCursorPos))
-                ? PickRulerPoint(*hoveredPlotCursorPos)
-                : std::nullopt;
-
-        // Primary-channel markers are hidden while smoothing is enabled or when point density is too high.
-        if(showPrimaryMarkers)
-        {
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(40, 120, 220, 190));
-            for(int i = firstIdx; i >= 0 && i <= lastIdx; ++i)
-            {
-                const auto& sample = samples.at(i);
-                const qint64 t = sample.time.toMSecsSinceEpoch();
-                if(t < viewMinTime || t > viewMaxTime)
-                    continue;
-                const QPointF pt = toPoint(t, PrimaryChannelValue(sample));
-                p.drawEllipse(pt, 2.0, 2.0);
-                if(plot.contains(pt))
-                {
-                    sampleTooltipAnchors.push_back(
-                        {pt, QString("%1: %2 %3\n%4")
-                                 .arg(displaySpec.primary.label)
-                                 .arg(PrimaryChannelValue(sample), 0, 'f', 3)
-                                 .arg(displaySpec.primary.units)
-                                 .arg(formatTimeInfo(sample.time))});
-                }
-            }
-        }
-
-        // Event markers:
-        // - normal mode: colored diamonds
-        // - smoothing mode: thin vertical lines (exact event time on X axis)
-        auto smoothedYAt = [&](qint64 tMs, double fallbackY) {
-            if(plottedSeries.isEmpty())
-                return fallbackY;
-            const auto cmp = [](const QPair<qint64, double>& p, qint64 value) { return p.first < value; };
-            auto it = std::lower_bound(plottedSeries.begin(), plottedSeries.end(), tMs, cmp);
-            if(it == plottedSeries.begin())
-                return it->second;
-            if(it == plottedSeries.end())
-                return plottedSeries.back().second;
-            const auto& right = *it;
-            const auto& left = *(it - 1);
-            const qint64 dt = std::max<qint64>(1, right.first - left.first);
-            const double alpha = static_cast<double>(tMs - left.first) / static_cast<double>(dt);
-            return left.second + (right.second - left.second) * std::clamp(alpha, 0.0, 1.0);
-        };
-        auto nearestThresholdCrossingTime = [&](qint64 eventMs, double thresholdValue) {
-            if(plottedSeries.size() < 2)
-                return eventMs;
-
-            const auto cmp = [](const QPair<qint64, double>& p, qint64 value) { return p.first < value; };
-            auto it = std::lower_bound(plottedSeries.begin(), plottedSeries.end(), eventMs, cmp);
-            int centerIndex = static_cast<int>(std::distance(plottedSeries.begin(), it));
-            const int maxIndex = static_cast<int>(plottedSeries.size()) - 1;
-            centerIndex = std::clamp(centerIndex, 1, maxIndex);
-
-            const int searchRadius = std::max(8, averageWindow * 3);
-            const int beginIndex = std::max(1, centerIndex - searchRadius);
-            const int endIndex = std::min(static_cast<int>(plottedSeries.size()) - 1, centerIndex + searchRadius);
-
-            qint64 bestTime = eventMs;
-            qint64 bestDistance = std::numeric_limits<qint64>::max();
-            for(int i = beginIndex; i <= endIndex; ++i)
-            {
-                const auto& left = plottedSeries.at(i - 1);
-                const auto& right = plottedSeries.at(i);
-                const double y0 = left.second - thresholdValue;
-                const double y1 = right.second - thresholdValue;
-                if(std::abs(y0) < 1e-12)
-                {
-                    const qint64 distance = std::llabs(left.first - eventMs);
-                    if(distance < bestDistance)
-                    {
-                        bestDistance = distance;
-                        bestTime = left.first;
-                    }
-                    continue;
-                }
-                if(y0 * y1 > 0.0 || std::abs(y1 - y0) < 1e-12)
-                    continue;
-
-                const double alpha = std::clamp((-y0) / (y1 - y0), 0.0, 1.0);
-                const qint64 crossingTime = left.first + static_cast<qint64>(std::llround(alpha * static_cast<double>(right.first - left.first)));
-                const qint64 distance = std::llabs(crossingTime - eventMs);
-                if(distance < bestDistance)
-                {
-                    bestDistance = distance;
-                    bestTime = crossingTime;
-                }
-            }
-            return bestTime;
-        };
-        for(const auto& eventPoint : eventPoints)
-        {
-            qint64 t = eventPoint.time.toMSecsSinceEpoch();
-            if(t < viewMinTime || t > viewMaxTime)
-                continue;
-            double eventY = useMovingAverage ? smoothedYAt(t, PrimaryEventValue(eventPoint)) : PrimaryEventValue(eventPoint);
-            const bool snapToThreshold = ShouldSnapEventToThreshold(eventPoint);
-            if(snapToThreshold && eventPoint.thresholdLevel == 1)
-            {
-                if(threshold1.has_value())
-                {
-                    eventY = *threshold1;
-                    if(useMovingAverage)
-                        t = nearestThresholdCrossingTime(t, *threshold1);
-                }
-            }
-            else if(snapToThreshold && eventPoint.thresholdLevel == 2)
-            {
-                if(threshold2.has_value())
-                {
-                    eventY = *threshold2;
-                    if(useMovingAverage)
-                        t = nearestThresholdCrossingTime(t, *threshold2);
-                }
-            }
-            const QPointF pt = toPoint(t, eventY);
-            const QColor eventColor = EventColor(eventPoint);
-            if(useMovingAverage)
-            {
-                const double snappedX = std::floor(pt.x()) + 0.5;
-                p.setPen(QPen(eventColor, 1));
-                p.drawLine(QPointF(snappedX, plot.top()), QPointF(snappedX, plot.bottom()));
-                p.setPen(QPen(QColor(255, 255, 255), 1));
-                const QPointF anchor(snappedX, plot.top() + 8.0);
-                if(plot.contains(anchor))
-                {
-                    markerTooltipAnchors.push_back(
-                        {anchor, app::core::utf8::u8s(u8"Событие: %1\n%2")
-                                     .arg(eventPoint.text)
-                                     .arg(formatTimeInfo(eventPoint.time))});
-                }
-            }
-            else if(plot.contains(pt))
-            {
-                p.setPen(QPen(eventColor.darker(140), 1));
-                p.setBrush(eventColor);
-                QPolygonF diamond;
-                diamond << QPointF(pt.x(), pt.y() - 5.0)
-                        << QPointF(pt.x() + 5.0, pt.y())
-                        << QPointF(pt.x(), pt.y() + 5.0)
-                        << QPointF(pt.x() - 5.0, pt.y());
-                p.drawPolygon(diamond);
-                markerTooltipAnchors.push_back(
-                    {pt, app::core::utf8::u8s(u8"Событие: %1\n%2")
-                             .arg(eventPoint.text)
-                             .arg(formatTimeInfo(eventPoint.time))});
-            }
-        }
-        auto drawRulerMarker = [&](const RulerPoint& point, const QColor& color, const QString& label) {
-            const QPointF primaryPoint = toPoint(point.timeMs, point.primaryValue);
-            const qreal x = primaryPoint.x();
-            p.setPen(QPen(color, 1, Qt::DashLine));
-            p.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()));
-
-            p.setPen(QPen(color.darker(135), 2));
-            p.setBrush(Qt::white);
-            p.drawEllipse(primaryPoint, 4.0, 4.0);
-
-            const QRectF labelRect(x - 14.0, plot.top() + 6.0, 28.0, 18.0);
-            p.fillRect(labelRect.adjusted(-2.0, 0.0, 2.0, 0.0), QColor(255, 255, 255, 225));
-            p.setPen(QPen(color.darker(150), 1));
-            p.drawText(labelRect, Qt::AlignCenter, label);
-        };
-
-        if (rulerA.has_value() && rulerB.has_value())
-        {
-            const qreal ax = toPoint(rulerA->timeMs, rulerA->primaryValue).x();
-            const qreal bx = toPoint(rulerB->timeMs, rulerB->primaryValue).x();
-            const QRectF bandRect(std::min(ax, bx),
-                                  plot.top(),
-                                  std::abs(bx - ax),
-                                  plot.height());
-            p.fillRect(bandRect, QColor(245, 197, 24, 22));
-        }
-        if (rulerA.has_value())
-            drawRulerMarker(*rulerA, QColor(217, 119, 6), "A");
-        if (rulerB.has_value())
-            drawRulerMarker(*rulerB, QColor(5, 150, 105), "B");
-        if (effectiveHoveredPoint.has_value())
-        {
-            const QPointF cursorPoint = toPoint(effectiveHoveredPoint->timeMs, effectiveHoveredPoint->primaryValue);
-            const QColor crosshairColor(13, 148, 136, 180);
-            p.setPen(QPen(crosshairColor, 1, Qt::DashLine));
-            p.drawLine(QPointF(cursorPoint.x(), plot.top()), QPointF(cursorPoint.x(), plot.bottom()));
-            p.drawLine(QPointF(plot.left(), cursorPoint.y()), QPointF(plot.right(), cursorPoint.y()));
-            p.setPen(QPen(crosshairColor.darker(140), 1));
-            p.setBrush(QColor(255, 255, 255, 230));
-            p.drawEllipse(cursorPoint, 3.5, 3.5);
-        }
-        p.restore();
-
-        if (effectiveHoveredPoint.has_value())
-        {
-            const QPointF cursorPoint = toPoint(effectiveHoveredPoint->timeMs, effectiveHoveredPoint->primaryValue);
-            const QRectF leftLabelRect(4.0, cursorPoint.y() - 10.0, plot.left() - 10.0, 20.0);
-            p.fillRect(leftLabelRect.adjusted(0.0, 0.0, -4.0, 0.0), QColor(240, 253, 250, 240));
-            p.setPen(QPen(QColor(15, 118, 110), 1));
-            p.drawText(leftLabelRect.adjusted(0.0, 0.0, -6.0, 0.0),
-                       Qt::AlignRight | Qt::AlignVCenter,
-                        QString::number(effectiveHoveredPoint->primaryValue, 'f', 3));
-
-            const QRectF bottomLabelRect(cursorPoint.x() - 42.0, plot.bottom() + 26.0, 84.0, 18.0);
-            p.fillRect(bottomLabelRect, QColor(240, 253, 250, 240));
-            p.drawText(bottomLabelRect,
-                       Qt::AlignHCenter | Qt::AlignVCenter,
-                       effectiveHoveredPoint->time.time().toString("HH:mm:ss"));
-        }
-
-        if (secondaryAxisVisible)
-        {
-            const qreal axisX = plot.right() + 10.0;
-            const qreal textLeft = axisX + 8.0;
-            const qreal textWidth = std::max<qreal>(42.0, rect().right() - textLeft - 4.0);
-            const double axisRange = std::max(1e-9, secondaryAxisMax - secondaryAxisMin);
-            auto yForAxisSecondary = [&](double u) -> qreal {
-                const double alpha = (u - secondaryAxisMin) / axisRange;
-                return secondaryAxisYBottom - std::clamp(alpha, 0.0, 1.0) * (secondaryAxisYBottom - secondaryAxisYTop);
-            };
-
-            p.setPen(QPen(QColor(50, 50, 50), 1));
-            p.drawLine(QPointF(axisX, plot.top()), QPointF(axisX, plot.bottom()));
-
-            const double tickStart = std::ceil(secondaryAxisMin / secondaryAxisTickStep) * secondaryAxisTickStep;
-            const double tickEnd = std::floor(secondaryAxisMax / secondaryAxisTickStep) * secondaryAxisTickStep;
-            p.setPen(QPen(QColor(45, 45, 45), 1));
-            for (double tick = tickStart; tick <= tickEnd + 1e-9; tick += secondaryAxisTickStep)
-            {
-                const qreal y = yForAxisSecondary(tick);
-                const bool majorTick = std::fmod(std::round(tick / secondaryAxisTickStep), 2.0) == 0.0;
-                p.drawLine(QPointF(axisX - (majorTick ? 5.0 : 3.0), y), QPointF(axisX, y));
-                if (majorTick)
-                {
-                    p.drawText(QRectF(textLeft, y - 10, textWidth, 20),
-                               Qt::AlignLeft | Qt::AlignVCenter,
-                               QString::number(tick, 'f', 2));
-                }
-            }
-            const QRectF axisTitleRect(textLeft, plot.top() - 18.0, 70.0, 16.0);
-            p.fillRect(axisTitleRect.adjusted(-2.0, 0.0, 2.0, 0.0), QColor(248, 250, 252, 235));
-            p.setPen(QPen(QColor(71, 85, 105), 1));
-            p.drawText(axisTitleRect, Qt::AlignLeft | Qt::AlignVCenter,
-                       QString("%1, %2").arg(displaySpec.secondary.label, displaySpec.secondary.units));
-
-            if (effectiveHoveredPoint.has_value())
-            {
-                const double hoveredSecondary = std::clamp(effectiveHoveredPoint->secondaryValue, secondaryAxisMin, secondaryAxisMax);
-                const qreal y = yForAxisSecondary(hoveredSecondary);
-                const QColor crosshairColor(13, 148, 136, 180);
-
-                const double secondaryX = plot.left() +
-                    (static_cast<double>(effectiveHoveredPoint->timeMs - viewMinTime) /
-                     static_cast<double>(viewMaxTime - viewMinTime)) *
-                        plot.width();
-                const QPointF secondaryPoint(secondaryX, y);
-                if (plot.contains(secondaryPoint))
-                {
-                    p.setPen(QPen(crosshairColor.darker(140), 1));
-                    p.setBrush(QColor(255, 255, 255, 230));
-                    p.drawEllipse(secondaryPoint, 3.5, 3.5);
-                }
-
-                p.setPen(QPen(QColor(15, 118, 110), 1));
-                p.drawLine(QPointF(axisX - 7, y), QPointF(axisX + 2, y));
-                const qreal labelTop = std::clamp(y - 10.0, plot.top(), plot.bottom() - 20.0);
-                const QRectF labelRect(textLeft, labelTop, textWidth, 20.0);
-                p.fillRect(labelRect.adjusted(-2.0, 0.0, 0.0, 0.0), QColor(240, 253, 250, 240));
-                p.drawText(labelRect,
-                           Qt::AlignLeft | Qt::AlignVCenter,
-                           QString::number(hoveredSecondary, 'f', 3));
-            }
-            else if(hoveredSecondaryY.has_value())
-            {
-                const qreal y = std::clamp(*hoveredSecondaryY, plot.top(), plot.bottom());
-                const QColor crosshairColor(13, 148, 136, 180);
-                if (hoveredSecondaryPoint.has_value())
-                {
-                    p.setPen(QPen(crosshairColor.darker(140), 1));
-                    p.setBrush(QColor(255, 255, 255, 230));
-                    p.drawEllipse(*hoveredSecondaryPoint, 3.5, 3.5);
-                }
-                p.setPen(QPen(QColor(15, 118, 110), 1));
-                p.drawLine(QPointF(axisX - 7, y), QPointF(axisX + 2, y));
-                if (hoveredSecondaryValue.has_value())
-                {
-                    const qreal labelTop = std::clamp(y - 10.0, plot.top(), plot.bottom() - 20.0);
-                    const QRectF labelRect(textLeft, labelTop, textWidth, 20.0);
-                    p.fillRect(labelRect.adjusted(-2.0, 0.0, 0.0, 0.0), QColor(240, 253, 250, 240));
-                    p.drawText(labelRect,
-                               Qt::AlignLeft | Qt::AlignVCenter,
-                               QString::number(*hoveredSecondaryValue, 'f', 3));
-                }
-            }
-        }
-        else
-        {
-            hoveredSecondaryY.reset();
-            hoveredSecondaryValue.reset();
-            const QRectF toggleRect = SecondaryChannelToggleRect();
-            p.setPen(QPen(QColor(175, 180, 188), 1));
-            p.drawText(toggleRect.adjusted(0, 0, -2, 0), Qt::AlignCenter, displaySpec.secondary.label);
-        }
-
-        const double leftSec = static_cast<double>(viewMinTime - dataMinTime) / 1000.0;
-        const double rightSec = static_cast<double>(viewMaxTime - dataMinTime) / 1000.0;
-        const QString modeText = followLatest ? app::core::utf8::u8s(u8"РЕАЛЬНОЕ ВРЕМЯ") : app::core::utf8::u8s(u8"ИСТОРИЯ");
-        p.drawText(QRectF(plot.left(), 2, plot.width() - 240, 16), Qt::AlignLeft,
-                   QString("%1  [%2 с .. %3 с]").arg(modeText)
-                        .arg(leftSec, 0, 'f', 1)
-                        .arg(rightSec, 0, 'f', 1));
-
-        UpdateStatsLabel(samples);
+        if (statsCallback && !data.samples.isEmpty())
+            statsCallback(statistics.BuildHtml(data.samples, view.coordinates.time, displaySpec,
+                                               showSecondaryChannel, QDateTime::currentMSecsSinceEpoch()));
     }
+
     void mousePressEvent(QMouseEvent* event) override
     {
         if(event->button() == Qt::MiddleButton)
         {
             // Quick jump to latest window.
-            followLatest = true;
+            viewport.FollowLatest();
             update();
             event->accept();
             return;
@@ -927,7 +136,7 @@ protected:
 
         if(event->button() == Qt::LeftButton && plotArea.contains(event->position()))
         {
-            const std::optional<RulerHandle> handle = HitTestRulerHandle(event->position());
+            const std::optional<TrendRuler::Handle> handle = ruler.HitTest(event->position(), PlotCoordinates());
             if (handle.has_value())
             {
                 activeRulerHandle = *handle;
@@ -938,7 +147,6 @@ protected:
             leftPressActive = true;
             leftPressPos = event->position();
             lastDragPos = event->position();
-            panRemainderMs = 0.0;
             event->accept();
             return;
         }
@@ -947,9 +155,9 @@ protected:
 
     void mouseReleaseEvent(QMouseEvent* event) override
     {
-        if (event->button() == Qt::LeftButton && activeRulerHandle != RulerHandle::None)
+        if (event->button() == Qt::LeftButton && activeRulerHandle.has_value())
         {
-            activeRulerHandle = RulerHandle::None;
+            activeRulerHandle.reset();
             unsetCursor();
             event->accept();
             return;
@@ -960,9 +168,12 @@ protected:
             leftPressActive = false;
             if(plotArea.contains(event->position()))
             {
-                const std::optional<RulerPoint> point = PickRulerPoint(event->position());
-                if(point.has_value())
-                    ApplyRulerPoint(*point);
+                const std::optional<TrendRulerPoint> point = PickRulerPoint(event->position());
+                if (point.has_value())
+                {
+                    ruler.PlaceNearest(*point);
+                    RulerChanged();
+                }
             }
             event->accept();
             return;
@@ -981,36 +192,20 @@ protected:
 
     void mouseMoveEvent(QMouseEvent* event) override
     {
-        auto setHoveredSecondary = [this](std::optional<QPointF> point, std::optional<qreal> y, std::optional<double> value) {
-            const bool changed =
-                (hoveredSecondaryY.has_value() != y.has_value()) ||
-                (hoveredSecondaryY.has_value() && y.has_value() && std::abs(*hoveredSecondaryY - *y) > 0.5) ||
-                (hoveredSecondaryValue.has_value() != value.has_value()) ||
-                (hoveredSecondaryValue.has_value() && value.has_value() &&
-                 std::abs(*hoveredSecondaryValue - *value) > 1e-6);
-            SetHoveredSecondaryPoint(point);
-            hoveredSecondaryY = y;
-            hoveredSecondaryValue = value;
-            if(changed)
-                update();
-        };
-
         const QPointF cursor = event->position();
         if (plotArea.contains(cursor) && !dragging)
             SetHoveredPlotCursorPos(cursor);
-        else if (activeRulerHandle == RulerHandle::None)
+        else if (!activeRulerHandle.has_value())
             SetHoveredPlotCursorPos(std::nullopt);
 
-        if (activeRulerHandle != RulerHandle::None)
+        if (activeRulerHandle.has_value())
         {
-            const std::optional<RulerPoint> point = PickRulerPoint(event->position());
+            const std::optional<TrendRulerPoint> point = PickRulerPoint(event->position());
             if (point.has_value())
             {
                 SetHoveredPlotCursorPos(event->position());
-                if (activeRulerHandle == RulerHandle::A)
-                    SetRulerPointA(*point);
-                else
-                    SetRulerPointB(*point);
+                ruler.Place(*activeRulerHandle, *point);
+                RulerChanged();
             }
             event->accept();
             return;
@@ -1023,42 +218,17 @@ protected:
             {
                 dragging = true;
                 leftPressActive = false;
-                followLatest = false;
+                viewport.BeginPan();
                 setCursor(Qt::ClosedHandCursor);
                 QToolTip::hideText();
-                setHoveredSecondary(std::nullopt, std::nullopt, std::nullopt);
+                SetHoveredSecondary(std::nullopt);
                 SetHoveredPlotCursorPos(std::nullopt);
             }
         }
 
         if(dragging && plotArea.width() > 1.0)
         {
-            const double dx = event->position().x() - lastDragPos.x();
-            const qint64 span = viewMaxTime - viewMinTime;
-            if(span > 0)
-            {
-                const double msPerPixel = static_cast<double>(span) / plotArea.width();
-                panRemainderMs += -dx * msPerPixel;
-                const qint64 shift = static_cast<qint64>(std::llround(panRemainderMs));
-                if(shift != 0)
-                {
-                    panRemainderMs -= static_cast<double>(shift);
-                    viewMinTime += shift;
-                    viewMaxTime += shift;
-                    if(viewMinTime < dataMinTime)
-                    {
-                        const qint64 corr = dataMinTime - viewMinTime;
-                        viewMinTime += corr;
-                        viewMaxTime += corr;
-                    }
-                    if(viewMaxTime > dataMaxTime)
-                    {
-                        const qint64 corr = viewMaxTime - dataMaxTime;
-                        viewMinTime -= corr;
-                        viewMaxTime -= corr;
-                    }
-                }
-            }
+            viewport.Pan(event->position().x() - lastDragPos.x(), plotArea.width());
             lastDragPos = event->position();
             update();
             event->accept();
@@ -1067,50 +237,50 @@ protected:
 
         constexpr double radius = 8.0;
         constexpr double radiusSquared = radius * radius;
-        if (HitTestRulerHandle(cursor).has_value())
+        if (ruler.HitTest(cursor, PlotCoordinates()).has_value())
         {
-            setHoveredSecondary(std::nullopt, std::nullopt, std::nullopt);
+            SetHoveredSecondary(std::nullopt);
             if (!dragging)
                 setCursor(Qt::SizeHorCursor);
             QToolTip::hideText();
             return;
         }
-        for(const auto& marker : markerTooltipAnchors)
+        for(const auto& marker : hitTargets.eventMarkers)
         {
             const QPointF delta = marker.first - cursor;
             const double distSquared = delta.x() * delta.x() + delta.y() * delta.y();
             if(distSquared <= radiusSquared)
             {
-                setHoveredSecondary(std::nullopt, std::nullopt, std::nullopt);
+                SetHoveredSecondary(std::nullopt);
                 QToolTip::showText(event->globalPosition().toPoint(), marker.second, this);
                 return;
             }
         }
-        for(const auto& sample : sampleTooltipAnchors)
+        for(const auto& sample : hitTargets.primaryMarkers)
         {
             const QPointF delta = sample.first - cursor;
             const double distSquared = delta.x() * delta.x() + delta.y() * delta.y();
             if(distSquared <= radiusSquared)
             {
-                setHoveredSecondary(std::nullopt, std::nullopt, std::nullopt);
+                SetHoveredSecondary(std::nullopt);
                 QToolTip::showText(event->globalPosition().toPoint(), sample.second, this);
                 return;
             }
         }
-        for(const auto& sample : secondaryTooltipAnchors)
+        for(const auto& sample : hitTargets.secondaryMarkers)
         {
             const QPointF delta = sample.point - cursor;
             const double distSquared = delta.x() * delta.x() + delta.y() * delta.y();
             if(distSquared <= radiusSquared)
             {
-                setHoveredSecondary(sample.point, sample.point.y(), sample.value);
+                SetHoveredSecondary(sample);
                 QToolTip::hideText();
                 return;
             }
         }
         if(SecondaryChannelToggleRect().contains(cursor))
         {
-            setHoveredSecondary(std::nullopt, std::nullopt, std::nullopt);
+            SetHoveredSecondary(std::nullopt);
             if(!dragging)
                 setCursor(Qt::PointingHandCursor);
             QToolTip::showText(event->globalPosition().toPoint(), SecondaryChannelToggleTooltip(), this);
@@ -1118,7 +288,7 @@ protected:
         }
         if(!dragging && (QWidget::cursor().shape() == Qt::PointingHandCursor || QWidget::cursor().shape() == Qt::SizeHorCursor))
             unsetCursor();
-        setHoveredSecondary(std::nullopt, std::nullopt, std::nullopt);
+        SetHoveredSecondary(std::nullopt);
         QToolTip::hideText();
         QWidget::mouseMoveEvent(event);
     }
@@ -1126,9 +296,7 @@ protected:
     void leaveEvent(QEvent* event) override
     {
         SetHoveredPlotCursorPos(std::nullopt);
-        SetHoveredSecondaryPoint(std::nullopt);
-        hoveredSecondaryY.reset();
-        hoveredSecondaryValue.reset();
+        SetHoveredSecondary(std::nullopt);
         QToolTip::hideText();
         QWidget::leaveEvent(event);
     }
@@ -1137,11 +305,10 @@ protected:
     {
         if(event->button() == Qt::LeftButton && SecondaryChannelToggleRect().contains(event->position()))
         {
-            showSecondaryChannel = !showSecondaryChannel;
+            SetSecondaryChannelVisible(!showSecondaryChannel);
             if(secondaryChannelVisibilityChangedCallback)
                 secondaryChannelVisibilityChangedCallback(showSecondaryChannel);
             unsetCursor();
-            update();
             QToolTip::showText(event->globalPosition().toPoint(), SecondaryChannelToggleTooltip(), this);
             event->accept();
             return;
@@ -1151,14 +318,7 @@ protected:
 
     void wheelEvent(QWheelEvent* event) override
     {
-        if(!plotArea.contains(event->position()) || !viewInitialized)
-        {
-            QWidget::wheelEvent(event);
-            return;
-        }
-
-        const qint64 span = viewMaxTime - viewMinTime;
-        if(span <= 0)
+        if(!plotArea.contains(event->position()) || !viewport.IsInitialized())
         {
             QWidget::wheelEvent(event);
             return;
@@ -1181,24 +341,8 @@ protected:
             secondsPerStep = 5;
 
         const qint64 deltaSpan = static_cast<qint64>(std::llround(steps * 1000.0 * static_cast<double>(secondsPerStep)));
-        qint64 newSpan = span - deltaSpan; // up -> smaller window (zoom in)
-        newSpan = std::clamp(newSpan, kMinWindowMs, kMaxWindowMs);
-
-        const double ratioRaw = (event->position().x() - plotArea.left()) / plotArea.width();
-        const double ratio = std::clamp(ratioRaw, 0.0, 1.0);
-        const qint64 anchor = viewMinTime + static_cast<qint64>(std::llround(static_cast<double>(span) * ratio));
-
-        qint64 newMin = anchor - static_cast<qint64>(std::llround(static_cast<double>(newSpan) * ratio));
-        qint64 newMax = newMin + newSpan;
-        if(newMax > dataMaxTime)
-        {
-            newMax = dataMaxTime;
-            newMin = newMax - newSpan;
-        }
-
-        viewMinTime = newMin;
-        viewMaxTime = newMax;
-        followLatest = ((dataMaxTime - viewMaxTime) <= std::max<qint64>(1000, newSpan / 50));
+        const double ratio = (event->position().x() - plotArea.left()) / plotArea.width();
+        viewport.Zoom(deltaSpan, ratio);
         update();
         event->accept();
     }
@@ -1212,7 +356,7 @@ protected:
         }
 
         QMenu menu(this);
-        const std::optional<RulerPoint> clickedPoint =
+        const std::optional<TrendRulerPoint> clickedPoint =
             plotArea.contains(event->pos()) ? PickRulerPoint(event->pos()) : std::nullopt;
         QAction* setAAction = nullptr;
         QAction* setBAction = nullptr;
@@ -1224,7 +368,7 @@ protected:
             setBAction = menu.addAction(app::core::utf8::u8s(u8"Поставить B здесь"));
             hasRulerActions = true;
         }
-        if (rulerA.has_value() || rulerB.has_value())
+        if (ruler.HasPoints())
         {
             clearRulerAction = menu.addAction(app::core::utf8::u8s(u8"Сбросить A/B"));
             hasRulerActions = true;
@@ -1233,12 +377,16 @@ protected:
             menu.addSeparator();
         QAction* exportAction = menu.addAction(app::core::utf8::u8s(u8"Экспорт в CSV"));
         QAction* selected = menu.exec(event->globalPos());
-        if (selected == setAAction && clickedPoint.has_value())
-            SetRulerPointA(*clickedPoint);
-        else if (selected == setBAction && clickedPoint.has_value())
-            SetRulerPointB(*clickedPoint);
-        else if (selected == clearRulerAction)
-            ClearRuler();
+        if (clickedPoint && (selected == setAAction || selected == setBAction))
+        {
+            ruler.Place(selected == setAAction ? TrendRuler::Handle::A : TrendRuler::Handle::B, *clickedPoint);
+            RulerChanged();
+        }
+        else if (clearRulerAction && selected == clearRulerAction)
+        {
+            ruler.Clear();
+            RulerChanged();
+        }
         else if (selected == exportAction && exportCsvCallback)
             exportCsvCallback();
         event->accept();
@@ -1257,196 +405,40 @@ private:
             update();
     }
 
-    void SetHoveredSecondaryPoint(std::optional<QPointF> point)
+    void SetHoveredSecondary(std::optional<TrendSecondaryAnchor> sample)
     {
         const bool changed =
-            (hoveredSecondaryPoint.has_value() != point.has_value()) ||
-            (hoveredSecondaryPoint.has_value() && point.has_value() &&
-             (std::abs(hoveredSecondaryPoint->x() - point->x()) > 0.5 ||
-              std::abs(hoveredSecondaryPoint->y() - point->y()) > 0.5));
-        hoveredSecondaryPoint = std::move(point);
+            (hoveredSecondary.has_value() != sample.has_value()) ||
+            (hoveredSecondary && sample &&
+             (std::abs(hoveredSecondary->point.x() - sample->point.x()) > 0.5 ||
+              std::abs(hoveredSecondary->point.y() - sample->point.y()) > 0.5 ||
+              std::abs(hoveredSecondary->value - sample->value) > 1e-6));
+        hoveredSecondary = std::move(sample);
         if (changed)
             update();
     }
 
-    std::optional<double> InterpolateSeriesValue(const QVector<QPair<qint64, double>>& series, qint64 targetTime) const
+    std::optional<TrendRulerPoint> PickRulerPoint(const QPointF& cursor) const
     {
-        if (series.isEmpty())
-            return std::nullopt;
-
-        const auto cmp = [](const QPair<qint64, double>& point, qint64 value) {
-            return point.first < value;
-        };
-        auto it = std::lower_bound(series.begin(), series.end(), targetTime, cmp);
-        if (it == series.begin())
-            return it->second;
-        if (it == series.end())
-            return series.back().second;
-
-        const auto& right = *it;
-        const auto& left = *(it - 1);
-        if (right.first == left.first)
-            return right.second;
-
-        const double alpha = static_cast<double>(targetTime - left.first) /
-                             static_cast<double>(right.first - left.first);
-        return left.second + (right.second - left.second) * std::clamp(alpha, 0.0, 1.0);
+        return TrendRuler::PickPoint(ResolveDataRefs().samples, hitTargets.primarySeries, hitTargets.secondarySeries,
+                                    plotArea, viewport.VisibleRange(), cursor);
     }
 
-    QPointF RulerPlotPoint(const RulerPoint& point) const
+    TrendPlotCoordinates PlotCoordinates() const
     {
-        if (!plotArea.isValid() || !viewInitialized || std::abs(displayedMaxY - displayedMinY) < 1e-12)
-            return {};
-
-        const double x = plotArea.left() +
-            (static_cast<double>(point.timeMs - viewMinTime) / static_cast<double>(viewMaxTime - viewMinTime)) * plotArea.width();
-        const double y = plotArea.bottom() -
-            ((point.primaryValue - displayedMinY) / (displayedMaxY - displayedMinY)) * plotArea.height();
-        return {x, y};
+        return {plotArea, viewport.VisibleRange(), displayedMinY, displayedMaxY};
     }
 
-    std::optional<RulerHandle> HitTestRulerHandle(const QPointF& cursor) const
+    void RulerChanged()
     {
-        if (!plotArea.contains(cursor))
-            return std::nullopt;
-
-        auto distanceToHandle = [&](const RulerPoint& point) -> double {
-            const QPointF markerPoint = RulerPlotPoint(point);
-            const QPointF delta = markerPoint - cursor;
-            const double markerDistance = std::sqrt(delta.x() * delta.x() + delta.y() * delta.y());
-            const double lineDistance = std::abs(markerPoint.x() - cursor.x());
-            return std::min(markerDistance, lineDistance);
-        };
-
-        const bool haveA = rulerA.has_value();
-        const bool haveB = rulerB.has_value();
-        if (!haveA && !haveB)
-            return std::nullopt;
-
-        static constexpr double kHandleHitRadiusPx = 8.0;
-        const double distanceA = haveA ? distanceToHandle(*rulerA) : std::numeric_limits<double>::max();
-        const double distanceB = haveB ? distanceToHandle(*rulerB) : std::numeric_limits<double>::max();
-        const double bestDistance = std::min(distanceA, distanceB);
-        if (bestDistance > kHandleHitRadiusPx)
-            return std::nullopt;
-
-        if (distanceA <= distanceB)
-            return RulerHandle::A;
-        return RulerHandle::B;
-    }
-
-    std::optional<RulerPoint> PickRulerPoint(const QPointF& cursor) const
-    {
-        if (samplesPtr == nullptr || samplesPtr->isEmpty() || plotArea.isEmpty() || !viewInitialized)
-            return std::nullopt;
-
-        const double normalizedX = std::clamp((cursor.x() - plotArea.left()) / plotArea.width(), 0.0, 1.0);
-        const qint64 targetTime = viewMinTime + static_cast<qint64>(
-            std::llround(normalizedX * static_cast<double>(viewMaxTime - viewMinTime)));
-
-        const QVector<TrendSample>& samples = *samplesPtr;
-        const auto cmp = [](const TrendSample& sample, qint64 value) {
-            return sample.time.toMSecsSinceEpoch() < value;
-        };
-
-        auto it = std::lower_bound(samples.begin(), samples.end(), targetTime, cmp);
-        int index = 0;
-        if (it == samples.end())
-        {
-            index = samples.size() - 1;
-        }
-        else if (it == samples.begin())
-        {
-            index = 0;
-        }
-        else
-        {
-            const int rightIndex = static_cast<int>(std::distance(samples.begin(), it));
-            const int leftIndex = rightIndex - 1;
-            const qint64 leftDistance = std::llabs(samples.at(leftIndex).time.toMSecsSinceEpoch() - targetTime);
-            const qint64 rightDistance = std::llabs(samples.at(rightIndex).time.toMSecsSinceEpoch() - targetTime);
-            index = (leftDistance <= rightDistance) ? leftIndex : rightIndex;
-        }
-
-        const TrendSample& sample = samples.at(index);
-        const qint64 sampleTimeMs = sample.time.toMSecsSinceEpoch();
-        const double primaryValue =
-            InterpolateSeriesValue(renderedPrimarySeries, sampleTimeMs).value_or(PrimaryChannelValue(sample));
-        const double secondaryValue =
-            InterpolateSeriesValue(renderedSecondarySeries, sampleTimeMs).value_or(SecondaryChannelValue(sample));
-        return RulerPoint{
-            index,
-            sampleTimeMs,
-            sample.time,
-            primaryValue,
-            secondaryValue
-        };
-    }
-
-    void SetRulerPointA(const RulerPoint& point)
-    {
-        rulerA = point;
-        UpdateRulerReadout();
-        update();
-    }
-
-    void SetRulerPointB(const RulerPoint& point)
-    {
-        rulerB = point;
-        UpdateRulerReadout();
-        update();
-    }
-
-    void ApplyRulerPoint(const RulerPoint& point)
-    {
-        if (!rulerA.has_value())
-            SetRulerPointA(point);
-        else if (!rulerB.has_value())
-            SetRulerPointB(point);
-        else
-        {
-            const qint64 distanceA = std::llabs(rulerA->timeMs - point.timeMs);
-            const qint64 distanceB = std::llabs(rulerB->timeMs - point.timeMs);
-            if (distanceA <= distanceB)
-                SetRulerPointA(point);
-            else
-                SetRulerPointB(point);
-        }
-    }
-
-    void ClearRuler()
-    {
-        rulerA.reset();
-        rulerB.reset();
         UpdateRulerReadout();
         update();
     }
 
     void UpdateRulerReadout()
     {
-        if (!rulerCallback)
-            return;
-
-        if (!rulerA.has_value() && !rulerB.has_value())
-        {
-            rulerCallback(TrendInfoFormatter::BuildRulerHintHtml());
-            return;
-        }
-
-        if (!rulerA.has_value() || !rulerB.has_value())
-        {
-            rulerCallback(app::core::utf8::u8s(u8"<span style='color:#4b5563;'>A/B-линейка: выберите вторую точку.</span>"));
-            return;
-        }
-
-        rulerCallback(TrendInfoFormatter::BuildRulerHtml(rulerA->time,
-                                                         rulerA->primaryValue,
-                                                         rulerA->secondaryValue,
-                                                         rulerB->time,
-                                                         rulerB->primaryValue,
-                                                         rulerB->secondaryValue,
-                                                         displaySpec,
-                                                         showSecondaryChannel));
+        if (rulerCallback)
+            rulerCallback(ruler.Readout(displaySpec, showSecondaryChannel));
     }
 
     DataRefs ResolveDataRefs() const
@@ -1457,100 +449,54 @@ private:
                 (eventPointsPtr != nullptr) ? *eventPointsPtr : kEmptyEventPoints};
     }
 
-    void UpdateTimeBounds(const QVector<TrendSample>& samples)
-    {
-        qint64 minTime = samples.front().time.toMSecsSinceEpoch();
-        qint64 maxTime = samples.back().time.toMSecsSinceEpoch();
-        for(const auto& sample : samples)
-        {
-            const qint64 t = sample.time.toMSecsSinceEpoch();
-            minTime = std::min(minTime, t);
-            maxTime = std::max(maxTime, t);
-        }
-        if(maxTime == minTime)
-            maxTime = minTime + 1000;
-
-        dataMinTime = minTime;
-        dataMaxTime = maxTime;
-
-        if(!viewInitialized)
-        {
-            viewMaxTime = dataMaxTime;
-            viewMinTime = viewMaxTime - kMinWindowMs;
-            viewInitialized = true;
-            followLatest = true;
-        }
-        else if(followLatest)
-        {
-            qint64 window = viewMaxTime - viewMinTime;
-            if(window < kMinWindowMs)
-                window = kMinWindowMs;
-            if(window > kMaxWindowMs)
-                window = kMaxWindowMs;
-            viewMaxTime = dataMaxTime;
-            viewMinTime = viewMaxTime - window;
-        }
-        if(viewMaxTime > dataMaxTime)
-        {
-            const qint64 span = viewMaxTime - viewMinTime;
-            viewMaxTime = dataMaxTime;
-            viewMinTime = viewMaxTime - std::max<qint64>(kMinWindowMs, span);
-        }
-        if(viewMaxTime <= viewMinTime)
-            viewMaxTime = viewMinTime + kMinWindowMs;
-    }
-
-    QPair<double, double> ComputeDisplayedYRange(const QVector<TrendSample>& samples)
+    void ComputeDisplayedYRange(const QVector<TrendSample>& samples)
     {
         double minY = 0.0;
         double maxY = 0.0;
         bool haveVisibleY = false;
-        bool haveVisibleSamples = false;
+        TrendTimeRange timeRange = viewport.VisibleRange();
         for(const auto& sample : samples)
         {
             const qint64 t = sample.time.toMSecsSinceEpoch();
-            if(t < viewMinTime || t > viewMaxTime)
+            if(t < timeRange.startMs || t > timeRange.endMs)
                 continue;
-            haveVisibleSamples = true;
             if(!haveVisibleY)
             {
-                minY = maxY = PrimaryChannelValue(sample);
+                minY = maxY = sample.concentration;
                 haveVisibleY = true;
             }
             else
             {
-                minY = std::min(minY, PrimaryChannelValue(sample));
-                maxY = std::max(maxY, PrimaryChannelValue(sample));
+                minY = std::min(minY, sample.concentration);
+                maxY = std::max(maxY, sample.concentration);
             }
         }
-        if(!haveVisibleSamples)
+        if (!haveVisibleY)
         {
             // If viewport went out of available history (for example after trimming),
             // snap back to the latest data window.
-            const qint64 window = std::max<qint64>(kMinWindowMs, viewMaxTime - viewMinTime);
-            viewMaxTime = dataMaxTime;
-            viewMinTime = viewMaxTime - std::min(window, kMaxWindowMs);
-            followLatest = true;
+            viewport.RestoreLatestWindow();
+            timeRange = viewport.VisibleRange();
             for(const auto& sample : samples)
             {
                 const qint64 t = sample.time.toMSecsSinceEpoch();
-                if(t < viewMinTime || t > viewMaxTime)
+                if(t < timeRange.startMs || t > timeRange.endMs)
                     continue;
                 if(!haveVisibleY)
                 {
-                    minY = maxY = PrimaryChannelValue(sample);
+                    minY = maxY = sample.concentration;
                     haveVisibleY = true;
                 }
                 else
                 {
-                    minY = std::min(minY, PrimaryChannelValue(sample));
-                    maxY = std::max(maxY, PrimaryChannelValue(sample));
+                    minY = std::min(minY, sample.concentration);
+                    maxY = std::max(maxY, sample.concentration);
                 }
             }
         }
         if(!haveVisibleY)
         {
-            minY = maxY = PrimaryChannelValue(samples.back());
+            minY = maxY = samples.back().concentration;
         }
         const double dataCenter = (minY + maxY) * 0.5;
         double targetSpan = std::max(0.02, (maxY - minY) * 1.15);
@@ -1596,341 +542,6 @@ private:
             displayedMinY = currentCenter - currentSpan * 0.5;
             displayedMaxY = currentCenter + currentSpan * 0.5;
         }
-        return {displayedMinY, displayedMaxY};
-    }
-
-    VisibleSampleRange ComputeVisibleSampleRange(const QVector<TrendSample>& samples, const QRectF& plot) const
-    {
-        VisibleSampleRange range;
-        const int sampleCount = static_cast<int>(samples.size());
-        for(int i = 0; i < sampleCount; ++i)
-        {
-            const qint64 t = samples.at(i).time.toMSecsSinceEpoch();
-            if(t >= viewMinTime && range.firstIdx == -1)
-                range.firstIdx = i;
-            if(t <= viewMaxTime)
-                range.lastIdx = i;
-        }
-
-        if(range.firstIdx == -1)
-        {
-            if(sampleCount > 0 && samples.front().time.toMSecsSinceEpoch() > viewMaxTime)
-            {
-                range.firstIdx = 0;
-                range.lastIdx = std::min(1, sampleCount - 1);
-            }
-            else if(sampleCount > 0)
-            {
-                range.firstIdx = std::max(0, sampleCount - 2);
-                range.lastIdx = sampleCount - 1;
-            }
-        }
-        else
-        {
-            range.firstIdx = std::max(0, range.firstIdx - 1);
-            range.lastIdx = std::min(sampleCount - 1, range.lastIdx + 1);
-        }
-
-        for(int i = range.firstIdx; i >= 0 && i <= range.lastIdx; ++i)
-        {
-            const qint64 t = samples.at(i).time.toMSecsSinceEpoch();
-            if(t >= viewMinTime && t <= viewMaxTime)
-                ++range.visibleCount;
-        }
-
-        range.visibleSpanMs = std::max<qint64>(1, viewMaxTime - viewMinTime);
-        const double zoomFactorX = static_cast<double>(range.visibleSpanMs) / static_cast<double>(kMinWindowMs);
-        range.useMovingAverage = (zoomFactorX > 1.0) && (range.visibleCount > 8);
-        const int maxPrimaryMarkers = std::max(80, static_cast<int>(std::floor(plot.width() * 0.75)));
-        range.showPrimaryMarkers = !range.useMovingAverage && (range.visibleCount <= maxPrimaryMarkers);
-        range.averageWindow = std::clamp(static_cast<int>(std::lround(zoomFactorX * 2.0)), 3, 60);
-        return range;
-    }
-
-    QVector<QPair<qint64, double>> BuildPlottedSeries(
-        const QVector<TrendSample>& samples,
-        const VisibleSampleRange& range,
-        const std::function<double(const TrendSample&)>& selector) const
-    {
-        std::deque<double> averageBuf;
-        double averageSum = 0.0;
-        QVector<QPair<qint64, double>> plottedSeries;
-        plottedSeries.reserve(std::max(0, range.lastIdx - range.firstIdx + 1));
-        for(int i = range.firstIdx; i >= 0 && i <= range.lastIdx; ++i)
-        {
-            const auto& sample = samples.at(i);
-            const double sourceValue = selector(sample);
-            double yValue = sourceValue;
-            if(range.useMovingAverage)
-            {
-                averageBuf.push_back(sourceValue);
-                averageSum += sourceValue;
-                if(static_cast<int>(averageBuf.size()) > range.averageWindow)
-                {
-                    averageSum -= averageBuf.front();
-                    averageBuf.pop_front();
-                }
-                yValue = averageSum / static_cast<double>(averageBuf.size());
-            }
-            const qint64 sampleMs = sample.time.toMSecsSinceEpoch();
-            plottedSeries.push_back({sampleMs, yValue});
-        }
-        return plottedSeries;
-    }
-
-    QVector<QPair<qint64, double>> DecimateSeriesForPath(const QVector<QPair<qint64, double>>& source,
-                                                         const QRectF& plot,
-                                                         qint64 visibleSpanMs) const
-    {
-        const int widthBuckets = std::max(1, static_cast<int>(std::floor(plot.width())));
-        if(source.size() <= widthBuckets * 6)
-            return source;
-
-        struct BucketState
-        {
-            bool hasValue = false;
-            QPair<qint64, double> first;
-            QPair<qint64, double> last;
-            QPair<qint64, double> minY;
-            QPair<qint64, double> maxY;
-        };
-
-        BucketState bucket;
-        int currentBucket = -1;
-        QVector<QPair<qint64, double>> result;
-        result.reserve(widthBuckets * 4);
-
-        auto flushBucket = [&]() {
-            if(!bucket.hasValue)
-                return;
-
-            QVector<QPair<qint64, double>> points;
-            points.reserve(4);
-            points.push_back(bucket.first);
-            points.push_back(bucket.minY);
-            points.push_back(bucket.maxY);
-            points.push_back(bucket.last);
-
-            std::sort(points.begin(), points.end(), [](const auto& lhs, const auto& rhs) {
-                if(lhs.first != rhs.first)
-                    return lhs.first < rhs.first;
-                return lhs.second < rhs.second;
-            });
-
-            for(const auto& point : points)
-            {
-                if(!result.isEmpty() && result.back().first == point.first
-                   && std::abs(result.back().second - point.second) < 1e-12)
-                {
-                    continue;
-                }
-                result.push_back(point);
-            }
-
-            bucket = BucketState{};
-        };
-
-        for(const auto& point : source)
-        {
-            const double normalizedX = static_cast<double>(point.first - viewMinTime) / static_cast<double>(visibleSpanMs);
-            int bucketIndex = static_cast<int>(normalizedX * static_cast<double>(widthBuckets));
-            bucketIndex = std::clamp(bucketIndex, 0, widthBuckets - 1);
-
-            if(currentBucket != bucketIndex)
-            {
-                flushBucket();
-                currentBucket = bucketIndex;
-                bucket.hasValue = true;
-                bucket.first = point;
-                bucket.last = point;
-                bucket.minY = point;
-                bucket.maxY = point;
-                continue;
-            }
-
-            if(!bucket.hasValue)
-            {
-                bucket.hasValue = true;
-                bucket.first = point;
-                bucket.last = point;
-                bucket.minY = point;
-                bucket.maxY = point;
-                continue;
-            }
-
-            bucket.last = point;
-            if(point.second < bucket.minY.second)
-                bucket.minY = point;
-            if(point.second > bucket.maxY.second)
-                bucket.maxY = point;
-        }
-        flushBucket();
-
-        if(result.size() < 2 && source.size() >= 2)
-        {
-            result.clear();
-            result.push_back(source.front());
-            result.push_back(source.back());
-        }
-        return result;
-    }
-
-    std::pair<std::optional<double>, std::optional<double>> ExtractThresholds(const QVector<TrendEventPoint>& eventPoints) const
-    {
-        std::optional<double> threshold1;
-        std::optional<double> threshold2;
-        for(const auto& eventPoint : eventPoints)
-        {
-            if(!ShouldSnapEventToThreshold(eventPoint))
-                continue;
-            if(!threshold1.has_value() && eventPoint.thresholdLevel == 1)
-                threshold1 = PrimaryEventValue(eventPoint);
-            if(!threshold2.has_value() && eventPoint.thresholdLevel == 2)
-                threshold2 = PrimaryEventValue(eventPoint);
-            if(threshold1.has_value() && threshold2.has_value())
-                break;
-        }
-        return {threshold1, threshold2};
-    }
-
-    QString FormatMetricValue(const QString& key, const QString& text, qint64 nowMs)
-    {
-        const auto it = previousMetricTexts.constFind(key);
-        if (it != previousMetricTexts.cend() && it.value() != text)
-            metricHighlightUntilMs.insert(key, nowMs + kMetricHighlightMs);
-
-        previousMetricTexts.insert(key, text);
-
-        const bool highlighted = metricHighlightUntilMs.value(key, 0) > nowMs;
-        return TrendInfoFormatter::BuildMetricBadgeHtml(text, highlighted);
-    }
-
-    void UpdateStatsLabel(const QVector<TrendSample>& samples)
-    {
-        if(!statsCallback)
-            return;
-
-        double primaryMin = std::numeric_limits<double>::max();
-        double primaryMax = std::numeric_limits<double>::lowest();
-        double primarySum = 0.0;
-        double primarySumSq = 0.0;
-        double secondaryMin = std::numeric_limits<double>::max();
-        double secondaryMax = std::numeric_limits<double>::lowest();
-        double secondarySum = 0.0;
-        double secondarySumSq = 0.0;
-        int count = 0;
-        bool haveFirst = false;
-        double firstPrimaryValue = 0.0;
-        double lastPrimaryValue = 0.0;
-        double firstSecondaryValue = 0.0;
-        double lastSecondaryValue = 0.0;
-        qint64 firstTime = 0;
-        qint64 lastTime = 0;
-
-        for(const auto& sample : samples)
-        {
-            const qint64 t = sample.time.toMSecsSinceEpoch();
-            if(t < viewMinTime || t > viewMaxTime)
-                continue;
-
-            const double primaryValue = PrimaryChannelValue(sample);
-            const double secondaryValue = SecondaryChannelValue(sample);
-            primaryMin = std::min(primaryMin, primaryValue);
-            primaryMax = std::max(primaryMax, primaryValue);
-            primarySum += primaryValue;
-            primarySumSq += primaryValue * primaryValue;
-            secondaryMin = std::min(secondaryMin, secondaryValue);
-            secondaryMax = std::max(secondaryMax, secondaryValue);
-            secondarySum += secondaryValue;
-            secondarySumSq += secondaryValue * secondaryValue;
-            ++count;
-
-            if(!haveFirst)
-            {
-                haveFirst = true;
-                firstPrimaryValue = primaryValue;
-                firstSecondaryValue = secondaryValue;
-                firstTime = t;
-            }
-            lastPrimaryValue = primaryValue;
-            lastSecondaryValue = secondaryValue;
-            lastTime = t;
-        }
-
-        if(count == 0)
-        {
-            previousMetricTexts.clear();
-            metricHighlightUntilMs.clear();
-            statsCallback(TrendInfoFormatter::BuildEmptyStatsHtml(displaySpec, showSecondaryChannel));
-            return;
-        }
-
-        const double averagePrimary = primarySum / static_cast<double>(count);
-        const double averageSecondary = secondarySum / static_cast<double>(count);
-        const double primaryRange = primaryMax - primaryMin;
-        const double secondaryRange = secondaryMax - secondaryMin;
-        const double primaryVariance = std::max(0.0,
-                                                      (primarySumSq / static_cast<double>(count)) -
-                                                      (averagePrimary * averagePrimary));
-        const double secondaryVariance = std::max(0.0,
-                                                (secondarySumSq / static_cast<double>(count)) -
-                                                (averageSecondary * averageSecondary));
-        const double primaryStdDev = std::sqrt(primaryVariance);
-        const double secondaryStdDev = std::sqrt(secondaryVariance);
-
-        QString primaryDeltaText = "-";
-        QString primaryRateText = "-";
-        QString secondaryDeltaText = "-";
-        QString secondaryRateText = "-";
-        if(haveFirst && lastTime > firstTime)
-        {
-            const double primaryDelta = lastPrimaryValue - firstPrimaryValue;
-            const double secondaryDelta = lastSecondaryValue - firstSecondaryValue;
-            const double minutes = static_cast<double>(lastTime - firstTime) / 60000.0;
-            primaryDeltaText = QString("%1 %2").arg(primaryDelta, 0, 'f', 3).arg(displaySpec.primary.units);
-            secondaryDeltaText = QString("%1 %2").arg(secondaryDelta, 0, 'f', 3).arg(displaySpec.secondary.units);
-            if(minutes > 1e-9)
-            {
-                const double primaryRate = primaryDelta / minutes;
-                const double secondaryRate = secondaryDelta / minutes;
-                primaryRateText = QString("%1 %2/min").arg(primaryRate, 0, 'f', 3).arg(displaySpec.primary.units);
-                secondaryRateText = QString("%1 %2/min").arg(secondaryRate, 0, 'f', 3).arg(displaySpec.secondary.units);
-            }
-        }
-
-        const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
-        const QString primaryMinText = QString("%1 %2").arg(primaryMin, 0, 'f', 3).arg(displaySpec.primary.units);
-        const QString primaryMaxText = QString("%1 %2").arg(primaryMax, 0, 'f', 3).arg(displaySpec.primary.units);
-        const QString primaryAvgText = QString("%1 %2").arg(averagePrimary, 0, 'f', 3).arg(displaySpec.primary.units);
-        const QString primaryRangeText = QString("%1 %2").arg(primaryRange, 0, 'f', 3).arg(displaySpec.primary.units);
-        const QString primaryStdText = QString("%1 %2").arg(primaryStdDev, 0, 'f', 3).arg(displaySpec.primary.units);
-        const QString secondaryMinText = QString("%1 %2").arg(secondaryMin, 0, 'f', 3).arg(displaySpec.secondary.units);
-        const QString secondaryMaxText = QString("%1 %2").arg(secondaryMax, 0, 'f', 3).arg(displaySpec.secondary.units);
-        const QString secondaryAvgText = QString("%1 %2").arg(averageSecondary, 0, 'f', 3).arg(displaySpec.secondary.units);
-        const QString secondaryRangeText = QString("%1 %2").arg(secondaryRange, 0, 'f', 3).arg(displaySpec.secondary.units);
-        const QString secondaryStdText = QString("%1 %2").arg(secondaryStdDev, 0, 'f', 3).arg(displaySpec.secondary.units);
-        const QString primaryRow = TrendInfoFormatter::BuildMetricRowHtml(
-            displaySpec.primary,
-            FormatMetricValue("primary_min", primaryMinText, nowMs),
-            FormatMetricValue("primary_max", primaryMaxText, nowMs),
-            FormatMetricValue("primary_avg", primaryAvgText, nowMs),
-            FormatMetricValue("primary_range", primaryRangeText, nowMs),
-            FormatMetricValue("primary_delta", primaryDeltaText, nowMs),
-            FormatMetricValue("primary_rate", primaryRateText, nowMs),
-            FormatMetricValue("primary_std", primaryStdText, nowMs));
-        const QString secondaryRow = showSecondaryChannel
-            ? TrendInfoFormatter::BuildMetricRowHtml(
-                displaySpec.secondary,
-                FormatMetricValue("secondary_min", secondaryMinText, nowMs),
-                FormatMetricValue("secondary_max", secondaryMaxText, nowMs),
-                FormatMetricValue("secondary_avg", secondaryAvgText, nowMs),
-                FormatMetricValue("secondary_range", secondaryRangeText, nowMs),
-                FormatMetricValue("secondary_delta", secondaryDeltaText, nowMs),
-                FormatMetricValue("secondary_rate", secondaryRateText, nowMs),
-                FormatMetricValue("secondary_std", secondaryStdText, nowMs))
-            : QString();
-
-        statsCallback(TrendInfoFormatter::BuildStatsTableHtml(primaryRow, secondaryRow));
     }
 
     const QVector<TrendSample>* samplesPtr = nullptr;
@@ -1939,44 +550,27 @@ private:
         TrendChannelSpec{QStringLiteral("C"), QString()},
         TrendChannelSpec{QStringLiteral("U"), QStringLiteral("V")}
     };
-    QVector<QPair<QPointF, QString>> markerTooltipAnchors;
-    QVector<QPair<QPointF, QString>> sampleTooltipAnchors;
-    QVector<SecondaryHoverAnchor> secondaryTooltipAnchors;
-    QVector<QPair<qint64, double>> renderedPrimarySeries;
-    QVector<QPair<qint64, double>> renderedSecondarySeries;
+    TrendPlotHitTargets hitTargets;
     std::optional<QPointF> hoveredPlotCursorPos;
-    std::optional<QPointF> hoveredSecondaryPoint;
-    std::optional<qreal> hoveredSecondaryY;
-    std::optional<double> hoveredSecondaryValue;
+    std::optional<TrendSecondaryAnchor> hoveredSecondary;
     QRectF plotArea;
-    qint64 dataMinTime = 0;
-    qint64 dataMaxTime = 0;
-    qint64 viewMinTime = 0;
-    qint64 viewMaxTime = 0;
-    bool viewInitialized = false;
-    bool followLatest = true;
+    TrendViewport viewport;
     bool dragging = false;
     bool leftPressActive = false;
-    RulerHandle activeRulerHandle = RulerHandle::None;
+    std::optional<TrendRuler::Handle> activeRulerHandle;
     QPointF leftPressPos;
     QPointF lastDragPos;
-    double panRemainderMs = 0.0;
     bool hasDisplayedYRange = false;
     double displayedMinY = 0.0;
     double displayedMaxY = 1.0;
     bool showSecondaryChannel = false;
-    std::optional<RulerPoint> rulerA;
-    std::optional<RulerPoint> rulerB;
+    TrendRuler ruler;
+    TrendStatistics statistics;
     std::function<void(const QString&)> statsCallback;
     std::function<void(const QString&)> rulerCallback;
     std::function<void()> exportCsvCallback;
     std::function<void(bool)> secondaryChannelVisibilityChangedCallback;
-    QHash<QString, QString> previousMetricTexts;
-    QHash<QString, qint64> metricHighlightUntilMs;
 
-    static constexpr qint64 kMinWindowMs = 30 * 1000;
-    static constexpr qint64 kMaxWindowMs = 60 * 60 * 1000;
-    static constexpr qint64 kMetricHighlightMs = 1200;
     static constexpr qreal kDragStartDistancePx = 5.0;
 };
 

@@ -2,17 +2,15 @@
 #define DEVICEBACKEND_H
 
 #include <memory>
-#include <optional>
 #include <functional>
 #include <atomic>
 #include <cstdint>
-#include <mutex>
-#include <vector>
 #include <QString>
 #include <QObject>
 #include <QThread>
 
 #include "device/devicesession.h"
+#include "device/devicesnapshotcache.h"
 #include "protocol/model/sgitempayload.h"
 
 namespace device
@@ -44,7 +42,7 @@ public:
     void SetTempCorr(int index, int8_t temp);
     void SetTempComp(int index, const domain::TempComp& tempComp);
     int GetGasType(int index);
-    void ResetDevice(int index);
+    void ResetDevice(int index, uint8_t address);
     void ResetCalibration(int index);
     domain::DeviceState GetState(int index);
     std::unique_ptr<protocol::model::SgitemData> Result(int index);
@@ -58,39 +56,25 @@ public:
     DeviceCapabilities Capabilities(int index);
     DeviceSnapshot Snapshot(int index);
     DeviceSnapshot CachedSnapshot(int index);
-    bool IsAnySessionBusy(int sessionCount);
-    bool IsTransportIdle(int sessionCount);
+    bool IsTransportIdle() const;
+    void PrepareExclusiveAccess(int index);
 
     void ResetDeviceBroadcast();
 
 private:
-    struct SnapshotSlot
-    {
-        DeviceSnapshot snapshot{};
-        uint64_t operationToken = 0;
-        uint64_t pendingRefreshToken = 0;
-        bool refreshPending = false;
-    };
-
     template <typename F>
     auto Invoke(F&& fn) -> decltype(fn());
     void InvokeAsync(std::function<void()> fn);
     void StartTrackedAsyncOperation(int index, std::function<void()> fn);
-    void EnsureSnapshotIndex(int index);
-    bool ShouldRunOperation(int index, uint64_t operationToken) const;
-    uint64_t MarkBusy(int index);
-    void MarkDisconnected(int index);
-    void MarkAllDisconnected();
-    void RefreshSnapshotFromWorker(int index, uint64_t operationToken);
-    void ScheduleSnapshotRefresh(int index, uint64_t operationToken, int remainingAttempts = 8);
+    void ScheduleSnapshotRefresh(int index, DeviceSnapshotCache::OperationToken token, int remainingAttempts = 8);
 
-    mutable std::mutex snapshotMutex;
-    std::vector<SnapshotSlot> snapshots;
-    uint64_t nextSnapshotOperationToken = 1;
+    DeviceSnapshotCache snapshotCache;
 
     QThread workerThread;
     QObject* worker = nullptr;
     std::atomic<int> pendingAsyncOps{0};
+    std::atomic_bool portOpen{false};
+    std::atomic_bool transportBusy{false};
     std::atomic_bool shutdownStarted{false};
 };
 } // namespace device

@@ -27,7 +27,7 @@ public:
     void SetTempCorr(int8_t temp) override;
     void SetTempComp(const domain::TempComp& tempComp) override;
     int GetGasType() override;
-    void ResetDevice() override;
+    void ResetDevice(uint8_t address) override;
     void ResetCalibration() override;
     domain::DeviceState GetState() override;
     std::unique_ptr<protocol::model::SgitemData> Result() override;

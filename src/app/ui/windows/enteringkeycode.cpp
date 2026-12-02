@@ -80,14 +80,18 @@ void ActivationKeyDialog::handleClipboardChanged()
 
 bool ActivationKeyDialog::tryApplyKey(const QString& keyText, bool showErrors)
 {
-    if (!activate_.ActivateKey(keyText))
+    using ActivationError = app::core::Activate::ActivationError;
+    ActivationError error = ActivationError::None;
+    if (!activate_.ActivateKey(keyText, &error))
     {
-        if (showErrors)
+        const bool storageFailed = error == ActivationError::StorageError;
+        if (showErrors || storageFailed)
         {
             QMessageBox::warning(
                 this,
                 app::core::utf8::u8s(u8"Активация продукта"),
-                invalidActivationKeyMessage(),
+                storageFailed ? app::core::utf8::u8s(u8"Не удалось сохранить ключ активации. Проверьте доступ к папке настроек и повторите попытку.")
+                              : invalidActivationKeyMessage(),
                 QMessageBox::Ok);
         }
         return false;

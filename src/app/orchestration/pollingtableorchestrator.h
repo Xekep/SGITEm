@@ -3,12 +3,20 @@
 
 #include <array>
 #include <functional>
+#include <optional>
 #include <vector>
 
 #include <QColor>
+#include <QSet>
 #include <QString>
 #include <QVector>
 
+#include "app/presentation/controllers/headerdragselectioncontroller.h"
+#include "app/presentation/presenters/polling/pollheaderpresenter.h"
+#include "app/presentation/presenters/polling/pollrowstylepresenter.h"
+
+class QObject;
+class QEvent;
 class QTableWidget;
 
 namespace app::features
@@ -16,90 +24,48 @@ namespace app::features
 class PollingVisualsFeature;
 }
 
-namespace app::presentation::polling
-{
-class PollRowStylePresenter;
-}
-
 namespace app::orchestration
 {
 class PollingTableOrchestrator
 {
 public:
-    struct CacheRowStateArgs
+    struct Callbacks
     {
-        int absoluteAddr = 0;
-        int row = 0;
-        int activeCount = 0;
-        bool noReply = false;
-        bool deprecatedProtocol = false;
-        QTableWidget* workTable = nullptr;
-        QTableWidget* calibrationTable = nullptr;
+        std::function<void(int row, bool excluded)> onRowChanged;
+        std::function<void()> refreshSignalCells;
+        std::function<void()> refreshActionButtons;
+        std::function<void()> refreshCalibrationSelection;
+        std::function<void()> refreshStopwatch;
     };
 
-    struct RestoreRowsArgs
-    {
-        int activeCount = 0;
-        int baseAddr = 0;
-        const QVector<int>* excluded = nullptr;
-        QTableWidget* workTable = nullptr;
-        QTableWidget* calibrationTable = nullptr;
-        app::features::PollingVisualsFeature* visuals = nullptr;
-        std::function<void()> redrawAllTables;
-    };
+    explicit PollingTableOrchestrator(app::features::PollingVisualsFeature& visuals);
 
-    struct RowVisibilityArgs
-    {
-        int activeCount = 0;
-        const QVector<int>* excluded = nullptr;
-        QTableWidget* workTable = nullptr;
-        QTableWidget* calibrationTable = nullptr;
-        app::features::PollingVisualsFeature* visuals = nullptr;
-    };
+    void Bind(QTableWidget& work, QTableWidget& calibration, const int& pollIndex,
+              std::function<bool(int)> connectedAt, std::function<bool(int)> deprecatedAt,
+              Callbacks callbacks = {});
+    void SetRange(int baseAddress, int activeCount);
+    void RefreshRange(int baseAddress, int activeCount);
+    QTableWidget* WorkTable() const { return work_; }
+    QTableWidget* CalibrationTable() const { return calibration_; }
+    int ActiveCount() const { return activeCount_; }
+    int AddressAt(int row) const { return baseAddress_ + row; }
+    const QVector<int>& ExcludedRows() const { return excludedRows_; }
+    bool SetRowExcluded(int row, bool excluded);
 
-    struct SyncExcludedRowInteractivityArgs
-    {
-        QTableWidget* calibrationTable = nullptr;
-        int activeCount = 0;
-        const QVector<int>* excluded = nullptr;
-        std::function<void()> onSelectionStateChanged;
-    };
-
-    struct RedrawRowsArgs
-    {
-        QTableWidget* table = nullptr;
-        int activePollIndex = -1;
-        const QVector<int>* excluded = nullptr;
-        app::features::PollingVisualsFeature* visuals = nullptr;
-        app::presentation::polling::PollRowStylePresenter* rowStylePresenter = nullptr;
-        std::function<bool(int)> connectedAt;
-        std::function<bool(int)> deprecatedAt;
-        std::function<void()> onAfterRedraw;
-    };
-
-    struct RedrawAllTablesArgs
-    {
-        RedrawRowsArgs work;
-        RedrawRowsArgs calibration;
-    };
-
-    struct RedrawTableForTabArgs
-    {
-        int tabIndex = 0;
-        int workTabIndex = 0;
-        int calibrationTabIndex = 0;
-        RedrawRowsArgs work;
-        RedrawRowsArgs calibration;
-    };
-
-    void CacheRowState(const CacheRowStateArgs& context);
-    void RestoreRowsForCurrentRange(const RestoreRowsArgs& context);
-    void ApplyRowVisibility(const RowVisibilityArgs& context) const;
-    bool ToggleHideExcludedRows(const RowVisibilityArgs& context);
-    void SyncExcludedRowInteractivity(const SyncExcludedRowInteractivityArgs& context) const;
-    void RedrawRows(const RedrawRowsArgs& context) const;
-    void RedrawAllTables(const RedrawAllTablesArgs& context) const;
-    void RedrawTableForTab(const RedrawTableForTabArgs& context) const;
+    void CacheRowState(int address, int row, bool noReply, bool deprecatedProtocol);
+    void RestoreRowsForCurrentRange();
+    void MarkRowStale(int row);
+    void MarkActiveRowsStale(bool clearPreserved = true);
+    void ApplyRowVisibility() const;
+    bool ToggleHideExcludedRows();
+    void SyncExcludedRowInteractivity() const;
+    void RedrawRows(QTableWidget& table) const;
+    void RedrawAllTables() const;
+    void RefreshCalibrationHeader() const;
+    void ResetHeader(QTableWidget& table, bool clear) const;
+    bool HandleHeaderDragEvent(QObject* watched, QEvent* event, QTableWidget* activeTable);
+    std::optional<int> HandleBulkExcludeEvent(QObject* watched, QEvent* event, QTableWidget* activeTable,
+                                              int sessionCount);
 
 private:
     struct CachedTableRowState
@@ -121,15 +87,27 @@ private:
 
     static constexpr int kMaxAbsoluteAddrCount = 248;
 
-    static bool IsExcluded(const QVector<int>* excluded, int row);
     static CachedTableRowState CaptureTableRow(QTableWidget* table, int row);
-    static void ApplyCachedTableRow(QTableWidget* table,
-                                    int row,
-                                    const CachedTableRowState* state,
-                                    const QString& defaultHeader,
-                                    bool rowExcluded);
+    static void ApplyCachedTableRow(QTableWidget* table, int row, const CachedTableRowState* state,
+                                    const QString& defaultHeader, bool rowExcluded);
+    bool HasVisibleData(int row) const;
+    bool ApplyExclusion(int row, bool excluded);
+    void RefreshAfterExclusion(QTableWidget* activeTable, bool refreshStopwatch) const;
 
-private:
+    app::features::PollingVisualsFeature& visuals_;
+    app::presentation::controllers::HeaderDragSelectionController headerDragSelectionController_;
+    app::presentation::polling::PollRowStylePresenter rowStyle_;
+    app::presentation::polling::PollHeaderPresenter header_;
+    QTableWidget* work_ = nullptr;
+    QTableWidget* calibration_ = nullptr;
+    const int* pollIndex_ = nullptr;
+    std::function<bool(int)> connectedAt_;
+    std::function<bool(int)> deprecatedAt_;
+    Callbacks callbacks_;
+    int baseAddress_ = 1;
+    int activeCount_ = 0;
+    QSet<int> excludedAddresses_;
+    QVector<int> excludedRows_;
     std::array<CachedPollingRowState, kMaxAbsoluteAddrCount> pollingRowCache_{};
 };
 } // namespace app::orchestration

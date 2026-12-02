@@ -11,15 +11,18 @@ namespace app::core
 class ActivationKeyStore;
 class ActivationKeyValidator;
 class HardwareFingerprintService;
+struct LegacyHardwareProfile;
 
 class Activate
 {
 public:
+    enum class ActivationError { None, InvalidKey, StorageError };
+
     Activate();
     ~Activate();
     bool IsRegistered();
     bool CanActivateKey(const QString &_key);
-    bool ActivateKey(const QString &_key);
+    bool ActivateKey(const QString& key, ActivationError* error = nullptr);
     bool ActivateKeyFile();
     void DeleteKey();
     QByteArray GetHWID();
@@ -39,7 +42,8 @@ private:
 
     Activate(const Activate&) = delete;
     Activate& operator=(const Activate&) = delete;
-    bool ParseKey(const QString &activateKey);
+    bool ValidateKey(const QString& key, QVariantMap& keyInfo, LegacyHardwareProfile* profileToSave) const;
+    void ApplyKeyInfo(QVariantMap keyInfo);
 };
 } // namespace app::core
 

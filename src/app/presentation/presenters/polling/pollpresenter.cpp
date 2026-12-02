@@ -66,25 +66,25 @@ void tracePolling(const QString& line)
 
 bool PollPresenter::Tick(Context& context) const
 {
-    if (context.workflow.currentMode == app::workflow::Mode::WaitConnect)
+    if (context.workflow.mode() == app::workflow::Mode::WaitConnect)
         HandleWaitConnect(context);
 
-    if (context.workflow.currentMode == app::workflow::Mode::NOP)
-        context.workflow.currentMode = app::workflow::Mode::SendRequestData;
+    if (context.workflow.mode() == app::workflow::Mode::NOP)
+        context.workflow.transitionTo(app::workflow::Mode::SendRequestData);
 
-    if (context.workflow.currentMode == app::workflow::Mode::SendRequestData)
+    if (context.workflow.mode() == app::workflow::Mode::SendRequestData)
     {
         HandleSendRequestData(context);
         return true;
     }
 
-    if (context.workflow.currentMode == app::workflow::Mode::WaitResponse)
+    if (context.workflow.mode() == app::workflow::Mode::WaitResponse)
     {
         HandleWaitResponse(context);
         return true;
     }
 
-    return context.workflow.currentMode == app::workflow::Mode::WaitConnect;
+    return context.workflow.mode() == app::workflow::Mode::WaitConnect;
 }
 
 void PollPresenter::HandleWaitConnect(Context& context) const
@@ -125,7 +125,7 @@ void PollPresenter::HandleWaitConnect(Context& context) const
                              .arg(absoluteAddr)
                              .arg(staleRow)
                              .arg(context.legacyFallbackEnabled));
-            context.workflow.currentMode = app::workflow::Mode::WaitResponse;
+            context.workflow.transitionTo(app::workflow::Mode::WaitResponse);
             return;
         }
 
@@ -149,7 +149,7 @@ void PollPresenter::HandleWaitConnect(Context& context) const
 
         context.pollCadenceController.CompleteCycle(false);
         context.workflow.advancePollIndex(context.excluded, context.activeMaxIndex);
-        context.workflow.currentMode = app::workflow::Mode::NOP;
+        context.workflow.transitionTo(app::workflow::Mode::NOP);
     }
     else
     {
@@ -157,7 +157,7 @@ void PollPresenter::HandleWaitConnect(Context& context) const
         context.workflow.state.waitConnectProbeState = 0;
         resetModernMissCount(context.workflow, context.workflow.pollIndex);
         consumeWarmupBudget(context.workflow.state.connectProbeBudget);
-        context.workflow.currentMode = app::workflow::Mode::SendRequestData;
+        context.workflow.transitionTo(app::workflow::Mode::SendRequestData);
     }
 }
 
@@ -228,7 +228,7 @@ void PollPresenter::HandleSendRequestData(Context& context) const
                          .arg(absoluteAddr)
                          .arg(staleRow)
                          .arg(modernMisses));
-        context.workflow.currentMode = app::workflow::Mode::WaitConnect;
+        context.workflow.transitionTo(app::workflow::Mode::WaitConnect);
         return;
     }
 
@@ -246,7 +246,7 @@ void PollPresenter::HandleSendRequestData(Context& context) const
                          .arg(context.workflow.pollIndex)
                          .arg(absoluteAddr)
                          .arg(staleRow));
-        context.workflow.currentMode = app::workflow::Mode::WaitConnect;
+        context.workflow.transitionTo(app::workflow::Mode::WaitConnect);
     }
     else if (!state.Connected)
     {
@@ -260,7 +260,7 @@ void PollPresenter::HandleSendRequestData(Context& context) const
                              .arg(context.workflow.pollIndex)
                              .arg(absoluteAddr)
                              .arg(staleRow));
-            context.workflow.currentMode = app::workflow::Mode::WaitResponse;
+            context.workflow.transitionTo(app::workflow::Mode::WaitResponse);
         }
         else
         {
@@ -272,7 +272,7 @@ void PollPresenter::HandleSendRequestData(Context& context) const
                              .arg(context.workflow.pollIndex)
                              .arg(absoluteAddr)
                              .arg(staleRow));
-            context.workflow.currentMode = app::workflow::Mode::WaitConnect;
+            context.workflow.transitionTo(app::workflow::Mode::WaitConnect);
         }
     }
     else
@@ -284,7 +284,7 @@ void PollPresenter::HandleSendRequestData(Context& context) const
                          .arg(context.workflow.pollIndex)
                          .arg(absoluteAddr)
                          .arg(context.isStaleRow && context.isStaleRow(context.workflow.pollIndex)));
-        context.workflow.currentMode = app::workflow::Mode::WaitResponse;
+        context.workflow.transitionTo(app::workflow::Mode::WaitResponse);
     }
 }
 
@@ -400,7 +400,7 @@ void PollPresenter::HandleWaitResponse(Context& context) const
 
     context.pollCadenceController.CompleteCycle(cycleSuccess);
     context.workflow.state.waitConnectProbeState = 0;
-    context.workflow.currentMode = app::workflow::Mode::SendRequestData;
+    context.workflow.transitionTo(app::workflow::Mode::SendRequestData);
     context.workflow.advancePollIndex(context.excluded, context.activeMaxIndex);
 }
 } // namespace app::presentation::polling

@@ -11,7 +11,7 @@
 #include "protocol/modern/modbusprotocol.h"
 #include "protocol/legacy/legacyprotocol.h"
 #include "protocol/legacy/legacywriteflow.h"
-#include "protocol/legacy/legacywritehelpers.h"
+#include "protocol/freshreadstate.h"
 #include "protocol/protocolhandler.h"
 #include "protocol/protocolreadcycle.h"
 #include "protocol/protocolsessionstate.h"
@@ -43,7 +43,8 @@ public:
     void SetTempCorr(int8_t temp);
     void SetTempComp(const domain::TempComp& tempComp);
     int GetGasType();
-    void ResetDevice();
+    void ResetDevice(uint8_t address);
+    void RejectWrite(domain::DeviceOpResult result);
     static void ResetDeviceBroadcast(device::Port& port);
     void ResetCalibration();
     domain::DeviceState GetState();
@@ -60,17 +61,6 @@ public:
     void SetLegacyFallbackEnabled(bool enabled);
 
 private:
-    struct FreshReadState
-    {
-        bool hasData = false;
-        bool hasLegacyRawPayload = false;
-        QByteArray legacyRawPayload;
-        uint8_t addr = 0;
-        const IProtocolCodec* codec = nullptr;
-
-        void Reset();
-    };
-
     ModbusProtocol modbus;
     LegacyProtocol legacy;
     uint8_t slaveAddr = 0;
@@ -105,12 +95,9 @@ private:
     const IProtocolHandler* ResolveWriteHandler() const;
     bool BeginWriteOperation();
     bool EnsureConnectedForWrite();
-    bool EnsureLegacyWriteDataReady();
-    void ResetFreshReadState();
-    void MarkFreshRead(const IProtocolCodec* readCodec, uint8_t addr);
     void MarkModernReadSuccess();
     void MarkLegacyReadSuccess();
-    QByteArray BuildLegacyPayload(std::optional<uint8_t> forcedNetAddr = std::nullopt) const;
+    bool HandleLegacyWriteVerification(bool decoded, uint8_t readAddress);
     bool DispatchWrite(const ProtocolWriteRequest& request);
     bool DispatchConfigWrite(const writeplanner::RegisterWriteCommand& command,
                              std::optional<uint8_t> forcedNetAddr);

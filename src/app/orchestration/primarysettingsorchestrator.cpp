@@ -1,660 +1,270 @@
-﻿#include "app/orchestration/primarysettingsorchestrator.h"
+#include "app/orchestration/primarysettingsorchestrator.h"
 
-#include <QBrush>
-#include <QComboBox>
-#include <QScopedValueRollback>
-#include <QSignalBlocker>
-#include <QTableWidget>
-#include <QTableWidgetItem>
+#include <QElapsedTimer>
+#include <utility>
 
-#include "app/core/accesskeys.h"
-#include "app/core/activate.h"
-#include "app/core/localenumeric.h"
-#include "app/core/settings.h"
-#include "app/features/pollingstatusfeature.h"
-#include "app/presentation/controllers/statusbarcoordinator.h"
-#include "app/ui/theme.h"
-#include "app/ui/windows/primarysettingstab.h"
-#include "workflow/workflowcontroller.h"
 #include "app/core/utf8text.h"
+#include "app/features/pollingstatusfeature.h"
+#include "app/presentation/controllers/operationqueuecontroller.h"
+#include "app/presentation/controllers/statusbarcoordinator.h"
+#include "workflow/workflowcontroller.h"
 
 namespace app::orchestration
 {
 namespace
 {
-enum class UiDeviceClass : int
-{
-    Domestic = 0,
-    Industrial = 1
-};
+constexpr int kReadPollWaitTicks = 80;
 
-enum class UiSensorType : int
+QString exchangeStatus(int address, const QString& color, const QString& message)
 {
-    CH4 = 0,
-    CO = 1
-};
-
-enum class UiValveMode : int
-{
-    WithValve = 0,
-    WithoutValve = 1
-};
-
-UiDeviceClass deviceClassFromCombo(const QComboBox* combo)
-{
-    if (combo == nullptr)
-        return UiDeviceClass::Domestic;
-
-    return static_cast<UiDeviceClass>(combo->currentData().toInt());
+    const auto target = address == 0 ? app::core::utf8::u8s(u8"Широковещательный запрос")
+                                     : app::core::utf8::u8s(u8"Запрос к датчику %1").arg(address);
+    return QStringLiteral("<span style=\"color:%1; font-weight:600;\">%2: %3</span>").arg(color, target, message);
 }
-
-UiSensorType sensorTypeFromCombo(const QComboBox* combo)
-{
-    if (combo == nullptr)
-        return UiSensorType::CH4;
-
-    return static_cast<UiSensorType>(combo->currentData().toInt());
-}
-
-UiValveMode valveModeFromCombo(const QComboBox* combo)
-{
-    if (combo == nullptr)
-        return UiValveMode::WithValve;
-
-    return static_cast<UiValveMode>(combo->currentData().toInt());
-}
-
-uint8_t toProtocolSensorType(UiSensorType value)
-{
-    return value == UiSensorType::CO ? FLAG_CO_TYPE : FLAG_CH4_TYPE;
-}
-
-uint8_t toProtocolDeviceClass(UiDeviceClass value)
-{
-    return value == UiDeviceClass::Industrial ? FLAG_INDUSTRIAL : FLAG_DOMESTIC;
-}
-
-uint8_t toProtocolValve(UiValveMode value)
-{
-    return value == UiValveMode::WithValve ? 1 : 0;
-}
-
-constexpr int kPrimaryRowVersion = 0;
-constexpr int kPrimaryRowAddress = 1;
-constexpr int kPrimaryRowSerial = 2;
-constexpr int kPrimaryRowThreshold1 = 3;
-constexpr int kPrimaryRowThreshold2 = 4;
-constexpr int kPrimaryRowOverload = 5;
-constexpr int kPrimaryRowDeviceClass = 6;
-constexpr int kPrimaryRowSensorType = 7;
-constexpr int kPrimaryRowValveMode = 8;
-constexpr int kPrimaryRowTempThreshold1 = 9;
-constexpr int kPrimaryRowTempThreshold2 = 10;
-constexpr int kPrimaryRowTCompTemp1 = 11;
-constexpr int kPrimaryRowTCompTemp2 = 12;
-constexpr int kPrimaryRowTCompTemp3 = 13;
-constexpr int kPrimaryRowTCompCoeff1 = 14;
-constexpr int kPrimaryRowTCompCoeff2 = 15;
-constexpr int kPrimaryRowTCompCoeff3 = 16;
-constexpr int kPrimaryRowTCompCoeff4 = 17;
-
-constexpr int kDefaultTCompTemp1 = 13;
-constexpr int kDefaultTCompTemp2 = 27;
-constexpr int kDefaultTCompTemp3 = 40;
-constexpr double kDefaultTCompCoeff1 = 1.0;
-constexpr double kDefaultTCompCoeff2 = 0.915;
-constexpr double kDefaultTCompCoeff3 = 0.9;
-constexpr double kDefaultTCompCoeff4 = 1.075;
 
 }
 
-void PrimarySettingsOrchestrator::InitializeTabLayout(app::ui::tabs::PrimarySettingsTab* tab,
-                                                      QObject* eventFilterTarget,
-                                                      const app::ui::tabs::PrimarySettingsTab::Callbacks& callbacks) const
+PrimarySettingsOrchestrator::PrimarySettingsOrchestrator(
+    app::presentation::settings::PrimarySettingsController& form,
+    app::workflow::WorkflowController& workflow,
+    app::presentation::controllers::OperationQueueController& queue)
+    : form_(form), workflow_(workflow), queue_(queue)
 {
-    if (tab == nullptr)
-        return;
-
-    tab->SetupLayout(eventFilterTarget, callbacks);
 }
 
-void PrimarySettingsOrchestrator::SyncUnifiedFromLegacy(app::core::Activate& activate,
-                                                        app::ui::tabs::PrimarySettingsTab* tab) const
+void PrimarySettingsOrchestrator::BindExchange(device::IDeviceSession& session,
+                                               app::features::PollingStatusFeature& pollingStatus,
+                                               app::presentation::controllers::StatusBarCoordinator& statusBar,
+                                               BusAccess bus)
 {
-    if (tab == nullptr)
-        return;
-
-    tab->SyncUnifiedFromLegacy({
-        activate.IsRegistered(),
-        activate.HasAccess(app::core::access_keys::kSerialNumber),
-        activate.HasAccess(app::core::access_keys::kThresholds),
-        activate.HasAccess(app::core::access_keys::kTempThresholds),
-        activate.HasAccess(app::core::access_keys::kTempComp),
-        activate.HasAccess(app::core::access_keys::kDeviceClass),
-        activate.HasAccess(app::core::access_keys::kSensorType)
+    session_ = &session;
+    pollingStatus_ = &pollingStatus;
+    statusBar_ = &statusBar;
+    releaseBus_ = std::move(bus.release);
+    readFlow_.Bind(session, {
+        .tabIsCurrent = [this]() { return form_.IsCurrent(); },
+        .acquireBus = std::move(bus.tryAcquire),
+        .releaseBus = [this]() { releaseBus_(); },
+        .setReadInProgress = [this](bool active) { form_.SetReadInProgress(active); },
+        .pulseTx = [this]() { pollingStatus_->PulseTx(); },
+        .onFailure = [this](int address, auto reason) { HandleReadFailure(address, reason); },
+        .onReadReady = [this](const auto& snapshot) { HandleReadReady(snapshot); }
     });
 }
 
-void PrimarySettingsOrchestrator::SyncLegacyFromUnified(app::ui::tabs::PrimarySettingsTab* tab, int row) const
+void PrimarySettingsOrchestrator::SetCompletionHandlers(WriteCompleted writeCompleted,
+                                                        std::function<void()> refreshWriteAvailability)
 {
-    if (tab != nullptr)
-        tab->SyncLegacyFromUnified(row);
+    writeCompleted_ = std::move(writeCompleted);
+    refreshWriteAvailability_ = std::move(refreshWriteAvailability);
 }
 
-void PrimarySettingsOrchestrator::SyncLegacyForVerification(app::ui::tabs::PrimarySettingsTab* tab) const
+void PrimarySettingsOrchestrator::StartRead(int targetAddress)
 {
-    if (tab != nullptr)
-        tab->SyncLegacyForVerification();
-}
-
-void PrimarySettingsOrchestrator::UpdateReadOverlayGeometry(app::ui::tabs::PrimarySettingsTab* tab) const
-{
-    if (tab != nullptr)
-        tab->UpdateReadOverlayGeometry();
-}
-
-void PrimarySettingsOrchestrator::UpdateReadOverlayText(app::ui::tabs::PrimarySettingsTab* tab) const
-{
-    if (tab != nullptr)
-        tab->UpdateReadOverlayText();
-}
-
-void PrimarySettingsOrchestrator::SetReadInProgress(app::ui::tabs::PrimarySettingsTab* tab, bool active) const
-{
-    if (tab != nullptr)
-        tab->SetReadInProgress(active);
-}
-
-PrimarySettingsOrchestrator::ValidationState
-PrimarySettingsOrchestrator::ValidateSettingsTab(app::core::Activate& activate,
-                                                 app::ui::tabs::PrimarySettingsTab* tab) const
-{
-    ValidationState state;
-    auto* primaryTable = tab == nullptr ? nullptr : tab->Table();
-    if (primaryTable == nullptr)
-        return state;
-
-    QScopedValueRollback<bool> syncGuard(tab->SyncInProgressRef(), true);
-    QSignalBlocker tableBlock(primaryTable);
-
-    SyncLegacyForVerification(tab);
-
-    auto itemAt = [tab](int row) -> QTableWidgetItem* {
-        auto* table = tab == nullptr ? nullptr : tab->Table();
-        return table == nullptr ? nullptr : table->item(row, 1);
-    };
-    auto textAt = [&](int row) -> QString {
-        auto* item = itemAt(row);
-        return item == nullptr ? QString() : item->text().trimmed();
-    };
-    auto setRowColor = [&](int row, const QColor& color) {
-        auto* item = itemAt(row);
-        if (item != nullptr)
-            item->setBackground(QBrush(color));
-    };
-
-    const auto context = MakeValidationContext(
-        activate,
-        tab,
-        ::ui::theme::kNormal,
-        ::ui::theme::kError,
-        textAt,
-        setRowColor);
-
-    const auto result = feature_.Validate(context);
-    state.tempCompTableOk = result.tempCompTableOk;
-    state.settingsTableOk = result.settingsTableOk;
-    return state;
-}
-
-bool PrimarySettingsOrchestrator::ValidateTempCompTab(app::ui::tabs::PrimarySettingsTab* tab) const
-{
-    auto* primaryTable = tab == nullptr ? nullptr : tab->Table();
-    if (primaryTable == nullptr)
-        return false;
-
-    QScopedValueRollback<bool> syncGuard(tab->SyncInProgressRef(), true);
-    QSignalBlocker tableBlock(primaryTable);
-
-    auto itemAt = [tab](int row) -> QTableWidgetItem* {
-        return tab->Table()->item(row, 1);
-    };
-    auto textAt = [&](int row) -> QString {
-        auto* item = itemAt(row);
-        return item == nullptr ? QString() : item->text().trimmed();
-    };
-    auto setRowColor = [&](int row, const QColor& color) {
-        auto* item = itemAt(row);
-        if (item != nullptr)
-            item->setBackground(QBrush(color));
-    };
-
-    app::presentation::settings::SettingsTempCompPresenter::Context context{};
-    context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
-    context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
-    context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
-    context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
-    context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
-    context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
-    context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
-    context.textAtRow = textAt;
-
-    const auto result = feature_.ValidateTempComp(context);
-    setRowColor(kPrimaryRowTCompTemp1, ::ui::theme::kNormal);
-    setRowColor(kPrimaryRowTCompTemp2, ::ui::theme::kNormal);
-    setRowColor(kPrimaryRowTCompTemp3, ::ui::theme::kNormal);
-    setRowColor(kPrimaryRowTCompCoeff1, ::ui::theme::kNormal);
-    setRowColor(kPrimaryRowTCompCoeff2, ::ui::theme::kNormal);
-    setRowColor(kPrimaryRowTCompCoeff3, ::ui::theme::kNormal);
-    setRowColor(kPrimaryRowTCompCoeff4, ::ui::theme::kNormal);
-    for (const int row : result.invalidTempRows)
-        setRowColor(row, ::ui::theme::kError);
-    for (const int row : result.invalidCoeffRows)
-        setRowColor(row, ::ui::theme::kError);
-    return result.tempCompTableOk;
-}
-
-void PrimarySettingsOrchestrator::FinalizeRead(app::core::Activate& activate,
-                                               app::ui::tabs::PrimarySettingsTab* tab,
-                                               const std::function<void()>& refreshWriteAvailability) const
-{
-    app::presentation::settings::PrimarySettingsCoordinator::FinalizeReadContext context;
-    context.syncUnifiedFromLegacy = [this, &activate, tab]() { SyncUnifiedFromLegacy(activate, tab); };
-    context.verifyTempComp = [this, tab]() { ValidateTempCompTab(tab); };
-    context.refreshWriteAvailability = refreshWriteAvailability;
-    coordinator_.FinalizeRead(context);
-}
-
-void PrimarySettingsOrchestrator::ApplySensorTypeDefaults(
-    app::core::Activate& activate,
-    const app::core::Settings& settings,
-    app::ui::tabs::PrimarySettingsTab* tab,
-    bool* tempCompTableValid,
-    const std::function<void()>& refreshSettingsState) const
-{
-    if (tab == nullptr)
+    if (!session_ || workflow_.mode() == app::workflow::Mode::WriteSettings)
         return;
 
-    const bool methaneSelected =
-        sensorTypeFromCombo(tab->SensorTypeCombo()) == UiSensorType::CH4;
-    if (!methaneSelected)
+    form_.ShowReadStarted(targetAddress == 0);
+    readFlow_.Start(targetAddress);
+}
+
+void PrimarySettingsOrchestrator::CancelRead()
+{
+    if (form_.ReadInProgress() || workflow_.mode() != app::workflow::Mode::WriteSettings)
+        readFlow_.Cancel();
+}
+
+bool PrimarySettingsOrchestrator::ReadInProgress() const
+{
+    return form_.ReadInProgress();
+}
+
+void PrimarySettingsOrchestrator::HandleReadReady(const device::DeviceSnapshot& snapshot)
+{
+    const auto result = form_.BuildReadResult(snapshot);
+    if (!result)
+        return;
+
+    pollingStatus_->SetResponseOk();
+    form_.ApplyReadResult(*result);
+    if (refreshWriteAvailability_)
+        refreshWriteAvailability_();
+}
+
+void PrimarySettingsOrchestrator::HandleReadFailure(
+    int address, app::features::primarysettings::PrimarySettingsReadFlowFeature::Failure reason)
+{
+    using Failure = app::features::primarysettings::PrimarySettingsReadFlowFeature::Failure;
+    form_.ShowReadFailure();
+    if (reason == Failure::InvalidAddress)
     {
-        tab->SetValueAt(kPrimaryRowThreshold1, app::core::localenumeric::formatDouble(settings.Gas().carbonMonoxide.threshold1));
-        tab->SetValueAt(kPrimaryRowThreshold2, app::core::localenumeric::formatDouble(settings.Gas().carbonMonoxide.threshold2));
-        tab->SetValueAt(kPrimaryRowOverload, app::core::localenumeric::formatDouble(settings.Gas().carbonMonoxide.overload));
+        statusBar_->SetQuery(app::core::utf8::u8s(
+            u8"<span style=\"color:#b26a00; font-weight:600;\">Выберите сетевой адрес датчика</span>"));
     }
     else
     {
-        tab->SetValueAt(kPrimaryRowThreshold1, app::core::localenumeric::formatDouble(settings.Gas().methane.threshold1));
-        tab->SetValueAt(kPrimaryRowThreshold2, app::core::localenumeric::formatDouble(settings.Gas().methane.threshold2));
-        tab->SetValueAt(kPrimaryRowOverload, app::core::localenumeric::formatDouble(settings.Gas().methane.overload));
-        tab->SetValueAt(kPrimaryRowTempThreshold1, QString::number(40));
-        tab->SetValueAt(kPrimaryRowTempThreshold2, QString::number(70));
-        tab->SetValueAt(kPrimaryRowTCompTemp1, QString::number(kDefaultTCompTemp1));
-        tab->SetValueAt(kPrimaryRowTCompTemp2, QString::number(kDefaultTCompTemp2));
-        tab->SetValueAt(kPrimaryRowTCompTemp3, QString::number(kDefaultTCompTemp3));
-        tab->SetValueAt(kPrimaryRowTCompCoeff1, app::core::localenumeric::formatDouble(kDefaultTCompCoeff1, 'f', 3));
-        tab->SetValueAt(kPrimaryRowTCompCoeff2, app::core::localenumeric::formatDouble(kDefaultTCompCoeff2, 'f', 3));
-        tab->SetValueAt(kPrimaryRowTCompCoeff3, app::core::localenumeric::formatDouble(kDefaultTCompCoeff3, 'f', 3));
-        tab->SetValueAt(kPrimaryRowTCompCoeff4, app::core::localenumeric::formatDouble(kDefaultTCompCoeff4, 'f', 3));
+        statusBar_->SetQuery(app::core::utf8::u8s(
+            u8"<span style=\"color:#b42318; font-weight:600;\">Запрос к датчику %1: обрыв</span>").arg(address));
+    }
+}
+
+PrimarySettingsOrchestrator::ValidationState PrimarySettingsOrchestrator::StartWrite(const WriteRequest& request)
+{
+    const auto prepared = form_.PrepareWrite(request.resetRequested, request.sensorResourceValue);
+    if (session_ && prepared.values && writeFlow_.Queue({
+        request.operationId, request.targetAddress, prepared.values->primarySettings,
+        prepared.values->tempComp, prepared.values->writeTempCompAfterPrimary
+    }))
+    {
+        queue_.Enqueue({app::workflow::Mode::WriteSettings, {}, request.operationId});
+        return prepared.validation;
     }
 
-    SyncUnifiedFromLegacy(activate, tab);
-    const bool tempCompOk = ValidateTempCompTab(tab);
-    if (tempCompTableValid != nullptr)
-        *tempCompTableValid = tempCompOk;
-    if (refreshSettingsState)
-        refreshSettingsState();
+    if (writeCompleted_)
+        writeCompleted_({request.operationId, domain::DeviceOpResult::Unsupported});
+    form_.ShowWriteRejection();
+    return prepared.validation;
 }
 
-void PrimarySettingsOrchestrator::StartRead(const StartReadArgs& args)
+void PrimarySettingsOrchestrator::TickExchange(int targetAddress)
 {
-    auto* activate = args.activate;
-    auto* tab = args.tab;
-    auto* pollingStatusFeature = args.pollingStatusFeature;
-    auto* statusBarCoordinator = args.statusBarCoordinator;
-    const auto refreshWriteAvailability = args.refreshWriteAvailability;
-    const auto releaseExclusiveWriteWindow = args.releaseExclusiveWriteWindow;
-    const auto emitVerifyData = args.emitVerifyData;
+    if (!session_)
+        return;
+    if (workflow_.mode() == app::workflow::Mode::WriteSettings)
+        TickWrite(targetAddress);
+    else
+        TickReadPoll(targetAddress);
+}
 
-    if (tab != nullptr)
+void PrimarySettingsOrchestrator::TickWrite(int targetAddress)
+{
+    const auto* pending = writeFlow_.PendingRequest();
+    if (pending == nullptr || pending->operationId != workflow_.state.uiOperationId)
+        return;
+
+    using Flow = app::features::primarysettings::PrimarySettingsWriteFlow;
+    const auto request = *pending;
+    QElapsedTimer timer;
+    timer.start();
+    const auto update = writeFlow_.Tick(session_->Snapshot(), timer.msecsSinceReference());
+    if (update.command != Flow::Command::None && update.command != Flow::Command::Disconnect)
+        pollingStatus_->PulseTx();
+
+    switch (update.command)
     {
-        tab->SetActionFeedback(
-            args.targetAddress == 0
-                ? app::core::utf8::u8s(u8"Чтение широковещательных настроек...")
-                : app::core::utf8::u8s(u8"Чтение настроек датчика..."),
-            app::ui::tabs::PrimarySettingsTab::FeedbackTone::Info);
+    case Flow::Command::None: break;
+    case Flow::Command::Connect: session_->Connect(static_cast<uint8_t>(request.address)); break;
+    case Flow::Command::Read: session_->GetData(); break;
+    case Flow::Command::WriteSettings: session_->SetPrimarySettings(request.settings); break;
+    case Flow::Command::WriteTemperatureCompensation:
+        session_->SetTempComp(request.temperatureCompensation);
+        pollingStatus_->SetResponseNA();
+        break;
+    case Flow::Command::Disconnect: session_->Disconnect(); break;
     }
 
-    const auto makeControlContext = [this, tab, releaseExclusiveWriteWindow]() {
-        app::features::primarysettings::PrimarySettingsReadFlowFeature::ControlContext context;
-        context.setReadInProgress = [this, tab](bool active) { SetReadInProgress(tab, active); };
-        context.releaseExclusiveWriteWindow = releaseExclusiveWriteWindow;
-        return context;
-    };
-
-    readFlow_.Start({
-        args.owner,
-        args.settingsTabIndex,
-        args.sessionIndex,
-        args.sessionCount,
-        args.targetAddress,
-        args.maxAttempts,
-        args.retryDelayMs,
-        args.currentTabIndex,
-        args.ensureExclusiveWriteWindow,
-        args.sessionAt,
-        [pollingStatusFeature]() {
-            if (pollingStatusFeature != nullptr)
-                pollingStatusFeature->PulseTx();
-        },
-        [emitVerifyData]() {
-            if (emitVerifyData)
-                emitVerifyData(false);
-        },
-        [tab, statusBarCoordinator](int) {
-            if (tab != nullptr)
-            {
-                tab->SetActionFeedback(
-                    app::core::utf8::u8s(u8"Ошибка чтения"),
-                    app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
-            }
-            if (statusBarCoordinator != nullptr)
-            {
-                statusBarCoordinator->SetQuery(
-                    QString(app::core::utf8::u8s(u8"<span style=\"color:#b26a00; font-weight:600;\">Выберите сетевой адрес датчика</span>")));
-            }
-        },
-        [tab, statusBarCoordinator](int addr) {
-            if (tab != nullptr)
-            {
-                tab->SetActionFeedback(
-                    app::core::utf8::u8s(u8"Ошибка чтения"),
-                    app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
-            }
-            if (statusBarCoordinator != nullptr)
-            {
-                statusBarCoordinator->SetQuery(
-                    QString(app::core::utf8::u8s(u8"<span style=\"color:#b42318; font-weight:600;\">Запрос к датчику %1: обрыв</span>"))
-                        .arg(addr));
-            }
-        },
-        [this,
-         activate,
-         tab,
-         pollingStatusFeature,
-         refreshWriteAvailability,
-         releaseExclusiveWriteWindow](const device::DeviceSnapshot& snapshot) {
-            app::presentation::settings::PrimarySettingsCoordinator::ReadContext context;
-            context.feature = &feature_;
-            context.snapshot = snapshot;
-            context.makeReadContext = [this, tab](bool isDeprecated) {
-                return MakeReadContext(tab, isDeprecated);
-            };
-            context.onReadResult = [tab, pollingStatusFeature](
-                                       const app::features::primarysettings::PrimarySettingsFeature::ReadResult& result) {
-                if (pollingStatusFeature != nullptr)
-                    pollingStatusFeature->SetResponseOk();
-                if (tab != nullptr)
-                {
-                    tab->ApplyReadResult(result);
-                    tab->SetActionFeedback(
-                        app::core::utf8::u8s(u8"Настройки успешно считаны."),
-                        app::ui::tabs::PrimarySettingsTab::FeedbackTone::Success);
-                }
-            };
-            context.onFinalizeRead = [this, activate, tab, refreshWriteAvailability, releaseExclusiveWriteWindow]() {
-                if (activate != nullptr)
-                    FinalizeRead(*activate, tab, refreshWriteAvailability);
-                readFlow_.Finish({
-                    [this, tab](bool active) { SetReadInProgress(tab, active); },
-                    releaseExclusiveWriteWindow
-                });
-            };
-            return coordinator_.HandleRead(context);
-        },
-        makeControlContext()
-    });
-}
-
-void PrimarySettingsOrchestrator::CancelRead(
-    app::ui::tabs::PrimarySettingsTab* tab,
-    const std::function<void()>& releaseExclusiveWriteWindow)
-{
-    readFlow_.Cancel({
-        [this, tab](bool active) { SetReadInProgress(tab, active); },
-        releaseExclusiveWriteWindow
-    });
-}
-
-bool PrimarySettingsOrchestrator::StartWrite(const StartWriteArgs& args)
-{
-    if (args.activate == nullptr || args.tab == nullptr)
-        return false;
-
-    app::presentation::settings::PrimarySettingsCoordinator::WriteContext context;
-    context.feature = &feature_;
-    context.verifySettings = [this, &args]() {
-        const auto state = ValidateSettingsTab(*args.activate, args.tab);
-        if (args.tempCompTableValid != nullptr)
-            *args.tempCompTableValid = state.tempCompTableOk;
-        if (args.settingsTableValid != nullptr)
-            *args.settingsTableValid = state.settingsTableOk;
-        return args.settingsTableValid != nullptr && *args.settingsTableValid;
-    };
-    context.textAtRow = [tab = args.tab](int row) { return tab->ValueAt(row); };
-    context.makeWriteContext = [this, &args](const std::function<QString(int)>& textAtRow) {
-        return MakeWriteContext(
-            *args.activate,
-            args.tab,
-            args.tempCompTableValid != nullptr ? *args.tempCompTableValid : true,
-            args.resetRequested,
-            args.sensorResourceValue,
-            textAtRow);
-    };
-    context.onWriteResult = [&args](const app::features::primarysettings::PrimarySettingsFeature::WriteResult& result) {
-        if (args.pendingPrimarySettings != nullptr)
-            *args.pendingPrimarySettings = result.primarySettings;
-        if (args.pendingTempCompSettings != nullptr)
-            *args.pendingTempCompSettings = result.tempComp;
-        if (args.shouldWriteTempCompAfterPrimary != nullptr)
-            *args.shouldWriteTempCompAfterPrimary = result.writeTempCompAfterPrimary;
-    };
-    context.onVerifyData = args.emitVerifyData;
-    context.enqueueWriteSettings = args.enqueueWriteSettings;
-
-    if (coordinator_.HandleWrite(context))
-        return true;
-
-    args.tab->SetActionFeedback(
-        app::core::utf8::u8s(u8"Проверьте заполнение полей перед записью."),
-        app::ui::tabs::PrimarySettingsTab::FeedbackTone::Error);
-    return false;
-}
-
-void PrimarySettingsOrchestrator::TickPresenter(const TickPresenterArgs& args)
-{
-    if (args.session == nullptr ||
-        args.workflow == nullptr ||
-        args.pendingPrimarySettings == nullptr ||
-        args.pendingTempCompSettings == nullptr ||
-        args.shouldWriteTempCompAfterPrimary == nullptr)
+    if (update.status != Flow::Status::None)
     {
+        QString status;
+        switch (update.status)
+        {
+        case Flow::Status::None: break;
+        case Flow::Status::Connecting:
+            status = exchangeStatus(request.address, "#b26a00", app::core::utf8::u8s(u8"подключение"));
+            break;
+        case Flow::Status::CheckingProtocol:
+            status = exchangeStatus(request.address, "#b26a00", app::core::utf8::u8s(u8"уточнение протокола"));
+            break;
+        case Flow::Status::Connected:
+            status = exchangeStatus(request.address, "#1b8f3a", app::core::utf8::u8s(u8"подключен"));
+            break;
+        case Flow::Status::WritingTemperatureCompensation:
+            status = app::core::utf8::u8s(u8"Запись ТК датчику %1").arg(request.address);
+            break;
+        }
+        statusBar_->SetQuery(status);
+    }
+
+    if (update.completion)
+    {
+        if (update.command != Flow::Command::Disconnect && targetAddress != request.address)
+            session_->Disconnect();
+        PublishWriteCompletion(*update.completion);
+    }
+}
+
+void PrimarySettingsOrchestrator::TickReadPoll(int targetAddress)
+{
+    const auto mode = workflow_.mode();
+    if (mode != app::workflow::Mode::SendRequestData && mode != app::workflow::Mode::WaitResponse)
+        return;
+
+    const auto state = session_->GetState();
+
+    if (targetAddress < 0)
+    {
+        if (state.Busy || state.Connected)
+            session_->Disconnect();
+        pollingStatus_->SetResponseNA();
+        statusBar_->SetQuery(app::core::utf8::u8s(u8"<span style=\"color:#6b7280; font-weight:600;\">Выберите сетевой адрес датчика</span>"));
+        readPollWaitTicks_ = 0;
+        workflow_.resumePolling();
         return;
     }
 
-    app::presentation::settings::SettingsPresenter::Context context{
-        *args.session,
-        *args.workflow,
-        *args.pendingPrimarySettings,
-        *args.pendingTempCompSettings,
-        *args.shouldWriteTempCompAfterPrimary,
-        args.targetSessionIndex,
-        args.targetAddress,
-        args.emitVerifyData,
-        [pollingStatusFeature = args.pollingStatusFeature]() {
-            if (pollingStatusFeature != nullptr)
-                pollingStatusFeature->SetResponseOk();
-        },
-        [pollingStatusFeature = args.pollingStatusFeature]() {
-            if (pollingStatusFeature != nullptr)
-                pollingStatusFeature->SetResponseNoReply();
-        },
-        [pollingStatusFeature = args.pollingStatusFeature]() {
-            if (pollingStatusFeature != nullptr)
-                pollingStatusFeature->SetResponseNA();
-        },
-        [pollingStatusFeature = args.pollingStatusFeature]() {
-            if (pollingStatusFeature != nullptr)
-                pollingStatusFeature->PulseTx();
-        },
-        {},
-        [](int) {},
-        [statusBarCoordinator = args.statusBarCoordinator](const QString& text) {
-            if (statusBarCoordinator != nullptr)
-                statusBarCoordinator->SetQuery(text);
-        }
-    };
-    settingsPresenter_.Tick(context);
+    if (mode == app::workflow::Mode::WaitResponse)
+    {
+        if (state.Busy && ++readPollWaitTicks_ <= kReadPollWaitTicks)
+            return;
+        const bool readOk = !state.Busy && state.Connected && state.NoError;
+        if (readOk)
+            pollingStatus_->SetResponseOk();
+        else
+            pollingStatus_->SetResponseNoReply();
+        statusBar_->SetQuery(readOk ? exchangeStatus(targetAddress, "#1b8f3a", app::core::utf8::u8s(u8"подключен"))
+                                    : exchangeStatus(targetAddress, "#b26a00", app::core::utf8::u8s(u8"подключение")));
+        readPollWaitTicks_ = 0;
+        workflow_.resumePolling();
+        return;
+    }
+
+    if (state.Busy)
+        return;
+    pollingStatus_->PulseTx();
+    pollingStatus_->SetResponseNA();
+    if (state.Connected)
+    {
+        session_->GetData();
+        readPollWaitTicks_ = 0;
+        workflow_.transitionTo(app::workflow::Mode::WaitResponse);
+    }
+    else
+    {
+        session_->Connect(static_cast<uint8_t>(targetAddress));
+        statusBar_->SetQuery(exchangeStatus(targetAddress, "#b26a00", app::core::utf8::u8s(u8"подключение")));
+    }
 }
 
-app::presentation::settings::SettingsReadPresenter::Context
-PrimarySettingsOrchestrator::MakeReadContext(const app::ui::tabs::PrimarySettingsTab* tab,
-                                             bool disableTempComp) const
+void PrimarySettingsOrchestrator::CancelWrite()
 {
-    app::presentation::settings::SettingsReadPresenter::Context context{};
-    context.rowVersion = kPrimaryRowVersion;
-    context.rowAddress = kPrimaryRowAddress;
-    context.rowSerial = kPrimaryRowSerial;
-    context.rowThreshold1 = kPrimaryRowThreshold1;
-    context.rowThreshold2 = kPrimaryRowThreshold2;
-    context.rowOverload = kPrimaryRowOverload;
-    context.rowTempThreshold1 = kPrimaryRowTempThreshold1;
-    context.rowTempThreshold2 = kPrimaryRowTempThreshold2;
-    context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
-    context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
-    context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
-    context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
-    context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
-    context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
-    context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
-    context.defaultTempThreshold1 = 40;
-    context.defaultTempThreshold2 = 70;
-    context.defaultTCompTemp1 = kDefaultTCompTemp1;
-    context.defaultTCompTemp2 = kDefaultTCompTemp2;
-    context.defaultTCompTemp3 = kDefaultTCompTemp3;
-    context.defaultTCompCoeff1 = kDefaultTCompCoeff1;
-    context.defaultTCompCoeff2 = kDefaultTCompCoeff2;
-    context.defaultTCompCoeff3 = kDefaultTCompCoeff3;
-    context.defaultTCompCoeff4 = kDefaultTCompCoeff4;
-    context.hasValveCombo = (tab != nullptr && tab->ValveModeCombo() != nullptr);
-    context.hasClassCombo = (tab != nullptr && tab->DeviceClassCombo() != nullptr);
-    context.hasSensorCombo = (tab != nullptr && tab->SensorTypeCombo() != nullptr);
-    context.disableTempComp = disableTempComp;
-    return context;
+    if (const auto completion = writeFlow_.Cancel(domain::DeviceOpResult::TransportError))
+    {
+        queue_.Remove(completion->operationId);
+        PublishWriteCompletion(*completion);
+    }
 }
 
-app::presentation::settings::SettingsWritePresenter::Context
-PrimarySettingsOrchestrator::MakeWriteContext(app::core::Activate& activate,
-                                              const app::ui::tabs::PrimarySettingsTab* tab,
-                                              bool tempCompTableOk,
-                                              bool resetRequested,
-                                              int sensorResourceValue,
-                                              const std::function<QString(int)>& textAtRow) const
+void PrimarySettingsOrchestrator::PublishWriteCompletion(const WriteCompletion& completion)
 {
-    app::presentation::settings::SettingsWritePresenter::Context context{};
-    context.isRegistered = activate.IsRegistered();
-    context.hasSensorResourceAccess = activate.HasAccess(app::core::access_keys::kSensorResource);
-    context.hasSerialNumberAccess = activate.HasAccess(app::core::access_keys::kSerialNumber);
-    context.hasThresholdsAccess = activate.HasAccess(app::core::access_keys::kThresholds);
-    context.hasTempThresholdsAccess = activate.HasAccess(app::core::access_keys::kTempThresholds);
-    context.hasTempCompAccess = activate.HasAccess(app::core::access_keys::kTempComp);
-    context.hasSensorTypeAccess = activate.HasAccess(app::core::access_keys::kSensorType);
-    context.hasDeviceClassAccess = activate.HasAccess(app::core::access_keys::kDeviceClass);
-    context.canResetCalibration = activate.HasAccess(app::core::access_keys::kCalibration) &&
-                                  activate.HasAccess(app::core::access_keys::kTempComp);
-    context.resetRequested = resetRequested;
-    context.methaneSelected =
-        sensorTypeFromCombo(tab == nullptr ? nullptr : tab->SensorTypeCombo()) == UiSensorType::CH4;
-    context.tempCompTableOk = tempCompTableOk;
-    context.sensorResourceValue = sensorResourceValue;
-    context.valveValue = toProtocolValve(valveModeFromCombo(tab == nullptr ? nullptr : tab->ValveModeCombo()));
-    context.sensorTypeValue =
-        toProtocolSensorType(sensorTypeFromCombo(tab == nullptr ? nullptr : tab->SensorTypeCombo()));
-    context.deviceClassValue =
-        toProtocolDeviceClass(deviceClassFromCombo(tab == nullptr ? nullptr : tab->DeviceClassCombo()));
-    context.rowAddress = kPrimaryRowAddress;
-    context.rowSerial = kPrimaryRowSerial;
-    context.rowThreshold1 = kPrimaryRowThreshold1;
-    context.rowThreshold2 = kPrimaryRowThreshold2;
-    context.rowOverload = kPrimaryRowOverload;
-    context.rowTempThreshold1 = kPrimaryRowTempThreshold1;
-    context.rowTempThreshold2 = kPrimaryRowTempThreshold2;
-    context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
-    context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
-    context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
-    context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
-    context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
-    context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
-    context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
-    context.textAtRow = textAtRow;
-    return context;
+    if (workflow_.mode() == app::workflow::Mode::WriteSettings && workflow_.state.uiOperationId == completion.operationId)
+    {
+        workflow_.takeUiOperationId();
+        workflow_.resumePolling();
+        releaseBus_();
+    }
+    if (writeCompleted_)
+        writeCompleted_(completion);
 }
 
-app::presentation::settings::SettingsValidationPresenter::Context
-PrimarySettingsOrchestrator::MakeValidationContext(
-    app::core::Activate& activate,
-    const app::ui::tabs::PrimarySettingsTab* tab,
-    const QColor& normalColor,
-    const QColor& errorColor,
-    const std::function<QString(int)>& textAtRow,
-    const std::function<void(int, const QColor&)>& setRowColor) const
-{
-    const auto* valveCombo = tab == nullptr ? nullptr : tab->ValveModeCombo();
-    const auto* classCombo = tab == nullptr ? nullptr : tab->DeviceClassCombo();
-    const auto* sensorCombo = tab == nullptr ? nullptr : tab->SensorTypeCombo();
-    const bool valveOk = (valveCombo == nullptr ||
-                          (valveModeFromCombo(valveCombo) == UiValveMode::WithValve ||
-                           valveModeFromCombo(valveCombo) == UiValveMode::WithoutValve));
-    const bool classOk = (classCombo != nullptr &&
-                          (deviceClassFromCombo(classCombo) == UiDeviceClass::Domestic ||
-                           deviceClassFromCombo(classCombo) == UiDeviceClass::Industrial));
-    const bool sensorOk = (sensorCombo != nullptr &&
-                           (sensorTypeFromCombo(sensorCombo) == UiSensorType::CH4 ||
-                            sensorTypeFromCombo(sensorCombo) == UiSensorType::CO));
-
-    app::presentation::settings::SettingsValidationPresenter::Context context{};
-    context.isRegistered = activate.IsRegistered();
-    context.hasSerialNumberAccess = activate.HasAccess(app::core::access_keys::kSerialNumber);
-    context.hasThresholdsAccess = activate.HasAccess(app::core::access_keys::kThresholds);
-    context.hasTempThresholdsAccess = activate.HasAccess(app::core::access_keys::kTempThresholds);
-    context.hasTempCompAccess = activate.HasAccess(app::core::access_keys::kTempComp);
-    context.hasDeviceClassAccess = activate.HasAccess(app::core::access_keys::kDeviceClass);
-    context.hasSensorTypeAccess = activate.HasAccess(app::core::access_keys::kSensorType);
-    context.methaneSelected = sensorTypeFromCombo(sensorCombo) == UiSensorType::CH4;
-    context.valveValid = valveOk;
-    context.classValid = classOk;
-    context.sensorValid = sensorOk;
-    context.rowAddress = kPrimaryRowAddress;
-    context.rowSerial = kPrimaryRowSerial;
-    context.rowThreshold1 = kPrimaryRowThreshold1;
-    context.rowThreshold2 = kPrimaryRowThreshold2;
-    context.rowOverload = kPrimaryRowOverload;
-    context.rowValveMode = kPrimaryRowValveMode;
-    context.rowTempThreshold1 = kPrimaryRowTempThreshold1;
-    context.rowTempThreshold2 = kPrimaryRowTempThreshold2;
-    context.rowTCompTemp1 = kPrimaryRowTCompTemp1;
-    context.rowTCompTemp2 = kPrimaryRowTCompTemp2;
-    context.rowTCompTemp3 = kPrimaryRowTCompTemp3;
-    context.rowTCompCoeff1 = kPrimaryRowTCompCoeff1;
-    context.rowTCompCoeff2 = kPrimaryRowTCompCoeff2;
-    context.rowTCompCoeff3 = kPrimaryRowTCompCoeff3;
-    context.rowTCompCoeff4 = kPrimaryRowTCompCoeff4;
-    context.normalColor = normalColor;
-    context.errorColor = errorColor;
-    context.textAtRow = textAtRow;
-    context.setRowColor = setRowColor;
-    return context;
-}
 } // namespace app::orchestration
 

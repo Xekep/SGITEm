@@ -7,21 +7,12 @@
 
 namespace app::core
 {
-struct ActivationValidationResult
-{
-    QVariantMap keyInfo;
-    bool expired = false;
-};
-
 class ActivationKeyValidator
 {
 public:
-    bool TryParse(const QString& activationKey,
-                  const QByteArray& expectedHardwareId,
-                  ActivationValidationResult* result) const;
+    bool ReadSignedKey(const QString& activationKey, QVariantMap& keyInfo) const;
 
 private:
-    static void UpdateClockGuard(bool* expired);
     static QString NormalizeKey(QString key);
     static QString Decrypt(const QString& data);
     static QString DecompressPayload(const QByteArray& data);

@@ -1,12 +1,10 @@
 ﻿#include "app/ui/windows/progresswindow.h"
-#include "app/ui/windows/mainwindow.h"
 #include "ui_progresswindow.h"
 
 namespace app::ui
 {
-//extern Serial serial;
-
-progresswindow::progresswindow(QString title, int q, int operationId, QWidget *parent) :
+progresswindow::progresswindow(const app::presentation::models::OperationFeedback& feedback,
+                               const QString& title, int total, int operationId, QWidget* parent) :
     QDialog(parent, Qt::Window | Qt::WindowTitleHint | Qt::CustomizeWindowHint | Qt::WindowCloseButtonHint),
     ui(new Ui::progresswindow)
 {
@@ -14,13 +12,17 @@ progresswindow::progresswindow(QString title, int q, int operationId, QWidget *p
     ui->setupUi(this);
     setFixedSize(size());
     setWindowFlag(Qt::WindowMaximizeButtonHint, false);
-    ui->progressBar->setMaximum(q);
+    ui->progressBar->setMaximum(total);
     setWindowTitle(title);
-    if (auto* mw = qobject_cast<MainWindow*>(parent))
-    {
-        connect(mw, &MainWindow::endDataSending, this, &progresswindow::endDataSending);
-        connect(mw, &MainWindow::dataSent, this, &progresswindow::dataSent);
-    }
+    connect(&feedback, &app::presentation::models::OperationFeedback::progressFinished,
+            this, &progresswindow::endDataSending);
+    connect(&feedback, &app::presentation::models::OperationFeedback::resultReported,
+            this, &progresswindow::dataSent);
+    connect(&feedback, &app::presentation::models::OperationFeedback::operationCanceled,
+            this, [this](int id, const QString& reason) {
+                dataSent(id, reason, false);
+                endDataSending(id);
+            });
     connect(ui->pushButton, &QPushButton::clicked, this, &progresswindow::close);
     setAttribute(Qt::WA_DeleteOnClose);
 }
@@ -38,7 +40,7 @@ void progresswindow::reject()
 
 void progresswindow::dataSent(int signalOperationId, QString text, bool success)
 {
-    if (signalOperationId != operationId)
+    if (signalOperationId != operationId || canClose)
         return;
 
     auto* list = ui->listWidget;
@@ -57,7 +59,7 @@ void progresswindow::dataSent(int signalOperationId, QString text, bool success)
 
 void progresswindow::endDataSending(int signalOperationId)
 {
-    if (signalOperationId != operationId)
+    if (signalOperationId != operationId || canClose)
         return;
 
     ui->pushButton->setEnabled(true);

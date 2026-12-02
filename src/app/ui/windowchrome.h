@@ -9,6 +9,20 @@
 
 namespace app::ui::windowchrome
 {
+class VerticalMaximizeController
+{
+public:
+    bool HandleNativeEvent(QWidget& window, void* message, qintptr* result);
+    void TrackGeometry(QWidget& window);
+
+private:
+#ifdef Q_OS_WIN
+    QRect restoreFrame_;
+    bool verticallyMaximized_ = false;
+    bool applying_ = false;
+#endif
+};
+
 inline void applyWindowButtons(QWidget* widget, bool allowMinimize, bool allowMaximize)
 {
     if (widget == nullptr)

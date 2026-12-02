@@ -46,16 +46,6 @@ void DeviceSessionManager::Shutdown()
         impl_->backend->Shutdown();
 }
 
-device::DeviceBackend* DeviceSessionManager::Backend()
-{
-    return impl_->backend.get();
-}
-
-const device::DeviceBackend* DeviceSessionManager::Backend() const
-{
-    return impl_->backend.get();
-}
-
 int DeviceSessionManager::SessionCount() const
 {
     return static_cast<int>(impl_->sessions.size());
@@ -78,7 +68,13 @@ bool DeviceSessionManager::IsPortOpen() const
 
 bool DeviceSessionManager::IsTransportIdle() const
 {
-    return impl_->backend != nullptr && impl_->backend->IsTransportIdle(SessionCount());
+    return impl_->backend != nullptr && impl_->backend->IsTransportIdle();
+}
+
+void DeviceSessionManager::PrepareExclusiveAccess(int index)
+{
+    if (impl_->backend != nullptr)
+        impl_->backend->PrepareExclusiveAccess(index);
 }
 
 void DeviceSessionManager::ResetDeviceBroadcast()
@@ -165,9 +161,9 @@ void DeviceSessionManager::DisconnectAt(int index)
     SessionAt(index).Disconnect();
 }
 
-void DeviceSessionManager::ResetDeviceAt(int index)
+void DeviceSessionManager::ResetDeviceAt(int index, uint8_t address)
 {
-    SessionAt(index).ResetDevice();
+    SessionAt(index).ResetDevice(address);
 }
 
 void DeviceSessionManager::SetTempCorrAt(int index, int8_t temp)

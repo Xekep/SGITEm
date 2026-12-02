@@ -7,11 +7,6 @@
 
 class QTimer;
 
-namespace device
-{
-class DeviceBackend;
-}
-
 namespace app::features
 {
 class PollDriverFeature
@@ -19,18 +14,15 @@ class PollDriverFeature
 public:
     struct Context
     {
-        device::DeviceBackend* deviceBackend = nullptr;
         QTimer* pollTimer = nullptr;
-        int deviceSessionCount = 0;
         int tabIndex = 0;
-        int settingsTabIndex = 0;
         int workTabIndex = 0;
         int calibrationTabIndex = 0;
         int broadcastResetPollHoldMs = 0;
 
+        std::function<bool()> isTransportIdle;
         std::function<void()> tryAutoReconnect;
         std::function<void()> tickSettings;
-        std::function<void()> tickInactiveRange;
         std::function<void()> tickActiveRange;
         std::function<void()> refreshActionButtonsState;
         std::function<void()> refreshTooltips;

@@ -2,82 +2,58 @@
 #define APP_FEATURES_PORTLIFECYCLEFEATURE_H
 
 #include <functional>
+#include <optional>
+
 #include <QString>
 
-class QAction;
-class QTabWidget;
-class QWidget;
-
+namespace app::core { class Settings; }
 namespace app::orchestration
 {
 class DeviceSessionManager;
+class OperationOrchestrator;
 class PollingOrchestrator;
 }
-
-namespace app::presentation::controllers
-{
-class OperationQueueController;
-class StatusBarCoordinator;
-}
-
-namespace app::workflow
-{
-class WorkflowController;
-}
+namespace app::workflow { class WorkflowController; }
 
 namespace app::features
 {
 class PollDriverFeature;
 
+enum class PortEvent { Started, Stopped, OpenFailed, ReconnectWaiting, Recovered };
+
 class PortLifecycleFeature
 {
 public:
-    struct Context
+    struct Runtime
     {
-        bool startRequested = false;
-        QString portName;
-        bool legacyProtocolEnabled = false;
-        int settingsTabIndex = 0;
-        int defaultSettingsAddress = 0;
-        int defaultPollDeviceCount = 0;
-        int defaultPollBaseAddress = 0;
-        int autoReconnectIntervalTicks = 0;
-
-        QAction* actionStart = nullptr;
-        QAction* actionResetDevices = nullptr;
-        QAction* actionSettings = nullptr;
-        QAction* actionLicenseKey = nullptr;
-        QTabWidget* tabWidget = nullptr;
-        QWidget* workToolbarContainer = nullptr;
-
-        app::orchestration::DeviceSessionManager* deviceSessionManager = nullptr;
-        app::orchestration::PollingOrchestrator* pollingOrchestrator = nullptr;
-        app::presentation::controllers::OperationQueueController* operationQueue = nullptr;
-        app::workflow::WorkflowController* workflow = nullptr;
-        app::features::PollDriverFeature* pollDriverFeature = nullptr;
-        app::presentation::controllers::StatusBarCoordinator* statusBarCoordinator = nullptr;
-
-        int* settingsAddressCurrent = nullptr;
-        int* pollDeviceCountCurrent = nullptr;
-        int* pollBaseAddressCurrent = nullptr;
-
-        std::function<void()> applySignalStatsSettings;
-        std::function<void()> refreshSignalCellsForCurrentRange;
-        std::function<void()> refreshAddressControlPanel;
-        std::function<void()> refreshActionButtonsState;
-        std::function<void()> resetRangeWriteBatchState;
-        std::function<void()> releaseExclusiveWriteWindow;
-        std::function<void(const QString&)> showOpenPortError;
+        app::orchestration::DeviceSessionManager& sessions;
+        app::orchestration::PollingOrchestrator& polling;
+        app::workflow::WorkflowController& workflow;
+        PollDriverFeature& driver;
+        app::orchestration::OperationOrchestrator& operations;
+        const app::core::Settings& settings;
     };
 
-    void HandleStartStop(const Context& context);
-    void TryAutoReconnect(const Context& context);
+    struct Hooks
+    {
+        std::function<void(bool clearPending)> cancelOperations;
+        std::function<void()> applySignalStatsSettings;
+        std::function<void(PortEvent, const QString&)> onEvent;
+    };
+
+    void Bind(Runtime runtime, Hooks hooks);
+    void HandleStartStop(bool startRequested);
+    void TryAutoReconnect();
 
 private:
-    void ResetBroadcastResetState(const Context& context) const;
-    void ResetUiForStartedState(const Context& context) const;
-    void ResetUiForStoppedState(const Context& context) const;
+    struct Bindings
+    {
+        Runtime runtime;
+        Hooks hooks;
+    };
 
+    std::optional<Bindings> bindings_;
+    bool startRequested_ = false;
     int autoReconnectTicksLeft_ = 0;
 };
 } // namespace app::features

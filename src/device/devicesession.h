@@ -25,7 +25,7 @@ public:
     virtual void SetTempCorr(int8_t temp) = 0;
     virtual void SetTempComp(const domain::TempComp& tempComp) = 0;
     virtual int GetGasType() = 0;
-    virtual void ResetDevice() = 0;
+    virtual void ResetDevice(uint8_t address) = 0;
     virtual void ResetCalibration() = 0;
     virtual domain::DeviceState GetState() = 0;
     virtual std::unique_ptr<protocol::model::SgitemData> Result() = 0;

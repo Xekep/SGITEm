@@ -1,99 +1,79 @@
 #ifndef APP_ORCHESTRATION_CALIBRATIONORCHESTRATOR_H
 #define APP_ORCHESTRATION_CALIBRATIONORCHESTRATOR_H
 
+#include <array>
 #include <functional>
+#include <optional>
 #include <vector>
 
-#include <QString>
 #include <QVector>
 
-#include "domain/fixed.h"
+#include "app/core/settings.h"
 #include "app/presentation/presenters/calibration/calibrationwritepresenter.h"
-
-class QItemSelectionModel;
-class QPushButton;
-class QTableWidget;
-
-namespace app::core
-{
-class Settings;
-}
 
 namespace app::orchestration
 {
 class CalibrationOrchestrator
 {
 public:
-    struct ActionButtonsArgs
+    enum class CellStatus { Normal, Warning, Error };
+
+    struct GasMixInput
     {
-        QPushButton* calibrateButton = nullptr;
-        QPushButton* temperatureCorrectionButton = nullptr;
-        QItemSelectionModel* selectionModel = nullptr;
-        bool hasConnectedPolledDevice = false;
-        int activePollDeviceCount = 0;
-        std::function<bool(int)> canCalibrateRow;
+        std::array<std::optional<double>, 3> methane;
+        std::array<std::optional<double>, 2> carbonMonoxide;
+    };
+
+    struct GasMixValidation
+    {
+        std::array<CellStatus, 3> methane{};
+        std::array<CellStatus, 2> carbonMonoxide{};
+        bool valid = false;
     };
 
     struct CalibrationBatchPlan
     {
         bool useSelectedRowsMode = false;
         QVector<int> targetRows;
-        int progressTotal = 0;
-        QString feedbackText;
 
-        bool ShouldStart() const
-        {
-            return progressTotal > 0 && (!useSelectedRowsMode || !targetRows.isEmpty());
-        }
+        bool ShouldStart() const { return !targetRows.isEmpty(); }
     };
 
     struct TemperatureCorrectionPlan
     {
         int progressTotal = 0;
-        QString feedbackText;
 
-        bool ShouldStart() const
-        {
-            return progressTotal > 0;
-        }
+        bool ShouldStart() const { return progressTotal > 0; }
+    };
+
+    struct ActionState
+    {
+        int gasMix = 0;
+        bool tablesValid = false;
+        bool useSelectedRows = false;
+        bool calibrationEnabled = false;
+        bool temperatureCorrectionEnabled = false;
     };
 
     app::presentation::presenters::CalibrationWritePresenter& WritePresenter() { return writePresenter_; }
 
     int CurrentGasMix() const { return currentGasMix_; }
-    bool IsTableValid() const { return calibrationTableValid_; }
-    QString GasMixLabel(int gasMix) const;
+    void SelectGasMix(int gasMix);
+    bool CanCalibrateDevice(const device::DeviceSnapshot& snapshot) const;
 
-    void SetGasMixTableValues(const app::core::Settings& settings,
-                              QTableWidget* methaneTable,
-                              QTableWidget* carbonMonoxideTable) const;
-
-    void RefreshGasMixSelection(bool gasMix1Checked,
-                                bool gasMix2Checked,
-                                bool gasMix3Checked,
-                                const std::function<void(bool)>& applyEnabledState,
-                                const std::function<void()>& onStateChanged);
-
+    GasMixValidation UpdateGasMixes(app::core::Settings& settings, const GasMixInput& input);
     std::vector<numeric::fixed> GasMixValuesForSensor(const app::core::Settings& settings, int sensorType) const;
 
-    bool VerifyTables(app::core::Settings& settings,
-                      QTableWidget* methaneTable,
-                      QTableWidget* carbonMonoxideTable);
-    void RefreshActionButtons(const ActionButtonsArgs& args) const;
-    CalibrationBatchPlan BuildCalibrationBatchPlan(const QItemSelectionModel* selectionModel,
+    CalibrationBatchPlan BuildCalibrationBatchPlan(QVector<int> selectedRows,
                                                    int activePollDeviceCount,
                                                    int calibrationDeviceCount,
                                                    const QVector<int>& excludedRows,
                                                    const std::function<bool(int)>& canCalibrateRow) const;
+    ActionState GetActionState(const CalibrationBatchPlan& plan, bool hasConnectedPolledDevice) const;
     TemperatureCorrectionPlan BuildTemperatureCorrectionPlan(int calibrationDeviceCount,
                                                              const QVector<int>& excludedRows) const;
 
 private:
-    QString CalibrationButtonText(bool useSelectedRowsMode) const;
-    QString CalibrationButtonRichText(bool useSelectedRowsMode) const;
-    bool VerifyMethaneTable(app::core::Settings& settings, QTableWidget* table) const;
-    bool VerifyCarbonMonoxideTable(app::core::Settings& settings, QTableWidget* table) const;
-
     int currentGasMix_ = 0;
     bool calibrationTableValid_ = false;
     app::presentation::presenters::CalibrationWritePresenter writePresenter_;

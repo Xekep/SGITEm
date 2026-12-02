@@ -1,7 +1,23 @@
 #include "device/serialport.h"
 
+#include <QDeadlineTimer>
+
 namespace device
 {
+SerialPort::SerialPort()
+{
+    connect(&serial, &QSerialPort::readyRead, this, &SerialPort::readyRead);
+    connect(&serial, &QSerialPort::aboutToClose, this, [this]() { emit OpenChanged(false); });
+    connect(&serial, &QSerialPort::errorOccurred, this, [this](QSerialPort::SerialPortError error) {
+        if (error == QSerialPort::ResourceError ||
+            error == QSerialPort::DeviceNotFoundError ||
+            error == QSerialPort::PermissionError)
+        {
+            serial.close();
+        }
+    });
+}
+
 bool SerialPort::Open(const QString comPort, uint baudRate)
 {
     serial.setPortName(comPort);
@@ -12,16 +28,7 @@ bool SerialPort::Open(const QString comPort, uint baudRate)
     serial.setFlowControl(QSerialPort::NoFlowControl);
     if (serial.open(QIODevice::ReadWrite))
     {
-        connect(&serial, &QSerialPort::readyRead, [this]() { emit readyRead(); });
-        connect(&serial, &QSerialPort::errorOccurred, this, [this](QSerialPort::SerialPortError error) {
-            if (error == QSerialPort::ResourceError ||
-                error == QSerialPort::DeviceNotFoundError ||
-                error == QSerialPort::PermissionError)
-            {
-                serial.close();
-            }
-        });
-
+        emit OpenChanged(true);
         return true;
     }
     return false;
@@ -34,7 +41,6 @@ SerialPort::~SerialPort()
 
 void SerialPort::Close()
 {
-    serial.disconnect();
     serial.close();
 }
 
@@ -43,9 +49,21 @@ bool SerialPort::IsOpen()
     return serial.isOpen();
 }
 
-void SerialPort::Send(const QByteArray& buffer)
+bool SerialPort::Send(const QByteArray& buffer)
 {
-    serial.write(buffer);
+    return serial.isOpen() && serial.write(buffer) == buffer.size();
+}
+
+bool SerialPort::FlushWrites(int timeoutMs)
+{
+    const QDeadlineTimer deadline(timeoutMs, Qt::PreciseTimer);
+    while (serial.bytesToWrite() > 0)
+    {
+        const auto remaining = deadline.remainingTime();
+        if (remaining <= 0 || !serial.waitForBytesWritten(static_cast<int>(remaining)))
+            return false;
+    }
+    return serial.isOpen();
 }
 
 QByteArray SerialPort::ReadAll()

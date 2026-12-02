@@ -44,7 +44,6 @@ public:
     struct SingleDeviceWriteContext
     {
         app::workflow::WorkflowController& workflow;
-        uint32_t deviceAddr = 0;
         int defaultLife = 0;
         std::function<domain::DeviceState(int)> getState;
         std::function<void(int)> resetCounters;

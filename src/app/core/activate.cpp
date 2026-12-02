@@ -3,6 +3,7 @@
 #include "app/core/activationkeystore.h"
 #include "app/core/activationkeyvalidator.h"
 #include "app/core/hardwarefingerprintservice.h"
+#include "app/core/settings.h"
 
 #include <QDate>
 
@@ -38,49 +39,91 @@ bool Activate::IsRegistered()
 
 bool Activate::CanActivateKey(const QString& key)
 {
-    if (keyValidator_ == nullptr || hardwareFingerprintService_ == nullptr)
-        return false;
-
-    ActivationValidationResult result;
-    return keyValidator_->TryParse(key, hardwareFingerprintService_->BuildFingerprint(), &result);
+    QVariantMap keyInfo;
+    return ValidateKey(key, keyInfo, nullptr);
 }
 
-bool Activate::ActivateKey(const QString& key)
+bool Activate::ActivateKey(const QString& key, ActivationError* error)
 {
-    if (!ParseKey(key))
+    QVariantMap keyInfo;
+    LegacyHardwareProfile profileToSave;
+    if (!ValidateKey(key, keyInfo, &profileToSave))
+    {
+        if (error)
+            *error = ActivationError::InvalidKey;
         return false;
+    }
 
-    if (keyStore_ != nullptr)
-        keyStore_->SaveKey(key);
-    return isRegistered_;
+    // Save the profile first so a failed replacement leaves the previous key usable.
+    if ((!profileToSave.platform.isEmpty() && !keyStore_->SaveLegacyProfile(key, profileToSave)) ||
+        !keyStore_->SaveKey(key))
+    {
+        if (error)
+            *error = ActivationError::StorageError;
+        return false;
+    }
+
+    ApplyKeyInfo(std::move(keyInfo));
+    if (error)
+        *error = ActivationError::None;
+    return true;
 }
 
 bool Activate::ActivateKeyFile()
 {
-    if (keyStore_ == nullptr)
-        return false;
-
     const QString activationKey = keyStore_->ReadKey();
     if (activationKey.isEmpty())
         return false;
 
-    ParseKey(activationKey);
-    return isRegistered_;
+    QVariantMap keyInfo;
+    LegacyHardwareProfile profileToSave;
+    if (!ValidateKey(activationKey, keyInfo, &profileToSave))
+        return false;
+
+    if (!profileToSave.platform.isEmpty() && !keyStore_->SaveLegacyProfile(activationKey, profileToSave))
+        qWarning("Could not save the legacy activation profile");
+    ApplyKeyInfo(std::move(keyInfo));
+    return true;
 }
 
-bool Activate::ParseKey(const QString& activationKey)
+bool Activate::ValidateKey(const QString& key, QVariantMap& keyInfo, LegacyHardwareProfile* profileToSave) const
 {
-    if (keyValidator_ == nullptr || hardwareFingerprintService_ == nullptr)
+    if (!keyValidator_->ReadSignedKey(key, keyInfo))
         return false;
 
-    ActivationValidationResult result;
-    if (!keyValidator_->TryParse(activationKey, hardwareFingerprintService_->BuildFingerprint(), &result))
+    const QByteArray fingerprint = hardwareFingerprintService_->BuildFingerprint();
+    if (fingerprint.isEmpty())
         return false;
 
-    keyInfo_ = std::move(result.keyInfo);
-    isExpired_ = result.expired;
-    isRegistered_ = true;
+    const QString hwid = keyInfo.value(QStringLiteral("hwid")).toString().trimmed();
+    const auto matches = [&hwid](const QByteArray& candidate) {
+        return !candidate.isEmpty() && hwid.compare(QString::fromLatin1(candidate.toHex()), Qt::CaseInsensitive) == 0;
+    };
+    if (matches(fingerprint))
+        return true;
+
+    // A saved profile supplies old environment values; the machine ID always comes from this system.
+    const auto savedProfile = keyStore_->ReadLegacyProfile(key);
+    if (savedProfile && matches(hardwareFingerprintService_->BuildLegacyFingerprint(*savedProfile)))
+        return true;
+
+    auto currentProfile = hardwareFingerprintService_->CaptureLegacyProfile();
+    if (!matches(hardwareFingerprintService_->BuildLegacyFingerprint(currentProfile)))
+        return false;
+
+    if (profileToSave)
+        *profileToSave = std::move(currentProfile);
     return true;
+}
+
+void Activate::ApplyKeyInfo(QVariantMap keyInfo)
+{
+    const auto today = QDate::currentDate();
+    isExpired_ = Settings::loadActivationLatestDate() > today;
+    if (!isExpired_)
+        Settings::saveActivationLatestDate(today);
+    keyInfo_ = std::move(keyInfo);
+    isRegistered_ = true;
 }
 
 void Activate::DeleteKey()

@@ -96,8 +96,15 @@ bool tryApplyCalibrationFromSnapshot(
 
 void CalibrationWritePresenter::TickSingle(SingleCalibrationContext& context) const
 {
-    uint& state = context.workflow.state.writeCalibState;
-    const int deviceIndex = static_cast<int>(context.workflow.deviceAddr);
+    using Progress = app::workflow::SingleCalibrationProgress;
+    using Phase = Progress::Phase;
+    auto* progress = context.workflow.activeRangeProgress<Progress>();
+    if (progress == nullptr)
+        return;
+
+    auto& phase = progress->phase;
+    const int deviceIndex = progress->target.index.value;
+    const int address = progress->target.address.value;
     const auto currentState = context.getState(deviceIndex);
     const auto tryReadKnownLegacySession = [&]() -> bool {
         if (!context.getSnapshot)
@@ -107,9 +114,9 @@ void CalibrationWritePresenter::TickSingle(SingleCalibrationContext& context) co
         if (!isKnownLegacySnapshot(snapshot))
             return false;
 
-        context.workflow.resetWaitConnectState();
+        progress->connectRetries = 0;
         context.requestData(deviceIndex);
-        state = 1;
+        phase = Phase::Reading;
         return true;
     };
     const auto trySendFromFreshSnapshot = [&]() -> bool {
@@ -120,7 +127,6 @@ void CalibrationWritePresenter::TickSingle(SingleCalibrationContext& context) co
         if (!isFreshCalibrationSnapshot(snapshot, monotonicNowMs()))
             return false;
 
-        context.workflow.resetWriteCalibState();
         context.workflow.resetWaitConnectState();
         const bool sent = tryApplyCalibrationFromSnapshot(
             snapshot,
@@ -133,8 +139,7 @@ void CalibrationWritePresenter::TickSingle(SingleCalibrationContext& context) co
             deviceIndex);
         if (sent)
         {
-            context.workflow.state.waitWriteOkTicks = 0;
-            context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+            context.workflow.startWriteConfirmation();
         }
         else
         {
@@ -144,14 +149,14 @@ void CalibrationWritePresenter::TickSingle(SingleCalibrationContext& context) co
         return true;
     };
 
-    if (state == 0)
+    if (phase == Phase::Prepare)
     {
         if (currentState.Connected)
         {
             if (trySendFromFreshSnapshot())
                 return;
             context.requestData(deviceIndex);
-            state = 1;
+            phase = Phase::Reading;
             return;
         }
 
@@ -160,20 +165,19 @@ void CalibrationWritePresenter::TickSingle(SingleCalibrationContext& context) co
 
         if (context.connectDevice)
         {
-            context.workflow.resetWaitConnectState();
-            context.connectDevice(deviceIndex, context.baseAddr + deviceIndex);
-            state = 3;
+            progress->connectRetries = 0;
+            context.connectDevice(deviceIndex, address);
+            phase = Phase::Connecting;
             return;
         }
 
         context.verifyData(false);
-        context.workflow.resetWriteCalibState();
         context.workflow.resetWaitConnectState();
         context.workflow.resumePollingFromStart();
         return;
     }
 
-    if (state == 3)
+    if (phase == Phase::Connecting)
     {
         if (currentState.Busy)
             return;
@@ -182,33 +186,31 @@ void CalibrationWritePresenter::TickSingle(SingleCalibrationContext& context) co
         {
             if (trySendFromFreshSnapshot())
                 return;
-            context.workflow.resetWaitConnectState();
+            progress->connectRetries = 0;
             context.requestData(deviceIndex);
-            state = 1;
+            phase = Phase::Reading;
             return;
         }
 
-        if (context.workflow.state.waitConnectTicks < kCalibConnectRetryAttempts && context.connectDevice)
+        if (progress->connectRetries < kCalibConnectRetryAttempts && context.connectDevice)
         {
-            ++context.workflow.state.waitConnectTicks;
-            context.connectDevice(deviceIndex, context.baseAddr + deviceIndex);
+            ++progress->connectRetries;
+            context.connectDevice(deviceIndex, address);
             return;
         }
 
         context.verifyData(false);
-        context.workflow.resetWriteCalibState();
         context.workflow.resetWaitConnectState();
         context.workflow.resumePollingFromStart();
         return;
     }
 
-    if (state != 1)
+    if (phase != Phase::Reading)
         return;
 
     if (currentState.Busy)
         return;
 
-    context.workflow.resetWriteCalibState();
     context.workflow.resetWaitConnectState();
     const bool noError = currentState.NoError;
     auto buffer = noError ? context.getResult(deviceIndex) : nullptr;
@@ -226,8 +228,7 @@ void CalibrationWritePresenter::TickSingle(SingleCalibrationContext& context) co
             deviceIndex);
         if (sent)
         {
-            context.workflow.state.waitWriteOkTicks = 0;
-            context.workflow.currentMode = app::workflow::Mode::WaitWriteOk;
+            context.workflow.startWriteConfirmation();
         }
         else
         {
@@ -244,281 +245,145 @@ void CalibrationWritePresenter::TickSingle(SingleCalibrationContext& context) co
 
 void CalibrationWritePresenter::TickBatch(BatchCalibrationContext& context) const
 {
-    uint& state = context.workflow.state.writeCalibAllState;
-    int& index = context.workflow.state.writeCalibAllCount;
-    const bool hasExplicitTargets = !context.targetRows.isEmpty();
-    const int maxCount = hasExplicitTargets ? context.targetRows.size() : context.calibrationDeviceCount;
-    auto finishAll = [&context]() {
-        context.workflow.resetWriteCalibAllState();
-        context.workflow.resetWaitConnectState();
-        context.workflow.resetWaitWriteState();
-        if (context.releaseExclusiveWriteWindow)
-            context.releaseExclusiveWriteWindow();
+    auto* batch = context.workflow.activeCalibrationBatch();
+    if (!batch)
+        return;
+
+    using Phase = app::workflow::ActiveCalibrationBatch::Phase;
+    const auto finish = [&]() {
+        context.releaseExclusiveWriteWindow();
         context.workflow.resumePollingFromStart();
         context.onEndSending();
     };
+    if (batch->nextTarget >= batch->request.addresses.size())
+    {
+        finish();
+        return;
+    }
 
-    auto resolveDeviceIndex = [&](int cursor) -> int {
-        if (hasExplicitTargets)
-        {
-            if (cursor < 0 || cursor >= context.targetRows.size())
-                return -1;
-            return context.targetRows[cursor];
-        }
-        return cursor;
+    const int address = batch->request.addresses[batch->nextTarget];
+    const int session = address - context.baseAddr;
+    const auto completeTarget = [&](const QString& message, bool success) {
+        context.onDataSent(message.arg(address), success);
+        ++batch->nextTarget;
+        batch->phase = Phase::Prepare;
+        batch->sessionIndex = -1;
+        batch->connectRetries = 0;
+        batch->writeWaitTicks = 0;
+        if (batch->nextTarget >= batch->request.addresses.size())
+            finish();
     };
-    auto tryStartWriteFromFreshSnapshot = [&](int deviceIndex) -> bool {
-        if (!context.getSnapshot)
-            return false;
+    if (session < 0 || session >= context.calibrationDeviceCount || context.excluded.contains(session) ||
+        (batch->sessionIndex >= 0 && session != batch->sessionIndex))
+    {
+        if (batch->sessionIndex >= 0)
+            context.releaseExclusiveWriteWindow();
+        completeTarget(app::core::utf8::u8s(u8"Датчик %1 больше недоступен для градуировки"), false);
+        return;
+    }
 
-        const auto snapshot = context.getSnapshot(deviceIndex);
-        if (!isFreshCalibrationSnapshot(snapshot, monotonicNowMs()))
-            return false;
+    if (batch->phase == Phase::Prepare)
+    {
+        if (!context.ensureExclusiveWriteWindow(session))
+            return;
+        batch->sessionIndex = session;
+    }
 
-        const bool sent = tryApplyCalibrationFromSnapshot(
-            snapshot,
-            context.currentGasMix,
-            context.orgId,
-            context.gasMixValuesForSensor,
-            context.setGasMix1,
-            context.setGasMix2,
-            context.setGasMix3,
-            deviceIndex);
-        if (!sent)
+    const auto snapshot = context.getSnapshot(session);
+    const auto& state = snapshot.state;
+    const bool addressMatches = snapshot.data && snapshot.data->Nnum == address;
+    constexpr auto notFound = u8"Датчик %1 не найден";
+    constexpr auto unconfirmed = u8"Ошибка подтверждения от датчика %1";
+    const auto send = [&]() {
+        const int sensorType = snapshot.data->Type.SensorType;
+        const auto& values = sensorType == FLAG_CO_TYPE ? batch->request.carbonMonoxideValues
+                                                       : batch->request.methaneValues;
+        if (!applyCalibrationByGasMix(batch->request.gasMix, sensorType, values,
+                                      batch->request.organizationId, context.setGasMix1,
+                                      context.setGasMix2, context.setGasMix3, session))
         {
-            context.onDataSent(app::core::utf8::u8s(u8"Невозможно градуировать датчик %1 выбранным ПГС")
-                .arg(context.baseAddr + deviceIndex), false);
-            ++index;
-            return true;
+            completeTarget(app::core::utf8::u8s(u8"Невозможно градуировать датчик %1 выбранным ПГС"), false);
+            return;
         }
-
-        context.workflow.resetWaitConnectState();
-        context.workflow.resetWaitWriteState();
-        state = 2;
-        return true;
+        batch->phase = Phase::Writing;
+        batch->writeWaitTicks = 0;
     };
-    auto tryReadKnownLegacySession = [&](int deviceIndex) -> bool {
-        if (!context.getSnapshot)
-            return false;
-
-        const auto snapshot = context.getSnapshot(deviceIndex);
-        if (!isKnownLegacySnapshot(snapshot))
-            return false;
-
-        context.workflow.resetWaitConnectState();
-        context.requestData(deviceIndex);
-        state = 1;
-        return true;
+    const auto startRead = [&]() {
+        batch->phase = Phase::Reading;
+        context.requestData(session);
     };
 
-    int excludedInCalibrationRange = 0;
-    if (!hasExplicitTargets)
+    switch (batch->phase)
     {
-        for (int i = 0; i < context.calibrationDeviceCount; ++i)
+    case Phase::Prepare:
+        if (state.Busy)
+            return;
+        if (addressMatches && isFreshCalibrationSnapshot(snapshot, monotonicNowMs()))
         {
-            if (context.excluded.contains(i))
-                ++excludedInCalibrationRange;
-        }
-    }
-
-    if (state == 0)
-    {
-        if (!hasExplicitTargets && excludedInCalibrationRange == context.calibrationDeviceCount)
-        {
-            finishAll();
+            send();
             return;
         }
-
-        if (index < 0)
-            index = 0;
-        if (!hasExplicitTargets)
+        if (addressMatches && (state.Connected || isKnownLegacySnapshot(snapshot)))
         {
-            while (index < context.calibrationDeviceCount && context.excluded.contains(index))
-                ++index;
-        }
-
-        if (index >= maxCount)
-        {
-            finishAll();
+            startRead();
             return;
         }
+        batch->phase = Phase::Connecting;
+        context.connectDevice(session, address);
+        return;
 
-        while (index < maxCount)
+    case Phase::Connecting:
+        if (state.Busy)
+            return;
+        if (state.Connected)
         {
-            const int deviceIndex = resolveDeviceIndex(index);
-            if (deviceIndex < 0 || deviceIndex >= context.calibrationDeviceCount)
-            {
-                ++index;
-                continue;
-            }
-
-            if (context.ensureExclusiveWriteWindow &&
-                !context.ensureExclusiveWriteWindow(deviceIndex))
-            {
-                if (context.refreshActionButtonsState)
-                    context.refreshActionButtonsState();
-                return;
-            }
-
-            if (context.getState(deviceIndex).Connected)
-            {
-                if (tryStartWriteFromFreshSnapshot(deviceIndex))
-                    return;
-                context.requestData(deviceIndex);
-                state = 1;
-                return;
-            }
-
-            if (tryReadKnownLegacySession(deviceIndex))
-                return;
-
-            if (context.connectDevice)
-            {
-                context.workflow.resetWaitConnectState();
-                context.connectDevice(deviceIndex, context.baseAddr + deviceIndex);
-                state = 3;
-                return;
-            }
-
-            if (hasExplicitTargets || !context.excluded.contains(deviceIndex))
-                context.onDataSent(app::core::utf8::u8s(u8"Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
-            ++index;
+            if (addressMatches && isFreshCalibrationSnapshot(snapshot, monotonicNowMs()))
+                send();
+            else
+                startRead();
+            return;
         }
+        if (batch->connectRetries < kCalibConnectRetryAttempts)
+        {
+            ++batch->connectRetries;
+            context.connectDevice(session, address);
+            return;
+        }
+        completeTarget(app::core::utf8::u8s(notFound), false);
+        return;
+
+    case Phase::Reading:
+        if (state.Busy)
+            return;
+        if (state.Connected && state.NoError && snapshot.data &&
+            (addressMatches || (isKnownLegacySnapshot(snapshot) && snapshot.data->Nnum == 0)))
+            send();
+        else
+            completeTarget(app::core::utf8::u8s(notFound), false);
+        return;
+
+    case Phase::Writing:
+        if (state.Busy || !context.isBusIdle())
+        {
+            if (++batch->writeWaitTicks > kCalibWriteWaitMaxTicks)
+                completeTarget(app::core::utf8::u8s(unconfirmed), false);
+            return;
+        }
+        if (state.lastWriteResult == domain::DeviceOpResult::Unknown &&
+            batch->writeWaitTicks < kCalibWriteUnknownGraceTicks)
+        {
+            ++batch->writeWaitTicks;
+            return;
+        }
+        if (state.lastWriteResult == domain::DeviceOpResult::Success)
+        {
+            context.markPollingRowStale(session);
+            completeTarget(app::core::utf8::u8s(u8"Отградуирован датчик %1"), true);
+        }
+        else
+            completeTarget(app::core::utf8::u8s(unconfirmed), false);
         return;
     }
-
-    const int deviceIndex = resolveDeviceIndex(index);
-    if (deviceIndex < 0 || deviceIndex >= context.calibrationDeviceCount)
-    {
-        state = 0;
-        return;
-    }
-
-    if (state == 3)
-    {
-        const auto currentDeviceState = context.getState(deviceIndex);
-        if (currentDeviceState.Busy)
-            return;
-
-        if (currentDeviceState.Connected)
-        {
-            context.workflow.resetWaitConnectState();
-            if (tryStartWriteFromFreshSnapshot(deviceIndex))
-                return;
-            context.requestData(deviceIndex);
-            state = 1;
-            return;
-        }
-
-        if (context.workflow.state.waitConnectTicks < kCalibConnectRetryAttempts && context.connectDevice)
-        {
-            ++context.workflow.state.waitConnectTicks;
-            context.connectDevice(deviceIndex, context.baseAddr + deviceIndex);
-            return;
-        }
-
-        context.workflow.resetWaitConnectState();
-        context.onDataSent(app::core::utf8::u8s(u8"Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
-        ++index;
-        state = 0;
-        return;
-    }
-
-    if (state == 1)
-    {
-        const auto deviceState = context.getState(deviceIndex);
-        if (deviceState.Busy)
-            return;
-
-        if (!deviceState.NoError)
-        {
-            context.onDataSent(app::core::utf8::u8s(u8"Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
-            ++index;
-            state = 0;
-            return;
-        }
-
-        auto buffer = context.getResult(deviceIndex);
-        if (buffer == nullptr)
-        {
-            context.onDataSent(app::core::utf8::u8s(u8"Датчик %1 не найден").arg(context.baseAddr + deviceIndex), false);
-            ++index;
-            state = 0;
-            return;
-        }
-
-        const auto gasMixValues = context.gasMixValuesForSensor(buffer->Type.SensorType);
-        const bool sent = applyCalibrationByGasMix(
-            context.currentGasMix,
-            buffer->Type.SensorType,
-            gasMixValues,
-            context.orgId,
-            context.setGasMix1,
-            context.setGasMix2,
-            context.setGasMix3,
-            deviceIndex);
-        if (!sent)
-        {
-            context.onDataSent(app::core::utf8::u8s(u8"Невозможно градуировать датчик %1 выбранным ПГС")
-                .arg(context.baseAddr + deviceIndex), false);
-            ++index;
-            state = 0;
-            return;
-        }
-
-        context.workflow.resetWaitWriteState();
-        state = 2;
-        return;
-    }
-
-    if (context.isBusIdle && !context.isBusIdle())
-    {
-        if (++context.workflow.state.waitWriteOkTicks > kCalibWriteWaitMaxTicks)
-        {
-            context.workflow.resetWaitWriteState();
-            context.onDataSent(app::core::utf8::u8s(u8"Ошибка подтверждения от датчика %1").arg(context.baseAddr + deviceIndex), false);
-            ++index;
-            state = 0;
-
-            if (index >= maxCount)
-                finishAll();
-        }
-        return;
-    }
-
-    const auto writeState = context.getState(deviceIndex);
-    if (writeState.Busy)
-    {
-        if (++context.workflow.state.waitWriteOkTicks > kCalibWriteWaitMaxTicks)
-        {
-            context.workflow.resetWaitWriteState();
-            context.onDataSent(app::core::utf8::u8s(u8"Ошибка подтверждения от датчика %1").arg(context.baseAddr + deviceIndex), false);
-            state = 0;
-        }
-        return;
-    }
-
-    if (writeState.lastWriteResult == domain::DeviceOpResult::Unknown &&
-        context.workflow.state.waitWriteOkTicks < kCalibWriteUnknownGraceTicks)
-    {
-        ++context.workflow.state.waitWriteOkTicks;
-        return;
-    }
-
-    context.workflow.resetWaitWriteState();
-    if (writeState.lastWriteResult == domain::DeviceOpResult::Success)
-    {
-        if (context.markPollingRowStale)
-            context.markPollingRowStale(deviceIndex);
-        context.onDataSent(app::core::utf8::u8s(u8"Отградуирован датчик %1").arg(context.baseAddr + deviceIndex), true);
-    }
-    else
-        context.onDataSent(app::core::utf8::u8s(u8"Ошибка подтверждения от датчика %1").arg(context.baseAddr + deviceIndex), false);
-    ++index;
-    state = 0;
-
-    if (index >= maxCount)
-        finishAll();
 }
 } // namespace app::presentation::presenters
 

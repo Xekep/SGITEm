@@ -42,8 +42,6 @@ public:
     /// @brief Выполняет упорядоченное завершение backend и worker-thread.
     void Shutdown();
 
-    device::DeviceBackend* Backend();
-    const device::DeviceBackend* Backend() const;
 
     int SessionCount() const;
     device::IDeviceSession& SessionAt(int index);
@@ -51,6 +49,7 @@ public:
 
     bool IsPortOpen() const;
     bool IsTransportIdle() const;
+    void PrepareExclusiveAccess(int index);
 
     /// @brief Отправляет широковещательный сброс всем приборам на шине.
     void ResetDeviceBroadcast();
@@ -72,7 +71,7 @@ public:
     QString ProtocolNameAt(int index) const;
 
     void DisconnectAt(int index);
-    void ResetDeviceAt(int index);
+    void ResetDeviceAt(int index, uint8_t address);
     void SetTempCorrAt(int index, int8_t temp);
     void SetGasMix1At(int index, numeric::fixed value, uint orgId);
     void SetGasMix2At(int index, numeric::fixed value, uint orgId);

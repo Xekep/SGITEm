@@ -1,9 +1,7 @@
 ﻿#include "app/core/activationkeyvalidator.h"
 #include "app/core/accesskeys.h"
-#include "app/core/settings.h"
 #include "crypto/zlibpayloadcodec.h"
 
-#include <QDate>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
@@ -43,17 +41,9 @@ void applyCapabilitiesMask(QVariantMap* parsedMap)
 }
 } // namespace
 
-bool ActivationKeyValidator::TryParse(const QString& activationKey,
-                                      const QByteArray& expectedHardwareId,
-                                      ActivationValidationResult* result) const
+bool ActivationKeyValidator::ReadSignedKey(const QString& activationKey, QVariantMap& keyInfo) const
 {
-    if (result == nullptr)
-        return false;
-
-    result->keyInfo.clear();
-    result->expired = false;
-    UpdateClockGuard(&result->expired);
-
+    keyInfo.clear();
     QString normalizedKey = NormalizeKey(activationKey);
     if (normalizedKey.isEmpty())
         return false;
@@ -67,34 +57,9 @@ bool ActivationKeyValidator::TryParse(const QString& activationKey,
     if (doc.isNull() || !doc.isObject())
         return false;
 
-    QVariantMap parsedMap = doc.object().toVariantMap();
-    applyCapabilitiesMask(&parsedMap);
-    const QString hwid = parsedMap["hwid"].toString().trimmed();
-    if (hwid.isEmpty())
-        return false;
-
-    const QString currentHwid = QString::fromLatin1(expectedHardwareId.toHex());
-    if (hwid.compare(currentHwid, Qt::CaseInsensitive) != 0)
-        return false;
-
-    result->keyInfo = std::move(parsedMap);
+    keyInfo = doc.object().toVariantMap();
+    applyCapabilitiesMask(&keyInfo);
     return true;
-}
-
-void ActivationKeyValidator::UpdateClockGuard(bool* expired)
-{
-    const QDate currentDate = QDate::currentDate();
-    const bool keyExpired = Settings::loadActivationLatestDate() > currentDate;
-    if (keyExpired)
-    {
-        if (expired != nullptr)
-            *expired = true;
-        return;
-    }
-
-    Settings::saveActivationLatestDate(currentDate);
-    if (expired != nullptr)
-        *expired = false;
 }
 
 QString ActivationKeyValidator::NormalizeKey(QString key)
