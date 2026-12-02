@@ -4,12 +4,12 @@
 
 Проект собирается на:
 
-- `Windows` с `Qt 6.10.2`, `MinGW 13.1.0`, `CMake`
-- `Linux` / `WSL` с `Qt 6.10.2`, включая вариант со статическим `Qt`
+- `Windows` с `Qt 6.12.1`, `MinGW 15.1.0`, `CMake`
+- `Linux` / `WSL` с `Qt 6.12.1`, включая вариант со статическим `Qt`
 
 Основной стек:
 
-- `Qt 6.10.2`
+- `Qt 6.12.1`
 - `C++23`
 - `CMake 3.21+`
 
@@ -58,11 +58,18 @@
 
 По умолчанию ожидается:
 
-- `Qt 6.10.2` в `C:\Qt\6.10.2\mingw_64`
-- `MinGW 13.1.0` в `C:\Qt\Tools\mingw1310_64`
+- `Qt 6.12.1` в `C:\Qt\6.12.1\mingw_64`
+- `MinGW 15.1.0` в `C:\Qt\Tools\mingw1510_64`
 - `CMake` в `C:\Qt\Tools\CMake_64\bin`
 
-Windows installer собирается из `win-installer/setup.iss`.
+Для локальной сборки установщика установите LibreOffice Writer и Inno Setup.
+
+```powershell
+python manual/export_pdf.py
+.\win-installer\build_installer.ps1
+```
+
+В CI руководство экспортируется из `manual/Руководство.docx` и упаковывается в Windows-установщик как `manual.pdf`. Linux-пакеты содержат его в `share/doc/sgitem/manual.pdf`.
 
 ### Linux / WSL
 

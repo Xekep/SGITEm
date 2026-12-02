@@ -9,9 +9,12 @@ on:
       qt_version:
         description: Qt version to build
         required: true
-        default: "6.10.2"
+        default: "6.12.1"
 
 jobs:
+  build-manual:
+    uses: ./.github/workflows/build_manual.yml
+
   build-static-qt-linux:
     runs-on: ubuntu-24.04
 
@@ -82,7 +85,7 @@ jobs:
 
   build-linux-static-packages:
     runs-on: ubuntu-24.04
-    needs: build-static-qt-linux
+    needs: [build-static-qt-linux, build-manual]
 
     steps:
       - name: Checkout
@@ -142,7 +145,15 @@ jobs:
           echo "QT_PREFIX=${QT_PREFIX}" >> "$GITHUB_ENV"
           echo "APP_OUTPUT_DIR=${RUNNER_TEMP}/sgitem-static-output" >> "$GITHUB_ENV"
 
+      - name: Download the manual PDF
+        uses: actions/download-artifact@v4
+        with:
+          name: manual-pdf
+          path: ${{ runner.temp }}/sgitem-manual
+
       - name: Build Linux artifacts from static Qt
+        env:
+          MANUAL_PDF: ${{ runner.temp }}/sgitem-manual/manual.pdf
         run: |
           chmod +x build_release.sh linux-installer/*.sh
           ./linux-installer/build_ci_artifacts.sh

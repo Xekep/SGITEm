@@ -1,11 +1,11 @@
 # Linux Build
 
-Этот документ описывает рабочий процесс сборки `SGITEm` под Linux или в `WSL` с использованием `Qt 6.10`.
+Этот документ описывает рабочий процесс сборки `SGITEm` под Linux или в `WSL` с использованием `Qt 6.12`.
 
 Здесь собран весь путь целиком:
 
 - подготовка Linux-окружения;
-- сборка статического `Qt 6.10.2`;
+- сборка статического `Qt 6.12.1`;
 - сборка проекта;
 - сборка переносимого `.tar.gz` bundle;
 - сборка `AppImage`.
@@ -68,31 +68,31 @@ sudo apt-get install -y \
 /mnt/c/vscode/SGITEm
 ```
 
-## 2. Скачать исходники Qt 6.10.2
+## 2. Скачать исходники Qt 6.12.1
 
 На практике удобнее скачать архив на Windows и потом скопировать его в Linux:
 
 ```bash
 mkdir -p /root/qt-src
-cp /mnt/c/Users/Я/Downloads/qt-everywhere-src-6.10.2.tar.xz /root/qt-src/
+cp /mnt/c/Users/Я/Downloads/qt-everywhere-src-6.12.1.tar.xz /root/qt-src/
 cd /root/qt-src
-tar -xf qt-everywhere-src-6.10.2.tar.xz
+tar -xf qt-everywhere-src-6.12.1.tar.xz
 ```
 
 После распаковки исходники окажутся здесь:
 
 ```bash
-/root/qt-src/qt-everywhere-src-6.10.2
+/root/qt-src/qt-everywhere-src-6.12.1
 ```
 
-## 3. Собрать статический Qt 6.10.2
+## 3. Собрать статический Qt 6.12.1
 
 ```bash
 mkdir -p /root/qt-build-static-ssl
 cd /root/qt-build-static-ssl
 
-/root/qt-src/qt-everywhere-src-6.10.2/configure \
-  -prefix /root/Qt/6.10.2-static-ssl \
+/root/qt-src/qt-everywhere-src-6.12.1/configure \
+  -prefix /root/Qt/6.12.1-static-ssl \
   -static \
   -release \
   -opensource \
@@ -109,7 +109,7 @@ cmake --install .
 Проверка:
 
 ```bash
-test -f /root/Qt/6.10.2-static-ssl/lib/cmake/Qt6/Qt6Config.cmake
+test -f /root/Qt/6.12.1-static-ssl/lib/cmake/Qt6/Qt6Config.cmake
 ```
 
 ## 4. Собрать проект
@@ -120,14 +120,14 @@ Release:
 
 ```bash
 cd /mnt/c/vscode/SGITEm
-QT_PREFIX=/root/Qt/6.10.2-static-ssl ./build_release.sh
+QT_PREFIX=/root/Qt/6.12.1-static-ssl ./build_release.sh
 ```
 
 Debug:
 
 ```bash
 cd /mnt/c/vscode/SGITEm
-QT_PREFIX=/root/Qt/6.10.2-static-ssl ./build_debug.sh
+QT_PREFIX=/root/Qt/6.12.1-static-ssl ./build_debug.sh
 ```
 
 ### Вариант Б. Через прямой `cmake`
@@ -137,7 +137,7 @@ cmake -S /mnt/c/vscode/SGITEm/src \
   -B /mnt/c/vscode/SGITEm/src/build-linux-static-ssl \
   -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
-  -DQt6_DIR=/root/Qt/6.10.2-static-ssl/lib/cmake/Qt6
+  -DQt6_DIR=/root/Qt/6.12.1-static-ssl/lib/cmake/Qt6
 
 cmake --build /mnt/c/vscode/SGITEm/src/build-linux-static-ssl --parallel "$(nproc)"
 ```

@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$InnoSetupCompiler = "",
+    [string]$ManualPdf = "",
     [switch]$SkipBuild
 )
 
@@ -13,6 +14,14 @@ $defaultCompiler = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
 if (-not (Test-Path $issPath)) {
     throw "Inno Setup script not found: $issPath"
 }
+
+if (-not $ManualPdf) {
+    $ManualPdf = Join-Path $repoRoot "manual\.state\manual.pdf"
+}
+if (-not (Test-Path -LiteralPath $ManualPdf -PathType Leaf)) {
+    throw "Manual PDF not found at $ManualPdf. Run python manual/export_pdf.py or set -ManualPdf."
+}
+$ManualPdf = (Resolve-Path -LiteralPath $ManualPdf).Path
 
 if (-not $SkipBuild) {
     Write-Host "[INFO] Build Windows release"
@@ -40,7 +49,12 @@ if (-not $InnoSetupCompiler -or -not (Test-Path $InnoSetupCompiler)) {
 }
 
 Write-Host "[INFO] Build installer with $InnoSetupCompiler"
-& $InnoSetupCompiler $issPath
+$compilerArgs = @("/DManualPdf=$ManualPdf")
+if ($env:APP_OUTPUT_DIR) {
+    $outputDir = (Resolve-Path -LiteralPath $env:APP_OUTPUT_DIR).Path
+    $compilerArgs += "/Droot=$outputDir"
+}
+& $InnoSetupCompiler @compilerArgs $issPath
 if ($LASTEXITCODE -ne 0) {
     throw "ISCC failed with exit code $LASTEXITCODE"
 }

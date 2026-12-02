@@ -3,10 +3,10 @@ setlocal
 
 set "ROOT=%~dp0"
 set "SRC=%ROOT%src"
-if not defined BUILD set "BUILD=%SRC%\.state\cmake-debug"
+if not defined BUILD set "BUILD=%SRC%\.state\cmake-debug-qt612"
 if not defined CMAKE_EXE set "CMAKE_EXE=C:\Qt\Tools\CMake_64\bin\cmake.exe"
-if not defined MINGW_BIN set "MINGW_BIN=C:\Qt\Tools\mingw1310_64\bin"
-if not defined QT_PREFIX set "QT_PREFIX=C:\Qt\6.10.2\mingw_64"
+if not defined MINGW_BIN set "MINGW_BIN=C:\Qt\Tools\mingw1510_64\bin"
+if not defined QT_PREFIX set "QT_PREFIX=C:\Qt\6.12.1\mingw_64"
 if not defined APP_OUTPUT_DIR set "APP_OUTPUT_DIR=%SRC%\build"
 
 if not exist "%CMAKE_EXE%" (

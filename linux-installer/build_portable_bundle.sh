@@ -5,6 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 SRC_DIR="$REPO_ROOT/src"
 BUILD_OUTPUT_DIR="${BUILD_OUTPUT_DIR:-$SRC_DIR/.state/output-linux-release}"
+MANUAL_PDF="${MANUAL_PDF:-$REPO_ROOT/manual/.state/manual.pdf}"
 OUT_DIR="${OUT_DIR:-$SCRIPT_DIR/out}"
 WORK_ROOT="${WORK_ROOT:-$SCRIPT_DIR/.state}"
 BUILD_FIRST="${BUILD_FIRST:-0}"
@@ -63,6 +64,7 @@ if [[ "$BUILD_FIRST" == "1" ]]; then
 fi
 
 require_file "$BUILD_OUTPUT_DIR/SGITEM"
+require_file "$MANUAL_PDF"
 require_file "$SCRIPT_DIR/install_bundle.sh"
 require_file "$SCRIPT_DIR/uninstall_bundle.sh"
 require_file "$SCRIPT_DIR/sgitem.desktop"
@@ -80,6 +82,7 @@ copy_runtime_libs "$BUILD_OUTPUT_DIR/SGITEM" "$BUNDLE_DIR/lib"
 install -Dm755 "$SCRIPT_DIR/install_bundle.sh" "$BUNDLE_DIR/install.sh"
 install -Dm755 "$SCRIPT_DIR/uninstall_bundle.sh" "$BUNDLE_DIR/uninstall.sh"
 install -Dm644 "$SCRIPT_DIR/sgitem.desktop" "$BUNDLE_DIR/share/applications/sgitem.desktop"
+install -Dm644 "$MANUAL_PDF" "$BUNDLE_DIR/share/doc/sgitem/manual.pdf"
 install -Dm644 "$SRC_DIR/resources/icons/logo/logo2.png" \
     "$BUNDLE_DIR/share/icons/hicolor/256x256/apps/sgitem.png"
 
@@ -94,6 +97,7 @@ Contents:
 - SGITEM
 - install.sh for installation
 - uninstall.sh for removal
+- User guide at share/doc/sgitem/manual.pdf
 
 Quick start:
 1. Extract the archive on the target Linux system.

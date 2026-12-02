@@ -15,10 +15,19 @@
   - `install.sh`
   - `uninstall.sh`
   - `.desktop`-файлы и иконки
+  - руководство `share/doc/sgitem/manual.pdf`
 
 Это удобнее для ручной поставки на разные Linux-системы вроде Ubuntu и Alt Linux, когда не хочется вести отдельные пакетные спецификации под каждую систему.
 
 ## Как собрать bundle
+
+Перед локальной упаковкой установите LibreOffice Writer и сформируйте PDF.
+
+~~~bash
+python3 manual/export_pdf.py
+~~~
+
+Оба скрипта упаковки используют `manual/.state/manual.pdf`. Путь к готовому файлу можно передать в `MANUAL_PDF`. В AppImage руководство лежит по пути `usr/share/doc/sgitem/manual.pdf`.
 
 Запускать под Linux или в WSL:
 
@@ -64,7 +73,7 @@ PREPARE_ONLY=1 ./build_appimage.sh
 
 ## Пошаговая сборка из исходников под Linux
 
-Ниже описан проверенный путь для Linux-сборки проекта с `Qt 6.10` и статической сборкой самого `Qt`.
+Ниже описан проверенный путь для Linux-сборки проекта с `Qt 6.12` и статической сборкой самого `Qt`.
 
 Важно:
 
@@ -109,31 +118,31 @@ sudo apt-get install -y \
   libssl-dev
 ```
 
-### 2. Скачать исходники Qt 6.10
+### 2. Скачать исходники Qt 6.12
 
 Самый простой путь:
 
-1. скачать архив `qt-everywhere-src-6.10.2.tar.xz` на Windows;
+1. скачать архив `qt-everywhere-src-6.12.1.tar.xz` на Windows;
 2. положить его, например, в `C:\Users\Я\Downloads`;
 3. внутри Linux/WSL распаковать:
 
 ```bash
 mkdir -p /root/qt-src
-cp /mnt/c/Users/Я/Downloads/qt-everywhere-src-6.10.2.tar.xz /root/qt-src/
+cp /mnt/c/Users/Я/Downloads/qt-everywhere-src-6.12.1.tar.xz /root/qt-src/
 cd /root/qt-src
-tar -xf qt-everywhere-src-6.10.2.tar.xz
+tar -xf qt-everywhere-src-6.12.1.tar.xz
 ```
 
 Если архив уже лежит в другом месте, просто подставь свой путь.
 
-### 3. Собрать статический Qt 6.10.2
+### 3. Собрать статический Qt 6.12.1
 
 ```bash
 mkdir -p /root/qt-build-static-ssl
 cd /root/qt-build-static-ssl
 
-/root/qt-src/qt-everywhere-src-6.10.2/configure \
-  -prefix /root/Qt/6.10.2-static-ssl \
+/root/qt-src/qt-everywhere-src-6.12.1/configure \
+  -prefix /root/Qt/6.12.1-static-ssl \
   -static \
   -release \
   -opensource \
@@ -150,7 +159,7 @@ cmake --install .
 После установки `Qt6Config.cmake` должен лежать здесь:
 
 ```bash
-/root/Qt/6.10.2-static-ssl/lib/cmake/Qt6/Qt6Config.cmake
+/root/Qt/6.12.1-static-ssl/lib/cmake/Qt6/Qt6Config.cmake
 ```
 
 ### 4. Собрать проект SGITEm под Linux
@@ -161,7 +170,7 @@ cmake --install .
 
 ```bash
 cd /mnt/c/vscode/SGITEm
-QT_PREFIX=/root/Qt/6.10.2-static-ssl ./build_release.sh
+QT_PREFIX=/root/Qt/6.12.1-static-ssl ./build_release.sh
 ```
 
 Вариант 2. Через прямой вызов `cmake`:
@@ -171,7 +180,7 @@ cmake -S /mnt/c/vscode/SGITEm/src \
   -B /mnt/c/vscode/SGITEm/src/build-linux-static-ssl \
   -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
-  -DQt6_DIR=/root/Qt/6.10.2-static-ssl/lib/cmake/Qt6
+  -DQt6_DIR=/root/Qt/6.12.1-static-ssl/lib/cmake/Qt6
 
 cmake --build /mnt/c/vscode/SGITEm/src/build-linux-static-ssl --parallel "$(nproc)"
 ```

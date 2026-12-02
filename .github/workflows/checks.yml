@@ -1,0 +1,60 @@
+name: Build and test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  BUILD_NUMBER_OVERRIDE: ${{ github.run_number }}
+  QT_VERSION: 6.12.1
+
+jobs:
+  windows:
+    name: Windows tests
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Qt and MinGW
+        shell: pwsh
+        run: |
+          python -m pip install aqtinstall
+          ./.github/scripts/install-qt-windows.ps1 -Version $env:QT_VERSION
+          aqt install-tool windows desktop tools_mingw1510 qt.tools.win64_mingw1510 --outputdir C:\Qt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build and run CTest
+        shell: pwsh
+        run: |
+          $env:PATH = "C:\Qt\Tools\mingw1510_64\bin;C:\Qt\$env:QT_VERSION\mingw_64\bin;$env:PATH"
+          cmake -S src -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=C:/Qt/$env:QT_VERSION/mingw_64" "-DAPP_OUTPUT_DIR=$PWD/out" -DBUILD_TESTING=ON
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build --parallel 4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error
+
+  linux:
+    name: Linux tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Qt and system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libgl-dev libegl-dev libxkbcommon-dev libxcb-cursor0
+          python -m pip install aqtinstall
+          aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 --outputdir "$RUNNER_TEMP/Qt" -m qtserialport
+      - name: Build and run CTest
+        run: |
+          cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/Qt/$QT_VERSION/gcc_64" -DAPP_OUTPUT_DIR="$PWD/out" -DBUILD_TESTING=ON
+          cmake --build build --parallel 4
+          ctest --test-dir build --output-on-failure --no-tests=error

@@ -5,6 +5,7 @@ permissions:
 
 env:
   BUILD_NUMBER_OVERRIDE: ${{ github.run_number }}
+  QT_VERSION: 6.12.1
   RELEASE_TAG: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
 
 on:
@@ -19,8 +20,14 @@ on:
       - "v*"
 
 jobs:
+  build-manual:
+    uses: ./.github/workflows/build_manual.yml
+    with:
+      checkout_ref: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || github.ref }}
+
   linux-appimage:
     runs-on: ubuntu-24.04
+    needs: build-manual
 
     steps:
       - name: Checkout
@@ -99,22 +106,30 @@ jobs:
       - name: Install aqt
         run: python -m pip install --upgrade pip aqtinstall
 
-      - name: Install Qt 6.10.2
+      - name: Install Qt
         run: |
-          aqt install-qt linux desktop 6.10.2 linux_gcc_64 \
+          aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 \
             --outputdir "${HOME}/Qt" \
             -m qtserialport
 
       - name: Resolve Qt prefix
         run: |
-          QT_PREFIX="$(find "${HOME}/Qt/6.10.2" -type f -path '*/lib/cmake/Qt6/Qt6Config.cmake' -printf '%h\n' | sed 's:/lib/cmake/Qt6$::' | head -n1)"
+          QT_PREFIX="$(find "${HOME}/Qt/$QT_VERSION" -type f -path '*/lib/cmake/Qt6/Qt6Config.cmake' -printf '%h\n' | sed 's:/lib/cmake/Qt6$::' | head -n1)"
           if [ -z "${QT_PREFIX}" ]; then
             echo "Qt6Config.cmake not found" >&2
             exit 1
           fi
           echo "QT_PREFIX=${QT_PREFIX}" >> "$GITHUB_ENV"
 
+      - name: Download the manual PDF
+        uses: actions/download-artifact@v4
+        with:
+          name: manual-pdf
+          path: ${{ runner.temp }}/sgitem-manual
+
       - name: Build Linux artifacts
+        env:
+          MANUAL_PDF: ${{ runner.temp }}/sgitem-manual/manual.pdf
         run: |
           if [ -n "$RELEASE_TAG" ]; then
             export APP_VERSION="$RELEASE_TAG"
@@ -134,6 +149,7 @@ jobs:
 
   windows-installer:
     runs-on: windows-latest
+    needs: build-manual
 
     steps:
       - name: Checkout
@@ -177,35 +193,22 @@ jobs:
         shell: pwsh
         run: python -m pip install --upgrade pip aqtinstall
 
-      - name: Install Qt 6.10.2 and tools
+      - name: Install Qt and tools
         shell: pwsh
         run: |
-          aqt install-qt windows desktop 6.10.2 win64_mingw --outputdir C:\Qt -m qtserialport
+          ./.github/scripts/install-qt-windows.ps1 -Version $env:QT_VERSION
           aqt install-tool windows desktop tools_cmake qt.tools.cmake --outputdir C:\Qt
-          aqt install-tool windows desktop tools_mingw1310 qt.tools.win64_mingw1310 --outputdir C:\Qt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          aqt install-tool windows desktop tools_mingw1510 qt.tools.win64_mingw1510 --outputdir C:\Qt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Resolve Windows toolchain paths
         shell: pwsh
         run: |
-          $qtConfig = Get-ChildItem -Path C:\Qt -Recurse -Filter Qt6Config.cmake | Select-Object -First 1
-          if (-not $qtConfig) {
-            throw "Qt6Config.cmake not found under C:\Qt"
-          }
-
-          $qtPrefix = $qtConfig.FullName -replace '\\lib\\cmake\\Qt6\\Qt6Config\.cmake$', ''
-          $cmakeExe = Get-ChildItem -Path C:\Qt -Recurse -Filter cmake.exe | Where-Object { $_.FullName -like '*Tools\CMake_64\bin\cmake.exe' } | Select-Object -First 1
-          $mingwMake = Get-ChildItem -Path C:\Qt -Recurse -Filter mingw32-make.exe | Select-Object -First 1
-
-          if (-not $cmakeExe) {
-            throw "cmake.exe not found under C:\Qt"
-          }
-          if (-not $mingwMake) {
-            throw "mingw32-make.exe not found under C:\Qt"
-          }
-
-          Add-Content -Path $env:GITHUB_ENV -Value "QT_PREFIX=$qtPrefix"
-          Add-Content -Path $env:GITHUB_ENV -Value "CMAKE_EXE=$($cmakeExe.FullName)"
-          Add-Content -Path $env:GITHUB_ENV -Value "MINGW_BIN=$(Split-Path $mingwMake.FullName -Parent)"
+          Add-Content -Path $env:GITHUB_ENV -Value "QT_PREFIX=C:\Qt\$env:QT_VERSION\mingw_64"
+          Add-Content -Path $env:GITHUB_ENV -Value 'CMAKE_EXE=C:\Qt\Tools\CMake_64\bin\cmake.exe'
+          Add-Content -Path $env:GITHUB_ENV -Value 'MINGW_BIN=C:\Qt\Tools\mingw1510_64\bin'
+          Add-Content -Path $env:GITHUB_ENV -Value "BUILD=$PWD\src\.state\cmake-release-qt612"
 
       - name: Install Inno Setup
         shell: pwsh
@@ -216,20 +219,23 @@ jobs:
         run: |
           cmd /c .\build_release.bat
 
-      - name: Run Windows smoke tests
+      - name: Run Windows tests
         shell: pwsh
         run: |
           $env:PATH = "$env:QT_PREFIX\bin;$env:PATH"
-          & .\src\build\appsettings_smoketest.exe
-          if ($LASTEXITCODE -ne 0) { throw "appsettings_smoketest failed with exit code $LASTEXITCODE" }
-          & .\src\build\keygenconfig_smoketest.exe
-          if ($LASTEXITCODE -ne 0) { throw "keygenconfig_smoketest failed with exit code $LASTEXITCODE" }
-          & .\src\build\keycaps_smoketest.exe
-          if ($LASTEXITCODE -ne 0) { throw "keycaps_smoketest failed with exit code $LASTEXITCODE" }
+          $ctest = Join-Path (Split-Path -Parent $env:CMAKE_EXE) 'ctest.exe'
+          & $ctest --test-dir $env:BUILD --output-on-failure --no-tests=error
+          if ($LASTEXITCODE -ne 0) { throw "CTest failed with exit code $LASTEXITCODE" }
+
+      - name: Download the manual PDF
+        uses: actions/download-artifact@v4
+        with:
+          name: manual-pdf
+          path: ${{ runner.temp }}/sgitem-manual
 
       - name: Build Windows installer
         shell: pwsh
-        run: .\win-installer\build_installer.ps1 -SkipBuild
+        run: .\win-installer\build_installer.ps1 -SkipBuild -ManualPdf "$env:RUNNER_TEMP\sgitem-manual\manual.pdf"
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4

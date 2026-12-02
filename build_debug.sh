@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$ROOT/src"
 BUILD="$SRC/.state/cmake-linux-debug"
-QT_PREFIX="${QT_PREFIX:-/root/Qt/6.10.2-static-ssl}"
+QT_PREFIX="${QT_PREFIX:-/root/Qt/6.12.1-static-ssl}"
 QT_CMAKE_DIR="$QT_PREFIX/lib/cmake/Qt6"
 JOBS="${JOBS:-$(nproc)}"
 
@@ -20,7 +20,7 @@ fi
 
 if [[ ! -f "$QT_CMAKE_DIR/Qt6Config.cmake" ]]; then
     echo "[ERROR] Qt6Config.cmake not found under \"$QT_PREFIX\""
-    echo "[INFO] Set QT_PREFIX to your Linux Qt 6.10 installation prefix."
+    echo "[INFO] Set QT_PREFIX to your Linux Qt 6.12 installation prefix."
     exit 1
 fi
 
