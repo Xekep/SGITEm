@@ -28,7 +28,7 @@ jobs:
         run: python3 manual/export_pdf.py "$RUNNER_TEMP/sgitem-manual/manual.pdf"
 
       - name: Upload the manual PDF
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: manual-pdf
           path: ${{ runner.temp }}/sgitem-manual/manual.pdf

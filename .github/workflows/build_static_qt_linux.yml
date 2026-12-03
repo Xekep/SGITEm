@@ -76,7 +76,7 @@ jobs:
           ./linux-installer/build_static_qt_toolchain.sh
 
       - name: Upload static Qt toolchain
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: static-qt-linux-${{ inputs.qt_version }}
           path: |
@@ -128,7 +128,7 @@ jobs:
             libxcb-xkb-dev
 
       - name: Download static Qt toolchain artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8.0.2
         with:
           name: static-qt-linux-${{ inputs.qt_version }}
           path: ${{ runner.temp }}/static-qt-artifact
@@ -146,7 +146,7 @@ jobs:
           echo "APP_OUTPUT_DIR=${RUNNER_TEMP}/sgitem-static-output" >> "$GITHUB_ENV"
 
       - name: Download the manual PDF
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8.0.2
         with:
           name: manual-pdf
           path: ${{ runner.temp }}/sgitem-manual
@@ -159,7 +159,7 @@ jobs:
           ./linux-installer/build_ci_artifacts.sh
 
       - name: Upload Linux static artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: linux-static-packages-${{ inputs.qt_version }}
           path: |
