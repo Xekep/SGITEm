@@ -38,7 +38,7 @@ find_package(Qt6 6.12.1 REQUIRED COMPONENTS Core Gui Widgets OpenGLWidgets Seria
 
 set(VERSION_MAJOR 4)
 set(VERSION_MINOR 0)
-set(VERSION_MICRO 1)
+set(VERSION_MICRO 2)
 set(BUILD_NUMBER_FILE "${CMAKE_SOURCE_DIR}/.state/build.txt")
 set(VERSION_HEADER "${APP_OUTPUT_DIR}/generated/build_version.h")
 set(INCREMENT_SCRIPT "${CMAKE_SOURCE_DIR}/tools/increment_build.cmake")

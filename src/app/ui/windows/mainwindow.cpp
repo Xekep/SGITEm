@@ -639,7 +639,7 @@ void MainWindow::showResetCalibrationMenu(uint absoluteAddr)
     if (!index || *index >= deviceSessionManager_.SessionCount() || !deviceSessionManager_.ResultAt(*index))
         return;
 
-    const auto text = app::core::utf8::u8s(u8"?? ???????, ??? ?????? ???????? ??????????? ??????? ?%1?");
+    const auto text = app::core::utf8::u8s(u8"Вы уверены, что хотите сбросить градуировку прибора № %1?");
     if (QMessageBox::question(this, nullptr, text.arg(absoluteAddr), QMessageBox::Ok, QMessageBox::Cancel)
         == QMessageBox::Ok)
     {
