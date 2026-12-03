@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Existing vX.Y.Z tag to rebuild and publish; empty means build only"
+        description: "vX.Y.Z tag to create or rebuild; empty means build only"
         required: false
         type: string
   push:
@@ -20,47 +20,86 @@ on:
       - "v*"
 
 jobs:
+  resolve-source:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+      create_tag: ${{ steps.source.outputs.create_tag }}
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Resolve and validate package source
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          create_tag=false
+          if [[ -n "$RELEASE_TAG" ]]; then
+            if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Invalid release tag '$RELEASE_TAG'. Expected vX.Y.Z."
+              exit 1
+            fi
+
+            tag_ref="refs/tags/$RELEASE_TAG"
+            if git ls-remote --exit-code --refs origin "$tag_ref" >/dev/null; then
+              git fetch --no-tags --depth=1 origin "$tag_ref:$tag_ref"
+              sha="$(git rev-parse "$tag_ref^{commit}")"
+            else
+              status=$?
+              if [[ "$status" -eq 2 && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+                create_tag=true
+                echo "[INFO] Release tag '$RELEASE_TAG' will be created at $sha after the build."
+              elif [[ "$status" -eq 2 ]]; then
+                echo "::error::Release tag '$RELEASE_TAG' no longer exists on GitHub."
+                exit 1
+              else
+                echo "::error::Could not check release tag '$RELEASE_TAG' on GitHub (git exit $status)."
+                exit 1
+              fi
+            fi
+
+            cmake="$(git show "$sha:src/CMakeLists.txt")"
+            major="$(sed -nE 's/^set\(VERSION_MAJOR ([0-9]+)\).*/\1/p' <<< "$cmake")"
+            minor="$(sed -nE 's/^set\(VERSION_MINOR ([0-9]+)\).*/\1/p' <<< "$cmake")"
+            micro="$(sed -nE 's/^set\(VERSION_MICRO ([0-9]+)\).*/\1/p' <<< "$cmake")"
+            version="v${major}.${minor}.${micro}"
+            if [[ "$version" != "$RELEASE_TAG" ]]; then
+              echo "::error::Source version $version does not match release tag $RELEASE_TAG."
+              exit 1
+            fi
+          fi
+
+          for file in 'manual/Руководство.docx' manual/export_pdf.py; do
+            if ! git cat-file -e "$sha:$file" 2>/dev/null; then
+              echo "::error::Package source $sha is missing $file."
+              exit 1
+            fi
+          done
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "create_tag=$create_tag" >> "$GITHUB_OUTPUT"
+          echo "[OK] Package source: $sha"
+
   build-manual:
+    needs: resolve-source
     uses: ./.github/workflows/build_manual.yml
     with:
-      checkout_ref: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || github.ref }}
+      checkout_ref: ${{ needs.resolve-source.outputs.sha }}
 
   linux-appimage:
     runs-on: ubuntu-24.04
-    needs: build-manual
+    needs: [resolve-source, build-manual]
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ env.RELEASE_TAG || github.ref }}
-
-      - name: Verify release tag and source version
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -z "$RELEASE_TAG" ]]; then
-            echo "[INFO] No release tag selected; building without publishing"
-            exit 0
-          fi
-          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Invalid release tag: $RELEASE_TAG"
-            exit 1
-          fi
-          actual="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
-          if [[ "$actual" != "$RELEASE_TAG" ]]; then
-            echo "::error::Checked-out commit does not match release tag $RELEASE_TAG (found: ${actual:-none})"
-            exit 1
-          fi
-          major="$(sed -nE 's/^set\(VERSION_MAJOR ([0-9]+)\).*/\1/p' src/CMakeLists.txt)"
-          minor="$(sed -nE 's/^set\(VERSION_MINOR ([0-9]+)\).*/\1/p' src/CMakeLists.txt)"
-          micro="$(sed -nE 's/^set\(VERSION_MICRO ([0-9]+)\).*/\1/p' src/CMakeLists.txt)"
-          version="v${major}.${minor}.${micro}"
-          if [[ "$version" != "$RELEASE_TAG" ]]; then
-            echo "::error::Source version $version does not match $RELEASE_TAG"
-            exit 1
-          fi
-          echo "[OK] Releasing $RELEASE_TAG from $(git rev-parse HEAD)"
+          ref: ${{ needs.resolve-source.outputs.sha }}
 
       - name: Install system dependencies
         run: |
@@ -149,40 +188,13 @@ jobs:
 
   windows-installer:
     runs-on: windows-latest
-    needs: build-manual
+    needs: [resolve-source, build-manual]
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ env.RELEASE_TAG || github.ref }}
-
-      - name: Verify release tag and source version
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -z "$RELEASE_TAG" ]]; then
-            echo "[INFO] No release tag selected; building without publishing"
-            exit 0
-          fi
-          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Invalid release tag: $RELEASE_TAG"
-            exit 1
-          fi
-          actual="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
-          if [[ "$actual" != "$RELEASE_TAG" ]]; then
-            echo "::error::Checked-out commit does not match release tag $RELEASE_TAG (found: ${actual:-none})"
-            exit 1
-          fi
-          major="$(sed -nE 's/^set\(VERSION_MAJOR ([0-9]+)\).*/\1/p' src/CMakeLists.txt)"
-          minor="$(sed -nE 's/^set\(VERSION_MINOR ([0-9]+)\).*/\1/p' src/CMakeLists.txt)"
-          micro="$(sed -nE 's/^set\(VERSION_MICRO ([0-9]+)\).*/\1/p' src/CMakeLists.txt)"
-          version="v${major}.${minor}.${micro}"
-          if [[ "$version" != "$RELEASE_TAG" ]]; then
-            echo "::error::Source version $version does not match $RELEASE_TAG"
-            exit 1
-          fi
-          echo "[OK] Releasing $RELEASE_TAG from $(git rev-parse HEAD)"
+          ref: ${{ needs.resolve-source.outputs.sha }}
 
       - name: Set up Python
         uses: actions/setup-python@v7.1.0
@@ -249,10 +261,16 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
     runs-on: ubuntu-24.04
     needs:
+      - resolve-source
       - linux-appimage
       - windows-installer
 
     steps:
+      - name: Checkout package source
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.resolve-source.outputs.sha }}
+
       - name: Download Linux artifacts
         uses: actions/download-artifact@v8.0.2
         with:
@@ -286,10 +304,34 @@ jobs:
           (cd release-assets && sha256sum linux/*.AppImage linux/*.tar.gz windows/*.exe > SHA256SUMS)
           find release-assets -maxdepth 3 -type f -print | sort
 
+      - name: Create or verify release tag
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.resolve-source.outputs.sha }}
+          CREATE_TAG: ${{ needs.resolve-source.outputs.create_tag }}
+        run: |
+          set -euo pipefail
+          tag_ref="refs/tags/$RELEASE_TAG"
+          if git ls-remote --exit-code --refs origin "$tag_ref" >/dev/null; then
+            git fetch --no-tags --depth=1 origin "$tag_ref"
+            if [[ "$(git rev-parse 'FETCH_HEAD^{commit}')" != "$SOURCE_SHA" ]]; then
+              echo "::error::Tag '$RELEASE_TAG' no longer points to package source $SOURCE_SHA."
+              exit 1
+            fi
+          else
+            status=$?
+            if [[ "$status" -ne 2 || "$CREATE_TAG" != true ]]; then
+              echo "::error::Could not verify existing release tag '$RELEASE_TAG' (git exit $status)."
+              exit 1
+            fi
+            git push origin "$SOURCE_SHA:$tag_ref"
+          fi
+
       - name: Publish GitHub Release assets
         uses: softprops/action-gh-release@v3.0.5
         with:
           tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ needs.resolve-source.outputs.sha }}
           fail_on_unmatched_files: true
           generate_release_notes: true
           files: |
