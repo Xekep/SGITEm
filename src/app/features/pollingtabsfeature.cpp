@@ -45,6 +45,7 @@ void PollingTabsFeature::ShowWorkContextMenu(const ShowWorkMenuContext& context)
         deviceWindowsFeature_.ShowSystemInfoForRow(showContext);
     };
     menuContext.onResetDevice = context.onResetDevice;
+    menuContext.onDiscovery = context.onDiscovery;
     menuCoordinator_.HandleWork(menuContext);
 }
 
@@ -95,6 +96,7 @@ void PollingTabsFeature::ShowCalibrationContextMenu(const ShowCalibrationMenuCon
         deviceWindowsFeature_.ShowSystemInfoForRow(showContext);
     };
     menuContext.onResetDevice = context.onResetDevice;
+    menuContext.onDiscovery = context.onDiscovery;
     menuCoordinator_.HandleCalibration(menuContext);
 }
 

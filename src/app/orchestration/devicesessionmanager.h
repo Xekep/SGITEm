@@ -2,7 +2,10 @@
 #define APP_ORCHESTRATION_DEVICESESSIONMANAGER_H
 
 #include <memory>
+#include <functional>
+#include <optional>
 #include <QString>
+#include <QVector>
 
 #include "device/devicesnapshot.h"
 #include "device/protocolinfo.h"
@@ -50,6 +53,9 @@ public:
     bool IsPortOpen() const;
     bool IsTransportIdle() const;
     void PrepareExclusiveAccess(int index);
+    bool StartDiscovery(std::function<void(std::optional<QVector<int>>)> completed);
+    void CancelDiscovery();
+    bool IsDiscoveryActive() const;
 
     /// @brief Отправляет широковещательный сброс всем приборам на шине.
     void ResetDeviceBroadcast();

@@ -102,6 +102,21 @@ void PollingNavigation::ShiftBaseAddress(int step)
         hooks.refreshAddressControlPanel();
 }
 
+void PollingNavigation::ApplyDiscoveredAddresses(const QVector<int>& addresses)
+{
+    if (!bindings_ || addresses.isEmpty())
+        return;
+
+    const auto& hooks = bindings_->hooks;
+    tables_.ApplyDiscoveredAddresses(addresses);
+    if (hooks.syncSystemInfoPermissions)
+        hooks.syncSystemInfoPermissions();
+    if (hooks.refreshAddressControlPanel)
+        hooks.refreshAddressControlPanel();
+    if (hooks.refreshCalibrationSelection)
+        hooks.refreshCalibrationSelection();
+}
+
 app::ui::AddressControlPanel::State PollingNavigation::AddressPanelState(int tabIndex, int settingsAddress) const
 {
     const int count = bindings_ ? tables_.ActiveCount() : kInitialPollCount;

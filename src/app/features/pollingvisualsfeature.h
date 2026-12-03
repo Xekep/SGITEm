@@ -59,6 +59,7 @@ public:
                             const QVector<int>& excluded) const;
     bool ToggleHideExcludedRows();
     bool HideExcludedRows() const;
+    void SetHideExcludedRows(bool hide) { hideExcludedRows_ = hide; }
 
 private:
     QVector<bool> noReplyRows_;

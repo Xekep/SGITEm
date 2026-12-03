@@ -2,6 +2,7 @@
 #include <QListWidget>
 #include <QLineEdit>
 #include <QMainWindow>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QStandardPaths>
 #include <QToolButton>
@@ -9,10 +10,12 @@
 
 #include "app/core/localenumeric.h"
 #include "app/core/settings.h"
+#include "app/core/utf8text.h"
 #include "app/features/pollingvisualsfeature.h"
 #include "app/features/portlifecyclefeature.h"
 #include "app/features/rangewritefeature.h"
 #include "app/presentation/controllers/statusbarcoordinator.h"
+#include "app/presentation/controllers/contextmenu/menucoordinator.h"
 #include "app/presentation/models/operationfeedback.h"
 #include "app/presentation/presenters/portcontrolspresenter.h"
 #include "app/presentation/presenters/writeoperationspresenter.h"
@@ -66,6 +69,8 @@ private slots:
     void portControlsFollowLifecycleEvents();
     void pollingRowsAcrossTabs();
     void pollingTableRangePreservesExclusionsAndReadings();
+    void discoveryHidesMissingRowsInBothTables();
+    void discoveryIsAvailableWithoutADeviceRow();
     void pollingHeaderGesturesNotifyRuntime();
     void calibrationBatchKeepsQueuedRequestsIndependent();
     void calibrationBatchRejectsShiftedSession();
@@ -186,6 +191,96 @@ void DesktopUiTest::pollingTableRangePreservesExclusionsAndReadings()
     tables.SyncExcludedRowInteractivity();
     QVERIFY(!work.isRowHidden(0));
     QVERIFY(calibration.item(0, 0)->flags().testFlag(Qt::ItemIsSelectable));
+}
+
+void DesktopUiTest::discoveryHidesMissingRowsInBothTables()
+{
+    QTableWidget work(128, 1);
+    QTableWidget calibration(128, 1);
+    calibration.setSelectionBehavior(QAbstractItemView::SelectRows);
+    calibration.setItem(0, 0, new QTableWidgetItem());
+    app::features::PollingVisualsFeature visuals;
+    visuals.Initialize(work.rowCount());
+    const int pollIndex = 0;
+    app::orchestration::PollingTableOrchestrator tables(visuals);
+    tables.Bind(work, calibration, pollIndex, [](int) { return false; }, [](int) { return false; });
+    tables.SetRange(1, 128);
+    QVERIFY(tables.SetRowExcluded(63, true));
+    calibration.selectRow(0);
+    QVERIFY(!calibration.selectionModel()->selectedRows().isEmpty());
+
+    tables.ApplyDiscoveredAddresses({1, 64, 128});
+    QCOMPARE(tables.ActiveCount(), 128);
+    QCOMPARE(tables.AddressAt(127), 128);
+    QVERIFY(!tables.ExcludedRows().contains(63));
+    QCOMPARE(tables.ExcludedRows().size(), 125);
+    QVERIFY(calibration.selectionModel()->selectedRows().isEmpty());
+    for (auto* table : {&work, &calibration})
+    {
+        QVERIFY(!table->isRowHidden(0));
+        QVERIFY(table->isRowHidden(1));
+        QVERIFY(!table->isRowHidden(63));
+        QVERIFY(!table->isRowHidden(127));
+    }
+
+    tables.ApplyDiscoveredAddresses({10, 12});
+    QCOMPARE(tables.ActiveCount(), 3);
+    QCOMPARE(tables.AddressAt(0), 10);
+    QVERIFY(work.isRowHidden(1));
+    QVERIFY(calibration.isRowHidden(3));
+    tables.ApplyDiscoveredAddresses({});
+    QCOMPARE(tables.AddressAt(0), 10);
+    QCOMPARE(tables.ActiveCount(), 3);
+}
+
+void DesktopUiTest::discoveryIsAvailableWithoutADeviceRow()
+{
+    QMainWindow owner;
+    QTableWidget table(0, 1, &owner);
+    owner.show();
+    using app::presentation::controllers::MenuCoordinator;
+    MenuCoordinator menus;
+    int starts = 0;
+    int menuActionCount = 0;
+    QString menuActionText;
+    const auto selectDiscovery = [&]() {
+        QTimer::singleShot(0, &owner, [&]() {
+            auto* menu = owner.findChild<QMenu*>();
+            if (menu == nullptr)
+                return;
+            const auto actions = menu->actions();
+            menuActionCount = actions.size();
+            if (actions.isEmpty())
+            {
+                menu->close();
+                return;
+            }
+            menuActionText = actions.constLast()->text();
+            menu->setActiveAction(actions.constLast());
+            QTest::keyClick(menu, Qt::Key_Return);
+        });
+    };
+
+    MenuCoordinator::WorkContext work;
+    work.table = &table;
+    work.parent = &owner;
+    work.onDiscovery = [&]() { ++starts; };
+    selectDiscovery();
+    QVERIFY(menus.HandleWork(work));
+    QCOMPARE(menuActionCount, 1);
+    QCOMPARE(menuActionText, app::core::utf8::u8s(u8"Автопоиск"));
+    QCOMPARE(starts, 1);
+
+    MenuCoordinator::CalibrationContext calibration;
+    calibration.table = &table;
+    calibration.parent = &owner;
+    calibration.onDiscovery = work.onDiscovery;
+    menuActionText.clear();
+    selectDiscovery();
+    QVERIFY(menus.HandleCalibration(calibration));
+    QCOMPARE(menuActionCount, 1);
+    QCOMPARE(menuActionText, app::core::utf8::u8s(u8"Автопоиск"));
+    QCOMPARE(starts, 2);
 }
 
 void DesktopUiTest::pollingHeaderGesturesNotifyRuntime()

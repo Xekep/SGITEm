@@ -79,10 +79,14 @@ public:
         if (!serial)
         {
             serial = std::make_unique<SerialPort>();
+            connect(serial.get(), &SerialPort::readyRead, &discovery, &SensorDiscovery::ReadAvailable);
             connect(serial.get(), &SerialPort::OpenChanged, this, [this](bool open) {
                 portOpen.store(open, std::memory_order_release);
                 if (!open)
+                {
                     onPortClosed();
+                    discovery.Abort();
+                }
             });
         }
 
@@ -110,9 +114,27 @@ public:
     void ClosePort()
     {
         RequestStop();
+        discovery.Abort();
         CloseProtocols();
         if (serial && serial->IsOpen())
             serial->Close();
+    }
+
+    void StartDiscovery(SensorDiscovery::Completed completed)
+    {
+        UpdateWriteBarrier();
+        if (!serial || !serial->IsOpen() || stopRequested.load(std::memory_order_acquire) || writeBarrierOwner >= 0)
+        {
+            completed(std::nullopt);
+            return;
+        }
+        DisconnectOtherSessions(-1);
+        discovery.Start(*serial, std::move(completed));
+    }
+
+    void CancelDiscovery()
+    {
+        discovery.Cancel();
     }
 
     bool OpenProtocol(int index, bool autoReconnect)
@@ -447,6 +469,7 @@ private:
     }
 
     std::unique_ptr<SerialPort> serial;
+    SensorDiscovery discovery{this};
     std::vector<std::unique_ptr<ProtocolSession>> sessions;
     int writeBarrierOwner = -1;
     qint64 writeBarrierReleaseAtMs = 0;
@@ -566,7 +589,7 @@ void DeviceBackend::InvokeAsync(std::function<void()> fn)
 
 void DeviceBackend::StartTrackedAsyncOperation(int index, std::function<void()> fn)
 {
-    if (shutdownStarted.load(std::memory_order_acquire))
+    if (shutdownStarted.load(std::memory_order_acquire) || IsDiscoveryActive())
         return;
 
     const auto operationToken = snapshotCache.MarkBusy(index);
@@ -783,17 +806,43 @@ DeviceSnapshot DeviceBackend::Snapshot(int index)
 
 bool DeviceBackend::IsTransportIdle() const
 {
-    return pendingAsyncOps.load(std::memory_order_acquire) == 0 && !transportBusy.load(std::memory_order_acquire);
+    return !IsDiscoveryActive() && pendingAsyncOps.load(std::memory_order_acquire) == 0 &&
+           !transportBusy.load(std::memory_order_acquire);
+}
+
+bool DeviceBackend::StartDiscovery(SensorDiscovery::Completed completed)
+{
+    if (shutdownStarted.load(std::memory_order_acquire) || !IsPortOpen() ||
+        discoveryActive.exchange(true, std::memory_order_acq_rel))
+        return false;
+
+    InvokeAsync([this, completed = std::move(completed)]() mutable {
+        Impl(worker)->StartDiscovery([this, completed = std::move(completed)](auto result) mutable {
+            QMetaObject::invokeMethod(this, [this, completed = std::move(completed), result = std::move(result)]() mutable {
+                discoveryActive.store(false, std::memory_order_release);
+                completed(std::move(result));
+            }, Qt::QueuedConnection);
+        });
+    });
+    return true;
+}
+
+void DeviceBackend::CancelDiscovery()
+{
+    if (IsDiscoveryActive())
+        InvokeAsync([this]() { Impl(worker)->CancelDiscovery(); });
 }
 
 void DeviceBackend::PrepareExclusiveAccess(int index)
 {
-    InvokeAsync([this, index]() { Impl(worker)->PrepareExclusiveAccess(index); });
+    if (!IsDiscoveryActive())
+        InvokeAsync([this, index]() { Impl(worker)->PrepareExclusiveAccess(index); });
 }
 
 void DeviceBackend::ResetDeviceBroadcast()
 {
-    InvokeAsync([this]() { Impl(worker)->ResetDeviceBroadcast(); });
+    if (!IsDiscoveryActive())
+        InvokeAsync([this]() { Impl(worker)->ResetDeviceBroadcast(); });
 }
 } // namespace device
 

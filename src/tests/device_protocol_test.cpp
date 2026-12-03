@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "device/port.h"
+#include "device/sensordiscovery.h"
 #include "device/devicebackend.h"
 #include "device/devicesnapshotcache.h"
 #include "device/threadeddevicesession.h"
@@ -12,6 +13,7 @@
 #include "protocol/modern/crc16.h"
 #include "protocol/modern/teacipher.h"
 #include "protocol/sgitemprotocol.h"
+#include "domain/sensordiscovery.h"
 
 namespace
 {
@@ -31,6 +33,8 @@ public:
         if (!acceptWrites)
             return false;
         requests.append(bytes);
+        if (onSend)
+            onSend(bytes);
         return true;
     }
     bool FlushWrites(int) override { return flushSucceeds; }
@@ -43,6 +47,7 @@ public:
     }
 
     QList<QByteArray> requests;
+    std::function<void(const QByteArray&)> onSend;
     bool acceptWrites = true;
     bool flushSucceeds = true;
 
@@ -154,6 +159,8 @@ class DeviceProtocolTest final : public QObject
     Q_OBJECT
 
 private slots:
+    void discoveryChecksTheEntireRange();
+    void discoveryCancellationAndSendFailure();
     void snapshotCacheRejectsObsoleteRefresh();
     void modernPollingAndPrimarySettings();
     void primaryReadRetriesStopOnTabChange();
@@ -173,6 +180,89 @@ private slots:
     void disabledLegacyFallback();
     void unavailablePortReportsIdleAndWriteFailure();
 };
+
+void DeviceProtocolTest::discoveryChecksTheEntireRange()
+{
+    using namespace domain::sensor_discovery;
+    MemoryPort port;
+    device::SensorDiscovery discovery;
+    connect(&port, &MemoryPort::readyRead, &discovery, &device::SensorDiscovery::ReadAvailable);
+    port.onSend = [&](const QByteArray& request) {
+        const auto address = static_cast<unsigned char>(request.at(0));
+        const auto normal = withCrc(QByteArray(1, request.at(0)) + QByteArray::fromHex("03080001000200030004"));
+        switch (address)
+        {
+        case 1:
+            port.Deliver(request + normal.left(4));
+            port.Deliver(normal.mid(4));
+            break;
+        case 2:
+            port.Deliver(withCrc(QByteArray::fromHex("038302")));
+            break;
+        case 3:
+            port.Deliver(normal.chopped(1) + QByteArray(1, normal.back() ^ 1));
+            break;
+        case 4:
+            QThread::msleep(kResponseWindowMs + 1);
+            port.Deliver(normal);
+            break;
+        case 64:
+            port.Deliver(withCrc(QByteArray::fromHex("408302")));
+            break;
+        case 128:
+            port.Deliver(normal);
+            break;
+        }
+    };
+
+    bool completed = false;
+    std::optional<QVector<int>> discovered;
+    discovery.Start(port, [&](auto result) {
+        discovered = std::move(result);
+        completed = true;
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(completed, kReplyTimeoutMs);
+    QVERIFY(discovered);
+    QCOMPARE(*discovered, (QVector<int>{1, 64, 128}));
+    QCOMPARE(port.requests.size(), kLastAddress);
+    for (int address = kFirstAddress; address <= kLastAddress; ++address)
+    {
+        const auto expected = QByteArray(1, static_cast<char>(address)) + QByteArray::fromHex("0300010004");
+        QCOMPARE(port.requests[address - 1], withCrc(expected));
+    }
+}
+
+void DeviceProtocolTest::discoveryCancellationAndSendFailure()
+{
+    MemoryPort port;
+    device::SensorDiscovery discovery;
+    int failures = 0;
+    const auto complete = [&](auto result) {
+        QVERIFY(!result);
+        ++failures;
+    };
+    discovery.Start(port, complete);
+    discovery.Cancel();
+    QCOMPARE(failures, 1);
+    QVERIFY(!discovery.IsActive());
+    QVERIFY(port.requests.isEmpty());
+
+    port.onSend = [&](const QByteArray&) {
+        discovery.Cancel();
+        QVERIFY(discovery.IsActive());
+    };
+    discovery.Start(port, complete);
+    QTRY_COMPARE(failures, 2);
+    QCOMPARE(port.requests.size(), 1);
+    port.requests.clear();
+    port.onSend = {};
+
+    port.acceptWrites = false;
+    discovery.Start(port, complete);
+    QTRY_COMPARE(failures, 3);
+    QVERIFY(!discovery.IsActive());
+    QVERIFY(port.requests.isEmpty());
+}
 
 void DeviceProtocolTest::snapshotCacheRejectsObsoleteRefresh()
 {

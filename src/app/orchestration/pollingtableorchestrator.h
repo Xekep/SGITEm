@@ -45,6 +45,7 @@ public:
               Callbacks callbacks = {});
     void SetRange(int baseAddress, int activeCount);
     void RefreshRange(int baseAddress, int activeCount);
+    void ApplyDiscoveredAddresses(const QVector<int>& addresses);
     QTableWidget* WorkTable() const { return work_; }
     QTableWidget* CalibrationTable() const { return calibration_; }
     int ActiveCount() const { return activeCount_; }

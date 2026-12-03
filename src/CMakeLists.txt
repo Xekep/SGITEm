@@ -173,6 +173,7 @@ set(SGITEM_CORE_HEADERS
 
 set(SGITEM_RUNTIME_QT_SOURCES
     device/devicesnapshotcache.cpp
+    device/sensordiscovery.cpp
     device/serialport.cpp
     device/devicebackend.cpp
     device/threadeddevicesession.cpp
@@ -180,6 +181,8 @@ set(SGITEM_RUNTIME_QT_SOURCES
 
 set(SGITEM_RUNTIME_QT_HEADERS
     device/devicesnapshotcache.h
+    device/sensordiscovery.h
+    domain/sensordiscovery.h
     device/serialport.h
     device/devicesession.h
     device/devicesnapshot.h
@@ -574,6 +577,8 @@ if(BUILD_TESTING)
 
     qt_add_executable(desktop_ui_test
         tests/desktop_ui_test.cpp
+        app/presentation/controllers/contextmenu/menucoordinator.cpp
+        app/presentation/presenters/devicecontextmenupresenter.cpp
         app/features/rangewritefeature.cpp
         app/presentation/models/operationfeedback.h
         app/presentation/controllers/statusbarcoordinator.cpp

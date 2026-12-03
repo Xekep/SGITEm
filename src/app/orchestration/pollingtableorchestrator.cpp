@@ -11,6 +11,7 @@
 
 #include "app/features/pollingvisualsfeature.h"
 #include "app/ui/theme.h"
+#include "domain/sensordiscovery.h"
 
 namespace app::orchestration
 {
@@ -70,6 +71,31 @@ void PollingTableOrchestrator::RefreshRange(int baseAddress, int activeCount)
     }
     if (callbacks_.refreshStopwatch)
         callbacks_.refreshStopwatch();
+}
+
+void PollingTableOrchestrator::ApplyDiscoveredAddresses(const QVector<int>& addresses)
+{
+    if (addresses.isEmpty())
+        return;
+
+    if (calibration_ != nullptr)
+        calibration_->clearSelection();
+
+    const QSet<int> found(addresses.cbegin(), addresses.cend());
+    for (int address = domain::sensor_discovery::kFirstAddress; address <= domain::sensor_discovery::kLastAddress; ++address)
+    {
+        if (found.contains(address))
+            excludedAddresses_.remove(address);
+        else
+            excludedAddresses_.insert(address);
+    }
+
+    const auto [first, last] = std::minmax_element(addresses.cbegin(), addresses.cend());
+    visuals_.SetHideExcludedRows(true);
+    visuals_.ClearAllStale();
+    RefreshRange(*first, *last - *first + 1);
+    MarkActiveRowsStale();
+    RedrawAllTables();
 }
 
 bool PollingTableOrchestrator::SetRowExcluded(int row, bool excluded)

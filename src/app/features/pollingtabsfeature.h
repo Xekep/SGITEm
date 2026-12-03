@@ -42,6 +42,7 @@ public:
         std::function<void(int)> onShowTempCompChart;
         app::features::devicewindows::DeviceWindowsFeature::SystemInfoActionHandler onSystemInfoAction;
         std::function<void(uint)> onResetDevice;
+        std::function<void()> onDiscovery;
     };
 
     struct ShowCalibrationMenuContext
@@ -73,6 +74,7 @@ public:
         app::features::devicewindows::DeviceWindowsFeature::SystemInfoActionHandler onSystemInfoAction;
         std::function<void(uint)> onResetCalibration;
         std::function<void(uint)> onResetDevice;
+        std::function<void()> onDiscovery;
     };
 
     struct OpenTrendWindowContext

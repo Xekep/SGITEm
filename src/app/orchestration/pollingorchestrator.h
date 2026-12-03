@@ -135,6 +135,7 @@ public:
     void BindTick(RuntimeBindings runtime, TableBindings tables,
                   SettingsExchange settingsExchange, RangeWriteBindings rangeWrite);
     void TickUi(const TickInputs& inputs);
+    void StartDiscovery(std::function<void(const QVector<int>&)> applyAddresses);
 
     void CancelPollForRow(int row);
     void ResetForPortStarted();

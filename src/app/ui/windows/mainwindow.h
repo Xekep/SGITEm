@@ -153,6 +153,7 @@ private slots:
     void tabChanged(int index);
     void startTemperatureCorrection();
     void showWorkTableContextMenu(QPoint pos);
+    void startSensorDiscovery();
     void showCalibrationTableContextMenu(QPoint pos);
     void showResetDeviceMenu(uint addr);
     void showResetCalibrationMenu(uint addr);

@@ -46,7 +46,8 @@ void PollingDeviceActions::ShowWorkContextMenu(const WorkContextMenuArgs& args)
             ShowTemperatureCompensationChart(*manager, baseAddr, parent, targetRow);
         },
         systemInfoActionHandler,
-        args.onResetDevice
+        args.onResetDevice,
+        args.onDiscovery
     });
 }
 
@@ -103,7 +104,8 @@ void PollingDeviceActions::ShowCalibrationContextMenu(const CalibrationContextMe
         args.onCalibrateCurrentPgs,
         systemInfoActionHandler,
         args.onResetCalibration,
-        args.onResetDevice
+        args.onResetDevice,
+        args.onDiscovery
     });
 }
 

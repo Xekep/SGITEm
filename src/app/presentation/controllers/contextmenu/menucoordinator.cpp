@@ -27,21 +27,16 @@ std::optional<int> MenuCoordinator::ResolveSensorType(const CalibrationContext& 
 
 bool MenuCoordinator::HandleWork(const WorkContext& context) const
 {
-    if (context.row < 0 || context.table == nullptr || context.parent == nullptr)
-        return false;
-    if (!context.isExcluded || !context.isConnected)
-        return false;
-    if (context.isExcluded(context.row) || !context.isConnected(context.row))
-        return false;
-
-    const auto serial = ResolveSerial(context);
-    if (!serial.has_value())
+    if (context.table == nullptr || context.parent == nullptr)
         return false;
 
     app::presentation::presenters::DeviceContextMenuPresenter::WorkMenuContext menuContext;
-    menuContext.serial = *serial;
+    if (context.row >= 0 && context.isExcluded && context.isConnected &&
+        !context.isExcluded(context.row) && context.isConnected(context.row))
+        menuContext.serial = ResolveSerial(context);
     menuContext.canShowTempCompChart = context.canShowTempCompChart;
     menuContext.canShowSystemInfo = context.canShowSystemInfo;
+    menuContext.showDiscovery = bool(context.onDiscovery);
 
     const auto action = app::presentation::presenters::DeviceContextMenuPresenter::ShowWorkMenu(
         context.parent, context.table, context.pos, menuContext);
@@ -63,33 +58,32 @@ bool MenuCoordinator::HandleWork(const WorkContext& context) const
         if (context.onResetDevice)
             context.onResetDevice(addr);
         break;
+    case app::presentation::presenters::DeviceContextMenuPresenter::WorkAction::StartDiscovery:
+        context.onDiscovery();
+        break;
     }
     return true;
 }
 
 bool MenuCoordinator::HandleCalibration(const CalibrationContext& context) const
 {
-    if (context.row < 0 || context.table == nullptr || context.parent == nullptr)
-        return false;
-    if (!context.isExcluded || !context.isConnected)
-        return false;
-    if (context.isExcluded(context.row) || !context.isConnected(context.row))
-        return false;
-
-    if (context.onEnsureRowSelected)
-        context.onEnsureRowSelected(context.row);
-
-    const auto serial = ResolveSerial(context);
-    const auto sensorType = ResolveSensorType(context);
-    if (!serial.has_value() || !sensorType.has_value())
+    if (context.table == nullptr || context.parent == nullptr)
         return false;
 
     app::presentation::presenters::DeviceContextMenuPresenter::CalibrationMenuContext menuContext;
-    menuContext.serial = *serial;
+    if (context.row >= 0 && context.isExcluded && context.isConnected &&
+        !context.isExcluded(context.row) && context.isConnected(context.row))
+    {
+        if (context.onEnsureRowSelected)
+            context.onEnsureRowSelected(context.row);
+        if (ResolveSensorType(context))
+            menuContext.serial = ResolveSerial(context);
+    }
     menuContext.pgsNumber = ResolvePgsNumber(context);
-    menuContext.showCalibrateByPgs = ShouldShowCalibrateByPgs(context);
+    menuContext.showCalibrateByPgs = menuContext.serial && ShouldShowCalibrateByPgs(context);
     menuContext.canShowTempCompChart = context.canShowTempCompChart;
     menuContext.canShowSystemInfo = context.canShowSystemInfo;
+    menuContext.showDiscovery = bool(context.onDiscovery);
 
     const auto action = app::presentation::presenters::DeviceContextMenuPresenter::ShowCalibrationMenu(
         context.parent, context.table, context.pos, menuContext);
@@ -118,6 +112,9 @@ bool MenuCoordinator::HandleCalibration(const CalibrationContext& context) const
     case app::presentation::presenters::DeviceContextMenuPresenter::CalibrationAction::ResetDevice:
         if (context.onResetDevice)
             context.onResetDevice(addr);
+        break;
+    case app::presentation::presenters::DeviceContextMenuPresenter::CalibrationAction::StartDiscovery:
+        context.onDiscovery();
         break;
     }
     return true;

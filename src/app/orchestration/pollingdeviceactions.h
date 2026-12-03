@@ -33,6 +33,7 @@ public:
         std::function<bool(const QString&)> hasAccess;
         std::function<void(app::workflow::Mode, app::workflow::RangeSessionTarget)> enqueueLoading;
         std::function<void(uint)> onResetDevice;
+        std::function<void()> onDiscovery;
     };
 
     /// @brief Аргументы контекстного меню таблицы градуировки.
@@ -57,6 +58,7 @@ public:
         std::function<void()> onCalibrateCurrentPgs;
         std::function<void(uint)> onResetCalibration;
         std::function<void(uint)> onResetDevice;
+        std::function<void()> onDiscovery;
     };
 
     void ShowWorkContextMenu(const WorkContextMenuArgs& args);

@@ -16,14 +16,16 @@ public:
     {
         ShowTempCompChart,
         ShowSystemInfo,
-        ResetDevice
+        ResetDevice,
+        StartDiscovery
     };
 
     struct WorkMenuContext
     {
-        unsigned int serial = 0;
+        std::optional<unsigned int> serial;
         bool canShowTempCompChart = false;
         bool canShowSystemInfo = false;
+        bool showDiscovery = false;
     };
 
     enum class CalibrationAction
@@ -32,16 +34,18 @@ public:
         CalibrateCurrentPgs,
         ResetCalibration,
         ShowSystemInfo,
-        ResetDevice
+        ResetDevice,
+        StartDiscovery
     };
 
     struct CalibrationMenuContext
     {
-        unsigned int serial = 0;
+        std::optional<unsigned int> serial;
         int pgsNumber = 1;
         bool showCalibrateByPgs = true;
         bool canShowTempCompChart = false;
         bool canShowSystemInfo = false;
+        bool showDiscovery = false;
     };
 
     static std::optional<WorkAction> ShowWorkMenu(QWidget* parent,

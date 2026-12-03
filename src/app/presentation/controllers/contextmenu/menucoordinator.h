@@ -29,6 +29,7 @@ public:
         std::function<void(int)> onShowTempCompChart;
         std::function<void(int)> onShowSystemInfo;
         std::function<void(uint)> onResetDevice;
+        std::function<void()> onDiscovery;
     };
 
     struct CalibrationContext
@@ -54,6 +55,7 @@ public:
         std::function<void(uint)> onResetCalibration;
         std::function<void(int)> onShowSystemInfo;
         std::function<void(uint)> onResetDevice;
+        std::function<void()> onDiscovery;
     };
 
     bool HandleWork(const WorkContext& context) const;

@@ -1,6 +1,8 @@
 ﻿#include "app/orchestration/pollingorchestrator.h"
 
 #include <QDateTime>
+#include <QPointer>
+#include <QProgressDialog>
 #include <QTimer>
 
 #include <utility>
@@ -33,7 +35,7 @@ void PollingOrchestrator::TickUi(const TickInputs& inputs)
     const auto& bindings = *tickBindings_;
     const auto& runtime = bindings.runtime;
     const auto& tables = bindings.tables;
-    if (kDedicatedDeviceSessionIndex >= runtime.sessions.SessionCount())
+    if (kDedicatedDeviceSessionIndex >= runtime.sessions.SessionCount() || runtime.sessions.IsDiscoveryActive())
         return;
 
     const ActiveRange range{tables.view.AddressAt(0), tables.view.ActiveCount()};
@@ -69,6 +71,80 @@ void PollingOrchestrator::TickUi(const TickInputs& inputs)
             runtime.operations.FinishCurrentProgress(runtime.workflow);
         }
     });
+}
+
+void PollingOrchestrator::StartDiscovery(std::function<void(const QVector<int>&)> applyAddresses)
+{
+    if (!tickBindings_)
+        return;
+
+    const auto& bindings = *tickBindings_;
+    const auto& runtime = bindings.runtime;
+    const auto& tables = bindings.tables;
+    const auto& exchange = bindings.settingsExchange;
+    if (runtime.sessions.IsDiscoveryActive())
+        return;
+    if (!runtime.sessions.IsPortOpen())
+    {
+        pollingStatusFeature_.ShowActionResultToast(&tables.parent, runtime.statusBar,
+            app::core::utf8::u8s(u8"Откройте COM-порт для автопоиска"), false, true);
+        return;
+    }
+    if (!runtime.queue.Empty() || runtime.workflow.hasActiveRangeOperation() ||
+        runtime.workflow.mode() == app::workflow::Mode::WriteSettings ||
+        exchange.readInProgress() || exchange.writeStarted() || runtime.driver.IsBroadcastResetInProgress())
+    {
+        pollingStatusFeature_.ShowActionResultToast(&tables.parent, runtime.statusBar,
+            app::core::utf8::u8s(u8"Дождитесь завершения операции с датчиками"), false, true);
+        return;
+    }
+
+    auto* progress = new QProgressDialog(
+        app::core::utf8::u8s(u8"Поиск датчиков по адресам 1–128…"),
+        app::core::utf8::u8s(u8"Отмена"), 0, 0, &tables.parent);
+    progress->setWindowTitle(app::core::utf8::u8s(u8"Автопоиск датчиков"));
+    progress->setWindowModality(Qt::ApplicationModal);
+    progress->setMinimumDuration(0);
+    QObject::connect(progress, &QProgressDialog::canceled, progress,
+                     [&sessions = runtime.sessions]() { sessions.CancelDiscovery(); });
+
+    const bool started = runtime.sessions.StartDiscovery(
+        [this, dialog = QPointer<QProgressDialog>(progress), apply = std::move(applyAddresses)]
+        (std::optional<QVector<int>> addresses) {
+            if (!dialog)
+                return;
+            const bool canceled = dialog->wasCanceled();
+            dialog->hide();
+            dialog->deleteLater();
+            const auto& bindings = *tickBindings_;
+            auto& workflow = bindings.runtime.workflow;
+            workflow.resumePollingFromStart();
+            workflow.resetWaitConnectState();
+            workflow.state.connectProbeBudget = 0;
+            workflow.state.transientNoReplyBudget = 0;
+            workflow.state.lastSuccessfulModernPollIndex = -1;
+            workflow.state.interModernGuardTicks = 0;
+            workflow.state.modernConnectedReadMisses.fill(0);
+            ResetCadence();
+            pollingSignalFeature_.ResetScheduling();
+
+            QString message;
+            if (canceled || !addresses)
+                message = app::core::utf8::u8s(u8"Автопоиск прерван");
+            else if (addresses->isEmpty())
+                message = app::core::utf8::u8s(u8"Датчики в диапазоне 1–128 не найдены");
+            else
+            {
+                apply(*addresses);
+                message = app::core::utf8::u8s(u8"Найдено датчиков: %1").arg(addresses->size());
+            }
+            pollingStatusFeature_.ShowActionResultToast(&bindings.tables.parent, bindings.runtime.statusBar,
+                message, !canceled && addresses.has_value(), true);
+        });
+    if (started)
+        progress->show();
+    else
+        progress->deleteLater();
 }
 
 void PollingOrchestrator::TickSettings(const TickBindings& bindings, const TickInputs& inputs)

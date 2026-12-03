@@ -71,6 +71,7 @@ public:
     void HandleTabChanged(int tabIndex);
     void ChangePollCount(int requestedCount);
     void ShiftBaseAddress(int step);
+    void ApplyDiscoveredAddresses(const QVector<int>& addresses);
     app::ui::AddressControlPanel::State AddressPanelState(int tabIndex, int settingsAddress) const;
     std::optional<int> RowForAddress(int address) const;
 

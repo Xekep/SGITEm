@@ -223,12 +223,10 @@ void MainWindow::showWorkTableContextMenu(QPoint pos)
         return;
 
     QTableWidget* table = workModeTab_->Table();
-    const auto row = workModeTab_->ResolveContextMenuRow(pos, deviceSessionManager_.SessionCount());
-    if (!row.has_value())
-        return;
+    const int row = workModeTab_->ResolveContextMenuRow(pos, activePollDeviceCount()).value_or(-1);
 
     pollingDeviceActions_.ShowWorkContextMenu({
-        *row,
+        row,
         pollingNavigation_.Tables().AddressAt(0),
         app::orchestration::PollingOrchestrator::kWorkDeviceCount,
         table,
@@ -240,7 +238,8 @@ void MainWindow::showWorkTableContextMenu(QPoint pos)
         [this](int operationId, const QString& text, bool success) { emit operationOrchestrator_.Feedback().resultReported(operationId, text, success); },
         [this](const QString& accessKey) { return activate_.HasAccess(accessKey); },
         [this](app::workflow::Mode mode, app::workflow::RangeSessionTarget target) { queueRangeWrite(mode, target); },
-        [this](uint addr) { showResetDeviceMenu(addr); }
+        [this](uint addr) { showResetDeviceMenu(addr); },
+        [this]() { startSensorDiscovery(); }
     });
 }
 
@@ -250,12 +249,10 @@ void MainWindow::showCalibrationTableContextMenu(QPoint pos)
         return;
 
     QTableWidget* table = calibrationTab_->Table();
-    const auto row = calibrationTab_->ResolveContextMenuRow(pos, deviceSessionManager_.SessionCount());
-    if (!row.has_value())
-        return;
+    const int row = calibrationTab_->ResolveContextMenuRow(pos, activePollDeviceCount()).value_or(-1);
 
     pollingDeviceActions_.ShowCalibrationContextMenu({
-        *row,
+        row,
         pollingNavigation_.Tables().AddressAt(0),
         app::orchestration::PollingOrchestrator::kWorkDeviceCount,
         calibrationOrchestrator_.CurrentGasMix(),
@@ -271,7 +268,7 @@ void MainWindow::showCalibrationTableContextMenu(QPoint pos)
         [this](int operationId, const QString& text, bool success) { emit operationOrchestrator_.Feedback().resultReported(operationId, text, success); },
         [this](const QString& accessKey) { return activate_.HasAccess(accessKey); },
         [this](app::workflow::Mode mode, app::workflow::RangeSessionTarget target) { queueRangeWrite(mode, target); },
-        [this, targetRow = *row, targetAddress = pollingNavigation_.Tables().AddressAt(*row)]() {
+        [this, targetRow = row, targetAddress = pollingNavigation_.Tables().AddressAt(row)]() {
             if (pollingNavigation_.RowForAddress(targetAddress) != targetRow)
                 return;
             if (!canCalibratePollingRow(targetRow))
@@ -279,8 +276,15 @@ void MainWindow::showCalibrationTableContextMenu(QPoint pos)
             queueRangeWrite(app::workflow::Mode::WriteCalib, {{targetRow}, {targetAddress}});
         },
         [this](uint absoluteAddr) { showResetCalibrationMenu(absoluteAddr); },
-        [this](uint addr) { showResetDeviceMenu(addr); }
+        [this](uint addr) { showResetDeviceMenu(addr); },
+        [this]() { startSensorDiscovery(); }
     });
+}
+
+void MainWindow::startSensorDiscovery()
+{
+    pollingOrchestrator_.StartDiscovery(
+        [this](const QVector<int>& addresses) { pollingNavigation_.ApplyDiscoveredAddresses(addresses); });
 }
 
 void MainWindow::initializeWindowUi()

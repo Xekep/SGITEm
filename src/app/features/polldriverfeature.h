@@ -30,6 +30,7 @@ public:
     };
 
     void ResetBroadcastResetState();
+    bool IsBroadcastResetInProgress() const { return broadcastResetInProgress_; }
     void BeginBroadcastReset(bool pollTimerWasActive, qint64 idleDeadlineMs);
     void SchedulePollingResumeDelay(qint64 nowMs, int holdMs);
     void MarkPollingTabEntered(

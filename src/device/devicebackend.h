@@ -11,6 +11,7 @@
 
 #include "device/devicesession.h"
 #include "device/devicesnapshotcache.h"
+#include "device/sensordiscovery.h"
 #include "protocol/model/sgitempayload.h"
 
 namespace device
@@ -58,6 +59,9 @@ public:
     DeviceSnapshot CachedSnapshot(int index);
     bool IsTransportIdle() const;
     void PrepareExclusiveAccess(int index);
+    bool StartDiscovery(SensorDiscovery::Completed completed);
+    void CancelDiscovery();
+    bool IsDiscoveryActive() const { return discoveryActive.load(std::memory_order_acquire); }
 
     void ResetDeviceBroadcast();
 
@@ -75,6 +79,7 @@ private:
     std::atomic<int> pendingAsyncOps{0};
     std::atomic_bool portOpen{false};
     std::atomic_bool transportBusy{false};
+    std::atomic_bool discoveryActive{false};
     std::atomic_bool shutdownStarted{false};
 };
 } // namespace device

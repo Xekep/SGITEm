@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <utility>
 
 #include "device/devicebackend.h"
 #include "device/threadeddevicesession.h"
@@ -69,6 +70,22 @@ bool DeviceSessionManager::IsPortOpen() const
 bool DeviceSessionManager::IsTransportIdle() const
 {
     return impl_->backend != nullptr && impl_->backend->IsTransportIdle();
+}
+
+bool DeviceSessionManager::StartDiscovery(std::function<void(std::optional<QVector<int>>)> completed)
+{
+    return impl_->backend && impl_->backend->StartDiscovery(std::move(completed));
+}
+
+void DeviceSessionManager::CancelDiscovery()
+{
+    if (impl_->backend)
+        impl_->backend->CancelDiscovery();
+}
+
+bool DeviceSessionManager::IsDiscoveryActive() const
+{
+    return impl_->backend && impl_->backend->IsDiscoveryActive();
 }
 
 void DeviceSessionManager::PrepareExclusiveAccess(int index)

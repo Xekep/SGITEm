@@ -10,6 +10,25 @@
 
 namespace app::presentation::presenters
 {
+namespace
+{
+void AddDeviceTitle(QMenu& menu, unsigned int serial)
+{
+    auto* title = menu.addAction(app::core::utf8::u8s(u8"Прибор № %1").arg(serial));
+    title->setEnabled(false);
+    menu.addSeparator();
+}
+
+QAction* AddDiscovery(QMenu& menu, bool visible)
+{
+    if (!visible)
+        return nullptr;
+    if (!menu.isEmpty())
+        menu.addSeparator();
+    return menu.addAction(app::core::utf8::u8s(u8"Автопоиск"));
+}
+}
+
 std::optional<DeviceContextMenuPresenter::WorkAction> DeviceContextMenuPresenter::ShowWorkMenu(
     QWidget* parent,
     QTableWidget* table,
@@ -20,20 +39,27 @@ std::optional<DeviceContextMenuPresenter::WorkAction> DeviceContextMenuPresenter
         return std::nullopt;
 
     QMenu menu(parent);
-    QAction* title = menu.addAction(app::core::utf8::u8s(u8"Прибор № %1")
-                                        .arg(context.serial));
-    title->setEnabled(false);
-    menu.addSeparator();
-
     QAction* showTempCompChart = nullptr;
-    if (context.canShowTempCompChart)
-        showTempCompChart = menu.addAction(app::core::utf8::u8s(u8"Характеристика"));
     QAction* showSystemInfo = nullptr;
-    if (context.canShowSystemInfo)
-        showSystemInfo = menu.addAction(app::core::utf8::u8s(u8"Системная информация"));
-    QAction* resetDevice = menu.addAction(app::core::utf8::u8s(u8"Сброс"));
+    QAction* resetDevice = nullptr;
+    if (context.serial)
+    {
+        AddDeviceTitle(menu, *context.serial);
+        if (context.canShowTempCompChart)
+            showTempCompChart = menu.addAction(app::core::utf8::u8s(u8"Характеристика"));
+        if (context.canShowSystemInfo)
+            showSystemInfo = menu.addAction(app::core::utf8::u8s(u8"Системная информация"));
+        resetDevice = menu.addAction(app::core::utf8::u8s(u8"Сброс"));
+    }
+    const auto* discovery = AddDiscovery(menu, context.showDiscovery);
+    if (menu.isEmpty())
+        return std::nullopt;
 
     QAction* selected = menu.exec(table->viewport()->mapToGlobal(localPos));
+    if (selected == nullptr)
+        return std::nullopt;
+    if (selected == discovery)
+        return WorkAction::StartDiscovery;
     if (showTempCompChart != nullptr && selected == showTempCompChart)
         return WorkAction::ShowTempCompChart;
     if (showSystemInfo != nullptr && selected == showSystemInfo)
@@ -53,25 +79,32 @@ std::optional<DeviceContextMenuPresenter::CalibrationAction> DeviceContextMenuPr
         return std::nullopt;
 
     QMenu menu(parent);
-    QAction* title = menu.addAction(app::core::utf8::u8s(u8"Прибор № %1")
-                                        .arg(context.serial));
-    title->setEnabled(false);
-    menu.addSeparator();
-
     QAction* calibrateByPgs = nullptr;
-    if (context.showCalibrateByPgs)
-        calibrateByPgs = menu.addAction(app::core::utf8::u8s(u8"Градуировать ПГС %1")
-                                            .arg(context.pgsNumber));
     QAction* showTempCompChart = nullptr;
-    if (context.canShowTempCompChart)
-        showTempCompChart = menu.addAction(app::core::utf8::u8s(u8"Характеристика"));
-    QAction* resetCalibration = menu.addAction(app::core::utf8::u8s(u8"Обнулить градуировку"));
+    QAction* resetCalibration = nullptr;
     QAction* showSystemInfo = nullptr;
-    if (context.canShowSystemInfo)
-        showSystemInfo = menu.addAction(app::core::utf8::u8s(u8"Системная информация"));
-    QAction* resetDevice = menu.addAction(app::core::utf8::u8s(u8"Сброс"));
+    QAction* resetDevice = nullptr;
+    if (context.serial)
+    {
+        AddDeviceTitle(menu, *context.serial);
+        if (context.showCalibrateByPgs)
+            calibrateByPgs = menu.addAction(app::core::utf8::u8s(u8"Градуировать ПГС %1").arg(context.pgsNumber));
+        if (context.canShowTempCompChart)
+            showTempCompChart = menu.addAction(app::core::utf8::u8s(u8"Характеристика"));
+        resetCalibration = menu.addAction(app::core::utf8::u8s(u8"Обнулить градуировку"));
+        if (context.canShowSystemInfo)
+            showSystemInfo = menu.addAction(app::core::utf8::u8s(u8"Системная информация"));
+        resetDevice = menu.addAction(app::core::utf8::u8s(u8"Сброс"));
+    }
+    const auto* discovery = AddDiscovery(menu, context.showDiscovery);
+    if (menu.isEmpty())
+        return std::nullopt;
 
     QAction* selected = menu.exec(table->viewport()->mapToGlobal(localPos));
+    if (selected == nullptr)
+        return std::nullopt;
+    if (selected == discovery)
+        return CalibrationAction::StartDiscovery;
     if (showTempCompChart != nullptr && selected == showTempCompChart)
         return CalibrationAction::ShowTempCompChart;
     if (calibrateByPgs != nullptr && selected == calibrateByPgs)

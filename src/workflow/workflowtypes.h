@@ -4,6 +4,8 @@
 #include <array>
 #include <variant>
 
+#include "domain/sensordiscovery.h"
+
 namespace app::workflow
 {
 enum Mode
@@ -76,7 +78,7 @@ inline bool acceptsOperationTarget(Mode mode, const OperationTarget& target)
 
 struct WorkflowState
 {
-    static constexpr int kPollingSessionCount = 32;
+    static constexpr int kPollingSessionCount = domain::sensor_discovery::kLastAddress;
 
     int uiOperationId = 0;
     bool suppressActionResultTooltip = false;
